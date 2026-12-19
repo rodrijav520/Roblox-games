@@ -5,29 +5,30 @@
 local Config = {}
 
 -- Tiempos (segundos de tiempo real)
-Config.NightLength = 150        -- de 10 PM a 5 AM
+Config.NightLength = 240        -- de 10 PM a 5 AM
 Config.StartHour = 22
 Config.NightHours = 7
 Config.TotalNights = 5
 Config.LobbyCountdown = 10
-Config.TimeBetweenNights = 15
+Config.TimeBetweenNights = 20
 
 -- Clientes
 Config.WalkTime = 4
-Config.DecisionTime = 25
-Config.GapMin = 3
-Config.GapMax = 6
+Config.DecisionTime = 60        -- cuanto espera un cliente en la ventanilla
+Config.ImpatientAt = 0.25       -- con este pedazo de paciencia restante el cliente se queja
+Config.GapMin = 6
+Config.GapMax = 10
 
 -- Anomalias: si se juntan estas sin reportar, entra Mr. Bag
 Config.MaxActiveAnomalies = 3
 
 -- Dificultad por noche
 Config.Nights = {
-	{CopycatChance = 0.30, Changes = {1, 1}, AnomalyGap = {22, 30}, ChaseTime = 16, BagSpeed = 9, FirstScare = 40},
-	{CopycatChance = 0.35, Changes = {1, 1}, AnomalyGap = {18, 26}, ChaseTime = 18, BagSpeed = 10, FirstScare = 55},
-	{CopycatChance = 0.40, Changes = {1, 2}, AnomalyGap = {15, 22}, ChaseTime = 20, BagSpeed = 11, FirstScare = 35},
-	{CopycatChance = 0.45, Changes = {2, 2}, AnomalyGap = {13, 20}, ChaseTime = 22, BagSpeed = 12, FirstScare = 65},
-	{CopycatChance = 0.50, Changes = {2, 2}, AnomalyGap = {12, 18}, ChaseTime = 24, BagSpeed = 13, FirstScare = 45, Licha = true},
+	{CopycatChance = 0.30, Changes = {1, 1}, AnomalyGap = {33, 45}, ChaseTime = 13, BagSpeed = 8, FirstScare = 40},
+	{CopycatChance = 0.35, Changes = {1, 1}, AnomalyGap = {27, 39}, ChaseTime = 15, BagSpeed = 9, FirstScare = 55},
+	{CopycatChance = 0.40, Changes = {1, 2}, AnomalyGap = {23, 33}, ChaseTime = 20, BagSpeed = 10, FirstScare = 35},
+	{CopycatChance = 0.45, Changes = {2, 2}, AnomalyGap = {20, 30}, ChaseTime = 22, BagSpeed = 11, FirstScare = 50},
+	{CopycatChance = 0.50, Changes = {2, 2}, AnomalyGap = {18, 27}, ChaseTime = 24, BagSpeed = 12, FirstScare = 45, Licha = true},
 }
 Config.LichaAt = 0.8            -- en la noche 5, a que parte de la noche llega la falsa "Ms. Alice"
 
@@ -82,15 +83,15 @@ Config.Pets = {"None", "Cat", "Dog", "Bird"}
 
 -- Productos. Id = nombre de la pieza en Workspace > Store > Products
 Config.Products = {
-	{Id = "BubbleSoda", Name = "Bubble Soda"},
-	{Id = "Donuts", Name = "Donuts"},
-	{Id = "Eggs", Name = "Eggs"},
-	{Id = "CrunchyChips", Name = "Crunchy Chips"},
-	{Id = "Bread", Name = "White Bread"},
-	{Id = "Cookies", Name = "Choco Cookies"},
-	{Id = "Coffee", Name = "Morning Coffee"},
-	{Id = "Milk", Name = "Milk"},
-	{Id = "Soup", Name = "Tomato Soup"},
+	{Id = "BubbleSoda", Name = "Bubble Soda", Location = "Shelf"},
+	{Id = "Donuts", Name = "Donuts", Location = "Shelf"},
+	{Id = "Eggs", Name = "Eggs", Location = "Cooler"},
+	{Id = "CrunchyChips", Name = "Crunchy Chips", Location = "Shelf"},
+	{Id = "Bread", Name = "White Bread", Location = "Shelf"},
+	{Id = "Cookies", Name = "Choco Cookies", Location = "Shelf"},
+	{Id = "Coffee", Name = "Morning Coffee", Location = "Storeroom"},
+	{Id = "Milk", Name = "Milk", Location = "Cooler"},
+	{Id = "Soup", Name = "Tomato Soup", Location = "Storeroom"},
 }
 
 -- Cosas que la tienda NO vende (solo las pide un Copycat)

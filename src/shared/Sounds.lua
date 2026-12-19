@@ -29,6 +29,7 @@ Sounds.List = {
 	Footstep = {Id = "rbxassetid://87061775498714", Volume = 0.4, Range = 30, Duration = 1},
 	PageFlip = {Id = "rbxassetid://9118835414", Volume = 0.5, Duration = 1.5},
 	Whisper = {Id = "rbxassetid://9126213995", Volume = 0.35, Range = 25, Duration = 4},
+	FlashClick = {Id = "rbxassetid://9114479857", Volume = 0.6, Range = 20, Duration = 0.8},
 }
 
 

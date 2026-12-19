@@ -415,6 +415,32 @@ function CustomerService.Say(visit, text)
 	end
 end
 
+local IMPATIENT_REAL = {
+	"Hello? I don't have all night.",
+	"Could you hurry up a little?",
+	"It's cold out here...",
+	"Is anyone working tonight?",
+}
+local IMPATIENT_COPY = {
+	"I can wait. I can wait a long time.",
+	"Open up. Open up. Open up.",
+	"Why are you looking at me like that?",
+}
+
+-- El cliente se queja cuando se le acaba la paciencia. Devuelve la frase.
+function CustomerService.Impatient(visit)
+	local line
+	if visit.IsLicha then
+		line = "Sweetie, it's freezing. Please open the gate."
+	elseif visit.IsCopycat then
+		line = IMPATIENT_COPY[math.random(1, #IMPATIENT_COPY)]
+	else
+		line = IMPATIENT_REAL[math.random(1, #IMPATIENT_REAL)]
+	end
+	CustomerService.Say(visit, line)
+	return line
+end
+
 function CustomerService.WalkOut(visit)
 	if not visit.Model.Parent then
 		stopRig(visit)

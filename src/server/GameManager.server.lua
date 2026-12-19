@@ -279,12 +279,37 @@ local function customerLoop(id)
 		end
 
 		currentVisit = visit
-		state.Customer = {Name = visit.Neighbor.Name, Line = visit.Line, SellText = visit.SellText}
+		local product = visit.OrderId and Config.GetProduct(visit.OrderId)
+		state.Customer = {
+			Name = visit.Neighbor.Name,
+			Line = visit.Line,
+			SellText = visit.SellText,
+			Location = if product and not visit.IsLicha then product.Location else nil,
+			Patience = 1,
+			Aside = nil,
+		}
 		broadcast()
 
-		local deadline = os.clock() + Config.DecisionTime
-		while stillRunning(id) and not visit.Decided and os.clock() < deadline do
+		-- La paciencia no corre mientras Mr. Bag esta adentro
+		local remaining = Config.DecisionTime
+		local complained = false
+		local last = os.clock()
+		while stillRunning(id) and not visit.Decided and remaining > 0 do
 			task.wait(0.2)
+			local now = os.clock()
+			if not chaseActive then
+				remaining = remaining - (now - last)
+			end
+			last = now
+			local customer = state.Customer
+			if customer then
+				customer.Patience = math.clamp(remaining / Config.DecisionTime, 0, 1)
+				if not complained and customer.Patience <= Config.ImpatientAt then
+					complained = true
+					customer.Aside = CustomerService.Impatient(visit)
+					broadcast()
+				end
+			end
 		end
 
 		if stillRunning(id) and not visit.Decided then

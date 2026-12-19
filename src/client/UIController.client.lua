@@ -104,8 +104,8 @@ local messageLabel = label(gui, {
 -- Panel de la ventanilla
 ---------------------------------------------------------------------
 local panel = make("Frame", {
-	Size = UDim2.new(0, 520, 0, 130),
-	Position = UDim2.new(0.5, -260, 1, -140),
+	Size = UDim2.new(0, 540, 0, 166),
+	Position = UDim2.new(0.5, -270, 1, -176),
 	BackgroundColor3 = DARK,
 	BackgroundTransparency = 0.15,
 	Visible = false,
@@ -118,13 +118,42 @@ local customerLine = label(panel, {
 	Font = Enum.Font.Gotham,
 	TextWrapped = true,
 })
+local asideLabel = label(panel, {
+	Size = UDim2.new(1, -20, 0, 18),
+	Position = UDim2.new(0, 10, 0, 54),
+	Font = Enum.Font.GothamMedium,
+	TextColor3 = Color3.fromRGB(255, 190, 140),
+})
 local holdingLabel = label(panel, {
-	Size = UDim2.new(1, -20, 0, 20),
-	Position = UDim2.new(0, 10, 0, 56),
+	Size = UDim2.new(0.5, -15, 0, 20),
+	Position = UDim2.new(0, 10, 0, 76),
 	Font = Enum.Font.Gotham,
 	TextColor3 = Color3.fromRGB(180, 200, 255),
+	TextXAlignment = Enum.TextXAlignment.Left,
 	Text = "Holding: nothing",
 })
+local findLabel = label(panel, {
+	Size = UDim2.new(0.5, -15, 0, 20),
+	Position = UDim2.new(0.5, 5, 0, 76),
+	Font = Enum.Font.GothamBold,
+	TextColor3 = Color3.fromRGB(150, 230, 170),
+	TextXAlignment = Enum.TextXAlignment.Right,
+})
+-- Barra de paciencia del cliente
+local patienceBack = make("Frame", {
+	Size = UDim2.new(1, -20, 0, 8),
+	Position = UDim2.new(0, 10, 0, 104),
+	BackgroundColor3 = Color3.fromRGB(45, 45, 55),
+	BorderSizePixel = 0,
+}, panel)
+corner(patienceBack, 4)
+local patienceFill = make("Frame", {
+	Size = UDim2.new(1, 0, 1, 0),
+	BackgroundColor3 = Color3.fromRGB(120, 210, 120),
+	BorderSizePixel = 0,
+}, patienceBack)
+corner(patienceFill, 4)
+local patienceTarget, patienceShown = 1, 1
 local sellButton = button(panel, "Sell", Color3.fromRGB(46, 140, 80), {
 	Size = UDim2.new(0.5, -15, 0, 40),
 	Position = UDim2.new(0, 10, 1, -48),
@@ -351,7 +380,7 @@ end)
 ---------------------------------------------------------------------
 local toast = label(gui, {
 	Size = UDim2.new(0, 480, 0, 34),
-	Position = UDim2.new(0.5, -240, 1, -190),
+	Position = UDim2.new(0.5, -240, 1, -222),
 	BackgroundColor3 = DARK,
 	BackgroundTransparency = 0.2,
 	Font = Enum.Font.Gotham,
@@ -568,10 +597,173 @@ player.CharacterAdded:Connect(function(char)
 end)
 
 ---------------------------------------------------------------------
+-- Pistas de la primera noche (una a la vez, cada una se muestra una sola vez)
+---------------------------------------------------------------------
+local hintBox = make("Frame", {
+	Size = UDim2.new(0, 330, 0, 78),
+	Position = UDim2.new(1, -346, 0.5, -120),
+	BackgroundColor3 = Color3.fromRGB(28, 26, 22),
+	BackgroundTransparency = 0.1,
+	Visible = false,
+}, gui)
+corner(hintBox, 10)
+make("UIStroke", {Color = Color3.fromRGB(200, 170, 90), Thickness = 1.5, Transparency = 0.3}, hintBox)
+local hintText = label(hintBox, {
+	Size = UDim2.new(1, -24, 1, -16),
+	Position = UDim2.new(0, 12, 0, 8),
+	Font = Enum.Font.Gotham,
+	TextScaled = false,
+	TextSize = 17,
+	TextWrapped = true,
+	TextColor3 = Color3.fromRGB(245, 235, 210),
+	TextXAlignment = Enum.TextXAlignment.Left,
+})
+
+local nightStartedAt = nil
+local HINTS = {
+	{Id = "note", Text = "Ms. Alice left a note on the counter. Walk up to it and press E.",
+		When = function(st) return st.Phase == "Lobby" or (st.Phase == "Night" and st.Night == 1) end},
+	{Id = "book", Text = "Neighbors come to the window. Press Q to open the tab book and find their page.",
+		When = function(st) return st.Phase == "Night" and st.Night == 1 end},
+	{Id = "compare", Text = "Compare everything: clothes, glasses, hat, pet, what they buy and what they owe.",
+		When = function(st) return st.Phase == "Night" and st.Night == 1 and st.Customer ~= nil end},
+	{Id = "grab", Text = "Grab their order with E. Some things are in the cooler or the storeroom.",
+		When = function(st) return st.Phase == "Night" and st.Night == 1 and st.Customer ~= nil end},
+	{Id = "sell", Text = "If it all matches, press Sell. If anything is off, close the shutter.",
+		When = function(st) return st.Phase == "Night" and st.Night == 1 and st.Customer ~= nil end},
+	{Id = "report", Text = "Did something in the store change? Report it with R. Wrong reports cost coins.",
+		When = function(st) return st.Phase == "Night" and st.Night == 1 and nightStartedAt ~= nil and os.clock() - nightStartedAt > 50 end},
+	{Id = "light", Text = "Press F for the flashlight. He backs away from the light, but the battery runs out.",
+		When = function(st) return st.Phase == "Night" and st.Night == 1 and nightStartedAt ~= nil and os.clock() - nightStartedAt > 80 end},
+}
+local hintsShown = {}
+local hintBusyUntil = 0
+local HINT_TIME = 7
+local HINT_GAP = 2.5
+
+local function updateHints()
+	local st = lastState
+	if not st or os.clock() < hintBusyUntil then
+		return
+	end
+	hintBox.Visible = false
+	if st.Chase or (st.Caught and st.Caught[myId]) then
+		return
+	end
+	for _, h in ipairs(HINTS) do
+		if not hintsShown[h.Id] then
+			-- En orden: no salta pistas que todavia no tocan
+			if h.When(st) then
+				hintsShown[h.Id] = true
+				hintText.Text = h.Text
+				hintBox.Visible = true
+				hintBusyUntil = os.clock() + HINT_TIME
+				task.delay(HINT_TIME - 0.05, function()
+					if os.clock() >= hintBusyUntil - 0.1 then
+						hintBox.Visible = false
+						hintBusyUntil = os.clock() + HINT_GAP
+					end
+				end)
+			end
+			return
+		end
+	end
+end
+
+---------------------------------------------------------------------
+-- Persecucion: aviso grande y puertas resaltadas
+---------------------------------------------------------------------
+local chaseHint = label(gui, {
+	Size = UDim2.new(0, 760, 0, 56),
+	Position = UDim2.new(0.5, -380, 0, 104),
+	Font = Enum.Font.GothamBlack,
+	TextColor3 = Color3.fromRGB(255, 225, 120),
+	TextStrokeTransparency = 0.2,
+	Text = "HIDE in the STOREROOM or COOLER and shut the door (E)!",
+	Visible = false,
+})
+local doorHighlights = {}
+local wasChasing = false
+
+local function setDoorHighlights(on)
+	for _, h in ipairs(doorHighlights) do
+		h:Destroy()
+	end
+	table.clear(doorHighlights)
+	if not on then
+		return
+	end
+	local rooms = workspace:FindFirstChild("Store") and workspace.Store:FindFirstChild("Rooms")
+	if not rooms then
+		return
+	end
+	for _, room in ipairs(rooms:GetChildren()) do
+		local door = room:FindFirstChild("Door")
+		if door then
+			local h = Instance.new("Highlight")
+			h.Name = "HideHint"
+			h.Adornee = door
+			h.FillColor = Color3.fromRGB(255, 220, 120)
+			h.FillTransparency = 0.75
+			h.OutlineColor = Color3.fromRGB(255, 230, 150)
+			h.OutlineTransparency = 0
+			h.DepthMode = Enum.HighlightDepthMode.AlwaysOnTop
+			h.Parent = door
+			table.insert(doorHighlights, h)
+		end
+	end
+end
+
+local function updateChase(st)
+	local chasing = st.Phase == "Night" and st.Chase == true and not (st.Caught and st.Caught[myId])
+	if chasing and not wasChasing then
+		setDoorHighlights(true)
+		chaseHint.Visible = true
+		hintBox.Visible = false
+		task.delay(5, function()
+			chaseHint.Visible = false
+		end)
+	elseif not chasing and wasChasing then
+		setDoorHighlights(false)
+		chaseHint.Visible = false
+	end
+	wasChasing = chasing
+end
+
+-- La barra de paciencia baja suave entre actualizaciones del servidor
+RunService.RenderStepped:Connect(function(dt)
+	if panel.Visible then
+		local chasing = lastState and lastState.Chase
+		if not chasing then
+			patienceTarget = math.max(0, patienceTarget - dt / Config.DecisionTime)
+		end
+		patienceShown = patienceShown + (patienceTarget - patienceShown) * math.min(1, dt * 8)
+		patienceFill.Size = UDim2.new(math.clamp(patienceShown, 0, 1), 0, 1, 0)
+		local p = patienceShown
+		patienceFill.BackgroundColor3 = if p > 0.5 then Color3.fromRGB(120, 210, 120)
+			elseif p > Config.ImpatientAt then Color3.fromRGB(235, 190, 80)
+			else Color3.fromRGB(225, 85, 70)
+	end
+end)
+
+task.spawn(function()
+	while true do
+		task.wait(0.5)
+		updateHints()
+	end
+end)
+
+---------------------------------------------------------------------
 -- Estado del juego que manda el servidor
 ---------------------------------------------------------------------
 Remotes.State.OnClientEvent:Connect(function(state)
 	lastState = state
+	if state.Phase == "Night" and nightStartedAt == nil then
+		nightStartedAt = os.clock()
+	elseif state.Phase ~= "Night" then
+		nightStartedAt = nil
+	end
+	updateChase(state)
 	clockLabel.Text = (state.Clock ~= "" and state.Clock) or "--:--"
 	if state.Phase == "Lobby" then
 		nightLabel.Text = "Lobby"
@@ -611,9 +803,16 @@ Remotes.State.OnClientEvent:Connect(function(state)
 	lightButton.Text = if battery <= 0 then "No battery" else "Flashlight (F)"
 
 	if inNight and state.Customer then
+		local c = state.Customer
+		if not panel.Visible or customerLine.Text ~= c.Line then
+			patienceShown = c.Patience or 1
+		end
 		panel.Visible = true
-		customerLine.Text = state.Customer.Line
-		sellButton.Text = state.Customer.SellText or "Sell"
+		customerLine.Text = c.Line
+		sellButton.Text = c.SellText or "Sell"
+		asideLabel.Text = if c.Aside then ("\"" .. c.Aside .. "\"") else ""
+		findLabel.Text = if c.Location then ("Find it: " .. c.Location) else ""
+		patienceTarget = c.Patience or 1
 	else
 		panel.Visible = false
 	end
