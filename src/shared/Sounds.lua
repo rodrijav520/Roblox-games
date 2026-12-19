@@ -30,6 +30,12 @@ Sounds.List = {
 	PageFlip = {Id = "rbxassetid://9118835414", Volume = 0.5, Duration = 1.5},
 	Whisper = {Id = "rbxassetid://9126213995", Volume = 0.35, Range = 25, Duration = 4},
 	FlashClick = {Id = "rbxassetid://9114479857", Volume = 0.6, Range = 20, Duration = 0.8},
+	GlassBreak = {Id = "rbxassetid://9114592245", Volume = 1, Range = 90, Duration = 3},
+	DoorBurst = {Id = "rbxassetid://9120805690", Volume = 1, Range = 90, Duration = 3},
+	VentRattle = {Id = "rbxassetid://9116892636", Volume = 0.9, Range = 70, Duration = 3},
+	MetalScreech = {Id = "rbxassetid://9125685549", Volume = 0.9, Range = 90, Duration = 3},
+	Thunder = {Id = "rbxassetid://9120018411", Volume = 0.6, Duration = 8},
+	PaperRustle = {Id = "rbxassetid://9117233449", Volume = 0.6, Duration = 2},
 }
 
 
