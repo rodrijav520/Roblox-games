@@ -477,7 +477,7 @@ local function getScareBag()
 	return scareRig
 end
 
-local EYE = MrBagModel.EyeLocal or Vector3.new(0.08, 8.0, -1.7)
+local EYE = MrBagModel.EyeLocal or Vector3.new(0.08, 8.0, -1.7)  -- si Mr. Bag es un avatar, se usa rig.Eye
 
 local scareToken = 0
 Remotes.Scare.OnClientEvent:Connect(function(kind)
@@ -490,6 +490,7 @@ Remotes.Scare.OnClientEvent:Connect(function(kind)
 		scareView.ImageTransparency = 0
 		Sounds.Play("Stinger")
 		local rig = getScareBag()
+		EYE = rig.Eye or EYE
 		local started = os.clock()
 		local snapTilt = (if math.random() < 0.5 then -1 else 1) * 0.45
 		local conn
