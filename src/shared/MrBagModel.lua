@@ -113,14 +113,14 @@ function MrBagModel.Build(seed)
 	local eyeX, eyeY = 0.16, 8.15
 	add(newPart(model, "EyeSocket", Vector3.new(0.3, 0.9, 0.9), SOCKET, {Shape = Enum.PartType.Cylinder, Material = Enum.Material.SmoothPlastic, CastShadow = false}),
 		"Head", CFrame.new(eyeX, eyeY, -0.86) * CFrame.Angles(0, math.rad(90), 0))
-	for k = 1, 4 do
-		local a = (k / 4) * math.pi * 2 + rng:NextNumber(-0.4, 0.4)
-		local tear = newPart(model, "Tear", Vector3.new(0.42, 0.16, 0.05), SOCKET, {Material = Enum.Material.SmoothPlastic, CastShadow = false})
-		add(tear, "Head", CFrame.new(eyeX + math.cos(a) * 0.45, eyeY + math.sin(a) * 0.45, -0.95) * CFrame.Angles(0, 0, a + rng:NextNumber(-0.5, 0.5)))
+	-- Bordes irregulares del hueco (manchas negras encimadas, no un circulo perfecto)
+	for _, blob in ipairs({{0.24, -0.2, 0.62}, {-0.22, 0.17, 0.52}, {0.05, 0.3, 0.4}}) do
+		add(newPart(model, "SocketEdge", Vector3.new(0.28, blob[3], blob[3]), SOCKET, {Shape = Enum.PartType.Cylinder, Material = Enum.Material.SmoothPlastic, CastShadow = false}),
+			"Head", CFrame.new(eyeX + blob[1], eyeY + blob[2], -0.87) * CFrame.Angles(0, math.rad(90), 0))
 	end
-	local iris = add(newPart(model, "Iris", Vector3.new(0.1, 0.3, 0.3), IRIS_CALM, {Shape = Enum.PartType.Cylinder, Material = Enum.Material.Neon, CastShadow = false}),
+	local iris = add(newPart(model, "Iris", Vector3.new(0.1, 0.19, 0.19), IRIS_CALM, {Shape = Enum.PartType.Cylinder, Material = Enum.Material.Neon, CastShadow = false}),
 		"Head", CFrame.new(eyeX, eyeY, -1.0) * CFrame.Angles(0, math.rad(90), 0))
-	local pupil = add(newPart(model, "Pupil", Vector3.new(0.1, 0.1, 0.1), Color3.fromRGB(5, 5, 5), {Shape = Enum.PartType.Cylinder, Material = Enum.Material.SmoothPlastic, CastShadow = false}),
+	local pupil = add(newPart(model, "Pupil", Vector3.new(0.1, 0.1, 0.1), Color3.fromRGB(5, 5, 5), {Shape = Enum.PartType.Cylinder, Material = Enum.Material.SmoothPlastic, CastShadow = false, Transparency = 1}),
 		"Head", CFrame.new(eyeX, eyeY, -1.04) * CFrame.Angles(0, math.rad(90), 0))
 	iris.Base = iris.Local
 	pupil.Base = pupil.Local
