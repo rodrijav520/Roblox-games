@@ -1,6 +1,6 @@
 -- MrBagService (ModuleScript)
 -- Lugar en Studio: ServerScriptService > Modules > MrBagService
--- Mr. Bag: figura alta de bolsas plasticas con un solo ojo. Flota a tirones, persigue al jugador mas cercano,
+-- Mr. Bag: hombre altisimo envuelto en bolsas plasticas con un solo ojo. Camina a tirones, persigue al jugador mas cercano,
 -- retrocede con la linterna y no entra a un cuarto si tiene la puerta cerrada.
 -- Durante la noche tambien acecha: se deja ver un momento y desaparece.
 
@@ -161,6 +161,8 @@ function MrBagService.Run(opts)
 	local tilt, tiltGoal, nod = 0, 0.25, 0
 	local nextRustle = os.clock() + 1.5
 	local nextBreath = os.clock() + 3
+	local walk = 0
+	local lastStep = 0
 
 	local started = os.clock()
 	while os.clock() - started < opts.Duration do
@@ -247,10 +249,25 @@ function MrBagService.Run(opts)
 		end
 
 		-- No atraviesa paredes ni puertas cerradas; si choca, se desliza por la pared
+		local moved = false
 		for _, try in ipairs({step, Vector3.new(step.X, 0, 0), Vector3.new(0, 0, step.Z)}) do
 			if try.Magnitude > 0 and MrBagService.CanStand(pos + try, pos) then
 				pos = pos + try
+				moved = try.Magnitude > 0.001
 				break
+			end
+		end
+
+		-- Las piernas solo se mueven cuando avanza; cada paso cruje el plastico
+		walk = walk + ((if moved then 1 else 0) - walk) * math.min(1, dt * 8)
+		local stepIndex = math.floor(now * MrBagModel.StepRate / math.pi)
+		if stepIndex ~= lastStep then
+			lastStep = stepIndex
+			if walk > 0.5 then
+				Sounds.Play("Footstep", soundAnchor(rig), {Volume = 0.25, PlaybackSpeed = 0.6 + math.random() * 0.2})
+				if math.random() < 0.35 then
+					Sounds.Play("BagRustle", soundAnchor(rig), {Volume = 0.3, PlaybackSpeed = 1.1 + math.random() * 0.2})
+				end
 			end
 		end
 
@@ -265,12 +282,13 @@ function MrBagService.Run(opts)
 			Sounds.Play("BagBreath", soundAnchor(rig), {PlaybackSpeed = 0.75 + math.random() * 0.2})
 		end
 
-		local bob = math.sin(now * 2.2) * 0.2 + 0.1
+		-- Ya no flota: camina sobre el piso (el sube y baja lo pone el caminado)
 		local look = if lit then -push.Unit else facing
-		local base = pos + Vector3.new(0, bob, 0)
+		local base = pos
 		MrBagModel.Pose(rig, CFrame.lookAt(base, base + look), {
 			Time = now,
 			Agitation = if lit then 1 else (if moving then 0.5 else 0.2),
+			Walk = walk,
 			Tilt = tilt,
 			Nod = nod,
 			LookAt = lookAt,
@@ -331,7 +349,7 @@ local function glimpseWindowPass(keep)
 	local dirSign = if math.random() < 0.5 then 1 else -1
 	local from = Vector3.new(-12 * dirSign, 0, -13)
 	local to = Vector3.new(12 * dirSign, 0, -13)
-	local duration = 2.6
+	local duration = 3.4
 	local started = os.clock()
 	model.Parent = workspace
 	Sounds.Play("BagRustle", soundAnchor(rig), {Volume = 0.5})
@@ -341,7 +359,7 @@ local function glimpseWindowPass(keep)
 			break
 		end
 		local p = from:Lerp(to, a)
-		MrBagModel.Pose(rig, CFrame.lookAt(p, p + (to - from).Unit), {Time = os.clock(), Agitation = 0.3, Tilt = 0.4})
+		MrBagModel.Pose(rig, CFrame.lookAt(p, p + (to - from).Unit), {Time = os.clock(), Agitation = 0.3, Tilt = 0.4, Walk = 1})
 		RunService.Heartbeat:Wait()
 	end
 	model:Destroy()

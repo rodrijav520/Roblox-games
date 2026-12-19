@@ -477,7 +477,7 @@ local function getScareBag()
 	return scareRig
 end
 
-local EYE = Vector3.new(0.16, 8.15, -0.9)
+local EYE = MrBagModel.EyeLocal or Vector3.new(0.08, 8.0, -1.7)
 
 local scareToken = 0
 Remotes.Scare.OnClientEvent:Connect(function(kind)
