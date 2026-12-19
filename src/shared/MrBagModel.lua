@@ -412,20 +412,7 @@ local function buildFromAvatar(asset)
 		local function at(x, y, z)
 			return hc * CFrame.new(x * hs.X, y * hs.Y, z * hs.Z)
 		end
-		-- Un jiron de bolsa plastica amarrado al cuello, colgando sobre el pecho
-		for i = 1, 5 do
-			local a = (i / 5) * math.pi * 2
-			decor(model, head, "BagNeck", Vector3.new(hs.X * 0.3, hs.Y * 0.12, 0.03), at(math.cos(a) * 0.36, -0.55, math.sin(a) * 0.36) * CFrame.Angles(0.35, -a + math.pi / 2, 0.2 * math.sin(i * 2.1)), BAG_LIGHT, {Transparency = 0.25, Material = Enum.Material.SmoothPlastic})
-		end
-		decor(model, head, "BagTail", Vector3.new(hs.X * 0.35, hs.Y * 0.8, 0.03), at(0.15, -0.95, -0.42) * CFrame.Angles(0.1, 0.2, 0.15), BAG_LIGHT, {Transparency = 0.3, Material = Enum.Material.SmoothPlastic})
-		-- Sangre en las comisuras y escurriendo por la barbilla
-		local blood = {Material = Enum.Material.SmoothPlastic, Reflectance = 0.1}
-		decor(model, head, "BloodMouthL", Vector3.new(hs.X * 0.08, hs.Y * 0.05, 0.03), at(-0.17, -0.12, -0.5), BLOOD, blood)
-		decor(model, head, "BloodMouthR", Vector3.new(hs.X * 0.08, hs.Y * 0.05, 0.03), at(0.17, -0.12, -0.5), BLOOD, blood)
-		for k, x in ipairs({-0.15, 0.04, 0.16}) do
-			local len = 0.12 + k * 0.05
-			decor(model, head, "BloodDrip", Vector3.new(0.035, hs.Y * len, 0.03), at(x, -0.14 - len / 2, -0.49 + len * 0.15), BLOOD, blood)
-		end
+		-- Sin adornos de piezas: el modelo realista asusta mas solo (las piezas se veian falsas)
 		local glow = Instance.new("PointLight")
 		glow.Range = 9
 		glow.Brightness = 0.7
@@ -434,14 +421,6 @@ local function buildFromAvatar(asset)
 		rig.Glow = glow
 		rig.Eye = feet:PointToObjectSpace((hc * CFrame.new(0, 0.12 * hs.Y, -0.5 * hs.Z)).Position)
 	end
-	for _, handName in ipairs({"LeftHand", "RightHand"}) do
-		local hand = model:FindFirstChild(handName)
-		if hand then
-			local s = hand.Size
-			decor(model, hand, "BloodHand", Vector3.new(s.X * 1.05, s.Y * 0.4, s.Z * 1.05), CFrame.new(hand.Position) * rot * CFrame.new(0, -s.Y * 0.35, 0), BLOOD, {Material = Enum.Material.SmoothPlastic, Transparency = 0.15})
-		end
-	end
-
 	for _, d in ipairs(model:GetDescendants()) do
 		if d:IsA("BasePart") and d ~= root then
 			table.insert(rig.Parts, {Part = d, BaseTransparency = d.Transparency})
