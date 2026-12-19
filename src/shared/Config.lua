@@ -11,6 +11,9 @@ Config.NightHours = 7
 Config.TotalNights = 5
 Config.LobbyCountdown = 10
 Config.TimeBetweenNights = 20
+Config.BriefingTime = 75        -- antes de la noche 1: tiempo para leer la carta y el cuaderno (termina antes si todos dan "Listo")
+Config.MatchCountdown = 5       -- segundos parados en una plataforma del lobby antes de empezar
+Config.MaxPlayers = 4
 
 -- Clientes
 Config.WalkTime = 4
@@ -22,13 +25,14 @@ Config.GapMax = 10
 -- Anomalias: si se juntan estas sin reportar, entra Mr. Bag
 Config.MaxActiveAnomalies = 3
 
--- Dificultad por noche
+-- Dificultad base por noche (para 1 jugador). Config.Difficulty la ajusta segun el modo.
+-- SubtleChance: probabilidad de que un cambio del Copycat sea de los dificiles de ver (deuda, pantalon, pedido)
 Config.Nights = {
-	{CopycatChance = 0.30, Changes = {1, 1}, AnomalyGap = {33, 45}, ChaseTime = 13, BagSpeed = 8, FirstScare = 40},
-	{CopycatChance = 0.35, Changes = {1, 1}, AnomalyGap = {27, 39}, ChaseTime = 15, BagSpeed = 9, FirstScare = 55},
-	{CopycatChance = 0.40, Changes = {1, 2}, AnomalyGap = {23, 33}, ChaseTime = 20, BagSpeed = 10, FirstScare = 35},
-	{CopycatChance = 0.45, Changes = {2, 2}, AnomalyGap = {20, 30}, ChaseTime = 22, BagSpeed = 11, FirstScare = 50},
-	{CopycatChance = 0.50, Changes = {2, 2}, AnomalyGap = {18, 27}, ChaseTime = 24, BagSpeed = 12, FirstScare = 45, Licha = true},
+	{CopycatChance = 0.30, Changes = {1, 1}, SubtleChance = 0.00, AnomalyGap = {33, 45}, ChaseTime = 13, BagSpeed = 8, FirstScare = 40},
+	{CopycatChance = 0.35, Changes = {1, 1}, SubtleChance = 0.15, AnomalyGap = {29, 41}, ChaseTime = 15, BagSpeed = 9, FirstScare = 55},
+	{CopycatChance = 0.38, Changes = {1, 2}, SubtleChance = 0.30, AnomalyGap = {26, 37}, ChaseTime = 18, BagSpeed = 10, FirstScare = 35},
+	{CopycatChance = 0.42, Changes = {1, 2}, SubtleChance = 0.45, AnomalyGap = {23, 33}, ChaseTime = 20, BagSpeed = 11, FirstScare = 50},
+	{CopycatChance = 0.46, Changes = {2, 2}, SubtleChance = 0.55, AnomalyGap = {21, 30}, ChaseTime = 22, BagSpeed = 12, FirstScare = 45, Licha = true},
 }
 Config.LichaAt = 0.8            -- en la noche 5, a que parte de la noche llega la falsa "Ms. Alice"
 
@@ -132,6 +136,15 @@ Config.Licha = {
 	Line = "Hi sweetie, it's me, Ms. Alice. I forgot my keys. Could you open the gate for me?",
 }
 
+-- Zona de la tienda donde pasa cada anomalia (para no juntar dos seguidas en el mismo lugar)
+Config.AnomalyAreas = {
+	Calendar = "Window", Photo = "WallLeft", ExtraSoda = "Fridge", RedLight = "Ceiling", MovedProduct = "Shelves",
+	MissingProduct = "Shelves", WallClock = "WallBack", Radio = "Shelves", Plant = "Corner", Chair = "Floor",
+	Register = "Counter", HookBag = "Window", LuckyCat = "Counter", Phone = "WallRight", PriceBoard = "WallLeft",
+	GumMachine = "Corner", Footprints = "Floor", Puddle = "Ceiling", FrostedFridge = "Fridge", BookColor = "Counter",
+	Broom = "Corner", Candle = "Floor", ShelfTilt = "Shelves", Poster = "Window", Basket = "Counter",
+}
+
 -- Anomalias de la tienda (el servidor sabe aplicarlas, el cliente solo muestra los nombres)
 Config.Anomalies = {
 	{Id = "Calendar", Name = "Handprints on the window"},
@@ -163,8 +176,8 @@ Config.Anomalies = {
 
 -- Notas de Ms. Alice, una por noche (aparecen en el mostrador)
 Config.Notes = {
-	{Title = "Note on the counter",
-		Text = "Thanks for taking the night shift, sweetie. Most neighbors pay on credit, so look up their page in the tab book before you sell them anything. If someone at the window looks wrong, pull the shutter down. The real ones always come back.\n\n- Alice"},
+	{Title = "NIGHT SHIFT RULES",
+		Text = "Welcome to the night shift. Stay calm and follow the rules.\n\n1. Check the tab book before you sell. Clothes, glasses, hat, pet, order, debt. All of it.\n2. If anything is wrong, pull the shutter down. Don't argue with it.\n3. Never open the gate after midnight.\n4. If something in the store changes, press R and click on it. Don't let changes pile up.\n5. If the lights die, hide in the storeroom or the cooler and shut the door. He won't open it.\n6. The flashlight keeps him back. The battery doesn't last.\n7. Ms. Alice never comes at night.\n\nYour shift ends at 5 AM."},
 	{Title = "Torn page",
 		Text = "Tuesday. Mrs. Martha came to the window twice tonight. The second one smiled too wide and asked for square eggs. I shut the gate and the dog barked at the street for an hour.\n\nKeep the flashlight close. It doesn't like the light."},
 	{Title = "Note under the register",
@@ -195,6 +208,30 @@ end
 
 function Config.GetNight(n)
 	return Config.Nights[math.clamp(n, 1, #Config.Nights)]
+end
+
+-- Parametros de una noche segun el modo (1 a 4 jugadores). Con mas jugadores salen mas anomalias, mas Copycats
+-- y Mr. Bag es un poco mas rapido; cada noche sube un poco. Solo, sigue siendo jugable.
+function Config.Difficulty(mode, night)
+	mode = math.clamp(math.floor(tonumber(mode) or 1), 1, Config.MaxPlayers)
+	local base = Config.GetNight(night)
+	local extra = mode - 1
+	local gapScale = 1 - 0.13 * extra
+	return {
+		Mode = mode,
+		Night = night,
+		CopycatChance = math.min(0.65, base.CopycatChance + 0.04 * extra),
+		Changes = base.Changes,
+		SubtleChance = math.min(0.8, base.SubtleChance + 0.05 * extra),
+		AnomalyGap = {math.max(10, math.floor(base.AnomalyGap[1] * gapScale)), math.max(14, math.floor(base.AnomalyGap[2] * gapScale))},
+		-- Con 3 o 4 jugadores a veces aparecen dos anomalias juntas
+		DoubleAnomalyChance = math.max(0, 0.2 * (mode - 2)),
+		MaxActiveAnomalies = Config.MaxActiveAnomalies + (if mode >= 3 then 1 else 0),
+		ChaseTime = base.ChaseTime + extra,
+		BagSpeed = base.BagSpeed + 0.5 * extra,
+		FirstScare = base.FirstScare,
+		Licha = base.Licha,
+	}
 end
 
 return Config
