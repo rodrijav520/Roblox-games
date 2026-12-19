@@ -149,7 +149,7 @@ Config.AnomalyAreas = {
 
 -- Anomalias de la tienda (el servidor sabe aplicarlas, el cliente solo muestra los nombres)
 Config.Anomalies = {
-	{Id = "Calendar", Name = "Handprints on the window"},
+	{Id = "Calendar", Name = "Sooty handprints"},
 	{Id = "Photo", Name = "Ms. Alice's photo changed"},
 	{Id = "ExtraSoda", Name = "The fridge sodas are glowing"},
 	{Id = "RedLight", Name = "The lights turned red"},
@@ -158,22 +158,22 @@ Config.Anomalies = {
 	{Id = "WallClock", Name = "The clock hands are spinning"},
 	{Id = "Radio", Name = "The radio is whispering"},
 	{Id = "Plant", Name = "The plant died"},
-	{Id = "Chair", Name = "A chair is facing the window"},
+	{Id = "Chair", Name = "A chair moved"},
 	{Id = "Register", Name = "The cash drawer is open"},
 	{Id = "HookBag", Name = "A plastic bag is breathing"},
 	{Id = "LuckyCat", Name = "The lucky cat is staring"},
 	{Id = "Phone", Name = "The phone is off the hook"},
 	{Id = "PriceBoard", Name = "A price changed"},
 	{Id = "GumMachine", Name = "The gumball machine is full of eyes"},
-	{Id = "Footprints", Name = "Footprints lead to the storeroom"},
+	{Id = "Footprints", Name = "Muddy footprints"},
 	{Id = "Puddle", Name = "Something is dripping from the ceiling"},
 	{Id = "FrostedFridge", Name = "Someone is inside the fridge"},
-	{Id = "BookColor", Name = "The tab book is bleeding"},
+	{Id = "BookColor", Name = "The tab book was torn apart"},
 	{Id = "Broom", Name = "The broom is standing by itself"},
 	{Id = "Candle", Name = "Candles are lit on the floor"},
 	{Id = "ShelfTilt", Name = "A shelf collapsed"},
-	{Id = "Poster", Name = "Writing above the window"},
-	{Id = "Basket", Name = "A doll is sitting on the counter"},
+	{Id = "Poster", Name = "Writing on the wall"},
+	{Id = "Basket", Name = "A doll appeared"},
 }
 
 -- Notas de Ms. Alice, una por noche (aparecen en el mostrador)
