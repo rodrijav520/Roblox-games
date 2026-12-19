@@ -8,11 +8,30 @@
       },
       "Remotes": {
         "$className": "Folder",
-        "State": { "$className": "RemoteEvent" },
-        "Decision": { "$className": "RemoteEvent" },
-        "ReportAnomaly": { "$className": "RemoteEvent" },
-        "Notify": { "$className": "RemoteEvent" },
-        "Scare": { "$className": "RemoteEvent" }
+        "State": {
+          "$className": "RemoteEvent"
+        },
+        "Decision": {
+          "$className": "RemoteEvent"
+        },
+        "ReportAnomaly": {
+          "$className": "RemoteEvent"
+        },
+        "Notify": {
+          "$className": "RemoteEvent"
+        },
+        "Scare": {
+          "$className": "RemoteEvent"
+        },
+        "Flashlight": {
+          "$className": "RemoteEvent"
+        },
+        "Book": {
+          "$className": "RemoteEvent"
+        },
+        "Note": {
+          "$className": "RemoteEvent"
+        }
       }
     },
     "ServerScriptService": {

@@ -1,6 +1,6 @@
 -- StoreService (ModuleScript)
 -- Lugar en Studio: ServerScriptService > Modules > StoreService
--- Maneja la tienda: productos que se agarran, la cortina, la luz y Mr. Bag.
+-- Maneja la tienda: productos, cortina, luz, puertas de los cuartos, Canelo, la nota y el reloj.
 
 local TweenService = game:GetService("TweenService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -13,6 +13,8 @@ local store = workspace:WaitForChild("Store")
 local shutter = store:WaitForChild("Shutter")
 local lamp = store:WaitForChild("Lamp")
 local markers = store:WaitForChild("Markers")
+local rooms = store:WaitForChild("Rooms")
+local shopZone = store:WaitForChild("Zones"):WaitForChild("Shop")
 
 local shutterUp = shutter.CFrame
 local shutterDown = shutterUp - Vector3.new(0, 4.1, 0)
@@ -20,6 +22,9 @@ local shutterIsDown = false
 
 local held = {} -- [player] = productId
 
+---------------------------------------------------------------------
+-- Productos
+---------------------------------------------------------------------
 function StoreService.SetupProducts(onGrab)
 	local folder = store:WaitForChild("Products")
 	for _, product in ipairs(Config.Products) do
@@ -56,13 +61,15 @@ function StoreService.ClearAllHeld()
 	held = {}
 end
 
+---------------------------------------------------------------------
+-- Cortina, luz y sustos
+---------------------------------------------------------------------
 function StoreService.ShutterDown()
 	if shutterIsDown then
 		return
 	end
 	shutterIsDown = true
-	local tween = TweenService:Create(shutter, TweenInfo.new(0.6, Enum.EasingStyle.Quad), {CFrame = shutterDown})
-	tween:Play()
+	TweenService:Create(shutter, TweenInfo.new(0.6, Enum.EasingStyle.Quad), {CFrame = shutterDown}):Play()
 end
 
 function StoreService.ShutterUp()
@@ -70,76 +77,231 @@ function StoreService.ShutterUp()
 		return
 	end
 	shutterIsDown = false
-	local tween = TweenService:Create(shutter, TweenInfo.new(1.2, Enum.EasingStyle.Quad), {CFrame = shutterUp})
-	tween:Play()
+	TweenService:Create(shutter, TweenInfo.new(1.2, Enum.EasingStyle.Quad), {CFrame = shutterUp}):Play()
 end
 
+local function lampLight()
+	return lamp:FindFirstChildOfClass("PointLight")
+end
+
+local lightsOut = false
+
 function StoreService.Flicker(times)
-	local light = lamp:FindFirstChildOfClass("PointLight")
+	local light = lampLight()
 	if not light then
 		return
 	end
 	task.spawn(function()
-		local original = light.Brightness
 		for _ = 1, times or 6 do
-			light.Brightness = 0
+			if lightsOut then
+				return
+			end
+			light.Enabled = false
 			lamp.Material = Enum.Material.SmoothPlastic
 			task.wait(0.08 + math.random() * 0.12)
-			light.Brightness = original
+			if lightsOut then
+				return
+			end
+			light.Enabled = true
 			lamp.Material = Enum.Material.Neon
 			task.wait(0.05 + math.random() * 0.15)
 		end
 	end)
 end
 
--- Mr. Bag: una figura alta hecha de "bolsas" con un solo ojo grande
-local function buildMrBag()
-	local model = Instance.new("Model")
-	model.Name = "MrBag"
-
-	local function bag(name, size, offset, color)
-		local p = Instance.new("Part")
-		p.Name = name
-		p.Size = size
-		p.Color = color or Color3.fromRGB(235, 235, 225)
-		p.Material = Enum.Material.SmoothPlastic
-		p.Anchored = true
-		p.CanCollide = false
-		p.CFrame = CFrame.new(offset)
-		p.Parent = model
-		return p
+function StoreService.LightsOut(seconds)
+	local light = lampLight()
+	if not light then
+		return
 	end
-
-	local body = bag("Body", Vector3.new(3, 6, 2), Vector3.new(0, 3, 0))
-	bag("BagLeft", Vector3.new(1.4, 4, 1.4), Vector3.new(-2, 3.5, 0), Color3.fromRGB(220, 220, 210))
-	bag("BagRight", Vector3.new(1.4, 4, 1.4), Vector3.new(2, 3.5, 0), Color3.fromRGB(220, 220, 210))
-	bag("Head", Vector3.new(3.4, 3, 2.4), Vector3.new(0, 7.5, 0))
-	bag("Knot1", Vector3.new(0.6, 1.2, 0.6), Vector3.new(-0.8, 9.4, 0))
-	bag("Knot2", Vector3.new(0.6, 1.2, 0.6), Vector3.new(0.8, 9.4, 0))
-	local eye = bag("Eye", Vector3.new(1.6, 1.6, 0.3), Vector3.new(0, 7.6, -1.3), Color3.fromRGB(20, 20, 20))
-	eye.Shape = Enum.PartType.Cylinder
-	eye.Size = Vector3.new(0.3, 1.8, 1.8)
-	eye.CFrame = CFrame.new(Vector3.new(0, 7.6, -1.3)) * CFrame.Angles(0, math.rad(90), 0)
-	local pupil = bag("Pupil", Vector3.new(0.2, 0.6, 0.6), Vector3.new(0, 7.6, -1.45), Color3.fromRGB(255, 255, 255))
-	pupil.Shape = Enum.PartType.Cylinder
-	pupil.Material = Enum.Material.Neon
-	pupil.CFrame = CFrame.new(Vector3.new(0, 7.6, -1.45)) * CFrame.Angles(0, math.rad(90), 0)
-
-	model.PrimaryPart = body
-	return model
+	lightsOut = true
+	light.Enabled = false
+	lamp.Material = Enum.Material.SmoothPlastic
+	task.delay(seconds, function()
+		lightsOut = false
+		light.Enabled = true
+		lamp.Material = Enum.Material.Neon
+	end)
 end
 
-function StoreService.ShowMrBag(seconds)
-	local spot = markers:WaitForChild("CustomerSpot")
-	local model = buildMrBag()
-	-- Mira hacia la tienda (+Z)
-	local base = Vector3.new(spot.Position.X, spot.Position.Y + 3, spot.Position.Z - 1.5)
-	model:PivotTo(CFrame.lookAt(base, base + Vector3.new(0, 0, 1)))
-	model.Parent = workspace
-	StoreService.Flicker(8)
-	task.delay(seconds or 2.5, function()
-		model:Destroy()
+-- Alguien golpea la reja: la cortina tiembla
+function StoreService.Knock(times)
+	task.spawn(function()
+		local base = if shutterIsDown then shutterDown else shutterUp
+		for _ = 1, times or 4 do
+			shutter.CFrame = base * CFrame.new(0, 0, -0.15)
+			task.wait(0.07)
+			shutter.CFrame = base
+			task.wait(0.35)
+		end
 	end)
+end
+
+---------------------------------------------------------------------
+-- Cuartos con puerta (bodega y cuarto frio)
+---------------------------------------------------------------------
+local doorInfo = {} -- [roomName] = {Door, Closed, Opened}
+
+local function setDoor(name, open)
+	local info = doorInfo[name]
+	if not info then
+		return
+	end
+	info.Door:SetAttribute("Open", open)
+	TweenService:Create(info.Door, TweenInfo.new(0.35, Enum.EasingStyle.Quad), {CFrame = if open then info.Opened else info.Closed}):Play()
+	info.Prompt.ActionText = if open then "Close" else "Open"
+end
+
+function StoreService.SetupDoors()
+	for _, room in ipairs(rooms:GetChildren()) do
+		local d = room:FindFirstChild("Door")
+		if d then
+			local closed = d.CFrame
+			local half = d.Size.Z / 2
+			-- Gira desde la orilla del frente, hacia adentro del cuarto
+			local inward = if room.Zone.Position.X < d.Position.X then 1 else -1
+			local opened = closed * CFrame.new(0, 0, -half) * CFrame.Angles(0, math.rad(95) * inward, 0) * CFrame.new(0, 0, half)
+			local prompt = Instance.new("ProximityPrompt")
+			prompt.ObjectText = if room.Name == "Bodega" then "Storeroom" else "Cooler"
+			prompt.HoldDuration = 0
+			prompt.MaxActivationDistance = 7
+			prompt.RequiresLineOfSight = false
+			prompt.Parent = d
+			doorInfo[room.Name] = {Door = d, Closed = closed, Opened = opened, Prompt = prompt}
+			prompt.Triggered:Connect(function()
+				setDoor(room.Name, not d:GetAttribute("Open"))
+			end)
+			setDoor(room.Name, true)
+		end
+	end
+end
+
+function StoreService.OpenAllDoors()
+	for name in pairs(doorInfo) do
+		setDoor(name, true)
+	end
+end
+
+function StoreService.IsDoorOpen(roomName)
+	local info = doorInfo[roomName]
+	return info ~= nil and info.Door:GetAttribute("Open") == true
+end
+
+local function inside(zonePart, pos, margin)
+	local p = zonePart.CFrame:PointToObjectSpace(pos)
+	local s = zonePart.Size / 2 - Vector3.new(margin, 0, margin)
+	return math.abs(p.X) <= s.X and math.abs(p.Z) <= s.Z
+end
+
+-- "Shop", "Bodega", "Cooler" o nil (pared, afuera)
+function StoreService.RegionOf(pos, margin)
+	margin = margin or 0
+	if inside(shopZone, pos, margin) then
+		return "Shop"
+	end
+	for _, room in ipairs(rooms:GetChildren()) do
+		if inside(room.Zone, pos, margin) then
+			return room.Name
+		end
+	end
+	return nil
+end
+
+function StoreService.DoorPoint(roomName)
+	local room = rooms:FindFirstChild(roomName)
+	return room and room.DoorPoint.Position
+end
+
+-- Un jugador esta a salvo si esta en un cuarto con la puerta cerrada (y Mr. Bag no esta adentro)
+function StoreService.IsHidden(pos, bagPos)
+	local region = StoreService.RegionOf(pos)
+	if region == nil or region == "Shop" then
+		return false
+	end
+	if StoreService.IsDoorOpen(region) then
+		return false
+	end
+	return bagPos == nil or StoreService.RegionOf(bagPos) ~= region
+end
+
+function StoreService.Marker(name)
+	return markers:FindFirstChild(name)
+end
+
+---------------------------------------------------------------------
+-- Canelo ladra
+---------------------------------------------------------------------
+function StoreService.CaneloBark()
+	local canelo = workspace:FindFirstChild("Street") and workspace.Street:FindFirstChild("Canelo")
+	if not canelo then
+		return
+	end
+	local head = canelo:FindFirstChild("Head")
+	local gui = Instance.new("BillboardGui")
+	gui.Size = UDim2.new(0, 110, 0, 40)
+	gui.StudsOffset = Vector3.new(0, 2, 0)
+	gui.AlwaysOnTop = true
+	gui.Adornee = head
+	gui.Parent = head
+	local l = Instance.new("TextLabel")
+	l.Size = UDim2.new(1, 0, 1, 0)
+	l.BackgroundTransparency = 1
+	l.Text = "WOOF! WOOF!"
+	l.TextColor3 = Color3.fromRGB(255, 235, 180)
+	l.TextStrokeTransparency = 0.2
+	l.Font = Enum.Font.GothamBlack
+	l.TextScaled = true
+	l.Parent = gui
+	task.spawn(function()
+		local base = canelo:GetPivot()
+		for _ = 1, 6 do
+			canelo:PivotTo(base * CFrame.new(0, 0.4, 0))
+			task.wait(0.12)
+			canelo:PivotTo(base)
+			task.wait(0.12)
+		end
+		task.wait(1.5)
+		gui:Destroy()
+	end)
+end
+
+---------------------------------------------------------------------
+-- Nota de Doña Licha en el mostrador
+---------------------------------------------------------------------
+local notePart = store:WaitForChild("Note")
+local notePrompt = Instance.new("ProximityPrompt")
+notePrompt.ActionText = "Read"
+notePrompt.ObjectText = "Note"
+notePrompt.HoldDuration = 0
+notePrompt.MaxActivationDistance = 7
+notePrompt.RequiresLineOfSight = false
+notePrompt.Enabled = false
+notePrompt.Parent = notePart
+local noteIndex = nil
+
+function StoreService.SetupNote(onRead)
+	notePrompt.Triggered:Connect(function(player)
+		if noteIndex and onRead then
+			onRead(player, noteIndex)
+		end
+	end)
+end
+
+function StoreService.ShowNote(index)
+	noteIndex = index
+	notePart.Transparency = if index then 0 else 1
+	notePrompt.Enabled = index ~= nil
+end
+
+---------------------------------------------------------------------
+-- Reloj de pared
+---------------------------------------------------------------------
+local clockLabel = store:WaitForChild("WallClock"):FindFirstChild("Label", true)
+
+function StoreService.SetWallClock(text)
+	if clockLabel then
+		clockLabel.Text = text
+	end
 end
 
 return StoreService

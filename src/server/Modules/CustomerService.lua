@@ -5,7 +5,9 @@
 local TweenService = game:GetService("TweenService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
-local Config = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Config"))
+local Shared = ReplicatedStorage:WaitForChild("Shared")
+local Config = require(Shared:WaitForChild("Config"))
+local CharacterBuilder = require(Shared:WaitForChild("CharacterBuilder"))
 
 local CustomerService = {}
 
@@ -29,22 +31,19 @@ local function pickOther(list, current)
 	return options[math.random(1, #options)]
 end
 
--- Cambia uno o dos detalles del vecino para crear un Copycat
 local CHANGES = {"Shirt", "Pants", "Glasses", "Hat", "Pet", "Order", "FakeOrder", "Owes"}
 
-local function makeCopycat(neighbor)
-	local fake = copyTable(neighbor)
-	local change = CHANGES[math.random(1, #CHANGES)]
+local function applyChange(fake, neighbor, change)
 	if change == "Shirt" then
 		fake.Shirt = pickOther(Config.ShirtColors, neighbor.Shirt)
 	elseif change == "Pants" then
-		fake.Pants = pickOther({"Navy", "Black", "Gray", "White", "Brown"}, neighbor.Pants)
+		fake.Pants = pickOther(Config.PantsColors, neighbor.Pants)
 	elseif change == "Glasses" then
 		fake.Glasses = not neighbor.Glasses
 	elseif change == "Hat" then
 		fake.Hat = not neighbor.Hat
 	elseif change == "Pet" then
-		fake.Pet = pickOther({"None", "Cat", "Dog"}, neighbor.Pet)
+		fake.Pet = pickOther(Config.Pets, neighbor.Pet)
 	elseif change == "Order" then
 		local ids = {}
 		for _, p in ipairs(Config.Products) do
@@ -56,67 +55,27 @@ local function makeCopycat(neighbor)
 	elseif change == "Owes" then
 		fake.Owes = neighbor.Owes + math.random(1, 4) * 5
 	end
-	return fake, change
 end
 
-local function newPart(model, name, size, color, offset)
-	local p = Instance.new("Part")
-	p.Name = name
-	p.Size = size
-	p.Color = color
-	p.Material = Enum.Material.SmoothPlastic
-	p.TopSurface = Enum.SurfaceType.Smooth
-	p.BottomSurface = Enum.SurfaceType.Smooth
-	p.Anchored = true
-	p.CanCollide = false
-	p.CFrame = CFrame.new(offset)
-	p.Parent = model
-	return p
-end
-
--- Construye un personaje sencillo de bloques. Mira hacia -Z (el frente en Roblox).
-local function buildCharacter(look, isCopycat)
-	local model = Instance.new("Model")
-	model.Name = "Customer"
-
-	local shirt = Config.Colors[look.Shirt] or Color3.new(1, 1, 1)
-	local pants = Config.Colors[look.Pants] or Color3.new(0.2, 0.2, 0.2)
-
-	newPart(model, "LeftLeg", Vector3.new(1, 2, 1), pants, Vector3.new(-0.5, 1, 0))
-	newPart(model, "RightLeg", Vector3.new(1, 2, 1), pants, Vector3.new(0.5, 1, 0))
-	local torso = newPart(model, "Torso", Vector3.new(2, 2, 1), shirt, Vector3.new(0, 3, 0))
-	newPart(model, "LeftArm", Vector3.new(1, 2, 1), look.Skin, Vector3.new(-1.5, 3, 0))
-	newPart(model, "RightArm", Vector3.new(1, 2, 1), look.Skin, Vector3.new(1.5, 3, 0))
-	local head = newPart(model, "Head", Vector3.new(1.3, 1.3, 1.3), look.Skin, Vector3.new(0, 4.65, 0))
-
-	-- Ojos
-	local eyeColor = Color3.fromRGB(20, 20, 20)
-	newPart(model, "EyeL", Vector3.new(0.18, 0.18, 0.05), eyeColor, Vector3.new(-0.28, 4.8, -0.66))
-	newPart(model, "EyeR", Vector3.new(0.18, 0.18, 0.05), eyeColor, Vector3.new(0.28, 4.8, -0.66))
-	-- Boca: la del Copycat es un poco mas ancha (una pista extra, muy sutil)
-	local mouthWidth = isCopycat and 0.75 or 0.45
-	newPart(model, "Mouth", Vector3.new(mouthWidth, 0.1, 0.05), eyeColor, Vector3.new(0, 4.35, -0.66))
-
-	if look.Glasses then
-		newPart(model, "Glasses", Vector3.new(1.0, 0.3, 0.08), Color3.fromRGB(15, 15, 15), Vector3.new(0, 4.8, -0.7))
+-- Cambia de 1 a 2 detalles del vecino para crear un Copycat
+local function makeCopycat(neighbor, howMany)
+	local fake = copyTable(neighbor)
+	local pool = table.clone(CHANGES)
+	local changes = {}
+	for _ = 1, howMany do
+		local i = math.random(1, #pool)
+		local change = table.remove(pool, i)
+		-- Pedido raro y pedido cambiado no van juntos
+		if change == "FakeOrder" or change == "Order" then
+			local other = table.find(pool, if change == "FakeOrder" then "Order" else "FakeOrder")
+			if other then
+				table.remove(pool, other)
+			end
+		end
+		applyChange(fake, neighbor, change)
+		table.insert(changes, change)
 	end
-	if look.Hat then
-		newPart(model, "HatTop", Vector3.new(1.4, 0.5, 1.4), Config.Colors.Red, Vector3.new(0, 5.55, 0))
-		newPart(model, "HatBrim", Vector3.new(1.4, 0.12, 0.7), Config.Colors.Red, Vector3.new(0, 5.36, -0.95))
-	end
-	if look.Pet == "Cat" then
-		newPart(model, "CatBody", Vector3.new(0.8, 0.7, 1.4), Config.Colors.Orange, Vector3.new(2, 0.35, 0))
-		newPart(model, "CatHead", Vector3.new(0.7, 0.6, 0.6), Config.Colors.Orange, Vector3.new(2, 0.9, -0.8))
-		newPart(model, "CatEarL", Vector3.new(0.15, 0.25, 0.15), Config.Colors.Orange, Vector3.new(1.8, 1.3, -0.8))
-		newPart(model, "CatEarR", Vector3.new(0.15, 0.25, 0.15), Config.Colors.Orange, Vector3.new(2.2, 1.3, -0.8))
-	elseif look.Pet == "Dog" then
-		newPart(model, "DogBody", Vector3.new(1, 1, 1.8), Config.Colors.Brown, Vector3.new(2, 0.6, 0))
-		newPart(model, "DogHead", Vector3.new(0.9, 0.8, 0.8), Config.Colors.Brown, Vector3.new(2, 1.3, -1.1))
-		newPart(model, "DogEar", Vector3.new(1.1, 0.4, 0.3), Config.Colors.Black, Vector3.new(2, 1.6, -1.0))
-	end
-
-	model.PrimaryPart = torso
-	return model, head
+	return fake, changes
 end
 
 local function buildSpeech(head)
@@ -139,6 +98,7 @@ local function buildSpeech(head)
 	label.TextScaled = true
 	label.TextWrapped = true
 	label.Text = ""
+	label.Visible = false
 	label.Parent = gui
 
 	local corner = Instance.new("UICorner")
@@ -171,19 +131,29 @@ local function moveTo(model, targetCFrame, seconds)
 end
 
 local function standCFrame(position, lookAtPosition)
-	-- El torso esta 3 studs arriba de los pies
 	local p = position + Vector3.new(0, 3, 0)
 	local l = Vector3.new(lookAtPosition.X, p.Y, lookAtPosition.Z)
 	return CFrame.lookAt(p, l)
 end
 
+local function orderLine(name, look)
+	local line = "Good evening! I'm " .. name .. ". Can I get " .. look.OrderName .. ", please?"
+	if look.Owes > 0 then
+		line = line .. " Put it on my tab, I owe " .. look.Owes .. "."
+	else
+		line = line .. " I don't owe anything."
+	end
+	return line
+end
+
 -- Crea una visita: elige vecino, decide si es Copycat, arma el modelo
-function CustomerService.NewVisit()
+-- nightParams: la fila de Config.Nights de esta noche
+function CustomerService.NewVisit(nightParams)
 	local neighbor = Config.Neighbors[math.random(1, #Config.Neighbors)]
-	local isCopycat = math.random() < Config.CopycatChance
-	local look, change = neighbor, nil
+	local isCopycat = math.random() < nightParams.CopycatChance
+	local look, changes = neighbor, nil
 	if isCopycat then
-		look, change = makeCopycat(neighbor)
+		look, changes = makeCopycat(neighbor, math.random(nightParams.Changes[1], nightParams.Changes[2]))
 	end
 
 	local orderName
@@ -194,26 +164,38 @@ function CustomerService.NewVisit()
 		orderName = product and product.Name or "something"
 	end
 
-	local line = "Good evening! I'm " .. neighbor.Name .. ". Can I get " .. orderName .. ", please?"
-	if look.Owes > 0 then
-		line = line .. " Put it on my tab, I owe " .. look.Owes .. "."
-	else
-		line = line .. " I don't owe anything."
-	end
-
-	local model, head = buildCharacter(look, isCopycat)
-	local speech = buildSpeech(head)
+	local model, head = CharacterBuilder.Build(look, isCopycat)
+	local line = orderLine(neighbor.Name, {OrderName = orderName, Owes = look.Owes})
 
 	return {
 		Neighbor = neighbor,
 		Look = look,
 		IsCopycat = isCopycat,
-		Change = change,
+		Changes = changes,
 		OrderId = if look.FakeOrderName then nil else look.Order,
 		OrderName = orderName,
 		Line = line,
 		Model = model,
-		Speech = speech,
+		Speech = buildSpeech(head),
+		Decided = false,
+	}
+end
+
+-- La visita final de la noche 5: Mr. Bag disfrazado de Doña Licha
+function CustomerService.NewLichaVisit()
+	local look = Config.Licha
+	local model, head = CharacterBuilder.Build(look, true)
+	return {
+		Neighbor = look,
+		Look = look,
+		IsCopycat = true,
+		IsLicha = true,
+		OrderId = nil,
+		OrderName = "",
+		Line = look.Line,
+		SellText = "Open the gate",
+		Model = model,
+		Speech = buildSpeech(head),
 		Decided = false,
 	}
 end
@@ -224,14 +206,14 @@ function CustomerService.WalkIn(visit)
 	visit.Model:PivotTo(standCFrame(spawnPos, spotPos))
 	visit.Model.Parent = workspace
 	moveTo(visit.Model, standCFrame(spotPos, spotPos + (spotPos - spawnPos)), Config.WalkTime)
-	-- Voltea hacia la tienda (+Z)
 	moveTo(visit.Model, standCFrame(spotPos, spotPos + Vector3.new(0, 0, 5)), 0.3)
-	visit.Speech.Text = visit.Line
+	CustomerService.Say(visit, visit.Line)
 end
 
 function CustomerService.Say(visit, text)
 	if visit and visit.Speech and visit.Speech.Parent then
 		visit.Speech.Text = text
+		visit.Speech.Visible = text ~= ""
 	end
 end
 
@@ -242,7 +224,7 @@ function CustomerService.WalkOut(visit)
 	local spotPos = markers.CustomerSpot.Position
 	local exitPos = markers.CustomerExit.Position
 	task.wait(1.2)
-	visit.Speech.Text = ""
+	CustomerService.Say(visit, "")
 	moveTo(visit.Model, standCFrame(spotPos, exitPos), 0.3)
 	moveTo(visit.Model, standCFrame(exitPos, exitPos + (exitPos - spotPos)), Config.WalkTime)
 	visit.Model:Destroy()
