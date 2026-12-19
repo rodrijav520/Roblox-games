@@ -1,0 +1,27 @@
+{
+  "name": "DontTrustTheNeighbors",
+  "tree": {
+    "$className": "DataModel",
+    "ReplicatedStorage": {
+      "Shared": {
+        "$path": "src/shared"
+      },
+      "Remotes": {
+        "$className": "Folder",
+        "State": { "$className": "RemoteEvent" },
+        "Decision": { "$className": "RemoteEvent" },
+        "ReportAnomaly": { "$className": "RemoteEvent" },
+        "Notify": { "$className": "RemoteEvent" },
+        "Scare": { "$className": "RemoteEvent" }
+      }
+    },
+    "ServerScriptService": {
+      "$path": "src/server"
+    },
+    "StarterPlayer": {
+      "StarterPlayerScripts": {
+        "$path": "src/client"
+      }
+    }
+  }
+}
