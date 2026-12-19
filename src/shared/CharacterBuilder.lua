@@ -187,7 +187,7 @@ function CharacterBuilder.Build(look, isCopycat)
 	local shirt = Config.Colors[look.Shirt] or Color3.new(1, 1, 1)
 	local pants = Config.Colors[look.Pants] or Color3.new(0.2, 0.2, 0.2)
 	local hair = hairColorFor(look)
-	local cloth = {Material = Enum.Material.Fabric}
+	local cloth = {Material = Enum.Material.SmoothPlastic}  -- liso: el color de la ropa es la pista y la tela tejida lo oscurece
 	local isAlice = look.Special == "Licha"
 
 	-- Piernas y zapatos

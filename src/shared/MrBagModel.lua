@@ -7,8 +7,8 @@
 
 local MrBagModel = {}
 
-local BAG_LIGHT = Color3.fromRGB(228, 226, 216)
-local BAG_DARK = Color3.fromRGB(172, 170, 160)
+local BAG_LIGHT = Color3.fromRGB(242, 240, 233)
+local BAG_DARK = Color3.fromRGB(196, 194, 186)
 local SOCKET = Color3.fromRGB(8, 6, 6)
 local IRIS_CALM = Color3.fromRGB(236, 232, 200)
 local IRIS_LIT = Color3.fromRGB(255, 60, 45)
@@ -18,7 +18,7 @@ local function newPart(model, name, size, color, props)
 	p.Name = name
 	p.Size = size
 	p.Color = color
-	p.Material = Enum.Material.Fabric
+	p.Material = Enum.Material.Foil
 	p.TopSurface = Enum.SurfaceType.Smooth
 	p.BottomSurface = Enum.SurfaceType.Smooth
 	p.Anchored = true
@@ -60,7 +60,7 @@ function MrBagModel.Build(seed)
 
 	local function crumple(groupName, name, size, pos, maxAngle, translucent, breathes)
 		local p = newPart(model, name, size, shade(), {
-			Material = if translucent then Enum.Material.SmoothPlastic else Enum.Material.Fabric,
+			Material = if translucent then Enum.Material.SmoothPlastic else Enum.Material.Foil,
 			Transparency = if translucent then rng:NextNumber(0.12, 0.32) else 0,
 			Reflectance = if translucent then 0.04 else 0,
 		})
@@ -81,33 +81,47 @@ function MrBagModel.Build(seed)
 	for i = 1, 4 do
 		crumple("Body", "Sheet", Vector3.new(1.5, 0.35, 0.06), Vector3.new(0, 4.3 + i * 0.45, -0.52), 10, true, true)
 	end
-	crumple("Body", "Shoulders", Vector3.new(2.9, 0.55, 0.85), Vector3.new(0, 6.6, 0), 5, false, true)
+	for i = -1, 1 do
+		crumple("Body", "Shoulder", Vector3.new(1.15, rng:NextNumber(0.6, 0.85), 0.85), Vector3.new(i * 0.95, 6.55 + rng:NextNumber(-0.1, 0.12), 0), 30, i == 0, true)
+	end
 	local neck = crumple("Body", "NeckKnot", Vector3.new(0.75, 0.75, 0.75), Vector3.new(0, 7.0, 0), 40, false, false)
 	neck.Part.Shape = Enum.PartType.Ball
 
 	-- Cabeza: bolsa amarrada con un solo ojo hundido, un poco corrido a un lado
 	group("Head", CFrame.new(0, 7.1, 0))
-	crumple("Head", "HeadBag", Vector3.new(1.7, 1.9, 1.5), Vector3.new(0, 8.05, 0), 5, false)
+	local skull = crumple("Head", "HeadBag", Vector3.new(1.9, 1.9, 1.9), Vector3.new(0, 8.0, 0), 0, false)
+	skull.Part.Shape = Enum.PartType.Ball
+	for _, off in ipairs({Vector3.new(-0.35, 8.45, 0.2), Vector3.new(0.4, 7.7, 0.25), Vector3.new(0.1, 8.6, -0.1)}) do
+		local lump = crumple("Head", "HeadLump", Vector3.new(1.3, 1.3, 1.3), off, 0, false)
+		lump.Part.Shape = Enum.PartType.Ball
+	end
 	for _ = 1, 7 do
 		crumple("Head", "HeadCrease",
 			Vector3.new(rng:NextNumber(0.5, 1.0), rng:NextNumber(0.4, 0.9), rng:NextNumber(0.5, 0.9)),
 			Vector3.new(rng:NextNumber(-0.6, 0.6), rng:NextNumber(7.4, 8.8), rng:NextNumber(-0.15, 0.6)), 32, rng:NextNumber() < 0.3)
 	end
 	crumple("Head", "TopKnot", Vector3.new(0.6, 0.5, 0.6), Vector3.new(0, 9.1, 0.05), 35, false)
-	add(newPart(model, "HandleL", Vector3.new(0.2, 1.1, 0.16), shade(), {Material = Enum.Material.SmoothPlastic, Transparency = 0.18}),
-		"Head", CFrame.new(-0.4, 9.4, 0) * CFrame.Angles(0, 0, math.rad(24)))
-	add(newPart(model, "HandleR", Vector3.new(0.2, 1.0, 0.16), shade(), {Material = Enum.Material.SmoothPlastic, Transparency = 0.18}),
-		"Head", CFrame.new(0.45, 9.35, 0) * CFrame.Angles(0, 0, math.rad(-31)))
+	-- Asas de la bolsa: dos arcos flojos arriba de la cabeza
+	for _, side in ipairs({-1, 1}) do
+		local cx = side * 0.32
+		for k, seg in ipairs({{-0.22, 9.45, 75}, {0, 9.78, 0}, {0.22, 9.45, -75}}) do
+			local piece = newPart(model, "Handle", Vector3.new(if k == 2 then 0.42 else 0.12, if k == 2 then 0.12 else 0.55, 0.06), shade(), {Material = Enum.Material.SmoothPlastic, Transparency = 0.15})
+			add(piece, "Head", CFrame.new(cx + seg[1], seg[2], side * 0.08) * CFrame.Angles(0, math.rad(side * 12), math.rad(if k == 2 then 0 else seg[3] * 0.25)))
+		end
+	end
 
 	local eyeX, eyeY = 0.16, 8.15
-	add(newPart(model, "EyeShadow", Vector3.new(0.12, 1.25, 1.25), Color3.fromRGB(90, 88, 80), {Shape = Enum.PartType.Cylinder, Material = Enum.Material.SmoothPlastic, CastShadow = false}),
-		"Head", CFrame.new(eyeX, eyeY, -0.74) * CFrame.Angles(0, math.rad(90), 0))
-	add(newPart(model, "EyeSocket", Vector3.new(0.3, 0.95, 0.95), SOCKET, {Shape = Enum.PartType.Cylinder, Material = Enum.Material.SmoothPlastic, CastShadow = false}),
-		"Head", CFrame.new(eyeX, eyeY, -0.78) * CFrame.Angles(0, math.rad(90), 0))
-	local iris = add(newPart(model, "Iris", Vector3.new(0.1, 0.44, 0.44), IRIS_CALM, {Shape = Enum.PartType.Cylinder, Material = Enum.Material.Neon, CastShadow = false}),
-		"Head", CFrame.new(eyeX, eyeY, -0.9) * CFrame.Angles(0, math.rad(90), 0))
-	local pupil = add(newPart(model, "Pupil", Vector3.new(0.1, 0.15, 0.15), Color3.fromRGB(5, 5, 5), {Shape = Enum.PartType.Cylinder, Material = Enum.Material.SmoothPlastic, CastShadow = false}),
-		"Head", CFrame.new(eyeX, eyeY, -0.95) * CFrame.Angles(0, math.rad(90), 0))
+	add(newPart(model, "EyeSocket", Vector3.new(0.3, 0.9, 0.9), SOCKET, {Shape = Enum.PartType.Cylinder, Material = Enum.Material.SmoothPlastic, CastShadow = false}),
+		"Head", CFrame.new(eyeX, eyeY, -0.86) * CFrame.Angles(0, math.rad(90), 0))
+	for k = 1, 4 do
+		local a = (k / 4) * math.pi * 2 + rng:NextNumber(-0.4, 0.4)
+		local tear = newPart(model, "Tear", Vector3.new(0.42, 0.16, 0.05), SOCKET, {Material = Enum.Material.SmoothPlastic, CastShadow = false})
+		add(tear, "Head", CFrame.new(eyeX + math.cos(a) * 0.45, eyeY + math.sin(a) * 0.45, -0.95) * CFrame.Angles(0, 0, a + rng:NextNumber(-0.5, 0.5)))
+	end
+	local iris = add(newPart(model, "Iris", Vector3.new(0.1, 0.3, 0.3), IRIS_CALM, {Shape = Enum.PartType.Cylinder, Material = Enum.Material.Neon, CastShadow = false}),
+		"Head", CFrame.new(eyeX, eyeY, -1.0) * CFrame.Angles(0, math.rad(90), 0))
+	local pupil = add(newPart(model, "Pupil", Vector3.new(0.1, 0.1, 0.1), Color3.fromRGB(5, 5, 5), {Shape = Enum.PartType.Cylinder, Material = Enum.Material.SmoothPlastic, CastShadow = false}),
+		"Head", CFrame.new(eyeX, eyeY, -1.04) * CFrame.Angles(0, math.rad(90), 0))
 	iris.Base = iris.Local
 	pupil.Base = pupil.Local
 	rig.Iris = iris

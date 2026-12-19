@@ -345,13 +345,13 @@ spot.Color = Color3.fromRGB(255, 215, 160)
 spot.Shadows = true
 spot.Parent = counterSpot
 -- Luz afuera sobre la ventanilla: sin ella no se distingue la ropa de los clientes
-local windowLight = deco(lights, "WindowLight", Vector3.new(1.2, 0.3, 0.6), Vector3.new(0, 8.4, -9.6), Color3.fromRGB(255, 225, 170), {Material = Enum.Material.Neon, CastShadow = false})
+local windowLight = deco(lights, "WindowLight", Vector3.new(1.2, 0.3, 0.6), Vector3.new(0, 8.4, -9.6), Color3.fromRGB(255, 246, 232), {Material = Enum.Material.Neon, CastShadow = false})
 local wl = Instance.new("SpotLight")
 wl.Face = Enum.NormalId.Bottom
 wl.Angle = 80
 wl.Range = 14
 wl.Brightness = 1.8
-wl.Color = Color3.fromRGB(255, 222, 175)
+wl.Color = Color3.fromRGB(255, 246, 232)
 wl.Shadows = true
 wl.Parent = windowLight
 local fridgeGlow = deco(lights, "FridgeGlow", Vector3.new(0.15, 6, 0.15), Vector3.new(11.6, 3.6, 6), Color3.fromRGB(200, 230, 255), {Material = Enum.Material.Neon, CastShadow = false})
