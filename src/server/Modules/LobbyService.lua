@@ -161,7 +161,8 @@ end
 function LobbyService.SpawnCFrame()
 	local x = math.random(-10, 10)
 	local z = math.random(6, 14)
-	return at(x, 3, z) * CFrame.Angles(0, math.pi, 0)
+	-- Mirando hacia las plataformas y el titulo (pared norte, -Z)
+	return at(x, 3, z)
 end
 
 local function onPad(mode, player)
