@@ -93,7 +93,17 @@ end
 Remotes.State.OnClientEvent:Connect(function(state)
 	inNight = state.Phase == "Night"
 	chasing = inNight and state.Chase == true
-	setLobbyLook(state.Phase == "Lobby")
+end)
+
+-- El lobby se detecta por posicion (el estado puede llegar antes que el cliente)
+local Config = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("Config"))
+task.spawn(function()
+	while true do
+		local char = player.Character
+		local root = char and char:FindFirstChild("HumanoidRootPart")
+		setLobbyLook(root ~= nil and (root.Position - Config.Lobby.Origin).Magnitude < 70)
+		task.wait(0.5)
+	end
 end)
 
 ---------------------------------------------------------------------

@@ -76,8 +76,8 @@ function LobbyService.Build()
 	lobby = Instance.new("Model")
 	lobby.Name = "Lobby"
 
-	local concrete = Color3.fromRGB(48, 46, 44)
-	local wall = Color3.fromRGB(38, 40, 44)
+	local concrete = Color3.fromRGB(78, 74, 70)
+	local wall = Color3.fromRGB(92, 90, 88)
 	part(lobby, "Floor", Vector3.new(64, 1, 44), at(0, -0.5, 0), concrete, {Material = Enum.Material.Concrete})
 	part(lobby, "Ceiling", Vector3.new(64, 1, 44), at(0, 14.5, 0), Color3.fromRGB(20, 20, 22))
 	part(lobby, "WallN", Vector3.new(64, 15, 1), at(0, 7, -22.5), wall, {Material = Enum.Material.Concrete})
@@ -95,7 +95,7 @@ function LobbyService.Build()
 		local b = part(lobby, "Bulb" .. i, Vector3.new(1, 1, 1), at(bx, 13.6, 4), Color3.fromRGB(255, 220, 170), {Material = Enum.Material.Neon, Shape = Enum.PartType.Ball, CanCollide = false})
 		local pl = Instance.new("PointLight")
 		pl.Range = 34
-		pl.Brightness = 1.6
+		pl.Brightness = 2.6
 		pl.Color = Color3.fromRGB(255, 210, 160)
 		pl.Shadows = true
 		pl.Parent = b
@@ -104,7 +104,7 @@ function LobbyService.Build()
 	for mode = 1, 4 do
 		local x = -21 + (mode - 1) * 14
 		local color = PAD_COLORS[mode]
-		local pad = part(lobby, "Pad" .. mode, Vector3.new(9, 0.4, 9), at(x, 0.2, -8), Color3.fromRGB(25, 25, 28), {Material = Enum.Material.DiamondPlate})
+		local pad = part(lobby, "Pad" .. mode, Vector3.new(9, 0.4, 9), at(x, 0.2, -8), Color3.fromRGB(70, 70, 76), {Material = Enum.Material.DiamondPlate})
 		part(lobby, "PadRim" .. mode, Vector3.new(9.6, 0.25, 9.6), at(x, 0.05, -8), color, {Material = Enum.Material.Neon, CanCollide = false})
 		local spot = part(lobby, "PadLight" .. mode, Vector3.new(1.4, 0.3, 1.4), at(x, 13.8, -8), color, {Material = Enum.Material.Neon, CanCollide = false})
 		local sl = Instance.new("SpotLight")
