@@ -415,11 +415,11 @@ local zones = folder(store, "Zones")
 zone(zones, "Shop", Vector3.new(24, 10, 17.5), Vector3.new(0, 5, 1.25))
 
 -- Lugar donde aparecen los jugadores
-part(store, "SpawnPad", Vector3.new(4, 0.1, 4), Vector3.new(0, 0.05, 1.5), Color3.fromRGB(120, 112, 102), {Material = Enum.Material.Concrete})
+part(store, "SpawnPad", Vector3.new(4, 0.1, 4), Vector3.new(0, 0.05, -0.5), Color3.fromRGB(120, 112, 102), {Material = Enum.Material.Concrete})
 local spawn = Instance.new("SpawnLocation")
 spawn.Name = "Spawn"
 spawn.Size = Vector3.new(4, 0.2, 4)
-spawn.Position = Vector3.new(0, 0.1, 1.5)
+spawn.Position = Vector3.new(0, 0.1, -0.5)
 spawn.Anchored = true
 spawn.Transparency = 1
 spawn.CanCollide = false
@@ -601,7 +601,7 @@ set(Lighting, "EnvironmentSpecularScale", 0.5)
 set(Lighting, "ShadowSoftness", 0.3)
 set(Lighting, "GlobalShadows", true)
 set(Lighting, "ExposureCompensation", 0)
-set(game:GetService("StarterPlayer"), "CameraMaxZoomDistance", 11)
+set(game:GetService("StarterPlayer"), "CameraMaxZoomDistance", 8)
 set(Lighting, "FogColor", Color3.fromRGB(14, 17, 26))
 set(Lighting, "FogStart", 20)
 set(Lighting, "FogEnd", 140)
