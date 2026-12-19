@@ -21,3 +21,7 @@ Terror suave cooperativo para Roblox, 1 a 4 jugadores. Turno de noche en una tie
 5. Play con 2 jugadores: Test > Clients and Servers.
 
 El cuaderno se abre con Q.
+
+## Place listo para abrir
+
+`rojo build -o build/base.rbxl && lune run tools/build-place.luau` genera `build/DontTrustTheNeighbors.rbxl` con los scripts y el mapa juntos. Se abre con doble clic en Studio.
