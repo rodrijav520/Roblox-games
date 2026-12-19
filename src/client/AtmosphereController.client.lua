@@ -71,9 +71,29 @@ tensionGrade.Parent = Lighting
 ---------------------------------------------------------------------
 local chasing = false
 local inNight = false
+
+-- En el lobby la niebla de la tienda deja todo negro: se aclara mientras dure
+local nightAtmo = Lighting:FindFirstChild("NightAtmosphere")
+local storeLook = {
+	Ambient = Lighting.Ambient,
+	Density = nightAtmo and nightAtmo.Density,
+	Haze = nightAtmo and nightAtmo.Haze,
+}
+local inLobbyLook = false
+local function setLobbyLook(on)
+	if on == inLobbyLook then return end
+	inLobbyLook = on
+	Lighting.Ambient = on and Color3.fromRGB(62, 58, 66) or storeLook.Ambient
+	if nightAtmo then
+		nightAtmo.Density = on and 0.12 or storeLook.Density
+		nightAtmo.Haze = on and 0.4 or storeLook.Haze
+	end
+end
+
 Remotes.State.OnClientEvent:Connect(function(state)
 	inNight = state.Phase == "Night"
 	chasing = inNight and state.Chase == true
+	setLobbyLook(state.Phase == "Lobby")
 end)
 
 ---------------------------------------------------------------------
