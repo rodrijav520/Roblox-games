@@ -54,6 +54,7 @@ local chaseActive = false
 local barked = false
 local lichaDone = false
 local debugStartNight = nil
+local debugForceLicha = false
 
 local function stillRunning(id)
 	return nightRunning and id == nightId
@@ -258,8 +259,9 @@ local function customerLoop(id)
 
 		local visit
 		local progress = (os.clock() - nightStart) / Config.NightLength
-		if params.Licha and not lichaDone and progress >= Config.LichaAt then
+		if debugForceLicha or (params.Licha and not lichaDone and progress >= Config.LichaAt) then
 			lichaDone = true
+			debugForceLicha = false
 			visit = CustomerService.NewLichaVisit()
 		else
 			visit = CustomerService.NewVisit(params)
@@ -431,6 +433,11 @@ if RunService:IsStudio() then
 		elseif cmd == "night" then
 			debugStartNight = arg
 			return "next run starts at night " .. tostring(arg)
+		elseif cmd == "licha" then
+			debugForceLicha = true
+			return "next visit is Licha"
+		elseif cmd == "customer" then
+			return if currentVisit then currentVisit.Neighbor.Name else "none"
 		elseif cmd == "state" then
 			return string.format("phase=%s night=%d clock=%s coins=%d chase=%s anomalies=%d alive=%d",
 				state.Phase, state.Night, state.Clock, state.Coins, tostring(state.Chase), AnomalyService.CountActive(), #PlayerService.Alive())
