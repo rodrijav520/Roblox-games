@@ -20,13 +20,14 @@ Terror suave cooperativo, 1 a 4 jugadores, madurez Mínima, sin sangre. Turno de
 
 ## Estado
 
-Fase 1 (prototipo): 1 noche, 4 vecinos, Copycats con un detalle cambiado, 5 anomalías, cortina, susto de Mr. Bag, monedas. Compila con Rojo 7.4.4 y pasa luau-analyze, pero NUNCA se ha corrido en Studio real.
+Fase 1 (prototipo) corre en Studio real desde el 19 dic 2026: 1 noche, 4 vecinos, Copycats, 5 anomalías, cortina, susto de Mr. Bag, monedas. Probado con Play por MCP sin errores en el Output.
+
+## Cómo se trabaja con Studio
+
+Ver README, sección de sincronización. Flujo: editar aquí, commit y push, luego en la PC `git fetch` + `node sync.js <sha> <archivos> --save` y probar con `scenario.js`. Studio tiene que estar abierto con el place y decir "MCP Ready".
 
 ## Pendiente, en orden
 
-1. Sincronizar con Studio: MCP oficial de Roblox Studio (github.com/Roblox/studio-rust-mcp-server) para correr Luau y leer Output/árbol, y Rojo (`rojo serve` + plugin) para los scripts. Correr `map/BuildMap.lua` una vez para el mapa.
-2. Probar el prototipo en Studio (Test > Clients and Servers, 2 jugadores), leer Output y corregir.
-3. Fase 2, cuando ella confirme que corre: 5 noches, 12 vecinos, unas 25 anomalías, persecución de Mr. Bag, linterna, modo espectador, monedas guardadas (DataStore), notas de Doña Licha.
-4. Localización ES/PT/FR/DE/ID/KO.
-
-Cada cambio en el código debe quedar reflejado en Studio al momento (Rojo conectado).
+1. Fase 2, cuando ella confirme: 5 noches, 12 vecinos, unas 25 anomalías, persecución de Mr. Bag, linterna, modo espectador, monedas guardadas (DataStore), notas de Doña Licha.
+2. Localización ES/PT/FR/DE/ID/KO.
+3. Revisar si el globo de diálogo del vecino se ve en pantalla real (en la captura del MCP no aparece).
