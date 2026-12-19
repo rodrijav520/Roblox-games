@@ -27,9 +27,9 @@ local NoteEvent = Remotes:WaitForChild("Note")
 
 local NIGHT_INTROS = {
 	"Don't trust the neighbors.",
-	"Canelo seems nervous tonight.",
+	"The dog outside seems nervous tonight.",
 	"The store feels different tonight.",
-	"Doña Licha left in a hurry.",
+	"Ms. Alice left in a hurry.",
 	"Last night. Remember her note.",
 }
 
@@ -166,13 +166,13 @@ DecisionEvent.OnServerEvent:Connect(function(player, action)
 	if visit.IsLicha then
 		visit.Decided = true
 		if action == "Sell" then
-			CustomerService.Say(visit, "Thank you, mija...")
-			startChase("That was NOT Doña Licha!", Config.MrBag.FinaleChaseTime, Config.MrBag.FinaleSpeed)
+			CustomerService.Say(visit, "Thank you, sweetie...")
+			startChase("That was NOT Ms. Alice!", Config.MrBag.FinaleChaseTime, Config.MrBag.FinaleSpeed)
 		elseif action == "Shutter" then
 			StoreService.ShutterDown()
 			addCoins(Config.Rewards.LichaCaught)
 			CustomerService.Say(visit, "...")
-			setMessage("Doña Licha never comes at night. Good call.")
+			setMessage("Ms. Alice never comes at night. Good call.")
 		end
 		return
 	end
@@ -290,7 +290,7 @@ local function customerLoop(id)
 		if stillRunning(id) and not visit.Decided then
 			visit.Decided = true
 			if visit.IsLicha then
-				CustomerService.Say(visit, "Mija? ...Fine. I'll wait.")
+				CustomerService.Say(visit, "Sweetie? ...Fine. I'll wait.")
 			elseif visit.IsCopycat then
 				CustomerService.Say(visit, "...")
 			else
@@ -360,9 +360,17 @@ local function runNight(n)
 	setMessage("Night " .. n .. ". " .. (NIGHT_INTROS[n] or ""))
 
 	nightStart = os.clock()
-	task.spawn(customerLoop, nightId)
-	task.spawn(anomalyLoop, nightId)
-	task.spawn(firstScare, nightId)
+	local thisNight = nightId
+	task.spawn(customerLoop, thisNight)
+	task.spawn(anomalyLoop, thisNight)
+	task.spawn(firstScare, thisNight)
+	if MrBagService.Ambient then
+		task.spawn(MrBagService.Ambient, n, function()
+			return stillRunning(thisNight)
+		end, function()
+			return chaseActive
+		end)
+	end
 
 	local result = nil
 	local last = os.clock()
@@ -462,7 +470,7 @@ while true do
 		task.wait(1)
 	end
 	for i = Config.LobbyCountdown, 1, -1 do
-		setMessage("Your shift starts in " .. i .. "... Read Doña Licha's note on the counter.")
+		setMessage("Your shift starts in " .. i .. "... Read Ms. Alice's note on the counter.")
 		task.wait(1)
 	end
 

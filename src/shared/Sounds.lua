@@ -1,0 +1,85 @@
+-- Sounds (ModuleScript)
+-- Lugar en Studio: ReplicatedStorage > Shared > Sounds
+-- Lista de sonidos del juego y ayudantes para tocarlos. Si un Id esta vacio, no suena nada (no da error).
+-- Con parent = una Part o Attachment el sonido es 3D; sin parent suena para todos igual.
+
+local SoundService = game:GetService("SoundService")
+local RunService = game:GetService("RunService")
+
+local Sounds = {}
+
+Sounds.List = {
+	-- Ambiente (en bucle)
+	Rain = {Id = "rbxassetid://9112853422", Volume = 0.35, Looped = true},
+	LampBuzz = {Id = "rbxassetid://9112823813", Volume = 0.18, Looped = true, Range = 28},
+	AmbientDrone = {Id = "rbxassetid://9112775375", Volume = 0.25, Looped = true},
+	Wind = {Id = "rbxassetid://9113732233", Volume = 0.2, Looped = true},
+	Heartbeat = {Id = "rbxassetid://9043365842", Volume = 0.6, Looped = true},
+	-- Eventos (Duration corta el audio si es largo)
+	Knock = {Id = "rbxassetid://9116635173", Volume = 0.9, Range = 60, Duration = 2.5},
+	Bark = {Id = "rbxassetid://8678449977", Volume = 0.8, Range = 80, Duration = 3},
+	BagRustle = {Id = "rbxassetid://9117511078", Volume = 0.7, Range = 40, Duration = 2.5},
+	BagBreath = {Id = "rbxassetid://9113984056", Volume = 0.6, Range = 30, Duration = 4},
+	Stinger = {Id = "rbxassetid://92700004957359", Volume = 0.9, Duration = 4},
+	ShutterDown = {Id = "rbxassetid://121979367830736", Volume = 0.7, Range = 50, Duration = 3},
+	DoorOpen = {Id = "rbxassetid://9120839581", Volume = 0.6, Range = 35, Duration = 2},
+	DoorClose = {Id = "rbxassetid://9120839871", Volume = 0.7, Range = 35, Duration = 2},
+	LightZap = {Id = "rbxassetid://9125516674", Volume = 0.5, Range = 40, Duration = 1.2},
+	CustomerBell = {Id = "rbxassetid://9119081659", Volume = 0.5, Range = 50, Duration = 2.5},
+	Footstep = {Id = "rbxassetid://87061775498714", Volume = 0.4, Range = 30, Duration = 1},
+	PageFlip = {Id = "rbxassetid://9118835414", Volume = 0.5, Duration = 1.5},
+	Whisper = {Id = "rbxassetid://9126213995", Volume = 0.35, Range = 25, Duration = 4},
+}
+
+
+local function make(name, parent, opts)
+	local info = Sounds.List[name]
+	if not info or info.Id == "" then
+		return nil
+	end
+	opts = opts or {}
+	local s = Instance.new("Sound")
+	s.Name = name
+	s.SoundId = info.Id
+	s.Volume = opts.Volume or info.Volume or 0.5
+	s.Looped = if opts.Looped ~= nil then opts.Looped else (info.Looped == true)
+	s.PlaybackSpeed = opts.PlaybackSpeed or 1
+	if info.Range then
+		s.RollOffMaxDistance = info.Range
+		s.RollOffMinDistance = math.min(8, info.Range / 4)
+	end
+	s.Parent = parent or (if RunService:IsClient() then SoundService else workspace)
+	return s
+end
+
+-- Toca un sonido una vez y lo borra al terminar. Devuelve el Sound o nil.
+function Sounds.Play(name, parent, opts)
+	local s = make(name, parent, opts)
+	if not s then
+		return nil
+	end
+	s.Looped = false
+	s:Play()
+	s.Ended:Once(function()
+		s:Destroy()
+	end)
+	task.delay((opts and opts.Duration) or Sounds.List[name].Duration or 30, function()
+		if s.Parent then
+			s:Destroy()
+		end
+	end)
+	return s
+end
+
+-- Empieza un sonido en bucle y lo devuelve para poder pararlo (s:Destroy()). Devuelve nil si no hay Id.
+function Sounds.Loop(name, parent, opts)
+	local s = make(name, parent, opts)
+	if not s then
+		return nil
+	end
+	s.Looped = true
+	s:Play()
+	return s
+end
+
+return Sounds

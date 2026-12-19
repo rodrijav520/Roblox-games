@@ -5,7 +5,9 @@
 local TweenService = game:GetService("TweenService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
-local Config = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Config"))
+local Shared = ReplicatedStorage:WaitForChild("Shared")
+local Config = require(Shared:WaitForChild("Config"))
+local Sounds = require(Shared:WaitForChild("Sounds"))
 
 local StoreService = {}
 
@@ -69,6 +71,7 @@ function StoreService.ShutterDown()
 		return
 	end
 	shutterIsDown = true
+	Sounds.Play("ShutterDown", shutter)
 	TweenService:Create(shutter, TweenInfo.new(0.6, Enum.EasingStyle.Quad), {CFrame = shutterDown}):Play()
 end
 
@@ -77,6 +80,7 @@ function StoreService.ShutterUp()
 		return
 	end
 	shutterIsDown = false
+	Sounds.Play("ShutterDown", shutter, {PlaybackSpeed = 0.8, Volume = 0.4})
 	TweenService:Create(shutter, TweenInfo.new(1.2, Enum.EasingStyle.Quad), {CFrame = shutterUp}):Play()
 end
 
@@ -84,60 +88,148 @@ local function lampLight()
 	return lamp:FindFirstChildOfClass("PointLight")
 end
 
+-- Todas las luces de adentro: la lampara principal y las que esten en Store.Lights
+local lightCache, lightCacheTime = nil, 0
+local function storeLights()
+	if lightCache and os.clock() - lightCacheTime < 2 then
+		return lightCache
+	end
+	local old = {}
+	for _, e in ipairs(lightCache or {}) do
+		old[e.Light] = e
+	end
+	local list = {}
+	local function addLight(light, part)
+		local e = old[light] or {
+			Light = light,
+			Part = part,
+			Neon = part ~= nil and part.Material == Enum.Material.Neon,
+			Brightness = light.Brightness,
+			On = true,
+		}
+		table.insert(list, e)
+	end
+	local main = lampLight()
+	if main then
+		addLight(main, lamp)
+	end
+	local folder = store:FindFirstChild("Lights")
+	if folder then
+		for _, d in ipairs(folder:GetDescendants()) do
+			if d:IsA("Light") then
+				local holder = d.Parent
+				if holder and holder:IsA("Attachment") then
+					holder = holder.Parent
+				end
+				addLight(d, if holder and holder:IsA("BasePart") then holder else nil)
+			end
+		end
+	end
+	lightCache, lightCacheTime = list, os.clock()
+	return list
+end
+
+local function setOn(e, on)
+	e.On = on
+	e.Light.Enabled = on
+	if e.Part and e.Neon then
+		e.Part.Material = if on then Enum.Material.Neon else Enum.Material.SmoothPlastic
+	end
+end
+
 local lightsOut = false
+local haunted = {} -- [entry] = true mientras Mr. Bag esta cerca
 
 function StoreService.Flicker(times)
-	local light = lampLight()
-	if not light then
+	local lights = storeLights()
+	if #lights == 0 then
 		return
 	end
+	Sounds.Play("LightZap", lamp)
 	task.spawn(function()
 		for _ = 1, times or 6 do
 			if lightsOut then
 				return
 			end
-			light.Enabled = false
-			lamp.Material = Enum.Material.SmoothPlastic
+			for _, e in ipairs(lights) do
+				if not haunted[e] then
+					setOn(e, false)
+				end
+			end
 			task.wait(0.08 + math.random() * 0.12)
 			if lightsOut then
 				return
 			end
-			light.Enabled = true
-			lamp.Material = Enum.Material.Neon
+			for _, e in ipairs(lights) do
+				if not haunted[e] then
+					setOn(e, true)
+				end
+			end
 			task.wait(0.05 + math.random() * 0.15)
 		end
 	end)
 end
 
 function StoreService.LightsOut(seconds)
-	local light = lampLight()
-	if not light then
-		return
-	end
+	local lights = storeLights()
 	lightsOut = true
-	light.Enabled = false
-	lamp.Material = Enum.Material.SmoothPlastic
+	Sounds.Play("LightZap", lamp, {PlaybackSpeed = 0.7})
+	for _, e in ipairs(lights) do
+		setOn(e, false)
+	end
 	task.delay(seconds, function()
 		lightsOut = false
-		light.Enabled = true
-		lamp.Material = Enum.Material.Neon
+		for _, e in ipairs(storeLights()) do
+			if not haunted[e] then
+				setOn(e, true)
+			end
+		end
 	end)
 end
 
 -- Mientras Mr. Bag esta adentro la tienda queda en penumbra (asi se nota la linterna)
-local normalBrightness = nil
 function StoreService.SetDim(on)
-	local light = lampLight()
-	if not light then
-		return
+	for _, e in ipairs(storeLights()) do
+		e.Light.Brightness = if on then e.Brightness * 0.18 else e.Brightness
 	end
-	normalBrightness = normalBrightness or light.Brightness
-	light.Brightness = if on then normalBrightness * 0.18 else normalBrightness
 	lamp.Color = if on then Color3.fromRGB(120, 115, 100) else Color3.fromRGB(255, 250, 230)
+end
+
+-- Las luces cerca de Mr. Bag parpadean o se mueren; al alejarse vuelven. pos = nil restaura todo.
+function StoreService.HauntLights(pos, radius)
+	radius = radius or 12
+	for _, e in ipairs(storeLights()) do
+		local near = false
+		local closeness = 0
+		if pos and e.Part then
+			local d = Vector3.new(e.Part.Position.X - pos.X, 0, e.Part.Position.Z - pos.Z).Magnitude
+			near = d < radius
+			closeness = 1 - d / radius
+		end
+		if near then
+			haunted[e] = true
+			-- Mas cerca = mas tiempo apagada
+			if math.random() < 0.12 then
+				local on = math.random() > 0.35 + closeness * 0.55
+				if on ~= e.On then
+					setOn(e, on)
+					if not on and math.random() < 0.3 then
+						Sounds.Play("LightZap", e.Part, {Volume = 0.3})
+					end
+				end
+			end
+		elseif haunted[e] then
+			haunted[e] = nil
+			if not lightsOut then
+				setOn(e, true)
+			end
+		end
+	end
 end
 
 -- Alguien golpea la reja: la cortina tiembla
 function StoreService.Knock(times)
+	Sounds.Play("Knock", shutter)
 	task.spawn(function()
 		local base = if shutterIsDown then shutterDown else shutterUp
 		for _ = 1, times or 4 do
@@ -158,6 +250,9 @@ local function setDoor(name, open)
 	local info = doorInfo[name]
 	if not info then
 		return
+	end
+	if info.Door:GetAttribute("Open") ~= open and info.Ready then
+		Sounds.Play(if open then "DoorOpen" else "DoorClose", info.Door)
 	end
 	info.Door:SetAttribute("Open", open)
 	TweenService:Create(info.Door, TweenInfo.new(0.35, Enum.EasingStyle.Quad), {CFrame = if open then info.Opened else info.Closed}):Play()
@@ -184,6 +279,7 @@ function StoreService.SetupDoors()
 				setDoor(room.Name, not d:GetAttribute("Open"))
 			end)
 			setDoor(room.Name, true)
+			doorInfo[room.Name].Ready = true
 		end
 	end
 end
@@ -264,6 +360,7 @@ function StoreService.CaneloBark()
 	l.Font = Enum.Font.GothamBlack
 	l.TextScaled = true
 	l.Parent = gui
+	Sounds.Play("Bark", head)
 	task.spawn(function()
 		local base = canelo:GetPivot()
 		for _ = 1, 6 do
@@ -278,7 +375,7 @@ function StoreService.CaneloBark()
 end
 
 ---------------------------------------------------------------------
--- Nota de Doña Licha en el mostrador
+-- Nota de Ms. Alice en el mostrador
 ---------------------------------------------------------------------
 local notePart = store:WaitForChild("Note")
 local notePrompt = Instance.new("ProximityPrompt")

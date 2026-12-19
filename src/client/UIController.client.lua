@@ -11,6 +11,8 @@ local RunService = game:GetService("RunService")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared:WaitForChild("Config"))
 local CharacterBuilder = require(Shared:WaitForChild("CharacterBuilder"))
+local MrBagModel = require(Shared:WaitForChild("MrBagModel"))
+local Sounds = require(Shared:WaitForChild("Sounds"))
 local Remotes = ReplicatedStorage:WaitForChild("Remotes")
 
 local player = Players.LocalPlayer
@@ -231,7 +233,7 @@ local function showPage()
 		["Hat"] = yesNo(n.Hat),
 		["Pet"] = n.Pet,
 		["Usually buys"] = product and product.Name or n.Order,
-		["Owes"] = "Q" .. tostring(n.Owes),
+		["Owes"] = "$" .. tostring(n.Owes),
 	}
 	for name, row in pairs(rows) do
 		row.Value.Text = values[name]
@@ -253,10 +255,12 @@ end
 
 prevButton.MouseButton1Click:Connect(function()
 	page = if page <= 1 then #Config.Neighbors else page - 1
+	Sounds.Play("PageFlip")
 	showPage()
 end)
 nextButton.MouseButton1Click:Connect(function()
 	page = if page >= #Config.Neighbors then 1 else page + 1
+	Sounds.Play("PageFlip")
 	showPage()
 end)
 showPage()
@@ -412,22 +416,39 @@ local scare = make("Frame", {
 	Visible = false,
 	ZIndex = 50,
 }, gui)
-local eye = make("Frame", {
-	Size = UDim2.new(0, 220, 0, 220),
+-- Primer plano del Mr. Bag de verdad, iluminado desde abajo
+local scareView = make("ViewportFrame", {
+	Size = UDim2.new(1.1, 0, 1.1, 0),
 	AnchorPoint = Vector2.new(0.5, 0.5),
 	Position = UDim2.new(0.5, 0, 0.5, 0),
-	BackgroundColor3 = Color3.fromRGB(235, 235, 225),
+	BackgroundTransparency = 1,
+	Ambient = Color3.fromRGB(70, 66, 62),
+	LightColor = Color3.fromRGB(255, 230, 210),
+	LightDirection = Vector3.new(0.15, 1, 0.35),
+	Visible = false,
 	ZIndex = 51,
 }, scare)
-corner(eye, 999)
-local pupil = make("Frame", {
-	Size = UDim2.new(0.32, 0, 0.32, 0),
-	AnchorPoint = Vector2.new(0.5, 0.5),
-	Position = UDim2.new(0.5, 0, 0.5, 0),
-	BackgroundColor3 = Color3.fromRGB(15, 15, 15),
+local scareCam = make("Camera", {FieldOfView = 50}, scareView)
+scareView.CurrentCamera = scareCam
+local tint = make("Frame", {
+	Size = UDim2.new(1, 0, 1, 0),
+	BackgroundColor3 = Color3.fromRGB(130, 0, 0),
+	BackgroundTransparency = 1,
+	BorderSizePixel = 0,
 	ZIndex = 52,
-}, eye)
-corner(pupil, 999)
+}, scare)
+
+local scareRig = nil
+local function getScareBag()
+	if not scareRig then
+		local model, rig = MrBagModel.Build(13)
+		model.Parent = scareView
+		scareRig = rig
+	end
+	return scareRig
+end
+
+local EYE = Vector3.new(0.16, 8.15, -0.9)
 
 local scareToken = 0
 Remotes.Scare.OnClientEvent:Connect(function(kind)
@@ -436,23 +457,49 @@ Remotes.Scare.OnClientEvent:Connect(function(kind)
 	scare.Visible = true
 	if kind == "caught" then
 		scare.BackgroundTransparency = 0
-		eye.Visible = true
-		eye.Size = UDim2.new(0, 60, 0, 60)
-		TweenService:Create(eye, TweenInfo.new(0.25, Enum.EasingStyle.Back), {Size = UDim2.new(0, 300, 0, 300)}):Play()
+		scareView.Visible = true
+		scareView.ImageTransparency = 0
+		Sounds.Play("Stinger")
+		local rig = getScareBag()
+		local started = os.clock()
+		local snapTilt = (if math.random() < 0.5 then -1 else 1) * 0.45
+		local conn
+		conn = RunService.RenderStepped:Connect(function()
+			local e = os.clock() - started
+			local a = math.clamp(e / 0.22, 0, 1)
+			local dist = 7 - 5.4 * (1 - (1 - a) ^ 3)
+			local shake = 0.04 + a * 0.12
+			local camPos = EYE + Vector3.new((math.random() - 0.5) * shake, (math.random() - 0.5) * shake, -dist)
+			scareCam.FieldOfView = 50 + a * 18
+			scareCam.CFrame = CFrame.lookAt(camPos, EYE + Vector3.new(0, -0.1, 0))
+			tint.BackgroundTransparency = 0.6 + math.sin(e * 30) * 0.15
+			MrBagModel.Pose(rig, CFrame.new(), {
+				Time = e * 3,
+				Agitation = 1,
+				Tilt = if e > 0.15 then snapTilt else 0,
+				LookAt = camPos,
+				Lit = e > 0.55,
+			})
+		end)
 		task.wait(1.3)
+		conn:Disconnect()
 	else
-		-- Mr. Bag entro: un parpadeo oscuro rapido
-		eye.Visible = false
-		scare.BackgroundTransparency = 0.15
-		task.wait(0.25)
+		-- Mr. Bag entro: un parpadeo oscuro rapido y el crujido de las bolsas
+		scareView.Visible = false
+		scare.BackgroundTransparency = 0.12
+		Sounds.Play("BagRustle")
+		task.wait(0.3)
 	end
 	if scareToken ~= myToken then
 		return
 	end
 	TweenService:Create(scare, TweenInfo.new(0.4), {BackgroundTransparency = 1}):Play()
+	TweenService:Create(scareView, TweenInfo.new(0.3), {ImageTransparency = 1}):Play()
+	TweenService:Create(tint, TweenInfo.new(0.3), {BackgroundTransparency = 1}):Play()
 	task.wait(0.4)
 	if scareToken == myToken then
 		scare.Visible = false
+		scareView.Visible = false
 	end
 end)
 
@@ -546,7 +593,11 @@ Remotes.State.OnClientEvent:Connect(function(state)
 		report.Visible = false
 	end
 
+	local bookWasOpen = book.Visible
 	book.Visible = state.BookHolder == myId and state.Phase == "Night"
+	if book.Visible and not bookWasOpen then
+		Sounds.Play("PageFlip")
+	end
 	if state.BookHolderName and state.BookHolder ~= myId and inNight then
 		bookHolderLabel.Text = state.BookHolderName .. " has the book"
 	else

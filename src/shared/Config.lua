@@ -29,7 +29,7 @@ Config.Nights = {
 	{CopycatChance = 0.45, Changes = {2, 2}, AnomalyGap = {13, 20}, ChaseTime = 22, BagSpeed = 12, FirstScare = 65},
 	{CopycatChance = 0.50, Changes = {2, 2}, AnomalyGap = {12, 18}, ChaseTime = 24, BagSpeed = 13, FirstScare = 45, Licha = true},
 }
-Config.LichaAt = 0.8            -- en la noche 5, a que parte de la noche llega "Doña Licha"
+Config.LichaAt = 0.8            -- en la noche 5, a que parte de la noche llega la falsa "Ms. Alice"
 
 -- Mr. Bag
 Config.MrBag = {
@@ -83,14 +83,14 @@ Config.Pets = {"None", "Cat", "Dog", "Bird"}
 -- Productos. Id = nombre de la pieza en Workspace > Store > Products
 Config.Products = {
 	{Id = "BubbleSoda", Name = "Bubble Soda"},
-	{Id = "SweetBread", Name = "Sweet Bread"},
+	{Id = "Donuts", Name = "Donuts"},
 	{Id = "Eggs", Name = "Eggs"},
-	{Id = "CrujisChips", Name = "Crujis Chips"},
-	{Id = "Tortillas", Name = "Tortillas"},
-	{Id = "ChapincitasCookies", Name = "Chapincitas Cookies"},
-	{Id = "Coffee", Name = "Volcancito Coffee"},
+	{Id = "CrunchyChips", Name = "Crunchy Chips"},
+	{Id = "Bread", Name = "White Bread"},
+	{Id = "Cookies", Name = "Choco Cookies"},
+	{Id = "Coffee", Name = "Morning Coffee"},
 	{Id = "Milk", Name = "Milk"},
-	{Id = "Beans", Name = "Frijolitos Beans"},
+	{Id = "Soup", Name = "Tomato Soup"},
 }
 
 -- Cosas que la tienda NO vende (solo las pide un Copycat)
@@ -98,37 +98,37 @@ Config.FakeProducts = {"Blue Moon Juice", "Glow Gum", "Square Eggs", "Invisible 
 
 -- Vecinos (las paginas del cuaderno)
 Config.Neighbors = {
-	{Id = "DonTono", Name = "Don Tono", Skin = Color3.fromRGB(198, 140, 100),
-		Shirt = "Orange", Pants = "Navy", Glasses = false, Hat = true, Pet = "None", Order = "SweetBread", Owes = 15},
-	{Id = "SenoraMarta", Name = "Señora Marta", Skin = Color3.fromRGB(230, 190, 150),
+	{Id = "MrTony", Name = "Mr. Tony", Skin = Color3.fromRGB(198, 140, 100),
+		Shirt = "Orange", Pants = "Navy", Glasses = false, Hat = true, Pet = "None", Order = "Donuts", Owes = 15},
+	{Id = "MrsMartha", Name = "Mrs. Martha", Skin = Color3.fromRGB(230, 190, 150),
 		Shirt = "Purple", Pants = "Black", Glasses = true, Hat = false, Pet = "Cat", Order = "Eggs", Owes = 0},
-	{Id = "Luisito", Name = "Luisito", Skin = Color3.fromRGB(170, 110, 75),
-		Shirt = "Green", Pants = "Gray", Glasses = false, Hat = true, Pet = "Dog", Order = "CrujisChips", Owes = 5},
-	{Id = "DonaRosa", Name = "Doña Rosa", Skin = Color3.fromRGB(215, 160, 120),
+	{Id = "Louie", Name = "Louie", Skin = Color3.fromRGB(170, 110, 75),
+		Shirt = "Green", Pants = "Gray", Glasses = false, Hat = true, Pet = "Dog", Order = "CrunchyChips", Owes = 5},
+	{Id = "MrsRose", Name = "Mrs. Rose", Skin = Color3.fromRGB(215, 160, 120),
 		Shirt = "Pink", Pants = "White", Glasses = true, Hat = false, Pet = "None", Order = "Milk", Owes = 30},
-	{Id = "DonChepe", Name = "Don Chepe", Skin = Color3.fromRGB(150, 100, 70),
+	{Id = "MrJoe", Name = "Mr. Joe", Skin = Color3.fromRGB(150, 100, 70),
 		Shirt = "Blue", Pants = "Brown", Glasses = false, Hat = false, Pet = "Dog", Order = "Coffee", Owes = 20},
-	{Id = "SenoJuanita", Name = "Seño Juanita", Skin = Color3.fromRGB(225, 175, 135),
-		Shirt = "Yellow", Pants = "Navy", Glasses = true, Hat = true, Pet = "None", Order = "Tortillas", Owes = 10},
-	{Id = "Neto", Name = "Neto", Skin = Color3.fromRGB(185, 125, 85),
+	{Id = "MissJune", Name = "Miss June", Skin = Color3.fromRGB(225, 175, 135),
+		Shirt = "Yellow", Pants = "Navy", Glasses = true, Hat = true, Pet = "None", Order = "Bread", Owes = 10},
+	{Id = "Ned", Name = "Ned", Skin = Color3.fromRGB(185, 125, 85),
 		Shirt = "Red", Pants = "Black", Glasses = false, Hat = false, Pet = "None", Order = "BubbleSoda", Owes = 0},
-	{Id = "DonaTere", Name = "Doña Tere", Skin = Color3.fromRGB(205, 150, 110),
-		Shirt = "Green", Pants = "Brown", Glasses = true, Hat = false, Pet = "Cat", Order = "Beans", Owes = 25},
-	{Id = "DonBeto", Name = "Don Beto", Skin = Color3.fromRGB(160, 105, 70),
+	{Id = "MrsTheresa", Name = "Mrs. Theresa", Skin = Color3.fromRGB(205, 150, 110),
+		Shirt = "Green", Pants = "Brown", Glasses = true, Hat = false, Pet = "Cat", Order = "Soup", Owes = 25},
+	{Id = "MrBob", Name = "Mr. Bob", Skin = Color3.fromRGB(160, 105, 70),
 		Shirt = "White", Pants = "Navy", Glasses = false, Hat = true, Pet = "Bird", Order = "Coffee", Owes = 40},
-	{Id = "Paquita", Name = "Paquita", Skin = Color3.fromRGB(235, 195, 160),
-		Shirt = "Pink", Pants = "Navy", Glasses = false, Hat = true, Pet = "Bird", Order = "ChapincitasCookies", Owes = 5},
-	{Id = "ProfeRamiro", Name = "Profe Ramiro", Skin = Color3.fromRGB(195, 135, 95),
-		Shirt = "Blue", Pants = "Gray", Glasses = true, Hat = false, Pet = "None", Order = "Tortillas", Owes = 0},
-	{Id = "AbueloChus", Name = "Abuelo Chus", Skin = Color3.fromRGB(175, 120, 85),
-		Shirt = "Yellow", Pants = "Brown", Glasses = true, Hat = true, Pet = "Dog", Order = "SweetBread", Owes = 50},
+	{Id = "Penny", Name = "Penny", Skin = Color3.fromRGB(235, 195, 160),
+		Shirt = "Pink", Pants = "Navy", Glasses = false, Hat = true, Pet = "Bird", Order = "Cookies", Owes = 5},
+	{Id = "ProfRay", Name = "Professor Ray", Skin = Color3.fromRGB(195, 135, 95),
+		Shirt = "Blue", Pants = "Gray", Glasses = true, Hat = false, Pet = "None", Order = "Bread", Owes = 0},
+	{Id = "GrandpaGus", Name = "Grandpa Gus", Skin = Color3.fromRGB(175, 120, 85),
+		Shirt = "Yellow", Pants = "Brown", Glasses = true, Hat = true, Pet = "Dog", Order = "Donuts", Owes = 50},
 }
 
--- La visita final de la noche 5. No tiene pagina: Doña Licha nunca viene de noche.
+-- La visita final de la noche 5. No tiene pagina: Ms. Alice nunca viene de noche.
 Config.Licha = {
-	Id = "Licha", Name = "Doña Licha", Special = "Licha", Skin = Color3.fromRGB(210, 160, 120),
+	Id = "Licha", Name = "Ms. Alice", Special = "Licha", Skin = Color3.fromRGB(210, 160, 120),
 	Shirt = "Brown", Pants = "Black", Glasses = false, Hat = false, Pet = "None",
-	Line = "Ay mija, it's me, Doña Licha. I forgot my keys. Open the gate for me?",
+	Line = "Hi sweetie, it's me, Ms. Alice. I forgot my keys. Could you open the gate for me?",
 }
 
 -- Anomalias de la tienda (el servidor sabe aplicarlas, el cliente solo muestra los nombres)
@@ -160,18 +160,18 @@ Config.Anomalies = {
 	{Id = "Basket", Name = "Someone left a basket"},
 }
 
--- Notas de Doña Licha, una por noche (aparecen en el mostrador)
+-- Notas de Ms. Alice, una por noche (aparecen en el mostrador)
 Config.Notes = {
 	{Title = "Note on the counter",
-		Text = "Mija, thank you for covering the night shift. The neighbors pay with the tab book, so check their page before you sell. If something looks off, pull the shutter down. They will understand.\n\n- Licha"},
+		Text = "Thanks for taking the night shift, sweetie. Most neighbors pay on credit, so look up their page in the tab book before you sell them anything. If someone at the window looks wrong, pull the shutter down. The real ones always come back.\n\n- Alice"},
 	{Title = "Torn page",
-		Text = "Tuesday. Señora Marta came twice tonight. The second one smiled too wide and asked for square eggs. I closed the shutter and Canelo would not stop barking.\n\nKeep the flashlight close. It does not like the light."},
+		Text = "Tuesday. Mrs. Martha came to the window twice tonight. The second one smiled too wide and asked for square eggs. I shut the gate and the dog barked at the street for an hour.\n\nKeep the flashlight close. It doesn't like the light."},
 	{Title = "Note under the register",
-		Text = "If the store starts changing (the calendar, the clock, my photo) write it down in the book right away. When too many things change, the door gets thin and HE comes in.\n\nHide in the storeroom or the cooler and close the door. He does not open doors."},
+		Text = "If the store starts changing, write it in the book right away. The calendar, the clock, my photo. Anything.\n\nWhen too many things change, HE gets in. If that happens, hide in the storeroom or the cooler and close the door. He won't open it."},
 	{Title = "Torn page",
-		Text = "I found plastic bags tied in knots behind the cooler. Dozens. They were warm.\n\nI am leaving the store to you for a few nights. Do not wait for me."},
+		Text = "I found plastic bags behind the cooler today. Dozens of them, all tied in knots. They were still warm.\n\nI'm leaving the store to you for a few nights. Don't wait up for me."},
 	{Title = "Last page",
-		Text = "Listen carefully. I NEVER come to the store at night. Never.\n\nIf someone at the gate says they are me, do not open. Not even if they know your name.\n\n- Licha"},
+		Text = "Listen to me. I never come to the store at night. Never.\n\nIf someone at the gate says they're me, don't open it. Not even if they know your name.\n\n- Alice"},
 }
 
 function Config.GetProduct(id)

@@ -192,7 +192,7 @@ d.Phone = function()
 end
 
 d.PriceBoard = function()
-	return setText(store.PriceBoard, "Sweet Bread  Q1.00\nEggs  Q2.50\nMilk  Q99.99")
+	return setText(store.PriceBoard, "Donuts  $1.50\nEggs  $3.00\nMilk  $99.99")
 end
 
 d.GumMachine = function()
