@@ -124,6 +124,18 @@ function StoreService.LightsOut(seconds)
 	end)
 end
 
+-- Mientras Mr. Bag esta adentro la tienda queda en penumbra (asi se nota la linterna)
+local normalBrightness = nil
+function StoreService.SetDim(on)
+	local light = lampLight()
+	if not light then
+		return
+	end
+	normalBrightness = normalBrightness or light.Brightness
+	light.Brightness = if on then normalBrightness * 0.18 else normalBrightness
+	lamp.Color = if on then Color3.fromRGB(120, 115, 100) else Color3.fromRGB(255, 250, 230)
+end
+
 -- Alguien golpea la reja: la cortina tiembla
 function StoreService.Knock(times)
 	task.spawn(function()

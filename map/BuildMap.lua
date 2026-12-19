@@ -72,7 +72,7 @@ end
 local WALL = Color3.fromRGB(214, 190, 150)
 local WOOD = Color3.fromRGB(120, 80, 50)
 local METAL = Color3.fromRGB(90, 95, 100)
-local ICE = Color3.fromRGB(200, 225, 240)
+local ICE = Color3.fromRGB(150, 175, 195)
 
 -- La tienda: interior x de -12 a 12, z de -7.5 a 10
 local store = model(workspace, "Store")
@@ -251,7 +251,7 @@ zone(bodega, "Zone", Vector3.new(9, 10, 8), Vector3.new(-17.5, 5, 7))
 part(bodega, "DoorPoint", Vector3.new(1, 1, 1), Vector3.new(-12.5, 0.5, 7.25), Color3.new(1, 0, 0), {Transparency = 1, CanCollide = false, CanQuery = false})
 
 local cooler = folder(rooms, "Cooler")
-part(cooler, "Floor", Vector3.new(11, 1, 10), Vector3.new(17.5, -0.5, -2.5), ICE, {Material = Enum.Material.Ice})
+part(cooler, "Floor", Vector3.new(11, 1, 10), Vector3.new(17.5, -0.5, -2.5), Color3.fromRGB(120, 140, 155), {Material = Enum.Material.Concrete})
 part(cooler, "Roof", Vector3.new(11, 1, 10), Vector3.new(17.5, 10.5, -2.5), Color3.fromRGB(150, 60, 50))
 part(cooler, "WallFar", Vector3.new(1, 10, 10), Vector3.new(22.5, 5, -2.5), ICE)
 part(cooler, "WallFront", Vector3.new(10, 10, 1), Vector3.new(17.5, 5, -7), ICE)
@@ -263,7 +263,7 @@ end
 local coolerLamp = part(cooler, "Bulb", Vector3.new(3, 0.2, 0.5), Vector3.new(17.5, 9.8, -2.5), Color3.fromRGB(200, 230, 255), {Material = Enum.Material.Neon, CanCollide = false})
 local cl = Instance.new("PointLight")
 cl.Range = 14
-cl.Brightness = 1
+cl.Brightness = 0.6
 cl.Color = Color3.fromRGB(170, 210, 255)
 cl.Parent = coolerLamp
 door(cooler, Vector3.new(12.5, 3.5, -2.25), Color3.fromRGB(200, 205, 210))

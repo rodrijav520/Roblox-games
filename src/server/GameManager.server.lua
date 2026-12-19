@@ -105,6 +105,7 @@ local function startChase(reason, duration, speed)
 	state.Chase = true
 	setMessage(reason)
 	ScareEvent:FireAllClients("enter")
+	StoreService.SetDim(true)
 	local myId = nightId
 	task.spawn(function()
 		local ok, err = pcall(MrBagService.Run, {
@@ -124,6 +125,7 @@ local function startChase(reason, duration, speed)
 		end
 		chaseActive = false
 		state.Chase = false
+		StoreService.SetDim(false)
 		if stillRunning(myId) then
 			setMessage("Mr. Bag left... for now.")
 		end

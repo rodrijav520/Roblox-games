@@ -181,7 +181,7 @@ local portrait = make("ViewportFrame", {
 corner(portrait, 8)
 local portraitCam = make("Camera", {FieldOfView = 38}, portrait)
 portrait.CurrentCamera = portraitCam
-portraitCam.CFrame = CFrame.lookAt(Vector3.new(0.7, 3.2, -9), Vector3.new(0.7, 2.6, 0))
+portraitCam.CFrame = CFrame.lookAt(Vector3.new(0.7, 2.9, -10.5), Vector3.new(0.7, 2.9, 0))
 
 local rows = {}
 local ROW_NAMES = {"Shirt", "Pants", "Glasses", "Hat", "Pet", "Usually buys", "Owes"}
