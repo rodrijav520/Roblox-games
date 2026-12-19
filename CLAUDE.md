@@ -6,11 +6,14 @@ Pedir su sí antes de instalar cualquier programa o plugin.
 
 ## El juego
 
-Terror cooperativo para 1 a 4 jugadores. Se permite algo de sangre (pedido de la usuaria, 19 dic 2026), sin gore: eso sube la clasificación de madurez de Roblox. Turno de noche (10 PM a 5 AM) en una tienda de esquina. Pensado para público general de cualquier país: nombres en inglés, precios en dólares, productos que cualquiera reconoce (nada de comida o referencias latinas). Tiene que verse realista y dar miedo de verdad: sombras, luz, niebla, lluvia, sonido y suspenso (decisión de la usuaria, 19 dic 2026).
+Terror cooperativo para 1 a 4 jugadores. Sin sangre ni gore: tiene que ser apto para todo público (decisión de la usuaria, 19 dic 2026; antes había pedido algo de sangre y lo retiró). Turno de noche (10 PM a 5 AM) en una tienda de esquina. Pensado para público general de cualquier país: nombres en inglés, precios en dólares, productos que cualquiera reconoce (nada de comida o referencias latinas). Tiene que verse realista y dar miedo de verdad: sombras, luz, niebla, lluvia, sonido y suspenso (decisión de la usuaria, 19 dic 2026).
 - Los vecinos llegan a la ventanilla a comprar. Algunos son Copycats: 1 o 2 detalles cambiados (camisa, lentes, sombrero, mascota, deuda, o piden algo que la tienda no vende).
 - Cuaderno de cuentas (mecánica central): una página por vecino con dibujo, ropa, lentes/sombrero, mascota, qué compra siempre y cuánto debe. Solo un jugador lo tiene abierto a la vez, para que tengan que hablar. Se abre con Q.
 - Si coincide se vende; si no, se baja la cortina.
-- Anomalías en la tienda entre clientes. Se reportan; reporte falso quita monedas.
+- Anomalías en la tienda entre clientes. Se reportan con R y luego clic sobre el objeto (se resalta al pasar el mouse); reporte falso quita monedas.
+- Lobby con 4 plataformas (modo 1, 2, 3 o 4 jugadores). El modo sube la cantidad de anomalías y clientes; cada noche sube un poco la dificultad (Config.Difficulty).
+- Antes de la noche 1 hay una carta ilustrada con las reglas y un botón I'M READY (75 s máximo).
+- Mr. Bag entra rompiendo algo al azar: ventana lateral, puerta de atrás, ducto del techo o la cortina del frente.
 - Vender a un Copycat o juntar 3 anomalías sin reportar trae a Mr. Bag: figura alta de bolsas plásticas con un solo ojo, la cara del ícono. Persigue al más cercano, no entra a la bodega ni al cuarto frío con la puerta cerrada, la linterna (batería limitada) lo hace retroceder. Atrapado = espectador, revive al final de la noche. Durante la noche se deja ver de lejos para crear suspenso.
 - Ms. Alice (dueña) nunca aparece; deja notas con su historia. El perro de afuera ladra una vez por noche cuando se acerca un Copycat.
 - Partida: 5 noches de unos 2.5 min. Primer susto antes del minuto 1 (se va la luz y golpean la reja). Noche 5: Mr. Bag disfrazado de Ms. Alice.
@@ -21,11 +24,13 @@ Terror cooperativo para 1 a 4 jugadores. Se permite algo de sangre (pedido de la
 
 ## Estado
 
-Fase 2 corre en Studio desde el 19 dic 2026 y se probó por MCP: 5 noches con dificultad creciente, 12 vecinos con dibujo en el cuaderno, cuaderno para un solo lector, 25 anomalías, Mr. Bag que persigue (linterna lo empuja, bodega y cuarto frío con puerta cerrada salvan), espectadores que reviven al final de la noche, el perro que ladra, primer susto (apagón y golpes en la reja), notas de la dueña y final de la noche 5. Comandos de prueba en Studio: `ServerScriptService.DebugGame:Invoke("chase" | "anomaly" | "skip" | "night" | "licha" | "customer" | "state")`.
+Fase 2 corre en Studio desde el 19 dic 2026 y se probó por MCP: 5 noches con dificultad creciente, 12 vecinos con dibujo en el cuaderno, cuaderno para un solo lector, 25 anomalías, Mr. Bag que persigue (linterna lo empuja, bodega y cuarto frío con puerta cerrada salvan), espectadores que reviven al final de la noche, el perro que ladra, primer susto (apagón y golpes en la reja), notas de la dueña y final de la noche 5. Comandos de prueba en Studio: `ServerScriptService.DebugGame:Invoke("chase" | "anomaly" | "skip" | "night" | "licha" | "customer" | "state" | "mode" | "ready")`.
 
 Ronda de realismo (19 dic 2026, también probada en Studio): contenido para público general, iluminación Future con sombras, niebla y llovizna, sonidos reales, Mr. Bag de plástico arrugado con ojo hundido que acecha durante la noche y apaga luces, vecinos más detallados con Copycats que no parpadean, susto final con primer plano.
 
-Sin probar todavía: partidas con 2 o más jugadores (espectador y candado del cuaderno) y monedas guardadas, que necesitan el juego publicado con acceso a API activado.
+Ronda 5 (19 dic 2026, probada en Studio con 1 jugador): lobby con modos, carta ilustrada, cuaderno tipo álbum con contadores, reporte por clic, sin sangre, props realistas (modelos en docs/ASSETS.md), entradas de Mr. Bag con vidrio roto, más dificultad por jugadores y por noche.
+
+Sin probar todavía: el lobby con varios jugadores y el teleport a servidor privado (solo funciona publicado), partidas con 2 o más jugadores (espectador y candado del cuaderno) y monedas guardadas, que necesitan el juego publicado con acceso a API activado.
 
 ## Cómo se trabaja con Studio
 

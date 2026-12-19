@@ -91,13 +91,15 @@ function LobbyService.Build()
 		"Stand on a pad with your group. The night shift starts when the pad is full.", Color3.fromRGB(220, 215, 200), Enum.Font.SpecialElite)
 
 	-- Luz tenue que parpadea y unos focos sobre las plataformas
-	local bulb = part(lobby, "Bulb", Vector3.new(1, 1, 1), at(0, 13.6, 4), Color3.fromRGB(255, 220, 170), {Material = Enum.Material.Neon, Shape = Enum.PartType.Ball, CanCollide = false})
-	local light = Instance.new("PointLight")
-	light.Range = 40
-	light.Brightness = 0.6
-	light.Color = Color3.fromRGB(255, 210, 160)
-	light.Shadows = true
-	light.Parent = bulb
+	for i, bx in ipairs({-18, 0, 18}) do
+		local b = part(lobby, "Bulb" .. i, Vector3.new(1, 1, 1), at(bx, 13.6, 4), Color3.fromRGB(255, 220, 170), {Material = Enum.Material.Neon, Shape = Enum.PartType.Ball, CanCollide = false})
+		local pl = Instance.new("PointLight")
+		pl.Range = 34
+		pl.Brightness = 1.6
+		pl.Color = Color3.fromRGB(255, 210, 160)
+		pl.Shadows = true
+		pl.Parent = b
+	end
 
 	for mode = 1, 4 do
 		local x = -21 + (mode - 1) * 14
@@ -107,9 +109,9 @@ function LobbyService.Build()
 		local spot = part(lobby, "PadLight" .. mode, Vector3.new(1.4, 0.3, 1.4), at(x, 13.8, -8), color, {Material = Enum.Material.Neon, CanCollide = false})
 		local sl = Instance.new("SpotLight")
 		sl.Face = Enum.NormalId.Bottom
-		sl.Range = 18
-		sl.Angle = 40
-		sl.Brightness = 2
+		sl.Range = 24
+		sl.Angle = 45
+		sl.Brightness = 4
 		sl.Color = color
 		sl.Parent = spot
 
