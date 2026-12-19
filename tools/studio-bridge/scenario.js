@@ -5,7 +5,7 @@ const fs = require("fs");
 const path = require("path");
 const { openSession, textOf, firstStudioId } = require("./mcp");
 
-const steps = JSON.parse(fs.readFileSync(process.argv[2], "utf8"));
+const steps = JSON.parse(fs.readFileSync(process.argv[2], "utf8").replace(/^\uFEFF/, ""));
 const outDir = path.join(__dirname, "out");
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 

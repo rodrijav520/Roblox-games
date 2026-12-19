@@ -20,7 +20,9 @@ Terror suave cooperativo, 1 a 4 jugadores, madurez Mínima, sin sangre. Turno de
 
 ## Estado
 
-Fase 1 (prototipo) corre en Studio real desde el 19 dic 2026: 1 noche, 4 vecinos, Copycats, 5 anomalías, cortina, susto de Mr. Bag, monedas. Probado con Play por MCP sin errores en el Output.
+Fase 2 corre en Studio desde el 19 dic 2026 y se probó por MCP: 5 noches con dificultad creciente, 12 vecinos con dibujo en el cuaderno, cuaderno para un solo lector, 25 anomalías, Mr. Bag que persigue (linterna lo empuja, bodega y cuarto frío con puerta cerrada salvan), espectadores que reviven al final de la noche, Canelo, primer susto (apagón y golpes en la reja), notas de Doña Licha y final de la noche 5. Comandos de prueba en Studio: `ServerScriptService.DebugGame:Invoke("chase" | "anomaly" | "skip" | "night" | "licha" | "customer" | "state")`.
+
+Sin probar todavía: partidas con 2 o más jugadores (espectador y candado del cuaderno) y monedas guardadas, que necesitan el juego publicado con acceso a API activado.
 
 ## Cómo se trabaja con Studio
 
@@ -28,6 +30,8 @@ Ver README, sección de sincronización. Flujo: editar aquí, commit y push, lue
 
 ## Pendiente, en orden
 
-1. Fase 2, cuando ella confirme: 5 noches, 12 vecinos, unas 25 anomalías, persecución de Mr. Bag, linterna, modo espectador, monedas guardadas (DataStore), notas de Doña Licha.
-2. Localización ES/PT/FR/DE/ID/KO.
-3. Revisar si el globo de diálogo del vecino se ve en pantalla real (en la captura del MCP no aparece).
+1. Probar con 2 jugadores (Test > Clients and Servers) y, cuando ella publique, las monedas guardadas.
+2. Sonidos (ladrido, golpes, Mr. Bag): ella elige o sube los audios.
+3. Localización ES/PT/FR/DE/ID/KO.
+4. Mejoras, cosméticos y turno del día.
+5. Revisar si el globo de diálogo del vecino se ve en pantalla real (en la captura del MCP no aparece).
