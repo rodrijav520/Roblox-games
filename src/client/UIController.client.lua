@@ -1,6 +1,7 @@
 -- UIController (LocalScript)
 -- Lugar en Studio: StarterPlayer > StarterPlayerScripts > UIController
 -- Crea toda la interfaz por codigo: reloj, monedas, cuaderno, reportes, linterna, notas, sustos y espectador.
+-- La carta, el cuaderno y el modo reporte viven en la carpeta UI (ModuleScripts). Todo el texto usa tamano fijo.
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -15,14 +16,18 @@ local MrBagModel = require(Shared:WaitForChild("MrBagModel"))
 local Sounds = require(Shared:WaitForChild("Sounds"))
 local Remotes = ReplicatedStorage:WaitForChild("Remotes")
 
+local UI = script.Parent:WaitForChild("UI")
+local Common = require(UI:WaitForChild("Common"))
+local Letter = require(UI:WaitForChild("Letter"))
+local Book = require(UI:WaitForChild("Book"))
+local Report = require(UI:WaitForChild("Report"))
+
 local player = Players.LocalPlayer
 local playerGui = player:WaitForChild("PlayerGui")
 local myId = tostring(player.UserId)
 
-local DARK = Color3.fromRGB(20, 22, 30)
-local PAPER = Color3.fromRGB(245, 238, 215)
-local INK = Color3.fromRGB(35, 30, 25)
-local WHITE = Color3.fromRGB(240, 240, 240)
+local DARK = Common.DARK
+local WHITE = Common.WHITE
 local BROWN = Color3.fromRGB(140, 110, 60)
 
 local gui = Instance.new("ScreenGui")
@@ -50,8 +55,10 @@ local function label(parent, props)
 	local base = {
 		BackgroundTransparency = 1,
 		TextColor3 = WHITE,
-		Font = Enum.Font.GothamBold,
-		TextScaled = true,
+		Font = Enum.Font.GothamMedium,
+		TextScaled = false,
+		TextSize = 18,
+		TextWrapped = true,
 		Text = "",
 	}
 	for k, v in pairs(props) do
@@ -66,7 +73,9 @@ local function button(parent, text, color, props)
 		BackgroundColor3 = color,
 		TextColor3 = WHITE,
 		Font = Enum.Font.GothamBold,
-		TextScaled = true,
+		TextScaled = false,
+		TextSize = 18,
+		TextWrapped = true,
 		AutoButtonColor = true,
 	}
 	for k, v in pairs(props) do
@@ -74,7 +83,7 @@ local function button(parent, text, color, props)
 	end
 	local b = make("TextButton", base, parent)
 	corner(b, 8)
-	make("UIPadding", {PaddingTop = UDim.new(0, 6), PaddingBottom = UDim.new(0, 6), PaddingLeft = UDim.new(0, 8), PaddingRight = UDim.new(0, 8)}, b)
+	make("UIPadding", {PaddingLeft = UDim.new(0, 8), PaddingRight = UDim.new(0, 8)}, b)
 	return b
 end
 
@@ -89,14 +98,14 @@ local top = make("Frame", {
 }, gui)
 corner(top, 10)
 
-local clockLabel = label(top, {Size = UDim2.new(0.28, 0, 1, -12), Position = UDim2.new(0.03, 0, 0, 6), Text = "--:--"})
-local nightLabel = label(top, {Size = UDim2.new(0.32, 0, 1, -12), Position = UDim2.new(0.35, 0, 0, 6), Text = "Lobby", TextColor3 = Color3.fromRGB(170, 190, 255)})
-local coinsLabel = label(top, {Size = UDim2.new(0.26, 0, 1, -12), Position = UDim2.new(0.71, 0, 0, 6), Text = "Coins 0", TextColor3 = Color3.fromRGB(255, 215, 90)})
+local clockLabel = label(top, {Size = UDim2.new(0.28, 0, 1, -12), Position = UDim2.new(0.03, 0, 0, 6), Text = "--:--", Font = Enum.Font.GothamBold, TextSize = 22})
+local nightLabel = label(top, {Size = UDim2.new(0.36, 0, 1, -12), Position = UDim2.new(0.32, 0, 0, 6), Text = "Lobby", Font = Enum.Font.GothamBold, TextSize = 20, TextColor3 = Color3.fromRGB(170, 190, 255)})
+local coinsLabel = label(top, {Size = UDim2.new(0.26, 0, 1, -12), Position = UDim2.new(0.71, 0, 0, 6), Text = "Coins 0", Font = Enum.Font.GothamBold, TextSize = 22, TextColor3 = Color3.fromRGB(255, 215, 90)})
 
 local messageLabel = label(gui, {
-	Size = UDim2.new(0, 680, 0, 30),
-	Position = UDim2.new(0.5, -340, 0, 58),
-	Font = Enum.Font.Gotham,
+	Size = UDim2.new(0, 720, 0, 30),
+	Position = UDim2.new(0.5, -360, 0, 58),
+	TextSize = 19,
 	TextStrokeTransparency = 0.4,
 })
 
@@ -115,19 +124,18 @@ corner(panel, 12)
 local customerLine = label(panel, {
 	Size = UDim2.new(1, -20, 0, 48),
 	Position = UDim2.new(0, 10, 0, 6),
-	Font = Enum.Font.Gotham,
-	TextWrapped = true,
+	TextSize = 19,
 })
 local asideLabel = label(panel, {
-	Size = UDim2.new(1, -20, 0, 18),
-	Position = UDim2.new(0, 10, 0, 54),
-	Font = Enum.Font.GothamMedium,
+	Size = UDim2.new(1, -20, 0, 20),
+	Position = UDim2.new(0, 10, 0, 53),
+	TextSize = 16,
 	TextColor3 = Color3.fromRGB(255, 190, 140),
 })
 local holdingLabel = label(panel, {
 	Size = UDim2.new(0.5, -15, 0, 20),
 	Position = UDim2.new(0, 10, 0, 76),
-	Font = Enum.Font.Gotham,
+	TextSize = 16,
 	TextColor3 = Color3.fromRGB(180, 200, 255),
 	TextXAlignment = Enum.TextXAlignment.Left,
 	Text = "Holding: nothing",
@@ -136,6 +144,7 @@ local findLabel = label(panel, {
 	Size = UDim2.new(0.5, -15, 0, 20),
 	Position = UDim2.new(0.5, 5, 0, 76),
 	Font = Enum.Font.GothamBold,
+	TextSize = 16,
 	TextColor3 = Color3.fromRGB(150, 230, 170),
 	TextXAlignment = Enum.TextXAlignment.Right,
 })
@@ -157,10 +166,12 @@ local patienceTarget, patienceShown = 1, 1
 local sellButton = button(panel, "Sell", Color3.fromRGB(46, 140, 80), {
 	Size = UDim2.new(0.5, -15, 0, 40),
 	Position = UDim2.new(0, 10, 1, -48),
+	TextSize = 20,
 })
 local shutterButton = button(panel, "Close the shutter", Color3.fromRGB(170, 50, 45), {
 	Size = UDim2.new(0.5, -15, 0, 40),
 	Position = UDim2.new(0.5, 5, 1, -48),
+	TextSize = 20,
 })
 sellButton.MouseButton1Click:Connect(function()
 	Remotes.Decision:FireServer("Sell")
@@ -172,11 +183,12 @@ end)
 ---------------------------------------------------------------------
 -- Botones laterales y linterna
 ---------------------------------------------------------------------
-local bookButton = button(gui, "Tab Book (Q)", BROWN, {Size = UDim2.new(0, 170, 0, 42), Position = UDim2.new(0, 12, 0.5, -76)})
+local rulesButton = button(gui, "Rules", Color3.fromRGB(110, 96, 70), {Size = UDim2.new(0, 170, 0, 36), Position = UDim2.new(0, 12, 0.5, -122), Visible = false})
+local bookButton = button(gui, "Tab Book (Q)", BROWN, {Size = UDim2.new(0, 170, 0, 42), Position = UDim2.new(0, 12, 0.5, -78)})
 local bookHolderLabel = label(gui, {
-	Size = UDim2.new(0, 170, 0, 16),
-	Position = UDim2.new(0, 12, 0.5, -32),
-	Font = Enum.Font.Gotham,
+	Size = UDim2.new(0, 170, 0, 18),
+	Position = UDim2.new(0, 12, 0.5, -33),
+	TextSize = 14,
 	TextColor3 = Color3.fromRGB(240, 220, 170),
 	TextStrokeTransparency = 0.5,
 })
@@ -188,155 +200,148 @@ local batteryFill = make("Frame", {Size = UDim2.new(1, 0, 1, 0), BackgroundColor
 corner(batteryFill, 4)
 
 ---------------------------------------------------------------------
--- Cuaderno del fiado (The Tab Book), con dibujo del vecino
+-- Avisos personales
 ---------------------------------------------------------------------
-local book = make("Frame", {
-	Size = UDim2.new(0, 380, 0, 520),
-	Position = UDim2.new(0, 195, 0.5, -260),
-	BackgroundColor3 = PAPER,
-	Visible = false,
-}, gui)
-corner(book, 10)
-
-local bookTitle = label(book, {Size = UDim2.new(1, -20, 0, 32), Position = UDim2.new(0, 10, 0, 10), TextColor3 = INK})
-local pageNumber = label(book, {Size = UDim2.new(1, -20, 0, 16), Position = UDim2.new(0, 10, 0, 44), TextColor3 = Color3.fromRGB(120, 110, 90), Font = Enum.Font.Gotham})
-
-local portrait = make("ViewportFrame", {
-	Size = UDim2.new(1, -28, 0, 150),
-	Position = UDim2.new(0, 14, 0, 64),
-	BackgroundColor3 = Color3.fromRGB(230, 220, 190),
-	Ambient = Color3.fromRGB(200, 200, 200),
-	LightColor = Color3.fromRGB(255, 250, 240),
-	LightDirection = Vector3.new(-0.3, -1, 0.6),
-}, book)
-corner(portrait, 8)
-local portraitCam = make("Camera", {FieldOfView = 38}, portrait)
-portrait.CurrentCamera = portraitCam
-portraitCam.CFrame = CFrame.lookAt(Vector3.new(0.7, 2.9, -10.5), Vector3.new(0.7, 2.9, 0))
-
-local rows = {}
-local ROW_NAMES = {"Shirt", "Pants", "Glasses", "Hat", "Pet", "Usually buys", "Owes"}
-for i, name in ipairs(ROW_NAMES) do
-	local y = 224 + (i - 1) * 34
-	label(book, {
-		Size = UDim2.new(0.42, -10, 0, 26),
-		Position = UDim2.new(0, 14, 0, y),
-		Text = name,
-		TextColor3 = Color3.fromRGB(110, 95, 70),
-		Font = Enum.Font.Gotham,
-		TextXAlignment = Enum.TextXAlignment.Left,
-	})
-	local value = label(book, {
-		Size = UDim2.new(0.58, -44, 0, 26),
-		Position = UDim2.new(0.42, 0, 0, y),
-		TextColor3 = INK,
-		TextXAlignment = Enum.TextXAlignment.Left,
-	})
-	local swatch = make("Frame", {
-		Size = UDim2.new(0, 22, 0, 22),
-		Position = UDim2.new(1, -36, 0, y + 2),
-		BorderSizePixel = 0,
-		Visible = false,
-	}, book)
-	corner(swatch, 11)
-	rows[name] = {Value = value, Swatch = swatch}
-end
-
-local prevButton = button(book, "<", BROWN, {Size = UDim2.new(0, 50, 0, 36), Position = UDim2.new(0, 14, 1, -46)})
-local nextButton = button(book, ">", BROWN, {Size = UDim2.new(0, 50, 0, 36), Position = UDim2.new(1, -64, 1, -46)})
-
-local page = 1
-local function yesNo(v)
-	return v and "Yes" or "No"
-end
-
-local function showPage()
-	local n = Config.Neighbors[page]
-	bookTitle.Text = n.Name
-	pageNumber.Text = "Page " .. page .. " of " .. #Config.Neighbors
-	local product = Config.GetProduct(n.Order)
-	local values = {
-		["Shirt"] = n.Shirt,
-		["Pants"] = n.Pants,
-		["Glasses"] = yesNo(n.Glasses),
-		["Hat"] = yesNo(n.Hat),
-		["Pet"] = n.Pet,
-		["Usually buys"] = product and product.Name or n.Order,
-		["Owes"] = "$" .. tostring(n.Owes),
-	}
-	for name, row in pairs(rows) do
-		row.Value.Text = values[name]
-		row.Swatch.Visible = false
-	end
-	rows["Shirt"].Swatch.BackgroundColor3 = Config.Colors[n.Shirt]
-	rows["Shirt"].Swatch.Visible = true
-	rows["Pants"].Swatch.BackgroundColor3 = Config.Colors[n.Pants]
-	rows["Pants"].Swatch.Visible = true
-
-	for _, c in ipairs(portrait:GetChildren()) do
-		if c:IsA("Model") then
-			c:Destroy()
-		end
-	end
-	local model = CharacterBuilder.Build(n, false)
-	model.Parent = portrait
-end
-
-prevButton.MouseButton1Click:Connect(function()
-	page = if page <= 1 then #Config.Neighbors else page - 1
-	Sounds.Play("PageFlip")
-	showPage()
-end)
-nextButton.MouseButton1Click:Connect(function()
-	page = if page >= #Config.Neighbors then 1 else page + 1
-	Sounds.Play("PageFlip")
-	showPage()
-end)
-showPage()
-
----------------------------------------------------------------------
--- Reporte de anomalias (cuadricula con scroll)
----------------------------------------------------------------------
-local report = make("Frame", {
-	Size = UDim2.new(0, 460, 0, 440),
-	Position = UDim2.new(0, 195, 0.5, -220),
+local toast = label(gui, {
+	Size = UDim2.new(0, 480, 0, 36),
+	Position = UDim2.new(0.5, -240, 1, -222),
 	BackgroundColor3 = DARK,
-	BackgroundTransparency = 0.08,
+	BackgroundTransparency = 0.2,
+	TextSize = 18,
 	Visible = false,
-}, gui)
-corner(report, 10)
-label(report, {Size = UDim2.new(1, -20, 0, 32), Position = UDim2.new(0, 10, 0, 8), Text = "What looks strange?"})
-local list = make("ScrollingFrame", {
-	Size = UDim2.new(1, -20, 1, -54),
-	Position = UDim2.new(0, 10, 0, 46),
-	BackgroundTransparency = 1,
-	BorderSizePixel = 0,
-	ScrollBarThickness = 6,
-	CanvasSize = UDim2.new(0, 0, 0, 0),
-	AutomaticCanvasSize = Enum.AutomaticSize.Y,
-}, report)
-make("UIGridLayout", {CellSize = UDim2.new(0.5, -5, 0, 36), CellPadding = UDim2.new(0, 6, 0, 6), SortOrder = Enum.SortOrder.LayoutOrder}, list)
-
-for i, anomaly in ipairs(Config.Anomalies) do
-	local b = button(list, anomaly.Name, Color3.fromRGB(60, 66, 90), {Font = Enum.Font.Gotham, LayoutOrder = i})
-	b.MouseButton1Click:Connect(function()
-		Remotes.ReportAnomaly:FireServer(anomaly.Id)
-		report.Visible = false
+	ZIndex = 40,
+})
+corner(toast, 8)
+local toastToken = 0
+local function showToast(text)
+	toastToken = toastToken + 1
+	local myToken = toastToken
+	toast.Text = text
+	toast.Visible = true
+	task.delay(2.5, function()
+		if toastToken == myToken then
+			toast.Visible = false
+		end
 	end)
 end
+Remotes.Notify.OnClientEvent:Connect(showToast)
 
 local function iHaveBook()
 	return lastState ~= nil and lastState.BookHolder == myId
 end
 
+---------------------------------------------------------------------
+-- Cuaderno de cuentas (album de fotos): un solo lector a la vez, lo decide el servidor
+---------------------------------------------------------------------
+local book = Book.new(gui, {
+	Config = Config,
+	CharacterBuilder = CharacterBuilder,
+	Sounds = Sounds,
+	myId = myId,
+	OnClose = function()
+		Remotes.Book:FireServer(false)
+	end,
+})
+
+---------------------------------------------------------------------
+-- Modo reporte: R, apuntar a lo que cambio y hacer clic
+---------------------------------------------------------------------
+local report = Report.new(gui, {
+	Remotes = Remotes,
+	Sounds = Sounds,
+	OnStart = function()
+		if iHaveBook() then
+			Remotes.Book:FireServer(false)
+		end
+	end,
+	OnMiss = function()
+		showToast("Nothing there. Aim at something in the store.")
+	end,
+})
+
+---------------------------------------------------------------------
+-- Carta de Ms. Alice: reglas al empezar (con "I'm ready") y notas que se leen en el mostrador
+---------------------------------------------------------------------
+local letter = Letter.new(gui, {
+	Config = Config,
+	CharacterBuilder = CharacterBuilder,
+	MrBagModel = MrBagModel,
+	Sounds = Sounds,
+	Remotes = Remotes,
+	myId = myId,
+})
+local RULES = (Config.Notes and Config.Notes[1]) or {Title = "NIGHT SHIFT RULES", Text = ""}
+
+local function openRules()
+	local briefing = lastState ~= nil and lastState.Phase == "Briefing"
+	letter:Open(RULES.Title, RULES.Text, {Briefing = briefing})
+	if lastState then
+		letter:Update(lastState)
+	end
+end
+
+Remotes.Note.OnClientEvent:Connect(function(title, text)
+	local briefing = lastState ~= nil and lastState.Phase == "Briefing" and title == RULES.Title
+	letter:Open(title, text, {Briefing = briefing})
+	if briefing and lastState then
+		letter:Update(lastState)
+	end
+end)
+
+---------------------------------------------------------------------
+-- Cuenta regresiva de la lectura de reglas
+---------------------------------------------------------------------
+local briefingBox = make("Frame", {
+	AnchorPoint = Vector2.new(0.5, 0),
+	Size = UDim2.new(0, 560, 0, 70),
+	Position = UDim2.new(0.5, 0, 0, 94),
+	BackgroundColor3 = DARK,
+	BackgroundTransparency = 0.25,
+	Visible = false,
+}, gui)
+corner(briefingBox, 10)
+local briefingTime = label(briefingBox, {
+	Size = UDim2.new(1, -20, 0, 36),
+	Position = UDim2.new(0, 10, 0, 6),
+	Font = Enum.Font.GothamBlack,
+	TextSize = 30,
+	TextColor3 = Color3.fromRGB(255, 225, 150),
+	Text = "Shift starts in 0:00",
+})
+label(briefingBox, {
+	Size = UDim2.new(1, -20, 0, 20),
+	Position = UDim2.new(0, 10, 0, 44),
+	TextSize = 16,
+	TextColor3 = Color3.fromRGB(220, 215, 200),
+	Text = "or as soon as everyone presses I'M READY",
+})
+
+---------------------------------------------------------------------
+-- Botones y teclas
+---------------------------------------------------------------------
+local function bookPhase()
+	local st = lastState
+	return st ~= nil and (st.Phase == "Night" or st.Phase == "Briefing") and not (st.Caught and st.Caught[myId])
+end
 local function toggleBook()
+	if not bookPhase() and not iHaveBook() then
+		return
+	end
+	report:Stop()
+	if not iHaveBook() and letter:IsOpen() then
+		letter:Close()
+	end
 	Remotes.Book:FireServer(not iHaveBook())
-	report.Visible = false
+end
+local function canReport()
+	local st = lastState
+	return st ~= nil and st.Phase == "Night" and not (st.Caught and st.Caught[myId])
 end
 local function toggleReport()
-	report.Visible = not report.Visible
-	if report.Visible and iHaveBook() then
-		Remotes.Book:FireServer(false)
+	if report:IsActive() then
+		report:Stop()
+	elseif canReport() then
+		report:Start()
 	end
 end
 local function toggleLight()
@@ -345,6 +350,7 @@ end
 bookButton.MouseButton1Click:Connect(toggleBook)
 reportButton.MouseButton1Click:Connect(toggleReport)
 lightButton.MouseButton1Click:Connect(toggleLight)
+rulesButton.MouseButton1Click:Connect(openRules)
 
 UserInputService.InputBegan:Connect(function(input, processed)
 	if processed then
@@ -373,66 +379,6 @@ RunService.Heartbeat:Connect(function(dt)
 			Remotes.Flashlight:FireServer("aim", cam.CFrame.LookVector)
 		end
 	end
-end)
-
----------------------------------------------------------------------
--- Avisos personales
----------------------------------------------------------------------
-local toast = label(gui, {
-	Size = UDim2.new(0, 480, 0, 34),
-	Position = UDim2.new(0.5, -240, 1, -222),
-	BackgroundColor3 = DARK,
-	BackgroundTransparency = 0.2,
-	Font = Enum.Font.Gotham,
-	Visible = false,
-})
-corner(toast, 8)
-local toastToken = 0
-local function showToast(text)
-	toastToken = toastToken + 1
-	local myToken = toastToken
-	toast.Text = text
-	toast.Visible = true
-	task.delay(2.5, function()
-		if toastToken == myToken then
-			toast.Visible = false
-		end
-	end)
-end
-Remotes.Notify.OnClientEvent:Connect(showToast)
-
----------------------------------------------------------------------
--- Notas de Doña Licha
----------------------------------------------------------------------
-local note = make("Frame", {
-	Size = UDim2.new(0, 420, 0, 360),
-	Position = UDim2.new(0.5, -210, 0.5, -180),
-	BackgroundColor3 = Color3.fromRGB(250, 246, 228),
-	Visible = false,
-	ZIndex = 20,
-}, gui)
-corner(note, 6)
-local noteTitle = label(note, {Size = UDim2.new(1, -30, 0, 30), Position = UDim2.new(0, 15, 0, 12), TextColor3 = INK, ZIndex = 21, TextXAlignment = Enum.TextXAlignment.Left})
-local noteText = label(note, {
-	Size = UDim2.new(1, -30, 1, -110),
-	Position = UDim2.new(0, 15, 0, 50),
-	TextColor3 = Color3.fromRGB(50, 45, 40),
-	Font = Enum.Font.Gotham,
-	TextScaled = false,
-	TextSize = 18,
-	TextWrapped = true,
-	TextXAlignment = Enum.TextXAlignment.Left,
-	TextYAlignment = Enum.TextYAlignment.Top,
-	ZIndex = 21,
-})
-local noteClose = button(note, "Close", BROWN, {Size = UDim2.new(0, 120, 0, 38), Position = UDim2.new(0.5, -60, 1, -52), ZIndex = 21})
-noteClose.MouseButton1Click:Connect(function()
-	note.Visible = false
-end)
-Remotes.Note.OnClientEvent:Connect(function(title, text)
-	noteTitle.Text = title
-	noteText.Text = text
-	note.Visible = true
 end)
 
 ---------------------------------------------------------------------
@@ -544,9 +490,9 @@ local spectate = make("Frame", {
 	Visible = false,
 }, gui)
 corner(spectate, 10)
-local spectateLabel = label(spectate, {Size = UDim2.new(1, -120, 1, -16), Position = UDim2.new(0, 60, 0, 8), Font = Enum.Font.Gotham})
-local specPrev = button(spectate, "<", Color3.fromRGB(70, 80, 120), {Size = UDim2.new(0, 44, 0, 44), Position = UDim2.new(0, 10, 0.5, -22)})
-local specNext = button(spectate, ">", Color3.fromRGB(70, 80, 120), {Size = UDim2.new(0, 44, 0, 44), Position = UDim2.new(1, -54, 0.5, -22)})
+local spectateLabel = label(spectate, {Size = UDim2.new(1, -120, 1, -16), Position = UDim2.new(0, 60, 0, 8), TextSize = 18})
+local specPrev = button(spectate, "<", Color3.fromRGB(70, 80, 120), {Size = UDim2.new(0, 44, 0, 44), Position = UDim2.new(0, 10, 0.5, -22), TextSize = 24})
+local specNext = button(spectate, ">", Color3.fromRGB(70, 80, 120), {Size = UDim2.new(0, 44, 0, 44), Position = UDim2.new(1, -54, 0.5, -22), TextSize = 24})
 
 local specIndex = 1
 local function aliveOthers()
@@ -612,18 +558,16 @@ make("UIStroke", {Color = Color3.fromRGB(200, 170, 90), Thickness = 1.5, Transpa
 local hintText = label(hintBox, {
 	Size = UDim2.new(1, -24, 1, -16),
 	Position = UDim2.new(0, 12, 0, 8),
-	Font = Enum.Font.Gotham,
-	TextScaled = false,
 	TextSize = 17,
-	TextWrapped = true,
 	TextColor3 = Color3.fromRGB(245, 235, 210),
 	TextXAlignment = Enum.TextXAlignment.Left,
 })
 
 local nightStartedAt = nil
 local HINTS = {
-	{Id = "note", Text = "Ms. Alice left a note on the counter. Walk up to it and press E.",
-		When = function(st) return st.Phase == "Lobby" or (st.Phase == "Night" and st.Night == 1) end},
+	{Id = "briefing", Text = "Read the rules and look through the tab book (Q). Press I'M READY when you're done.",
+		When = function(st) return st.Phase == "Briefing" and not letter:IsOpen() end,
+		Expired = function(st) return st.Phase ~= "Briefing" and st.Phase ~= "Lobby" end},
 	{Id = "book", Text = "Neighbors come to the window. Press Q to open the tab book and find their page.",
 		When = function(st) return st.Phase == "Night" and st.Night == 1 end},
 	{Id = "compare", Text = "Compare everything: clothes, glasses, hat, pet, what they buy and what they owe.",
@@ -632,7 +576,7 @@ local HINTS = {
 		When = function(st) return st.Phase == "Night" and st.Night == 1 and st.Customer ~= nil end},
 	{Id = "sell", Text = "If it all matches, press Sell. If anything is off, close the shutter.",
 		When = function(st) return st.Phase == "Night" and st.Night == 1 and st.Customer ~= nil end},
-	{Id = "report", Text = "Did something in the store change? Report it with R. Wrong reports cost coins.",
+	{Id = "report", Text = "Did something in the store change? Press R and click on it. Wrong reports cost coins.",
 		When = function(st) return st.Phase == "Night" and st.Night == 1 and nightStartedAt ~= nil and os.clock() - nightStartedAt > 50 end},
 	{Id = "light", Text = "Press F for the flashlight. He backs away from the light, but the battery runs out.",
 		When = function(st) return st.Phase == "Night" and st.Night == 1 and nightStartedAt ~= nil and os.clock() - nightStartedAt > 80 end},
@@ -652,7 +596,10 @@ local function updateHints()
 		return
 	end
 	for _, h in ipairs(HINTS) do
-		if not hintsShown[h.Id] then
+		if not hintsShown[h.Id] and h.Expired and h.Expired(st) then
+			-- Ya paso su momento: no bloquea las que siguen
+			hintsShown[h.Id] = true
+		elseif not hintsShown[h.Id] then
 			-- En orden: no salta pistas que todavia no tocan
 			if h.When(st) then
 				hintsShown[h.Id] = true
@@ -675,9 +622,10 @@ end
 -- Persecucion: aviso grande y puertas resaltadas
 ---------------------------------------------------------------------
 local chaseHint = label(gui, {
-	Size = UDim2.new(0, 760, 0, 56),
-	Position = UDim2.new(0.5, -380, 0, 104),
+	Size = UDim2.new(0, 760, 0, 72),
+	Position = UDim2.new(0.5, -380, 0, 100),
 	Font = Enum.Font.GothamBlack,
+	TextSize = 28,
 	TextColor3 = Color3.fromRGB(255, 225, 120),
 	TextStrokeTransparency = 0.2,
 	Text = "HIDE in the STOREROOM or COOLER and shut the door (E)!",
@@ -757,6 +705,9 @@ end)
 ---------------------------------------------------------------------
 -- Estado del juego que manda el servidor
 ---------------------------------------------------------------------
+local lastPhase = nil
+local briefingLetter = false
+
 Remotes.State.OnClientEvent:Connect(function(state)
 	lastState = state
 	if state.Phase == "Night" and nightStartedAt == nil then
@@ -770,28 +721,57 @@ Remotes.State.OnClientEvent:Connect(function(state)
 		nightLabel.Text = "Lobby"
 		local bank = state.Bank and state.Bank[myId]
 		coinsLabel.Text = bank and ("Saved " .. bank) or "Coins 0"
+	elseif state.Phase == "Briefing" then
+		nightLabel.Text = "Before the shift"
+		coinsLabel.Text = "Coins " .. (state.Coins or 0)
 	else
-		nightLabel.Text = "Night " .. math.max(state.Night, 1) .. "/" .. state.TotalNights
-		coinsLabel.Text = "Coins " .. state.Coins
+		nightLabel.Text = "Night " .. math.max(state.Night or 1, 1) .. "/" .. (state.TotalNights or Config.TotalNights or 5)
+		coinsLabel.Text = "Coins " .. (state.Coins or 0)
 	end
 	messageLabel.Text = state.Message or ""
 
+	-- Lectura de reglas: la carta se abre sola y se cierra cuando empieza la noche
+	local briefing = state.Phase == "Briefing"
+	if briefing and lastPhase ~= "Briefing" then
+		letter:Open(RULES.Title, RULES.Text, {Briefing = true})
+		briefingLetter = true
+	elseif not briefing and lastPhase == "Briefing" then
+		letter:EndBriefing()
+		if briefingLetter and letter:IsOpen() then
+			letter:Close()
+		end
+		briefingLetter = false
+	end
+	lastPhase = state.Phase
+	letter:Update(state)
+	briefingBox.Visible = briefing
+	if briefing then
+		local left = math.max(0, math.floor(tonumber(state.BriefingLeft) or 0))
+		briefingTime.Text = string.format("Shift starts in %d:%02d", left // 60, left % 60)
+	end
+
 	local caught = state.Caught and state.Caught[myId] == true
 	local inNight = state.Phase == "Night" and not caught
-	bookButton.Visible = inNight
+	local canBook = (state.Phase == "Night" or briefing) and not caught
+	bookButton.Visible = canBook
+	rulesButton.Visible = canBook
 	reportButton.Visible = inNight
 	lightButton.Visible = inNight
 	batteryBack.Visible = inNight
 	if not inNight then
-		report.Visible = false
+		report:Stop()
 	end
 
-	local bookWasOpen = book.Visible
-	book.Visible = state.BookHolder == myId and state.Phase == "Night"
-	if book.Visible and not bookWasOpen then
-		Sounds.Play("PageFlip")
+	local bookWasOpen = book:IsOpen()
+	local bookOpen = state.BookHolder == myId and canBook
+	if bookOpen ~= bookWasOpen then
+		book:SetOpen(bookOpen)
+		if bookOpen then
+			Sounds.Play("PageFlip")
+		end
 	end
-	if state.BookHolderName and state.BookHolder ~= myId and inNight then
+	book:Update(state)
+	if state.BookHolderName and state.BookHolder ~= myId and canBook then
 		bookHolderLabel.Text = state.BookHolderName .. " has the book"
 	else
 		bookHolderLabel.Text = ""
