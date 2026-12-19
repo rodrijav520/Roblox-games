@@ -341,20 +341,7 @@ end
 ---------------------------------------------------------------------
 local WALK_ANIM = "rbxassetid://507777826"
 local IDLE_ANIM = "rbxassetid://507766666"
-local BLOOD = Color3.fromRGB(88, 6, 6)
 local AVATAR_HEIGHT = 8.6
-
-local function decor(model, base, name, size, cf, color, props)
-	local p = newPart(model, name, size, color, props)
-	p.Anchored = false
-	p.Massless = true
-	p.CFrame = cf
-	local w = Instance.new("WeldConstraint")
-	w.Part0 = base
-	w.Part1 = p
-	w.Parent = p
-	return p
-end
 
 local function buildFromAvatar(asset)
 	local model = asset:Clone()
@@ -409,9 +396,6 @@ local function buildFromAvatar(asset)
 	if head then
 		local hs = head.Size
 		local hc = CFrame.new(head.Position) * rot
-		local function at(x, y, z)
-			return hc * CFrame.new(x * hs.X, y * hs.Y, z * hs.Z)
-		end
 		-- Sin adornos de piezas: el modelo realista asusta mas solo (las piezas se veian falsas)
 		local glow = Instance.new("PointLight")
 		glow.Range = 9

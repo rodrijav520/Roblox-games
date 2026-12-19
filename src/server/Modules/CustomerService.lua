@@ -395,14 +395,28 @@ function CustomerService.NewLichaVisit()
 	return visit
 end
 
+-- La mascota va sentada en la repisa de la ventanilla: mientras su dueno camina por la banqueta no se muestra
+local function setPetVisible(visit, visible)
+	for _, p in ipairs(visit.Model:GetDescendants()) do
+		if p:IsA("BasePart") and p:GetAttribute("Seg") == "Pet" then
+			if p:GetAttribute("BaseTransparency") == nil then
+				p:SetAttribute("BaseTransparency", p.Transparency)
+			end
+			p.Transparency = if visible then p:GetAttribute("BaseTransparency") else 1
+		end
+	end
+end
+
 function CustomerService.WalkIn(visit)
 	local spawnPos = markers.CustomerSpawn.Position
 	local spotPos = markers.CustomerSpot.Position
 	visit.Root = standCFrame(spawnPos, spotPos)
 	applyPose(visit)
+	setPetVisible(visit, false)
 	visit.Model.Parent = workspace
 	moveTo(visit, standCFrame(spotPos, spotPos + (spotPos - spawnPos)), Config.WalkTime, true)
 	moveTo(visit, standCFrame(spotPos, spotPos + Vector3.new(0, 0, 5)), 0.3, false)
+	setPetVisible(visit, true)
 	visit.Pose.AtWindow = true
 	Sounds.Play("CustomerBell", visit.Model.PrimaryPart)
 	CustomerService.Say(visit, visit.Line)
@@ -452,6 +466,7 @@ function CustomerService.WalkOut(visit)
 	CustomerService.Say(visit, "")
 	visit.Pose.AtWindow = false
 	setLids(visit, false)
+	setPetVisible(visit, false)
 	moveTo(visit, standCFrame(spotPos, exitPos), 0.3, false)
 	moveTo(visit, standCFrame(exitPos, exitPos + (exitPos - spotPos)), Config.WalkTime, true)
 	stopRig(visit)

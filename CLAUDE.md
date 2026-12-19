@@ -6,7 +6,7 @@ Pedir su sí antes de instalar cualquier programa o plugin.
 
 ## El juego
 
-Terror cooperativo para 1 a 4 jugadores, sin sangre. Turno de noche (10 PM a 5 AM) en una tienda de esquina. Pensado para público general de cualquier país: nombres en inglés, precios en dólares, productos que cualquiera reconoce (nada de comida o referencias latinas). Tiene que verse realista y dar miedo de verdad: sombras, luz, niebla, lluvia, sonido y suspenso (decisión de la usuaria, 19 dic 2026).
+Terror cooperativo para 1 a 4 jugadores. Se permite algo de sangre (pedido de la usuaria, 19 dic 2026), sin gore: eso sube la clasificación de madurez de Roblox. Turno de noche (10 PM a 5 AM) en una tienda de esquina. Pensado para público general de cualquier país: nombres en inglés, precios en dólares, productos que cualquiera reconoce (nada de comida o referencias latinas). Tiene que verse realista y dar miedo de verdad: sombras, luz, niebla, lluvia, sonido y suspenso (decisión de la usuaria, 19 dic 2026).
 - Los vecinos llegan a la ventanilla a comprar. Algunos son Copycats: 1 o 2 detalles cambiados (camisa, lentes, sombrero, mascota, deuda, o piden algo que la tienda no vende).
 - Cuaderno de cuentas (mecánica central): una página por vecino con dibujo, ropa, lentes/sombrero, mascota, qué compra siempre y cuánto debe. Solo un jugador lo tiene abierto a la vez, para que tengan que hablar. Se abre con Q.
 - Si coincide se vende; si no, se baja la cortina.
@@ -16,6 +16,7 @@ Terror cooperativo para 1 a 4 jugadores, sin sangre. Turno de noche (10 PM a 5 A
 - Partida: 5 noches de unos 2.5 min. Primer susto antes del minuto 1 (se va la luz y golpean la reja). Noche 5: Mr. Bag disfrazado de Ms. Alice.
 - Monedas por venta correcta, Copycat atrapado, anomalía reportada y noche sobrevivida. Mejoras (linterna, campanita, cámara), cosméticos, turno del día con regla especial y doble monedas. Robux solo para comodidad o apariencia, nunca pay-to-win.
 - Se parece a That's Not My Neighbor, así que la portada debe mostrar tienda, cuaderno y Mr. Bag. Título en inglés, con localización.
+- Mr. Bag es un humanoide pálido y demacrado (referencias: criaturas tipo Shawarma Anomalies), un avatar R15 generado con IA guardado en el place. Modelos externos documentados en docs/ASSETS.md.
 - Sonidos: ids en src/shared/Sounds.lua, casi todos de las bibliotecas con licencia de Roblox (ProSoundEffects, APM), elegidos con search_asset del MCP de Studio.
 
 ## Estado
