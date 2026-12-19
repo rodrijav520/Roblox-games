@@ -209,6 +209,8 @@ function MrBagModel.Pose(rig, root, state)
 			p.CFrame = cfs[i]
 		end
 	end
+	-- Asi GetPivot() da su posicion real (la usan la atmosfera y las pruebas)
+	rig.Model.WorldPivot = root
 
 	local lit = state.Lit == true
 	if lit ~= rig.LastLit then

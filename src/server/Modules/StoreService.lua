@@ -190,7 +190,7 @@ end
 -- Mientras Mr. Bag esta adentro la tienda queda en penumbra (asi se nota la linterna)
 function StoreService.SetDim(on)
 	for _, e in ipairs(storeLights()) do
-		e.Light.Brightness = if on then e.Brightness * 0.18 else e.Brightness
+		e.Light.Brightness = if on then e.Brightness * 0.3 else e.Brightness
 	end
 	lamp.Color = if on then Color3.fromRGB(120, 115, 100) else Color3.fromRGB(255, 250, 230)
 end

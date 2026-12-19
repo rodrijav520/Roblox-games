@@ -344,6 +344,16 @@ spot.Brightness = 0.9
 spot.Color = Color3.fromRGB(255, 215, 160)
 spot.Shadows = true
 spot.Parent = counterSpot
+-- Luz afuera sobre la ventanilla: sin ella no se distingue la ropa de los clientes
+local windowLight = deco(lights, "WindowLight", Vector3.new(1.2, 0.3, 0.6), Vector3.new(0, 8.4, -9.6), Color3.fromRGB(255, 225, 170), {Material = Enum.Material.Neon, CastShadow = false})
+local wl = Instance.new("SpotLight")
+wl.Face = Enum.NormalId.Bottom
+wl.Angle = 80
+wl.Range = 14
+wl.Brightness = 1.8
+wl.Color = Color3.fromRGB(255, 222, 175)
+wl.Shadows = true
+wl.Parent = windowLight
 local fridgeGlow = deco(lights, "FridgeGlow", Vector3.new(0.15, 6, 0.15), Vector3.new(11.6, 3.6, 6), Color3.fromRGB(200, 230, 255), {Material = Enum.Material.Neon, CastShadow = false})
 pointLight(fridgeGlow, 8, 0.55, Color3.fromRGB(170, 210, 255), false)
 
@@ -405,11 +415,11 @@ local zones = folder(store, "Zones")
 zone(zones, "Shop", Vector3.new(24, 10, 17.5), Vector3.new(0, 5, 1.25))
 
 -- Lugar donde aparecen los jugadores
-part(store, "SpawnPad", Vector3.new(4, 0.1, 4), Vector3.new(0, 0.05, 4), Color3.fromRGB(120, 112, 102), {Material = Enum.Material.Concrete})
+part(store, "SpawnPad", Vector3.new(4, 0.1, 4), Vector3.new(0, 0.05, 1.5), Color3.fromRGB(120, 112, 102), {Material = Enum.Material.Concrete})
 local spawn = Instance.new("SpawnLocation")
 spawn.Name = "Spawn"
 spawn.Size = Vector3.new(4, 0.2, 4)
-spawn.Position = Vector3.new(0, 0.1, 4)
+spawn.Position = Vector3.new(0, 0.1, 1.5)
 spawn.Anchored = true
 spawn.Transparency = 1
 spawn.CanCollide = false
@@ -584,13 +594,14 @@ end
 set(Lighting, "Technology", Enum.Technology.Future)
 set(Lighting, "ClockTime", 0)
 set(Lighting, "Brightness", 0.5)
-set(Lighting, "Ambient", Color3.fromRGB(10, 10, 14))
+set(Lighting, "Ambient", Color3.fromRGB(22, 22, 28))
 set(Lighting, "OutdoorAmbient", Color3.fromRGB(32, 40, 62))
 set(Lighting, "EnvironmentDiffuseScale", 0.25)
 set(Lighting, "EnvironmentSpecularScale", 0.5)
 set(Lighting, "ShadowSoftness", 0.3)
 set(Lighting, "GlobalShadows", true)
-set(Lighting, "ExposureCompensation", -0.15)
+set(Lighting, "ExposureCompensation", 0)
+set(game:GetService("StarterPlayer"), "CameraMaxZoomDistance", 11)
 set(Lighting, "FogColor", Color3.fromRGB(14, 17, 26))
 set(Lighting, "FogStart", 20)
 set(Lighting, "FogEnd", 140)
