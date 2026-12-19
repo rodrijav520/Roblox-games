@@ -124,6 +124,19 @@ end
 ---------------------------------------------------------------------
 -- Mascotas
 ---------------------------------------------------------------------
+-- Perros y gatos se arman en el piso junto al dueno y luego se suben, de perfil, a la repisa de afuera
+-- de la ventanilla (unos 1.3 studs sobre los pies del dueno y 0.9 hacia la ventanilla) para que se vean desde adentro.
+local PET_PIVOT = CFrame.new(2.1, 0, 0.1)
+local PET_ON_SILL = CFrame.new(3.0, 1.32, -0.9) * CFrame.Angles(0, math.rad(90), 0)
+
+local function liftPet(model)
+	for _, p in ipairs(model:GetChildren()) do
+		if p:IsA("BasePart") and p:GetAttribute("Seg") == "Pet" then
+			p.CFrame = PET_ON_SILL * PET_PIVOT:ToObjectSpace(p.CFrame)
+		end
+	end
+end
+
 local function addPet(model, pet)
 	if pet == "Cat" then
 		local fur = Color3.fromRGB(215, 130, 55)
@@ -142,6 +155,7 @@ local function addPet(model, pet)
 		newPart(model, "CatNose", Vector3.new(0.08, 0.06, 0.03), Color3.fromRGB(200, 110, 110), Vector3.new(2.1, 0.98, -0.94), "Pet")
 		newPart(model, "CatTail", Vector3.new(0.12, 0.12, 0.85), fur,
 			CFrame.new(2.1, 1.05, 0.95) * CFrame.Angles(math.rad(-50), 0, 0), "Pet")
+		liftPet(model)
 	elseif pet == "Dog" then
 		local fur = Color3.fromRGB(125, 85, 50)
 		local dark = darker(fur, 0.35)
@@ -160,6 +174,7 @@ local function addPet(model, pet)
 		end
 		newPart(model, "DogTail", Vector3.new(0.12, 0.12, 0.7), dark,
 			CFrame.new(2.15, 1.25, 1.1) * CFrame.Angles(math.rad(-35), 0, 0), "Pet")
+		liftPet(model)
 	elseif pet == "Bird" then
 		-- Perico en el hombro derecho
 		local green = Color3.fromRGB(46, 160, 80)

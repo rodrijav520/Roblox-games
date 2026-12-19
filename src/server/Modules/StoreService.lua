@@ -18,9 +18,15 @@ local markers = store:WaitForChild("Markers")
 local rooms = store:WaitForChild("Rooms")
 local shopZone = store:WaitForChild("Zones"):WaitForChild("Shop")
 
-local shutterUp = shutter.CFrame
-local shutterDown = shutterUp - Vector3.new(0, 4.1, 0)
+-- La cortina se arma cerrada en el mapa; aqui se calcula como queda enrollada arriba (todo sale de su tamano)
+local ROLLED_HEIGHT = 0.35
+local shutterDownCF = shutter.CFrame
+local shutterDownSize = shutter.Size
+local shutterUpSize = Vector3.new(shutterDownSize.X, math.min(ROLLED_HEIGHT, shutterDownSize.Y), shutterDownSize.Z)
+local shutterUpCF = shutterDownCF * CFrame.new(0, (shutterDownSize.Y - shutterUpSize.Y) / 2, 0)
 local shutterIsDown = false
+shutter.Size = shutterUpSize
+shutter.CFrame = shutterUpCF
 
 local held = {} -- [player] = productId
 
@@ -72,7 +78,7 @@ function StoreService.ShutterDown()
 	end
 	shutterIsDown = true
 	Sounds.Play("ShutterDown", shutter)
-	TweenService:Create(shutter, TweenInfo.new(0.6, Enum.EasingStyle.Quad), {CFrame = shutterDown}):Play()
+	TweenService:Create(shutter, TweenInfo.new(0.6, Enum.EasingStyle.Quad), {CFrame = shutterDownCF, Size = shutterDownSize}):Play()
 end
 
 function StoreService.ShutterUp()
@@ -81,7 +87,7 @@ function StoreService.ShutterUp()
 	end
 	shutterIsDown = false
 	Sounds.Play("ShutterDown", shutter, {PlaybackSpeed = 0.8, Volume = 0.4})
-	TweenService:Create(shutter, TweenInfo.new(1.2, Enum.EasingStyle.Quad), {CFrame = shutterUp}):Play()
+	TweenService:Create(shutter, TweenInfo.new(1.2, Enum.EasingStyle.Quad), {CFrame = shutterUpCF, Size = shutterUpSize}):Play()
 end
 
 local function lampLight()
@@ -231,7 +237,7 @@ end
 function StoreService.Knock(times)
 	Sounds.Play("Knock", shutter)
 	task.spawn(function()
-		local base = if shutterIsDown then shutterDown else shutterUp
+		local base = if shutterIsDown then shutterDownCF else shutterUpCF
 		for _ = 1, times or 4 do
 			shutter.CFrame = base * CFrame.new(0, 0, -0.15)
 			task.wait(0.07)
@@ -403,14 +409,30 @@ function StoreService.ShowNote(index)
 end
 
 ---------------------------------------------------------------------
--- Reloj de pared
+-- Reloj de pared de agujas
 ---------------------------------------------------------------------
-local clockLabel = store:WaitForChild("WallClock"):FindFirstChild("Label", true)
+local clockModel = store:WaitForChild("WallClock")
+local clockFace = clockModel:FindFirstChild("Face")
+local hourHand = clockModel:FindFirstChild("HourHand")
+local minuteHand = clockModel:FindFirstChild("MinuteHand")
+-- Centro del reloj con el frente (-Z) hacia quien lo mira (el mapa pone la cara 0.07 adelante y girada 90 grados)
+local clockCenter = clockFace and (clockFace.CFrame * CFrame.Angles(0, math.rad(-90), 0) * CFrame.new(0, 0, 0.07))
 
-function StoreService.SetWallClock(text)
-	if clockLabel then
-		clockLabel.Text = text
+-- text: "H:MM". Con el reloj congelado (anomalia) no se mueve, salvo con force.
+function StoreService.SetWallClock(text, force)
+	if not force and clockModel:GetAttribute("Frozen") then
+		return
 	end
+	local h, m = string.match(text or "", "(%d+):(%d+)")
+	h, m = tonumber(h), tonumber(m)
+	if not (h and m and clockCenter and hourHand and minuteHand) then
+		return
+	end
+	-- Girar sobre +Z del centro se ve en sentido del reloj para quien lo mira
+	local hourAngle = ((h % 12) + m / 60) / 12 * math.pi * 2
+	local minuteAngle = (m / 60) * math.pi * 2
+	hourHand.CFrame = clockCenter * CFrame.Angles(0, 0, hourAngle) * CFrame.new(0, hourHand.Size.Y / 2 - 0.04, -0.15)
+	minuteHand.CFrame = clockCenter * CFrame.Angles(0, 0, minuteAngle) * CFrame.new(0, minuteHand.Size.Y / 2 - 0.04, -0.17)
 end
 
 return StoreService
