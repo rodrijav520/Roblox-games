@@ -73,16 +73,16 @@ end
 -- Barra superior: reloj, errores, monedas
 ---------------------------------------------------------------------
 local top = make("Frame", {
-	Size = UDim2.new(0, 420, 0, 44),
-	Position = UDim2.new(0.5, -210, 0, 8),
+	Size = UDim2.new(0, 480, 0, 44),
+	Position = UDim2.new(0.5, -240, 0, 8),
 	BackgroundColor3 = DARK,
 	BackgroundTransparency = 0.2,
 }, gui)
 corner(top, 10)
 
-local clockLabel = label(top, {Size = UDim2.new(0.34, 0, 1, -10), Position = UDim2.new(0, 8, 0, 5), Text = "--:--"})
-local strikesLabel = label(top, {Size = UDim2.new(0.34, 0, 1, -10), Position = UDim2.new(0.33, 0, 0, 5), Text = "Mistakes 0/3", TextColor3 = Color3.fromRGB(255, 120, 110)})
-local coinsLabel = label(top, {Size = UDim2.new(0.3, 0, 1, -10), Position = UDim2.new(0.68, 0, 0, 5), Text = "Coins 0", TextColor3 = Color3.fromRGB(255, 215, 90)})
+local clockLabel = label(top, {Size = UDim2.new(0.28, 0, 1, -12), Position = UDim2.new(0.03, 0, 0, 6), Text = "--:--"})
+local strikesLabel = label(top, {Size = UDim2.new(0.32, 0, 1, -12), Position = UDim2.new(0.35, 0, 0, 6), Text = "Mistakes 0/3", TextColor3 = Color3.fromRGB(255, 120, 110)})
+local coinsLabel = label(top, {Size = UDim2.new(0.26, 0, 1, -12), Position = UDim2.new(0.71, 0, 0, 6), Text = "Coins 0", TextColor3 = Color3.fromRGB(255, 215, 90)})
 
 local messageLabel = label(gui, {
 	Size = UDim2.new(0, 600, 0, 30),

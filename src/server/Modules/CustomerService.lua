@@ -123,8 +123,9 @@ local function buildSpeech(head)
 	local gui = Instance.new("BillboardGui")
 	gui.Name = "Speech"
 	gui.Size = UDim2.new(0, 280, 0, 90)
-	gui.StudsOffset = Vector3.new(0, 2.6, 0)
+	gui.StudsOffset = Vector3.new(0, 2.2, 0)
 	gui.MaxDistance = 40
+	gui.AlwaysOnTop = true
 	gui.Adornee = head
 	gui.Parent = head
 
@@ -193,7 +194,7 @@ function CustomerService.NewVisit()
 		orderName = product and product.Name or "something"
 	end
 
-	local line = "Good evening! I'm " .. neighbor.Name .. ". One " .. orderName .. ", please."
+	local line = "Good evening! I'm " .. neighbor.Name .. ". Can I get " .. orderName .. ", please?"
 	if look.Owes > 0 then
 		line = line .. " Put it on my tab, I owe " .. look.Owes .. "."
 	else

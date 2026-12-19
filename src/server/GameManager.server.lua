@@ -262,6 +262,7 @@ local function runNight()
 end
 
 -- Bucle principal
+print("GameManager listo")
 while true do
 	state.Phase = "Lobby"
 	state.Clock = ""
