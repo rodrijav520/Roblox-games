@@ -22,6 +22,8 @@ Terror cooperativo para 1 a 4 jugadores, sin sangre. Turno de noche (10 PM a 5 A
 
 Fase 2 corre en Studio desde el 19 dic 2026 y se probó por MCP: 5 noches con dificultad creciente, 12 vecinos con dibujo en el cuaderno, cuaderno para un solo lector, 25 anomalías, Mr. Bag que persigue (linterna lo empuja, bodega y cuarto frío con puerta cerrada salvan), espectadores que reviven al final de la noche, el perro que ladra, primer susto (apagón y golpes en la reja), notas de la dueña y final de la noche 5. Comandos de prueba en Studio: `ServerScriptService.DebugGame:Invoke("chase" | "anomaly" | "skip" | "night" | "licha" | "customer" | "state")`.
 
+Ronda de realismo (19 dic 2026, también probada en Studio): contenido para público general, iluminación Future con sombras, niebla y llovizna, sonidos reales, Mr. Bag de plástico arrugado con ojo hundido que acecha durante la noche y apaga luces, vecinos más detallados con Copycats que no parpadean, susto final con primer plano.
+
 Sin probar todavía: partidas con 2 o más jugadores (espectador y candado del cuaderno) y monedas guardadas, que necesitan el juego publicado con acceso a API activado.
 
 ## Cómo se trabaja con Studio

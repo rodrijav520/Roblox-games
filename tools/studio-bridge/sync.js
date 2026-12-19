@@ -133,7 +133,7 @@ end
 }
 
 if ((all || wanted.includes("map/BuildMap.lua")) && tree.includes("map/BuildMap.lua")) {
-  code += `(function()\n${show("map/BuildMap.lua")}\nend)()\ntable.insert(log, "mapa reconstruido")\n`;
+  code += `;(function()\n${show("map/BuildMap.lua")}\nend)()\ntable.insert(log, "mapa reconstruido")\n`;
 }
 code += `return "Sincronizado: " .. table.concat(log, ", ")\n`;
 
