@@ -1,7 +1,8 @@
 -- AtmosphereController (LocalScript)
 -- Lugar en Studio: StarterPlayer > StarterPlayerScripts > AtmosphereController
 -- Tension del lado del cliente: sonidos de ambiente, viñeta, colores que se apagan, latidos y temblor
--- de camara cuando Mr. Bag anda cerca, y luces de la calle que parpadean.
+-- de camara cuando Mr. Bag anda cerca, respiracion de la camara en reposo, luces de la calle y de la
+-- tienda que fallan, la tele sin señal y relampagos con trueno.
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -128,21 +129,206 @@ RunService.RenderStepped:Connect(function(dt)
 	end
 end)
 
--- Temblor leve de camara (despues de que la camara normal se actualiza)
+-- Camara: respiracion suave cuando el jugador esta quieto y temblor cuando Mr. Bag anda cerca.
+-- La camara de Roblox lee su propia rotacion cada cuadro, asi que solo se aplica la diferencia con el
+-- cuadro anterior (si no, los giros se irian sumando y la vista se torceria).
 local shakeTime = 0
-RunService:BindToRenderStep("TensionShake", Enum.RenderPriority.Camera.Value + 1, function(dt)
-	if tension < 0.2 then
-		return
-	end
-	shakeTime = shakeTime + dt
+local breathPhase = 0
+local breathWeight = 0
+local applied = CFrame.identity
+RunService:BindToRenderStep("CameraMood", Enum.RenderPriority.Camera.Value + 1, function(dt)
 	local cam = workspace.CurrentCamera
 	if not cam then
 		return
 	end
-	local amp = (tension - 0.2) * 0.008
-	local rx = math.noise(shakeTime * 6, 0.3) * amp
-	local ry = math.noise(0.7, shakeTime * 6) * amp
-	cam.CFrame = cam.CFrame * CFrame.Angles(rx, ry, 0)
+	if cam.CameraType ~= Enum.CameraType.Custom then
+		-- Otra camara (escena, susto): no se toca y se olvida lo aplicado
+		applied = CFrame.identity
+		breathWeight = 0
+		return
+	end
+	local hum = player.Character and player.Character:FindFirstChildOfClass("Humanoid")
+	local idle = hum ~= nil and hum.Health > 0 and hum.MoveDirection.Magnitude < 0.05
+	breathWeight = breathWeight + ((if idle then 1 else 0) - breathWeight) * math.min(1, dt * (if idle then 0.7 else 4))
+
+	-- Respira mas rapido con la tension
+	breathPhase = breathPhase + dt * math.pi * 2 * (0.2 + tension * 0.3)
+	local b = math.sin(breathPhase)
+	local breathAmp = (0.0025 + tension * 0.004) * breathWeight
+	local offset = CFrame.Angles(b * breathAmp, math.sin(breathPhase * 0.5) * breathAmp * 0.35, 0)
+
+	if tension >= 0.2 then
+		shakeTime = shakeTime + dt
+		local amp = (tension - 0.2) * 0.008
+		offset = offset * CFrame.Angles(math.noise(shakeTime * 6, 0.3) * amp, math.noise(0.7, shakeTime * 6) * amp, 0)
+	end
+
+	cam.CFrame = cam.CFrame * applied:Inverse() * offset * CFrame.new(0, b * 0.025 * breathWeight, 0)
+	applied = offset
+end)
+
+---------------------------------------------------------------------
+-- Luces de adentro que fallan solo en este cliente. Solo cambian brillo y color, nunca Enabled ni
+-- Material, para no pelear con el servidor (apagones, penumbra, luces que Mr. Bag hace parpadear).
+---------------------------------------------------------------------
+local function localDimmer(light)
+	local base = light.Brightness
+	local written = nil
+	return function(factor)
+		-- Si el brillo ya no es el que puso este cliente, lo cambio el servidor: esa es la nueva base
+		if written == nil or math.abs(light.Brightness - written) > 1e-3 then
+			base = light.Brightness
+		end
+		light.Brightness = base * factor
+		written = light.Brightness
+	end
+end
+
+-- Tubo fluorescente de la esquina del fondo: zumba bajito y de vez en cuando titila
+task.spawn(function()
+	local store = workspace:WaitForChild("Store", 30)
+	local folder = store and store:WaitForChild("Lights", 10)
+	local tube = folder and folder:WaitForChild("FlickerTube", 10)
+	local light = tube and tube:FindFirstChildOfClass("SpotLight")
+	if not light then
+		return
+	end
+	local dim = localDimmer(light)
+	local onColor = tube.Color
+	local offColor = Color3.fromRGB(70, 74, 80)
+	local hum = Sounds.Loop("LampBuzz", tube, {Volume = 0.07, PlaybackSpeed = 1.15})
+	while tube.Parent do
+		task.wait(2 + math.random() * 6)
+		local serverOn = light.Enabled and tube.Material == Enum.Material.Neon
+		if serverOn then
+			if math.random() < 0.35 then
+				Sounds.Play("LightZap", tube, {Volume = 0.22})
+			end
+			for _ = 1, math.random(2, 7) do
+				dim(0.08)
+				tube.Color = offColor
+				task.wait(0.03 + math.random() * 0.09)
+				dim(if math.random() < 0.3 then 0.55 else 1)
+				tube.Color = onColor
+				task.wait(0.04 + math.random() * 0.16)
+			end
+			dim(1)
+		end
+		if hum then
+			hum.Volume = if light.Enabled then 0.07 else 0
+		end
+	end
+end)
+
+-- Tele sin señal: estatica que cambia y una franja que baja. Se apaga con las luces.
+task.spawn(function()
+	local store = workspace:WaitForChild("Store", 30)
+	local clutter = store and store:WaitForChild("Clutter", 10)
+	local tv = clutter and clutter:WaitForChild("WallTV", 10)
+	local screen = tv and tv:WaitForChild("Screen", 10)
+	local static = screen and screen:FindFirstChild("Static")
+	local lightsFolder = store and store:FindFirstChild("Lights")
+	local glowPart = lightsFolder and lightsFolder:FindFirstChild("TVGlow")
+	local glow = glowPart and glowPart:FindFirstChildOfClass("PointLight")
+	if not static then
+		return
+	end
+	local cells, roll = {}, static:FindFirstChild("Roll")
+	for _, f in ipairs(static:GetChildren()) do
+		if f:IsA("Frame") and f.Name == "N" then
+			table.insert(cells, f)
+		end
+	end
+	local dim = if glow then localDimmer(glow) else nil
+	local rollY = 0
+	while static.Parent do
+		local on = glow == nil or glow.Enabled
+		static.Enabled = on
+		if on then
+			local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
+			local near = root == nil or (root.Position - screen.Position).Magnitude < 60
+			if near then
+				for _, f in ipairs(cells) do
+					local g = 0.15 + math.random() * 0.75
+					f.BackgroundColor3 = Color3.new(g, g, g * 1.06)
+				end
+				rollY = (rollY + 0.035) % 1.1
+				if roll then
+					roll.Position = UDim2.fromScale(0, rollY - 0.08)
+				end
+				if dim then
+					dim(0.75 + math.random() * 0.5)
+				end
+			end
+		end
+		task.wait(0.07)
+	end
+end)
+
+---------------------------------------------------------------------
+-- Relampagos: destellos azulados que entran por la ventanilla y la ventana lateral, y el trueno despues
+---------------------------------------------------------------------
+local function flashLight(name, from, to)
+	local p = Instance.new("Part")
+	p.Name = name
+	p.Anchored = true
+	p.CanCollide = false
+	p.CanQuery = false
+	p.CanTouch = false
+	p.Transparency = 1
+	p.Size = Vector3.new(0.5, 0.5, 0.5)
+	p.CFrame = CFrame.lookAt(from, to)
+	local l = Instance.new("SpotLight")
+	l.Face = Enum.NormalId.Front
+	l.Angle = 50
+	l.Range = 60
+	l.Brightness = 0
+	l.Color = Color3.fromRGB(205, 220, 255)
+	l.Shadows = true
+	l.Enabled = false
+	l.Parent = p
+	p.Parent = workspace
+	return l
+end
+
+local flashes = {
+	flashLight("LightningFront", Vector3.new(-6, 30, -42), Vector3.new(0, 0, -2)),
+	flashLight("LightningSide", Vector3.new(-36, 22, -8), Vector3.new(-7, 0, -0.5)),
+}
+
+local function lightning()
+	local outdoor, brightness = Lighting.OutdoorAmbient, Lighting.Brightness
+	local strong = math.random() < 0.6
+	local pulses = if strong then {1, 0, 0.7, 0.25, 0} else {0.55, 0}
+	for _, k in ipairs(pulses) do
+		for _, l in ipairs(flashes) do
+			l.Enabled = k > 0
+			l.Brightness = k * 9
+		end
+		Lighting.OutdoorAmbient = outdoor:Lerp(Color3.fromRGB(170, 185, 230), k * 0.8)
+		Lighting.Brightness = brightness + k * 1.6
+		task.wait(if k > 0 then 0.05 + math.random() * 0.06 else 0.07 + math.random() * 0.1)
+	end
+	for _, l in ipairs(flashes) do
+		l.Enabled = false
+	end
+	Lighting.OutdoorAmbient = outdoor
+	Lighting.Brightness = brightness
+	-- El trueno llega despues; mientras mas cerca el rayo, antes y mas fuerte
+	task.wait(if strong then 0.3 + math.random() * 0.8 else 1.2 + math.random() * 1.5)
+	Sounds.Play("Thunder", nil, {Volume = if strong then 0.75 else 0.45, PlaybackSpeed = 0.9 + math.random() * 0.2})
+end
+
+task.spawn(function()
+	task.wait(20 + math.random() * 20)
+	while true do
+		if inNight then
+			lightning()
+			task.wait(35 + math.random() * 55)
+		else
+			task.wait(5)
+		end
+	end
 end)
 
 ---------------------------------------------------------------------
