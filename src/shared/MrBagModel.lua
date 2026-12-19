@@ -412,19 +412,19 @@ local function buildFromAvatar(asset)
 		local function at(x, y, z)
 			return hc * CFrame.new(x * hs.X, y * hs.Y, z * hs.Z)
 		end
-		-- Restos de bolsa enrollados en el cuello y un jiron colgando por detras de la cabeza
-		for i = 1, 7 do
-			local a = (i / 7) * math.pi * 2
-			decor(model, head, "BagNeck", Vector3.new(hs.X * 0.38, hs.Y * 0.22, 0.06), at(math.cos(a) * 0.42, -0.5, math.sin(a) * 0.42) * CFrame.Angles(0.25, -a + math.pi / 2, 0.15 * math.sin(i * 2.1)), BAG_LIGHT, {Transparency = 0.12})
+		-- Un jiron de bolsa plastica amarrado al cuello, colgando sobre el pecho
+		for i = 1, 5 do
+			local a = (i / 5) * math.pi * 2
+			decor(model, head, "BagNeck", Vector3.new(hs.X * 0.3, hs.Y * 0.12, 0.03), at(math.cos(a) * 0.36, -0.55, math.sin(a) * 0.36) * CFrame.Angles(0.35, -a + math.pi / 2, 0.2 * math.sin(i * 2.1)), BAG_LIGHT, {Transparency = 0.25, Material = Enum.Material.SmoothPlastic})
 		end
-		decor(model, head, "BagFlap", Vector3.new(hs.X * 0.95, hs.Y * 0.7, 0.07), at(0.05, 0.22, 0.47) * CFrame.Angles(-0.35, 0, 0.12), BAG_LIGHT, {Transparency = 0.1})
-		decor(model, head, "BagTop", Vector3.new(hs.X * 0.7, 0.08, hs.Z * 0.55), at(0.1, 0.5, 0.12) * CFrame.Angles(0.2, 0.3, 0.25), BAG_DARK, {Transparency = 0.15})
-		decor(model, head, "BagHandle", Vector3.new(0.08, hs.Y * 0.55, 0.06), at(0.38, 0.42, 0.2) * CFrame.Angles(0, 0, -0.9), BAG_LIGHT, {Transparency = 0.2})
-		-- Sangre en la boca y escurriendo por la barbilla
-		local blood = {Material = Enum.Material.SmoothPlastic, Reflectance = 0.08}
-		decor(model, head, "BloodMouth", Vector3.new(hs.X * 0.42, hs.Y * 0.07, 0.05), at(0, -0.3, -0.5), BLOOD, blood)
-		for k, x in ipairs({-0.14, 0.02, 0.16}) do
-			decor(model, head, "BloodDrip", Vector3.new(0.05, hs.Y * (0.18 + k * 0.06), 0.04), at(x, -0.42 - k * 0.03, -0.48), BLOOD, blood)
+		decor(model, head, "BagTail", Vector3.new(hs.X * 0.35, hs.Y * 0.8, 0.03), at(0.15, -0.95, -0.42) * CFrame.Angles(0.1, 0.2, 0.15), BAG_LIGHT, {Transparency = 0.3, Material = Enum.Material.SmoothPlastic})
+		-- Sangre en las comisuras y escurriendo por la barbilla
+		local blood = {Material = Enum.Material.SmoothPlastic, Reflectance = 0.1}
+		decor(model, head, "BloodMouthL", Vector3.new(hs.X * 0.08, hs.Y * 0.05, 0.03), at(-0.17, -0.12, -0.5), BLOOD, blood)
+		decor(model, head, "BloodMouthR", Vector3.new(hs.X * 0.08, hs.Y * 0.05, 0.03), at(0.17, -0.12, -0.5), BLOOD, blood)
+		for k, x in ipairs({-0.15, 0.04, 0.16}) do
+			local len = 0.12 + k * 0.05
+			decor(model, head, "BloodDrip", Vector3.new(0.035, hs.Y * len, 0.03), at(x, -0.14 - len / 2, -0.49 + len * 0.15), BLOOD, blood)
 		end
 		local glow = Instance.new("PointLight")
 		glow.Range = 9
