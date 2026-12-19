@@ -1,10 +1,11 @@
 -- MrBagService (ModuleScript)
 -- Lugar en Studio: ServerScriptService > Modules > MrBagService
--- Mr. Bag: hombre altisimo envuelto en bolsas plasticas con un solo ojo. Camina a tirones, persigue al jugador mas cercano,
--- retrocede con la linterna y no entra a un cuarto si tiene la puerta cerrada.
--- Durante la noche tambien acecha: se deja ver un momento y desaparece.
+-- Mr. Bag irrumpe en la tienda por una entrada al azar (rompe la ventana lateral, revienta la puerta trasera,
+-- cae del ducto del techo o arranca la cortina), persigue al jugador mas cercano, retrocede con la linterna
+-- y no entra a un cuarto si tiene la puerta cerrada. Durante la noche tambien acecha y desaparece.
 
 local RunService = game:GetService("RunService")
+local TweenService = game:GetService("TweenService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local ServerScriptService = game:GetService("ServerScriptService")
 
@@ -19,6 +20,15 @@ local PlayerService = require(Modules:WaitForChild("PlayerService"))
 local MrBagService = {}
 
 local HAUNT_RADIUS = 12
+local ENTRY_NAMES = {"SideWindow", "BackDoor", "Vent", "FrontShutter"}
+local ENTRY_MESSAGES = {
+	SideWindow = "Something smashed through the side window!",
+	BackDoor = "Something kicked in the back door!",
+	Vent = "Something crawled out of the ceiling vent!",
+	FrontShutter = "Something tore through the front gate!",
+}
+
+local lastEntry = nil
 
 local function flat(v)
 	return Vector3.new(v.X, 0, v.Z)
@@ -42,6 +52,14 @@ local function fadeOut(rig, seconds)
 	end
 end
 
+local function notifyAll(text)
+	local remotes = ReplicatedStorage:FindFirstChild("Remotes")
+	local notify = remotes and remotes:FindFirstChild("Notify")
+	if notify then
+		notify:FireAllClients(text)
+	end
+end
+
 function MrBagService.CanStand(p, from)
 	local region = StoreService.RegionOf(p, 1)
 	if region == "Shop" then
@@ -59,7 +77,7 @@ function MrBagService.CanStand(p, from)
 	return false
 end
 
--- Cabeza del jugador vivo mas cercano (para que el ojo lo siga)
+-- Cabeza del jugador vivo mas cercano (para que la mire)
 local function nearestHead(pos)
 	local best, bestDist = nil, math.huge
 	for _, entry in ipairs(PlayerService.Alive()) do
@@ -91,7 +109,7 @@ local function beingWatched(pos)
 	return false
 end
 
--- Lo deja quieto (respira, se mecen las tiras, el ojo sigue al jugador) mientras keep() sea true.
+-- Lo deja quieto (respira, mira al jugador) mientras keep() sea true.
 -- Devuelve cuando keep() es false, se acaba el tiempo o alguien lo mira (si vanishWhenSeen).
 local function linger(rig, root, seconds, keep, vanishWhenSeen)
 	local started = os.clock()
@@ -118,6 +136,306 @@ local function linger(rig, root, seconds, keep, vanishWhenSeen)
 	return "done"
 end
 
+-- Mueve el modelo de a hasta b (con y) mirando hacia donde va. arc = cuanto sube a la mitad del camino.
+local function travel(rig, a, b, seconds, opts)
+	opts = opts or {}
+	local started = os.clock()
+	local dir = flat(b - a)
+	local face = if dir.Magnitude > 0.05 then dir.Unit else (opts.Face or Vector3.new(0, 0, 1))
+	while true do
+		local e = (os.clock() - started) / seconds
+		local t = math.clamp(e, 0, 1)
+		local p = a:Lerp(b, t) + Vector3.new(0, math.sin(t * math.pi) * (opts.Arc or 0), 0)
+		MrBagModel.Pose(rig, CFrame.lookAt(p, p + face), {
+			Time = os.clock(),
+			Agitation = opts.Agitation or 0.7,
+			Walk = opts.Walk or 1,
+			Lean = (opts.Lean or 0) * math.sin(t * math.pi),
+			Tilt = opts.Tilt or 0,
+			LookAt = nearestHead(p),
+		})
+		if t >= 1 or (opts.ShouldStop and opts.ShouldStop()) then
+			break
+		end
+		RunService.Heartbeat:Wait()
+	end
+end
+
+---------------------------------------------------------------------
+-- Entradas (Store.Entries las arma el mapa)
+---------------------------------------------------------------------
+local originals = setmetatable({}, {__mode = "k"}) -- [part] = {CFrame, Transparency, CanCollide, Anchored}
+
+local function remember(part)
+	if not originals[part] then
+		originals[part] = {CFrame = part.CFrame, Transparency = part.Transparency, CanCollide = part.CanCollide, Anchored = part.Anchored}
+	end
+	return originals[part]
+end
+
+local function restorePart(part)
+	local o = originals[part]
+	if o and part.Parent then
+		part.Anchored = o.Anchored
+		part.AssemblyLinearVelocity = Vector3.zero
+		part.AssemblyAngularVelocity = Vector3.zero
+		part.CFrame = o.CFrame
+		part.Transparency = o.Transparency
+		part.CanCollide = o.CanCollide
+	end
+end
+
+local function markerPos(model, name)
+	local m = model and model:FindFirstChild(name, true)
+	return m and m:IsA("BasePart") and m.Position or nil
+end
+
+-- Devuelve las entradas disponibles: {Name, Model, Outside (Vector3), Inside (Vector3)}
+local function entries()
+	local list = {}
+	local store = workspace:FindFirstChild("Store")
+	local folder = store and store:FindFirstChild("Entries")
+	if folder then
+		for _, name in ipairs(ENTRY_NAMES) do
+			local model = folder:FindFirstChild(name)
+			local outside, inside = markerPos(model, "Outside"), markerPos(model, "Inside")
+			if model and outside and inside then
+				table.insert(list, {Name = name, Model = model, Outside = outside, Inside = inside})
+			end
+		end
+	end
+	if #list == 0 then
+		-- Sin entradas en el mapa: entra por la ventanilla, como antes
+		local spot = StoreService.Marker("CustomerSpot")
+		local entry = StoreService.Marker("BagEntry")
+		if spot and entry then
+			table.insert(list, {Name = "FrontShutter", Outside = spot.Position, Inside = entry.Position})
+		end
+	end
+	return list
+end
+
+local function pickEntry()
+	local list = entries()
+	local options = {}
+	for _, e in ipairs(list) do
+		if e.Name ~= lastEntry then
+			table.insert(options, e)
+		end
+	end
+	if #options == 0 then
+		options = list
+	end
+	local pick = options[math.random(1, math.max(1, #options))]
+	if pick then
+		lastEntry = pick.Name
+	end
+	return pick
+end
+
+local function namedParts(model, name)
+	local out = {}
+	if model then
+		for _, d in ipairs(model:GetDescendants()) do
+			if d:IsA("BasePart") and d.Name == name then
+				table.insert(out, d)
+			end
+		end
+	end
+	return out
+end
+
+local function shake(part, seconds, amount)
+	local o = remember(part)
+	local stop = os.clock() + seconds
+	while os.clock() < stop and part.Parent do
+		part.CFrame = o.CFrame * CFrame.new((math.random() - 0.5) * amount, (math.random() - 0.5) * amount * 0.5, (math.random() - 0.5) * amount)
+		task.wait(0.04)
+	end
+	if part.Parent then
+		part.CFrame = o.CFrame
+	end
+end
+
+-- Pedazos de vidrio que salen volando hacia adentro y caen al piso
+local function spawnShards(glass, inward, debris)
+	for _ = 1, math.random(12, 18) do
+		local s = Instance.new("Part")
+		s.Name = "GlassShard"
+		s.Material = Enum.Material.Glass
+		s.Color = Color3.fromRGB(200, 225, 235)
+		s.Transparency = 0.35
+		s.Size = Vector3.new(0.15 + math.random() * 0.45, 0.04, 0.15 + math.random() * 0.4)
+		s.CanQuery = false
+		s.CanTouch = false
+		s.CanCollide = true
+		s.Massless = true
+		local half = glass.Size / 2
+		s.CFrame = glass.CFrame * CFrame.new((math.random() - 0.5) * 2 * half.X, (math.random() - 0.5) * 2 * half.Y, (math.random() - 0.5) * 2 * half.Z)
+			* CFrame.Angles(math.random() * 6, math.random() * 6, math.random() * 6)
+		s.Parent = workspace
+		s.AssemblyLinearVelocity = inward * (8 + math.random() * 10) + Vector3.new((math.random() - 0.5) * 8, 2 + math.random() * 5, (math.random() - 0.5) * 8)
+		s.AssemblyAngularVelocity = Vector3.new(math.random() * 20, math.random() * 20, math.random() * 20)
+		table.insert(debris, s)
+	end
+end
+
+-- La puerta gira desde su orilla -Z; elige el sentido que la abre hacia adentro de la tienda
+local function doorOpenCF(door, insidePos)
+	local closed = remember(door).CFrame
+	local half = door.Size.Z / 2
+	local best, bestDist = closed, math.huge
+	for _, sign in ipairs({1, -1}) do
+		local cf = closed * CFrame.new(0, 0, -half) * CFrame.Angles(0, math.rad(105) * sign, 0) * CFrame.new(0, 0, half)
+		local d = (cf.Position - insidePos).Magnitude
+		if d < bestDist then
+			best, bestDist = cf, d
+		end
+	end
+	return best
+end
+
+local function windowBars()
+	local store = workspace:FindFirstChild("Store")
+	local bars = store and store:FindFirstChild("Bars")
+	local list = {}
+	if bars then
+		for _, d in ipairs(bars:GetDescendants()) do
+			if d:IsA("BasePart") and d.Size.Y > d.Size.X * 3 then
+				table.insert(list, d)
+			end
+		end
+		table.sort(list, function(a, b)
+			return math.abs(a.Position.X) < math.abs(b.Position.X)
+		end)
+	end
+	return {list[1], list[2]}
+end
+
+-- La secuencia de irrupcion. Deja a Mr. Bag parado en entry.Inside. Devuelve la lista de cosas a restaurar.
+local function breakIn(entry, rig, shouldStop)
+	local restore = {Parts = {}, Debris = {}}
+	local inside = flat(entry.Inside)
+	local outside = entry.Outside
+	local inward = flat(entry.Inside - entry.Outside)
+	inward = if inward.Magnitude > 0.05 then inward.Unit else Vector3.new(0, 0, 1)
+	local outsideFeet = Vector3.new(outside.X, 0, outside.Z)
+
+	StoreService.Flicker(12)
+	notifyAll(ENTRY_MESSAGES[entry.Name] or "Something got in...")
+
+	if entry.Name == "SideWindow" then
+		-- Se ve su silueta detras del vidrio, se queda un instante y lo revienta
+		MrBagModel.Pose(rig, CFrame.lookAt(outsideFeet, outsideFeet + inward), {Time = os.clock(), Agitation = 0.8})
+		rig.Model.Parent = workspace
+		local glasses = namedParts(entry.Model, "Glass")
+		for _, g in ipairs(glasses) do
+			task.spawn(shake, g, 0.5, 0.08)
+		end
+		linger(rig, CFrame.lookAt(outsideFeet, outsideFeet + inward), 0.9, function()
+			return not shouldStop()
+		end, false)
+		for _, g in ipairs(glasses) do
+			remember(g)
+			table.insert(restore.Parts, g)
+			Sounds.Play("GlassBreak", g)
+			spawnShards(g, inward, restore.Debris)
+			g.Transparency = 1
+			g.CanCollide = false
+		end
+		if #glasses == 0 then
+			Sounds.Play("GlassBreak", soundAnchor(rig))
+		end
+		StoreService.Flicker(6)
+		-- Trepa por el hueco: sube un poco, se inclina y cae adentro
+		travel(rig, outsideFeet, inside, 1.3, {Arc = 1.6, Lean = 0.6, Walk = 0.6, ShouldStop = shouldStop})
+	elseif entry.Name == "BackDoor" then
+		local door = entry.Model:FindFirstChild("Door", true)
+		MrBagModel.Pose(rig, CFrame.lookAt(outsideFeet, outsideFeet + inward), {Time = os.clock(), Agitation = 0.9})
+		rig.Model.Parent = workspace
+		if door then
+			remember(door)
+			table.insert(restore.Parts, door)
+			for _ = 1, 2 do
+				if shouldStop() then
+					break
+				end
+				Sounds.Play("Knock", door, {PlaybackSpeed = 0.7, Volume = 1})
+				shake(door, 0.35, 0.25)
+				task.wait(0.45)
+			end
+			Sounds.Play("DoorBurst", door)
+			TweenService:Create(door, TweenInfo.new(0.18, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {CFrame = doorOpenCF(door, entry.Inside)}):Play()
+		else
+			Sounds.Play("DoorBurst", soundAnchor(rig))
+		end
+		StoreService.Flicker(6)
+		travel(rig, outsideFeet, inside, 1.1, {Walk = 1, Lean = 0.15, ShouldStop = shouldStop})
+	elseif entry.Name == "Vent" then
+		local cover = entry.Model:FindFirstChild("Cover", true)
+		if cover then
+			remember(cover)
+			table.insert(restore.Parts, cover)
+			Sounds.Play("VentRattle", cover)
+			shake(cover, 1.1, 0.12)
+			Sounds.Play("Knock", cover, {PlaybackSpeed = 1.4, Volume = 0.8})
+			cover.Anchored = false
+			cover.AssemblyAngularVelocity = Vector3.new(math.random() * 6, math.random() * 6, math.random() * 6)
+		else
+			Sounds.Play("VentRattle", soundAnchor(rig))
+		end
+		StoreService.Flicker(6)
+		-- Cae del techo con los pies por delante, despacio al principio
+		local top = Vector3.new(inside.X, math.max(outside.Y, 10), inside.Z)
+		MrBagModel.Pose(rig, CFrame.lookAt(top, top + inward), {Time = os.clock(), Agitation = 1})
+		rig.Model.Parent = workspace
+		travel(rig, top, inside, 1.0, {Walk = 0, Agitation = 1, Face = inward, ShouldStop = shouldStop})
+		Sounds.Play("Footstep", soundAnchor(rig), {Volume = 0.8, PlaybackSpeed = 0.5})
+	else
+		-- FrontShutter: si la cortina esta abajo la arranca; si no, dobla los barrotes y se mete por encima del mostrador
+		local shutter = workspace.Store:FindFirstChild("Shutter")
+		MrBagModel.Pose(rig, CFrame.lookAt(outsideFeet, outsideFeet + inward), {Time = os.clock(), Agitation = 0.9})
+		rig.Model.Parent = workspace
+		Sounds.Play("MetalScreech", shutter or soundAnchor(rig))
+		StoreService.Knock(4)
+		if shutter and shutter.Size.Y > 2.5 then
+			task.wait(0.6)
+			StoreService.ShutterUp()
+		else
+			-- Los dos barrotes del centro se separan hacia los lados
+			local bars = windowBars()
+			local firstSide = if bars[1] and bars[1].Position.X < 0 then -1 else 1
+			for i, bar in ipairs(bars) do
+				remember(bar)
+				table.insert(restore.Parts, bar)
+				local side = if i == 1 then firstSide else -firstSide
+				TweenService:Create(bar, TweenInfo.new(0.5, Enum.EasingStyle.Back, Enum.EasingDirection.Out), {
+					CFrame = remember(bar).CFrame * CFrame.new(side * 0.7, 0, 0) * CFrame.Angles(0, 0, -side * 0.35),
+				}):Play()
+			end
+		end
+		task.wait(0.6)
+		StoreService.Flicker(6)
+		travel(rig, outsideFeet, inside, 1.5, {Arc = 2.6, Lean = 0.9, Walk = 0.5, ShouldStop = shouldStop})
+	end
+	return restore
+end
+
+local function restoreEntry(restore)
+	if not restore then
+		return
+	end
+	for _, d in ipairs(restore.Debris) do
+		d:Destroy()
+	end
+	for _, p in ipairs(restore.Parts) do
+		restorePart(p)
+	end
+end
+
+---------------------------------------------------------------------
+-- Persecucion
+---------------------------------------------------------------------
 -- Mr. Bag se asoma por la ventanilla un momento
 function MrBagService.PeekWindow(seconds)
 	local spot = StoreService.Marker("CustomerSpot").Position
@@ -138,31 +456,19 @@ function MrBagService.PeekWindow(seconds)
 	end)
 end
 
--- Persecucion. Bloquea hasta que termina.
--- opts: {Duration, Speed, OnCatch = function(player), ShouldStop = function() -> bool}
-function MrBagService.Run(opts)
-	MrBagService.PeekWindow(Config.MrBag.WindowTime)
-	task.wait(Config.MrBag.WindowTime)
-	if opts.ShouldStop and opts.ShouldStop() then
-		return
-	end
-
-	local model, rig = build()
-	local pos = flat(StoreService.Marker("BagEntry").Position)
+local function chase(opts, rig, startPos)
+	local pos = flat(startPos)
 	local facing = Vector3.new(0, 0, 1)
-	MrBagModel.Pose(rig, CFrame.lookAt(pos, pos + facing), {Time = os.clock()})
-	model.Parent = workspace
-	StoreService.Flicker(10)
-	Sounds.Play("BagRustle", soundAnchor(rig))
 
-	-- Se mueve a tirones: avanza rapido, se congela, ladea la cabeza y vuelve a avanzar
 	local moving = true
 	local phaseEnds = os.clock() + 1.2
 	local tilt, tiltGoal, nod = 0, 0.25, 0
 	local nextRustle = os.clock() + 1.5
-	local nextBreath = os.clock() + 3
 	local walk = 0
 	local lastStep = 0
+	local seenTarget = false
+	local stareUntil = 0
+	local breath = Sounds.Loop("BagBreath", soundAnchor(rig), {Volume = 0.5, PlaybackSpeed = 0.7})
 
 	local started = os.clock()
 	while os.clock() - started < opts.Duration do
@@ -202,10 +508,12 @@ function MrBagService.Run(opts)
 		local step = Vector3.zero
 		local lit = push.Magnitude > 0
 		local lookAt = nil
+		local agitation = if moving then 0.5 else 0.2
 		if lit then
 			step = push.Unit * opts.Speed * 1.1 * dt
 			nod = -0.25
 			tilt = tilt + math.sin(now * 40) * 0.05
+			agitation = 1
 		else
 			nod = nod * 0.9
 			-- Busca al jugador visible mas cercano
@@ -221,6 +529,14 @@ function MrBagService.Run(opts)
 			end
 			if best then
 				lookAt = best.Root.Position + Vector3.new(0, 1.5, 0)
+				-- La primera vez que ve a alguien se congela y lo mira fijo
+				if not seenTarget then
+					seenTarget = true
+					stareUntil = now + 0.9
+					tilt = (if math.random() < 0.5 then -1 else 1) * 0.6
+					tiltGoal = tilt
+					Sounds.Play("BagBreath", soundAnchor(rig), {Volume = 0.9, PlaybackSpeed = 0.55})
+				end
 				local targetPos = flat(best.Root.Position)
 				local myRegion = StoreService.RegionOf(pos) or "Door"
 				local targetRegion = StoreService.RegionOf(targetPos)
@@ -236,8 +552,18 @@ function MrBagService.Run(opts)
 				local toGoal = goal - pos
 				if toGoal.Magnitude > 0.05 then
 					facing = toGoal.Unit
-					if moving then
-						step = facing * math.min(opts.Speed * 1.15 * dt, toGoal.Magnitude)
+					if now < stareUntil then
+						agitation = 0.8
+					else
+						-- En los ultimos metros se abalanza
+						local lunge = bestDist < 6
+						if moving or lunge then
+							local speed = opts.Speed * (if lunge then 1.6 else 1.15)
+							step = facing * math.min(speed * dt, toGoal.Magnitude)
+						end
+						if lunge then
+							agitation = 1
+						end
 					end
 				end
 				if bestDist < Config.MrBag.CatchDistance then
@@ -277,17 +603,18 @@ function MrBagService.Run(opts)
 			nextRustle = now + 1.4 + math.random() * 1.8
 			Sounds.Play("BagRustle", soundAnchor(rig), {PlaybackSpeed = 0.85 + math.random() * 0.3, Volume = if moving then 0.7 else 0.4})
 		end
-		if now >= nextBreath then
-			nextBreath = now + 3 + math.random() * 2.5
-			Sounds.Play("BagBreath", soundAnchor(rig), {PlaybackSpeed = 0.75 + math.random() * 0.2})
+		-- La respiracion suena mas fuerte y rapida cuanto mas cerca esta alguien
+		if breath then
+			local _, d = nearestHead(pos)
+			local near = math.clamp(1 - (d - 3) / 25, 0, 1)
+			breath.Volume = 0.25 + near * 0.6
+			breath.PlaybackSpeed = 0.65 + near * 0.3
 		end
 
-		-- Ya no flota: camina sobre el piso (el sube y baja lo pone el caminado)
 		local look = if lit then -push.Unit else facing
-		local base = pos
-		MrBagModel.Pose(rig, CFrame.lookAt(base, base + look), {
+		MrBagModel.Pose(rig, CFrame.lookAt(pos, pos + look), {
 			Time = now,
-			Agitation = if lit then 1 else (if moving then 0.5 else 0.2),
+			Agitation = agitation,
 			Walk = walk,
 			Tilt = tilt,
 			Nod = nod,
@@ -295,13 +622,47 @@ function MrBagService.Run(opts)
 			Lit = lit,
 		})
 	end
+	if breath then
+		breath:Destroy()
+	end
+end
 
-	-- Se va: se desvanece y las luces vuelven
+-- Persecucion. Bloquea hasta que termina.
+-- opts: {Duration, Speed, OnCatch = function(player), ShouldStop = function() -> bool}
+function MrBagService.Run(opts)
+	local function shouldStop()
+		return opts.ShouldStop ~= nil and opts.ShouldStop()
+	end
+	local entry = pickEntry()
+	local model, rig = build()
+	local restore = nil
+	local ok, err = pcall(function()
+		if entry then
+			restore = breakIn(entry, rig, shouldStop)
+		else
+			local fallback = StoreService.Marker("BagEntry").Position
+			MrBagModel.Pose(rig, CFrame.new(flat(fallback)), {Time = os.clock()})
+			model.Parent = workspace
+		end
+		if shouldStop() then
+			return
+		end
+		Sounds.Play("BagRustle", soundAnchor(rig))
+		chase(opts, rig, if entry then entry.Inside else StoreService.Marker("BagEntry").Position)
+	end)
+
+	-- Se va: se desvanece, las luces vuelven y la entrada queda como estaba
 	StoreService.Flicker(4)
 	Sounds.Play("BagRustle", soundAnchor(rig), {PlaybackSpeed = 0.7})
-	fadeOut(rig, 0.7)
+	if model.Parent then
+		fadeOut(rig, 0.7)
+	end
 	StoreService.HauntLights(nil)
 	model:Destroy()
+	restoreEntry(restore)
+	if not ok then
+		error(err, 0)
+	end
 end
 
 ---------------------------------------------------------------------
@@ -313,6 +674,20 @@ local function streetLamp()
 	return head, head and head:FindFirstChildWhichIsA("Light")
 end
 
+local function findEntry(name)
+	for _, e in ipairs(entries()) do
+		if e.Name == name and e.Model then
+			return e
+		end
+	end
+	return nil
+end
+
+-- Golpes en la reja y no hay nadie
+local function glimpseKnock()
+	StoreService.Knock(3)
+end
+
 -- Parado lejos, al otro lado de la calle, mirando la tienda
 local function glimpseStreet(keep)
 	local model, rig = build()
@@ -322,7 +697,6 @@ local function glimpseStreet(keep)
 	model.Parent = workspace
 	local lampHead, lampLight = streetLamp()
 	task.spawn(function()
-		-- El poste de la calle titubea mientras esta ahi
 		local stopAt = os.clock() + 4
 		while model.Parent and os.clock() < stopAt and lampLight do
 			lampLight.Enabled = math.random() > 0.3
@@ -336,7 +710,6 @@ local function glimpseStreet(keep)
 		Sounds.Play("LightZap", lampHead, {Volume = 0.3})
 	end
 	linger(rig, root, 4 + math.random() * 4, keep, true)
-	-- Cuando lo ven, se apaga el ojo y se esfuma
 	MrBagModel.SetEyeGlow(rig, false)
 	fadeOut(rig, 0.4)
 	model:Destroy()
@@ -365,9 +738,71 @@ local function glimpseWindowPass(keep)
 	model:Destroy()
 end
 
--- Golpes en la reja y no hay nadie
-local function glimpseKnock()
-	StoreService.Knock(3)
+-- Parado detras de la ventana lateral, tocando el vidrio con los dedos
+local function glimpseSideWindow(keep)
+	local e = findEntry("SideWindow")
+	if not e then
+		glimpseStreet(keep)
+		return
+	end
+	local inward = flat(e.Inside - e.Outside)
+	inward = if inward.Magnitude > 0.05 then inward.Unit else Vector3.new(1, 0, 0)
+	local feet = Vector3.new(e.Outside.X, 0, e.Outside.Z) - inward * 0.6
+	local model, rig = build()
+	local root = CFrame.lookAt(feet, feet + inward)
+	MrBagModel.Pose(rig, root, {Time = os.clock()})
+	model.Parent = workspace
+	local glass = namedParts(e.Model, "Glass")[1]
+	if glass then
+		task.delay(0.6, function()
+			if model.Parent then
+				Sounds.Play("Knock", glass, {Volume = 0.35, PlaybackSpeed = 1.6})
+			end
+		end)
+	end
+	linger(rig, root, 3 + math.random() * 3, keep, true)
+	fadeOut(rig, 0.3)
+	model:Destroy()
+end
+
+-- Tocan la puerta trasera y no hay nadie (o una sombra detras, si la puerta tiene ventanita)
+local function glimpseBackDoor(keep)
+	local e = findEntry("BackDoor")
+	if not e then
+		glimpseKnock()
+		return
+	end
+	local door = e.Model:FindFirstChild("Door", true)
+	if not door then
+		glimpseKnock()
+		return
+	end
+	for i = 1, 3 do
+		if not keep() then
+			return
+		end
+		Sounds.Play("Knock", door, {PlaybackSpeed = 0.8 + i * 0.05, Volume = 0.7})
+		shake(door, 0.2, 0.12)
+		task.wait(0.6 + math.random() * 0.4)
+	end
+end
+
+-- El ducto del techo traquetea y se escucha un susurro arriba
+local function glimpseVent(keep)
+	local e = findEntry("Vent")
+	if not e then
+		glimpseKnock()
+		return
+	end
+	local cover = e.Model:FindFirstChild("Cover", true)
+	if not cover or not keep() then
+		return
+	end
+	Sounds.Play("VentRattle", cover, {Volume = 0.5})
+	shake(cover, 0.8, 0.06)
+	if keep() then
+		Sounds.Play("Whisper", cover)
+	end
 end
 
 -- Su cara en el fondo de la bodega o del cuarto frio, vista por la puerta abierta
@@ -432,27 +867,33 @@ local function glimpseWhisper()
 end
 
 local GLIMPSES = {
-	{Fn = glimpseKnock, MinNight = 1, Weight = 2},
-	{Fn = glimpseStreet, MinNight = 1, Weight = 3},
-	{Fn = glimpseWhisper, MinNight = 1, Weight = 2},
-	{Fn = glimpseWindowPass, MinNight = 2, Weight = 3},
-	{Fn = glimpseRoom, MinNight = 3, Weight = 3},
+	{Name = "Knock", Fn = glimpseKnock, MinNight = 1, Weight = 1},
+	{Name = "Street", Fn = glimpseStreet, MinNight = 1, Weight = 3},
+	{Name = "Whisper", Fn = glimpseWhisper, MinNight = 1, Weight = 2},
+	{Name = "BackDoor", Fn = glimpseBackDoor, MinNight = 1, Weight = 2},
+	{Name = "SideWindow", Fn = glimpseSideWindow, MinNight = 2, Weight = 3},
+	{Name = "WindowPass", Fn = glimpseWindowPass, MinNight = 2, Weight = 2},
+	{Name = "Vent", Fn = glimpseVent, MinNight = 2, Weight = 2},
+	{Name = "Room", Fn = glimpseRoom, MinNight = 3, Weight = 3},
 }
+
+local lastGlimpse = nil
 
 local function pickGlimpse(nightNumber)
 	local total = 0
+	local options = {}
 	for _, g in ipairs(GLIMPSES) do
-		if nightNumber >= g.MinNight then
+		if nightNumber >= g.MinNight and g.Name ~= lastGlimpse then
+			table.insert(options, g)
 			total = total + g.Weight
 		end
 	end
 	local r = math.random() * total
-	for _, g in ipairs(GLIMPSES) do
-		if nightNumber >= g.MinNight then
-			r = r - g.Weight
-			if r <= 0 then
-				return g.Fn
-			end
+	for _, g in ipairs(options) do
+		r = r - g.Weight
+		if r <= 0 then
+			lastGlimpse = g.Name
+			return g.Fn
 		end
 	end
 	return glimpseKnock

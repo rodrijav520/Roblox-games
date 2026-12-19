@@ -1,6 +1,7 @@
 -- PlayerService (ModuleScript)
 -- Lugar en Studio: ServerScriptService > Modules > PlayerService
--- Monedas guardadas (DataStore), linterna, jugadores atrapados (espectadores) y quien tiene el cuaderno.
+-- Monedas y descubrimientos guardados (DataStore), linterna, quien esta en la partida, atrapados (espectadores)
+-- y quien tiene el cuaderno.
 
 local Players = game:GetService("Players")
 local DataStoreService = game:GetService("DataStoreService")
@@ -14,7 +15,9 @@ local PlayerService = {}
 local store = workspace:WaitForChild("Store")
 local limbo = store:WaitForChild("Markers"):WaitForChild("Limbo")
 
-local profiles = {}   -- [player] = {Coins, Pending, Loaded}
+local profiles = {}   -- [player] = {Coins, Pending, Loaded, Discovered, DiscDirty}
+local inMatch = {}    -- [player] = true si juega la partida actual (los demas esperan en la sala)
+local spawnResolver = nil
 local caught = {}     -- [player] = true
 local lights = {}     -- [player] = {On, Battery, Aim}
 local bookHolder = nil
@@ -38,8 +41,12 @@ local function key(player)
 	return "p_" .. player.UserId
 end
 
+local function emptyDiscovered()
+	return {Customers = {}, Anomalies = {}}
+end
+
 local function loadProfile(player)
-	local profile = {Coins = 0, Pending = 0, Loaded = false}
+	local profile = {Coins = 0, Pending = 0, Loaded = false, Discovered = emptyDiscovered(), DiscDirty = false}
 	profiles[player] = profile
 	if not dataStore then
 		return
@@ -49,6 +56,16 @@ local function loadProfile(player)
 	end)
 	if ok then
 		profile.Coins = (type(data) == "table" and tonumber(data.Coins)) or 0
+		local saved = type(data) == "table" and type(data.Discovered) == "table" and data.Discovered or {}
+		for _, kind in ipairs({"Customers", "Anomalies"}) do
+			if type(saved[kind]) == "table" then
+				for id, v in pairs(saved[kind]) do
+					if type(id) == "string" and v == true then
+						profile.Discovered[kind][id] = true
+					end
+				end
+			end
+		end
 		profile.Loaded = true
 	else
 		warn("No se pudieron cargar las monedas de " .. player.Name .. ": " .. tostring(data))
@@ -57,17 +74,29 @@ end
 
 local function flush(player)
 	local profile = profiles[player]
-	if not profile or not dataStore or not profile.Loaded or profile.Pending == 0 then
+	if not profile or not dataStore or not profile.Loaded or (profile.Pending == 0 and not profile.DiscDirty) then
 		return
 	end
 	local delta = profile.Pending
+	local discovered = profile.Discovered
+	profile.DiscDirty = false
 	local ok, err = pcall(function()
 		dataStore:UpdateAsync(key(player), function(old)
 			old = if type(old) == "table" then old else {}
 			old.Coins = math.max(0, (tonumber(old.Coins) or 0) + delta)
+			old.Discovered = if type(old.Discovered) == "table" then old.Discovered else {}
+			for kind, set in pairs(discovered) do
+				old.Discovered[kind] = if type(old.Discovered[kind]) == "table" then old.Discovered[kind] else {}
+				for id in pairs(set) do
+					old.Discovered[kind][id] = true
+				end
+			end
 			return old
 		end)
 	end)
+	if not ok then
+		profile.DiscDirty = true
+	end
 	if ok then
 		profile.Pending = profile.Pending - delta
 	else
@@ -88,6 +117,29 @@ function PlayerService.SaveAll()
 	for _, player in ipairs(Players:GetPlayers()) do
 		task.spawn(flush, player)
 	end
+end
+
+-- Marca a un vecino ("Customers") o una anomalia ("Anomalies") como vista. Devuelve true si era nueva.
+function PlayerService.Discover(player, kind, id)
+	local profile = profiles[player]
+	if not profile or type(id) ~= "string" then
+		return false
+	end
+	local set = profile.Discovered[kind]
+	if not set or set[id] then
+		return false
+	end
+	set[id] = true
+	profile.DiscDirty = true
+	return true
+end
+
+function PlayerService.DiscoveredState()
+	local t = {}
+	for player, profile in pairs(profiles) do
+		t[tostring(player.UserId)] = profile.Discovered
+	end
+	return t
 end
 
 function PlayerService.Bank()
@@ -338,7 +390,7 @@ function PlayerService.Alive()
 	for _, player in ipairs(Players:GetPlayers()) do
 		local root = rootOf(player)
 		local hum = player.Character and player.Character:FindFirstChildOfClass("Humanoid")
-		if not caught[player] and root and hum and hum.Health > 0 then
+		if inMatch[player] and not caught[player] and root and hum and hum.Health > 0 then
 			table.insert(list, {Player = player, Root = root})
 		end
 	end
@@ -411,6 +463,44 @@ function PlayerService.BookHolder()
 end
 
 ---------------------------------------------------------------------
+-- Partida y lugar donde aparece cada uno
+---------------------------------------------------------------------
+function PlayerService.SetInMatch(player, on)
+	inMatch[player] = if on then true else nil
+end
+
+function PlayerService.InMatch(player)
+	return inMatch[player] == true
+end
+
+function PlayerService.MatchPlayers()
+	local list = {}
+	for _, player in ipairs(Players:GetPlayers()) do
+		if inMatch[player] then
+			table.insert(list, player)
+		end
+	end
+	return list
+end
+
+function PlayerService.ClearMatch()
+	inMatch = {}
+end
+
+-- fn(player) -> CFrame o nil (nil = SpawnLocation de la tienda)
+function PlayerService.SetSpawnResolver(fn)
+	spawnResolver = fn
+end
+
+-- Vuelve a cargar al personaje para que aparezca donde le toca (tienda o sala)
+function PlayerService.Respawn(player)
+	if player.Parent then
+		caught[player] = nil
+		player:LoadCharacter()
+	end
+end
+
+---------------------------------------------------------------------
 -- Entrada y salida de jugadores
 ---------------------------------------------------------------------
 Players.CharacterAutoLoads = false
@@ -420,6 +510,16 @@ local function onPlayerAdded(player)
 	lights[player] = {On = false, Battery = Config.Flashlight.Battery, Aim = nil}
 	player.CharacterAdded:Connect(function(char)
 		local hum = char:WaitForChild("Humanoid")
+		if spawnResolver then
+			local cf = spawnResolver(player)
+			if cf then
+				task.defer(function()
+					if char.Parent and char:WaitForChild("HumanoidRootPart", 5) then
+						char:PivotTo(cf)
+					end
+				end)
+			end
+		end
 		-- Si revive con la linterna prendida, se la vuelve a dar
 		task.spawn(function()
 			if char:WaitForChild("RightHand", 3) or char:FindFirstChild("Right Arm") then
@@ -447,6 +547,7 @@ end
 Players.PlayerRemoving:Connect(function(player)
 	flush(player)
 	profiles[player] = nil
+	inMatch[player] = nil
 	caught[player] = nil
 	lights[player] = nil
 	if bookHolder == player then

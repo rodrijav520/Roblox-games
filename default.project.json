@@ -31,6 +31,9 @@
         },
         "Note": {
           "$className": "RemoteEvent"
+        },
+        "Ready": {
+          "$className": "RemoteEvent"
         }
       }
     },

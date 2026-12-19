@@ -419,7 +419,7 @@ local function poseAvatar(rig, root, state)
 	local ag = state.Agitation or 0
 	local t = state.Time or os.clock()
 	local twitch = math.sin(t * 23) * 0.015 * ag
-	local target = root * CFrame.Angles((state.Nod or 0) * 0.35 - 0.06, 0, (state.Tilt or 0) * 0.25 + twitch)
+	local target = root * CFrame.Angles((state.Nod or 0) * 0.35 - 0.06 - (state.Lean or 0), 0, (state.Tilt or 0) * 0.25 + twitch)
 	if workspace and rig.Model:IsDescendantOf(workspace) then
 		rig.Root.CFrame = target * rig.FeetToRoot
 		if not rig.Tracks and rig.Humanoid then
@@ -476,7 +476,8 @@ end
 ---------------------------------------------------------------------
 -- Animacion
 ---------------------------------------------------------------------
--- state: {Time, Agitation (0 a 1), Tilt y Nod (radianes), LookAt (Vector3 del mundo), Lit (bool), Walk (0 a 1)}
+-- state: {Time, Agitation (0 a 1), Tilt y Nod (radianes), LookAt (Vector3 del mundo), Lit (bool), Walk (0 a 1),
+--        Lean (radianes hacia adelante: para trepar o arrastrarse al entrar)}
 function MrBagModel.Pose(rig, root, state)
 	state = state or {}
 	if rig.Mode == "avatar" then
@@ -505,7 +506,7 @@ function MrBagModel.Pose(rig, root, state)
 		local bob = math.abs(math.cos(phase)) * 0.18 * w - 0.09 * w
 		g.Hips.Anim = CFrame.new(0, bob, 0) * CFrame.Angles(0, s * 0.08 * w, s * 0.04 * w)
 		-- Encorvado, con la respiracion que se nota mas cuando esta agitado
-		g.Torso.Anim = CFrame.Angles(-0.2 - ag * 0.05 + math.sin(t * 1.1) * 0.02, -s * 0.1 * w, math.sin(t * 0.8) * 0.03 + s * 0.05 * w)
+		g.Torso.Anim = CFrame.Angles(-0.2 - ag * 0.05 - (state.Lean or 0) * 0.8 + math.sin(t * 1.1) * 0.02, -s * 0.1 * w, math.sin(t * 0.8) * 0.03 + s * 0.05 * w)
 		-- Brazos colgando, se mecen un poco al revés de las piernas
 		local swing = -s * 0.3 * w + math.sin(t * 1.3) * (0.04 + ag * 0.1)
 		g.ArmL.Anim = CFrame.Angles(0.12 + swing, 0, -0.05 + math.sin(t * 0.9) * 0.03)

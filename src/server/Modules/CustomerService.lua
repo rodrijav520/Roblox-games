@@ -47,7 +47,6 @@ local function pickOther(list, current)
 	return options[math.random(1, #options)]
 end
 
-local CHANGES = {"Shirt", "Pants", "Glasses", "Hat", "Pet", "Order", "FakeOrder", "Owes"}
 
 local function applyChange(fake, neighbor, change)
 	if change == "Shirt" then
@@ -73,25 +72,73 @@ local function applyChange(fake, neighbor, change)
 	end
 end
 
--- Cambia de 1 a 2 detalles del vecino para crear un Copycat
-local function makeCopycat(neighbor, howMany)
+-- Cambios que se ven a simple vista y cambios dificiles (para las noches avanzadas)
+local CLEAR_CHANGES = {"Shirt", "Hat", "Glasses", "Pet", "FakeOrder"}
+local SUBTLE_CHANGES = {"Owes", "Pants", "Order"}
+
+local function shuffled(list)
+	local t = table.clone(list)
+	for i = #t, 2, -1 do
+		local j = math.random(1, i)
+		t[i], t[j] = t[j], t[i]
+	end
+	return t
+end
+
+-- Cambia de 1 a 2 detalles del vecino para crear un Copycat.
+-- subtleChance: probabilidad de que cada cambio sea de los dificiles (deuda, pantalon, pedido cambiado)
+local function makeCopycat(neighbor, howMany, subtleChance)
 	local fake = copyTable(neighbor)
-	local pool = table.clone(CHANGES)
+	local clear = shuffled(CLEAR_CHANGES)
+	local subtle = shuffled(SUBTLE_CHANGES)
 	local changes = {}
-	for _ = 1, howMany do
-		local i = math.random(1, #pool)
-		local change = table.remove(pool, i)
+	local function take(pool)
+		local change = table.remove(pool, 1)
 		-- Pedido raro y pedido cambiado no van juntos
 		if change == "FakeOrder" or change == "Order" then
-			local other = table.find(pool, if change == "FakeOrder" then "Order" else "FakeOrder")
-			if other then
-				table.remove(pool, other)
+			local other = if change == "FakeOrder" then "Order" else "FakeOrder"
+			for _, p in ipairs({clear, subtle}) do
+				local idx = table.find(p, other)
+				if idx then
+					table.remove(p, idx)
+				end
 			end
 		end
-		applyChange(fake, neighbor, change)
-		table.insert(changes, change)
+		return change
+	end
+	for _ = 1, howMany do
+		local pool = if (math.random() < (subtleChance or 0) and #subtle > 0) or #clear == 0 then subtle else clear
+		local change = take(pool)
+		if change then
+			applyChange(fake, neighbor, change)
+			table.insert(changes, change)
+		end
 	end
 	return fake, changes
+end
+
+-- Bolsa barajada: todos los vecinos pasan antes de que alguno repita, y nunca el mismo dos veces seguidas
+local bag = {}
+local lastNeighbor = nil
+local copycatStreak, realStreak = 0, 0
+
+local function drawNeighbor()
+	if #bag == 0 then
+		bag = shuffled(Config.Neighbors)
+		if bag[#bag] == lastNeighbor and #bag > 1 then
+			bag[1], bag[#bag] = bag[#bag], bag[1]
+		end
+	end
+	local n = table.remove(bag)
+	lastNeighbor = n
+	return n
+end
+
+-- Empieza una partida nueva: bolsa y rachas en cero
+function CustomerService.ResetRun()
+	bag = {}
+	lastNeighbor = nil
+	copycatStreak, realStreak = 0, 0
 end
 
 local function buildSpeech(head)
@@ -356,13 +403,24 @@ end
 -- API
 ---------------------------------------------------------------------
 -- Crea una visita: elige vecino, decide si es Copycat, arma el modelo
--- nightParams: la fila de Config.Nights de esta noche
+-- nightParams: lo que devuelve Config.Difficulty(modo, noche)
 function CustomerService.NewVisit(nightParams)
-	local neighbor = Config.Neighbors[math.random(1, #Config.Neighbors)]
+	local neighbor = drawNeighbor()
 	local isCopycat = math.random() < nightParams.CopycatChance
+	-- Sin rachas raras: nunca mas de 2 Copycats seguidos ni mas de 4 vecinos reales seguidos
+	if copycatStreak >= 2 then
+		isCopycat = false
+	elseif realStreak >= 4 and nightParams.CopycatChance > 0 then
+		isCopycat = true
+	end
+	if isCopycat then
+		copycatStreak, realStreak = copycatStreak + 1, 0
+	else
+		copycatStreak, realStreak = 0, realStreak + 1
+	end
 	local look, changes = neighbor, nil
 	if isCopycat then
-		look, changes = makeCopycat(neighbor, math.random(nightParams.Changes[1], nightParams.Changes[2]))
+		look, changes = makeCopycat(neighbor, math.random(nightParams.Changes[1], nightParams.Changes[2]), nightParams.SubtleChance)
 	end
 
 	local orderName

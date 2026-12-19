@@ -14,6 +14,8 @@ Config.TimeBetweenNights = 20
 Config.BriefingTime = 75        -- antes de la noche 1: tiempo para leer la carta y el cuaderno (termina antes si todos dan "Listo")
 Config.MatchCountdown = 5       -- segundos parados en una plataforma del lobby antes de empezar
 Config.MaxPlayers = 4
+Config.Lobby = {Origin = Vector3.new(0, 0, 420)}  -- sala de espera, lejos de la tienda
+Config.ReportCooldown = 0.75    -- segundos entre reportes de un mismo jugador
 
 -- Clientes
 Config.WalkTime = 4

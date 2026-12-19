@@ -1,6 +1,7 @@
 -- GameManager (Script)
 -- Lugar en Studio: ServerScriptService > GameManager
--- Controla la partida: lobby, las 5 noches, clientes, anomalias, Mr. Bag y monedas.
+-- Controla la partida: sala de espera con modos de 1 a 4 jugadores, lectura de las reglas, las 5 noches,
+-- clientes, anomalias, Mr. Bag, monedas y descubrimientos.
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -14,6 +15,7 @@ local CustomerService = require(Modules:WaitForChild("CustomerService"))
 local AnomalyService = require(Modules:WaitForChild("AnomalyService"))
 local PlayerService = require(Modules:WaitForChild("PlayerService"))
 local MrBagService = require(Modules:WaitForChild("MrBagService"))
+local LobbyService = require(Modules:WaitForChild("LobbyService"))
 
 local Remotes = ReplicatedStorage:WaitForChild("Remotes")
 local StateEvent = Remotes:WaitForChild("State")
@@ -24,6 +26,7 @@ local ScareEvent = Remotes:WaitForChild("Scare")
 local FlashlightEvent = Remotes:WaitForChild("Flashlight")
 local BookEvent = Remotes:WaitForChild("Book")
 local NoteEvent = Remotes:WaitForChild("Note")
+local ReadyEvent = Remotes:WaitForChild("Ready")
 
 local NIGHT_INTROS = {
 	"Don't trust the neighbors.",
@@ -34,8 +37,11 @@ local NIGHT_INTROS = {
 }
 
 local state = {
-	Phase = "Lobby",   -- Lobby, Night, Intermission, Won, Lost
+	Phase = "Lobby",   -- Lobby, Briefing, Night, Intermission, Won, Lost
+	Mode = 1,          -- 1 a 4 jugadores (elegido en la sala)
 	Night = 0,
+	BriefingLeft = 0,
+	Ready = {},        -- [userId] = true durante la lectura de reglas
 	TotalNights = Config.TotalNights,
 	Clock = "",
 	Coins = 0,
@@ -48,13 +54,17 @@ local state = {
 local nightRunning = false
 local nightId = 0
 local nightStart = 0
-local params = Config.GetNight(1)
+local currentMode = 1
+local params = Config.Difficulty(1, 1)
 local currentVisit = nil
+local recentAnomalies = {} -- ultimas anomalias (para no repetir ni amontonarlas en el mismo lugar)
+local lastReport = {}      -- [player] = os.clock()
 local chaseActive = false
 local barked = false
 local lichaDone = false
 local debugStartNight = nil
 local debugForceLicha = false
+local debugMode = nil
 
 local function stillRunning(id)
 	return nightRunning and id == nightId
@@ -67,6 +77,7 @@ local function broadcast()
 	local holder = PlayerService.BookHolder()
 	state.BookHolder = holder and tostring(holder.UserId) or nil
 	state.BookHolderName = holder and holder.DisplayName or nil
+	state.Discovered = PlayerService.DiscoveredState()
 	StateEvent:FireAllClients(state)
 end
 
@@ -81,6 +92,13 @@ end
 
 local function addCoins(amount)
 	state.Coins = math.max(0, state.Coins + amount)
+end
+
+-- Todos los que juegan la partida ven lo mismo
+local function discoverForMatch(kind, id)
+	for _, player in ipairs(PlayerService.MatchPlayers()) do
+		PlayerService.Discover(player, kind, id)
+	end
 end
 
 local function formatClock(elapsed)
@@ -154,7 +172,7 @@ Players.PlayerRemoving:Connect(function(player)
 end)
 
 DecisionEvent.OnServerEvent:Connect(function(player, action)
-	if state.Phase ~= "Night" or PlayerService.IsCaught(player) then
+	if state.Phase ~= "Night" or not PlayerService.InMatch(player) or PlayerService.IsCaught(player) then
 		return
 	end
 	local visit = currentVisit
@@ -213,13 +231,46 @@ DecisionEvent.OnServerEvent:Connect(function(player, action)
 	end
 end)
 
-ReportEvent.OnServerEvent:Connect(function(player, anomalyId)
-	if state.Phase ~= "Night" or type(anomalyId) ~= "string" or PlayerService.IsCaught(player) then
+-- Reporte: el cliente hace clic en algo de la tienda (instancia y/o punto) o, por compatibilidad, manda el id
+ReportEvent.OnServerEvent:Connect(function(player, target, position)
+	if state.Phase ~= "Night" or not PlayerService.InMatch(player) or PlayerService.IsCaught(player) then
 		return
 	end
-	if AnomalyService.Report(anomalyId) then
+	local now = os.clock()
+	if lastReport[player] and now - lastReport[player] < Config.ReportCooldown then
+		return
+	end
+	lastReport[player] = now
+
+	local reportedId = nil
+	if type(target) == "string" then
+		reportedId = if AnomalyService.Report(target) then target else nil
+	else
+		local hit = if typeof(target) == "Instance" and target:IsDescendantOf(workspace) then target else nil
+		local pos = nil
+		if typeof(position) == "Vector3" and position == position and position.Magnitude < 5000 then
+			pos = position
+		elseif hit and hit:IsA("BasePart") then
+			pos = hit.Position
+		end
+		if not hit and not pos then
+			return
+		end
+		if AnomalyService.ReportAt then
+			reportedId = AnomalyService.ReportAt(hit, pos)
+		end
+	end
+
+	if reportedId then
 		addCoins(Config.Rewards.ReportOk)
-		setMessage(player.DisplayName .. " fixed an anomaly.")
+		discoverForMatch("Anomalies", reportedId)
+		local anomalyName = reportedId
+		for _, a in ipairs(Config.Anomalies) do
+			if a.Id == reportedId then
+				anomalyName = a.Name
+			end
+		end
+		setMessage(player.DisplayName .. " reported: " .. anomalyName .. ".")
 	else
 		addCoins(Config.Rewards.FalseReport)
 		notify(player, "Nothing strange there. You lost a few coins.")
@@ -227,7 +278,21 @@ ReportEvent.OnServerEvent:Connect(function(player, anomalyId)
 	end
 end)
 
+ReadyEvent.OnServerEvent:Connect(function(player)
+	if state.Phase == "Briefing" and PlayerService.InMatch(player) then
+		state.Ready[tostring(player.UserId)] = true
+		broadcast()
+	end
+end)
+
+Players.PlayerRemoving:Connect(function(player)
+	lastReport[player] = nil
+end)
+
 FlashlightEvent.OnServerEvent:Connect(function(player, action, value)
+	if not PlayerService.InMatch(player) then
+		return
+	end
 	if action == "toggle" and state.Phase == "Night" then
 		PlayerService.ToggleFlashlight(player)
 		broadcast()
@@ -237,6 +302,9 @@ FlashlightEvent.OnServerEvent:Connect(function(player, action, value)
 end)
 
 BookEvent.OnServerEvent:Connect(function(player, open)
+	if open == true and not PlayerService.InMatch(player) then
+		return
+	end
 	local granted, holderName = PlayerService.RequestBook(player, open == true)
 	if open == true and not granted and holderName then
 		notify(player, holderName .. " has the tab book. Ask them to check it!")
@@ -279,6 +347,9 @@ local function customerLoop(id)
 		end
 
 		currentVisit = visit
+		if not visit.IsLicha then
+			discoverForMatch("Customers", visit.Neighbor.Id)
+		end
 		local product = visit.OrderId and Config.GetProduct(visit.OrderId)
 		state.Customer = {
 			Name = visit.Neighbor.Name,
@@ -338,6 +409,38 @@ local function customerLoop(id)
 	end
 end
 
+-- Elige una anomalia que no este activa, que no sea de las ultimas dos y, si se puede, en otra zona de la tienda
+local function chooseAnomaly()
+	local lastArea = recentAnomalies[1] and Config.AnomalyAreas[recentAnomalies[1]]
+	local fresh, fallback = {}, {}
+	for _, a in ipairs(Config.Anomalies) do
+		if not AnomalyService.IsActive(a.Id) and a.Id ~= recentAnomalies[1] and a.Id ~= recentAnomalies[2] then
+			table.insert(fallback, a.Id)
+			if Config.AnomalyAreas[a.Id] ~= lastArea then
+				table.insert(fresh, a.Id)
+			end
+		end
+	end
+	local pool = if #fresh > 0 then fresh else fallback
+	if #pool == 0 then
+		return nil
+	end
+	return pool[math.random(1, #pool)]
+end
+
+local function spawnAnomaly()
+	local id = chooseAnomaly()
+	local got = if id then AnomalyService.Trigger(id) else nil
+	if not got then
+		got = AnomalyService.TriggerRandom()
+	end
+	if got then
+		table.insert(recentAnomalies, 1, got)
+		recentAnomalies[3] = nil
+	end
+	return got
+end
+
 local function anomalyLoop(id)
 	while stillRunning(id) do
 		task.wait(math.random(params.AnomalyGap[1], params.AnomalyGap[2]))
@@ -347,8 +450,15 @@ local function anomalyLoop(id)
 		if not stillRunning(id) then
 			break
 		end
-		AnomalyService.TriggerRandom()
-		if AnomalyService.CountActive() >= Config.MaxActiveAnomalies then
+		spawnAnomaly()
+		-- Con 3 o 4 jugadores a veces aparecen dos juntas
+		if math.random() < (params.DoubleAnomalyChance or 0) then
+			task.wait(math.random(2, 5))
+			if stillRunning(id) and not chaseActive then
+				spawnAnomaly()
+			end
+		end
+		if AnomalyService.CountActive() >= (params.MaxActiveAnomalies or Config.MaxActiveAnomalies) then
 			AnomalyService.ClearAll()
 			startChase("Too many strange things in the store. Mr. Bag got in!")
 		end
@@ -366,7 +476,7 @@ local function firstScare(id)
 end
 
 local function runNight(n)
-	params = Config.GetNight(n)
+	params = Config.Difficulty(currentMode, n)
 	state.Night = n
 	state.Phase = "Night"
 	state.Customer = nil
@@ -408,7 +518,7 @@ local function runNight(n)
 		if not workspace.Store.WallClock:GetAttribute("Frozen") then
 			StoreService.SetWallClock((state.Clock:gsub(" [AP]M", "")))
 		end
-		if #Players:GetPlayers() == 0 then
+		if #PlayerService.MatchPlayers() == 0 then
 			result = "Lost"
 			break
 		end
@@ -438,7 +548,7 @@ local function runNight(n)
 	end
 	local earned = state.Coins - coinsAtStart
 	if earned > 0 then
-		for _, player in ipairs(Players:GetPlayers()) do
+		for _, player in ipairs(PlayerService.MatchPlayers()) do
 			PlayerService.AddCoins(player, earned)
 		end
 	end
@@ -466,14 +576,22 @@ if RunService:IsStudio() then
 		elseif cmd == "night" then
 			debugStartNight = arg
 			return "next run starts at night " .. tostring(arg)
+		elseif cmd == "mode" then
+			debugMode = math.clamp(math.floor(tonumber(arg) or 1), 1, Config.MaxPlayers)
+			return "next match: mode " .. debugMode .. " (skips the lobby)"
+		elseif cmd == "ready" then
+			for _, player in ipairs(PlayerService.MatchPlayers()) do
+				state.Ready[tostring(player.UserId)] = true
+			end
+			return "everyone ready"
 		elseif cmd == "licha" then
 			debugForceLicha = true
 			return "next visit is Licha"
 		elseif cmd == "customer" then
 			return if currentVisit then currentVisit.Neighbor.Name else "none"
 		elseif cmd == "state" then
-			return string.format("phase=%s night=%d clock=%s coins=%d chase=%s anomalies=%d alive=%d",
-				state.Phase, state.Night, state.Clock, state.Coins, tostring(state.Chase), AnomalyService.CountActive(), #PlayerService.Alive())
+			return string.format("phase=%s mode=%d night=%d clock=%s coins=%d chase=%s anomalies=%d alive=%d",
+				state.Phase, state.Mode, state.Night, state.Clock, state.Coins, tostring(state.Chase), AnomalyService.CountActive(), #PlayerService.Alive())
 		end
 		return "unknown"
 	end
@@ -481,23 +599,47 @@ if RunService:IsStudio() then
 end
 
 ---------------------------------------------------------------------
--- Bucle principal
+-- Una partida: lectura de reglas y las 5 noches
 ---------------------------------------------------------------------
-print("GameManager listo")
-while true do
-	state.Phase = "Lobby"
+local function allReady()
+	local players = PlayerService.MatchPlayers()
+	if #players == 0 then
+		return false
+	end
+	for _, player in ipairs(players) do
+		if not state.Ready[tostring(player.UserId)] then
+			return false
+		end
+	end
+	return true
+end
+
+local function runMatch(mode)
+	currentMode = mode
+	state.Mode = mode
 	state.Night = 0
 	state.Clock = ""
 	state.Coins = 0
+	recentAnomalies = {}
+	CustomerService.ResetRun()
+
+	-- Antes de la primera noche: tiempo para leer la carta y el cuaderno
+	state.Phase = "Briefing"
+	state.Ready = {}
 	StoreService.ShowNote(1)
-	broadcast()
-	while #Players:GetPlayers() == 0 do
-		task.wait(1)
+	local left = Config.BriefingTime
+	while left > 0 and not allReady() do
+		if #PlayerService.MatchPlayers() == 0 then
+			return
+		end
+		state.BriefingLeft = math.ceil(left)
+		state.Message = "Read the rules and the tab book. The shift starts when everyone is ready."
+		broadcast()
+		task.wait(0.5)
+		left = left - 0.5
 	end
-	for i = Config.LobbyCountdown, 1, -1 do
-		setMessage("Your shift starts in " .. i .. "... Read Ms. Alice's note on the counter.")
-		task.wait(1)
-	end
+	state.BriefingLeft = 0
+	state.Ready = {}
 
 	local n = debugStartNight or 1
 	debugStartNight = nil
@@ -528,4 +670,85 @@ while true do
 		setMessage("Mr. Bag took over the store. Try again.")
 	end
 	task.wait(10)
+end
+
+---------------------------------------------------------------------
+-- Bucle principal
+---------------------------------------------------------------------
+-- Los que juegan aparecen en la tienda; los demas, en la sala
+PlayerService.SetSpawnResolver(function(player)
+	if PlayerService.InMatch(player) then
+		return nil
+	end
+	return LobbyService.SpawnCFrame()
+end)
+
+print("GameManager listo")
+
+if LobbyService.IsMatchServer() then
+	-- Servidor privado creado desde la sala: todos juegan, con el modo que eligieron
+	Players.PlayerAdded:Connect(function(player)
+		PlayerService.SetInMatch(player, true)
+	end)
+	for _, player in ipairs(Players:GetPlayers()) do
+		PlayerService.SetInMatch(player, true)
+	end
+	local mode = LobbyService.IncomingMode(30)
+	while true do
+		for _, player in ipairs(Players:GetPlayers()) do
+			PlayerService.SetInMatch(player, true)
+			PlayerService.Respawn(player)
+		end
+		runMatch(mode)
+		if LobbyService.ReturnToLobby(Players:GetPlayers()) then
+			break
+		end
+		task.wait(5)
+	end
+else
+	LobbyService.Build()
+	while true do
+		state.Phase = "Lobby"
+		state.Night = 0
+		state.Clock = ""
+		state.Coins = 0
+		state.Message = "Pick a pad with your group to start the night shift."
+		StoreService.ShowNote(nil)
+		broadcast()
+		-- Quien quedo en la tienda (por ejemplo, entro antes de que la sala existiera) pasa a la sala
+		for _, player in ipairs(Players:GetPlayers()) do
+			local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
+			if not PlayerService.InMatch(player) and root and (root.Position - Config.Lobby.Origin).Magnitude > 80 then
+				player.Character:PivotTo(LobbyService.SpawnCFrame())
+			end
+		end
+
+		local mode, group = LobbyService.WaitForMatch(function(player)
+			return not PlayerService.InMatch(player)
+		end, nil, function()
+			return debugMode
+		end)
+		debugMode = nil
+
+		if not LobbyService.TeleportToMatch(group, mode) then
+			-- En Studio (o si fallo el viaje) la partida se juega en este servidor
+			LobbyService.SetBusy(true)
+			PlayerService.ClearMatch()
+			for _, player in ipairs(group) do
+				PlayerService.SetInMatch(player, true)
+				task.spawn(PlayerService.Respawn, player)
+			end
+			task.wait(1)
+			runMatch(mode)
+			for _, player in ipairs(group) do
+				PlayerService.SetInMatch(player, false)
+				if player.Parent then
+					task.spawn(PlayerService.Respawn, player)
+				end
+			end
+			PlayerService.ClearMatch()
+			PlayerService.ReleaseBook()
+			LobbyService.SetBusy(false)
+		end
+	end
 end
