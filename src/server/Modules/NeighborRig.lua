@@ -662,7 +662,9 @@ function R15Rig.new(model, isCopycat)
 	self.HRP = model.PrimaryPart
 	self.RootOffset = CFrame.new(0, (model:GetAttribute("RootHeight") or 3) - 3, 0)
 	self.Root = self.HRP.CFrame
-	self.Neck = self.Head:FindFirstChild("Neck")
+	-- Solo un Motor6D deja escribir C0 (con articulaciones nuevas puede no serlo)
+	local neck = self.Head:FindFirstChild("Neck")
+	self.Neck = if neck and neck:IsA("Motor6D") then neck else nil
 	self.NeckC0 = if self.Neck then self.Neck.C0 else nil
 	self.FaceControls = self.Head:FindFirstChildOfClass("FaceControls")
 	if not self.FaceControls then
@@ -852,7 +854,12 @@ function R15Rig:_step(dt)
 		if math.abs(self.Yaw - self.AppliedYaw) > 0.003 or math.abs(self.Pitch - self.AppliedPitch) > 0.003
 			or math.abs(self.Tilt - self.AppliedTilt) > 0.003 then
 			self.AppliedYaw, self.AppliedPitch, self.AppliedTilt = self.Yaw, self.Pitch, self.Tilt
-			neck.C0 = self.NeckC0 * CFrame.Angles(self.Pitch, self.Yaw, self.Tilt)
+			local ok = pcall(function()
+				neck.C0 = self.NeckC0 * CFrame.Angles(self.Pitch, self.Yaw, self.Tilt)
+			end)
+			if not ok then
+				self.NeckC0 = nil -- no se puede mover el cuello: se deja quieto sin llenar la consola
+			end
 		end
 	end
 end

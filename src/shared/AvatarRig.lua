@@ -291,7 +291,11 @@ local function procedural(rig, root, state, t, dt)
 		rig.WaistAngle = rig.WaistAngle + (goal - rig.WaistAngle) * math.min(1, dt * 8)
 		if rig.WaistSent == nil or math.abs(rig.WaistAngle - rig.WaistSent) > 0.003 then
 			rig.WaistSent = rig.WaistAngle
-			rig.Waist.C0 = rig.WaistC0 * CFrame.Angles(rig.WaistAngle, 0, 0)
+			if not pcall(function()
+				rig.Waist.C0 = rig.WaistC0 * CFrame.Angles(rig.WaistAngle, 0, 0)
+			end) then
+				rig.Waist = nil -- articulacion de solo lectura: se deja quieta
+			end
 		end
 	end
 	if rig.Neck then
@@ -312,7 +316,11 @@ local function procedural(rig, root, state, t, dt)
 		local sig = rig.Yaw + rig.Pitch + rig.Roll
 		if rig.NeckSent == nil or math.abs(sig - rig.NeckSent) > 0.004 then
 			rig.NeckSent = sig
-			rig.Neck.C0 = rig.NeckC0 * CFrame.Angles(rig.Pitch + (state.Nod or 0) * 0.3, rig.Yaw, rig.Roll)
+			if not pcall(function()
+				rig.Neck.C0 = rig.NeckC0 * CFrame.Angles(rig.Pitch + (state.Nod or 0) * 0.3, rig.Yaw, rig.Roll)
+			end) then
+				rig.Neck = nil
+			end
 		end
 	end
 end
