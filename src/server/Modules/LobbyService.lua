@@ -12,9 +12,11 @@
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 local TeleportService = game:GetService("TeleportService")
+local TweenService = game:GetService("TweenService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Config = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Config"))
+local Sounds = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Sounds"))
 
 local LobbyService = {}
 
@@ -35,6 +37,14 @@ local RING_Z = -28
 local RING_R = 8
 local TREE = Vector3.new(0, 0, 12)   -- el arbol esta al centro-sur; los jugadores aparecen alrededor
 local TREE_HEIGHT = 30
+
+-- Parkour: foso en la esquina suroeste de la plaza (coordenadas relativas al centro de la plaza).
+-- El piso se corta en esa zona; el que se cae llega al fondo y vuelve a su ultimo checkpoint.
+local PIT = {X0 = -65, X1 = -35, Z0 = 19, Z1 = 46, Depth = 6}
+local PK_X = (PIT.X0 + PIT.X1) / 2 + 4        -- origen local del recorrido (x)
+local PK_Z = (PIT.Z0 + PIT.Z1) / 2            -- origen local del recorrido (z)
+local PK_FALL_Y = -3                          -- por debajo de esta altura (relativa al piso) dentro del foso = caida
+local PK_REWARD = 10                          -- monedas por terminar, una vez por jugador y servidor
 
 local STATE_COLORS = {
 	Waiting = Color3.fromRGB(175, 185, 205),
@@ -197,6 +207,22 @@ local function spawnAsset(name, parent, cf, height, opts)
 				d:Destroy()
 			end
 		end
+		-- Planos transparentes con calcomania (el truco barato de los arboles/arbustos gratis): se borran,
+		-- porque varios cruzados se ordenan mal y parpadean al mover la camara
+		for _, d in ipairs(clone:GetDescendants()) do
+			if d:IsA("BasePart") and d.Transparency >= 0.9 and (d:FindFirstChildWhichIsA("Decal") or d:FindFirstChildWhichIsA("Texture")) then
+				d:Destroy()
+			end
+		end
+		-- Sin cambio de detalle (LOD) ni streaming por distancia: era una causa del parpadeo del arbol
+		pcall(function()
+			clone.LevelOfDetail = Enum.ModelLevelOfDetail.Disabled
+		end)
+		if opts and opts.Persistent then
+			pcall(function()
+				clone.ModelStreamingMode = Enum.ModelStreamingMode.Persistent
+			end)
+		end
 		local _, size = clone:GetBoundingBox()
 		if size.Y > 0.01 then
 			pcall(function()
@@ -217,6 +243,11 @@ local function spawnAsset(name, parent, cf, height, opts)
 				if d.Size.Magnitude < 3 then
 					d.CastShadow = false
 				end
+				if d:IsA("MeshPart") then
+					d.RenderFidelity = Enum.RenderFidelity.Precise
+				end
+			elseif d:IsA("Light") then
+				d.Shadows = false
 			end
 		end
 		clone.Name = name
@@ -257,18 +288,26 @@ local function buildGround(root)
 	local g = Instance.new("Folder")
 	g.Name = "Ground"
 	g.Parent = root
-	part(g, "Floor", Vector3.new(HALF_X * 2 + 8, 1, HALF_Z * 2 + 8), at(0, -0.5, 0), SNOW, {Material = Enum.Material.Snow, Solid = true})
+	-- El piso va en cuatro losas alrededor del foso del parkour (las losas no se montan entre si)
+	local fx, fz = HALF_X + 4, HALF_Z + 4
+	local function slab(name, x0, x1, z0, z1)
+		part(g, name, Vector3.new(x1 - x0, 1, z1 - z0), at((x0 + x1) / 2, -0.5, (z0 + z1) / 2), SNOW, {Material = Enum.Material.Snow, Solid = true})
+	end
+	slab("FloorW", -fx, PIT.X0, -fz, fz)
+	slab("FloorE", PIT.X1, fx, -fz, fz)
+	slab("FloorN", PIT.X0, PIT.X1, -fz, PIT.Z0)
+	slab("FloorS", PIT.X0, PIT.X1, PIT.Z1, fz)
 
 	local pave = Color3.fromRGB(128, 128, 134)
 	local cobble = Color3.fromRGB(108, 104, 104)
 	-- Plaza redonda del arbol y caminos
 	disc(g, "TreePlaza", 24, 0.24, at(TREE.X, 0, TREE.Z), cobble, {Material = Enum.Material.Cobblestone})
 	part(g, "RoadEW", Vector3.new(HALF_X * 1.65, 0.16, 8), at(0, 0, TREE.Z), pave, {Material = Enum.Material.Pavement})
-	part(g, "RoadSouth", Vector3.new(8, 0.16, HALF_Z - TREE.Z), at(0, 0, (HALF_Z + TREE.Z) / 2), pave, {Material = Enum.Material.Pavement})
-	part(g, "RoadNorth", Vector3.new(HALF_X * 1.75, 0.16, 8), at(0, 0, -12), pave, {Material = Enum.Material.Pavement})
+	part(g, "RoadSouth", Vector3.new(8, 0.2, HALF_Z - TREE.Z), at(0, 0, (HALF_Z + TREE.Z) / 2), pave, {Material = Enum.Material.Pavement})
+	part(g, "RoadNorth", Vector3.new(HALF_X * 1.75, 0.18, 8), at(0, 0, -12), pave, {Material = Enum.Material.Pavement})
 	for mode = 1, 4 do
 		local x = RING_X[mode]
-		part(g, "Connector" .. mode, Vector3.new(6, 0.16, 18), at(x, 0, -19), pave, {Material = Enum.Material.Pavement})
+		part(g, "Connector" .. mode, Vector3.new(6, 0.14, 18), at(x, 0, -19), pave, {Material = Enum.Material.Pavement})
 		disc(g, "RingPlaza" .. mode, RING_R + 3, 0.2, at(x, 0, RING_Z), cobble, {Material = Enum.Material.Cobblestone})
 	end
 end
@@ -425,6 +464,11 @@ local BALL_COLORS = {
 local function buildTree(root)
 	local tree = Instance.new("Model")
 	tree.Name = "Tree"
+	-- Sin LOD ni streaming por distancia: si no, el arbol cambiaba de detalle (parpadeaba) al acercarse
+	pcall(function()
+		tree.LevelOfDetail = Enum.ModelLevelOfDetail.Disabled
+		tree.ModelStreamingMode = Enum.ModelStreamingMode.Persistent
+	end)
 	tree.Parent = root
 	local lights = Instance.new("Folder")
 	lights.Name = "TreeLights"
@@ -434,7 +478,9 @@ local function buildTree(root)
 	glows.Parent = tree
 	local x, z = TREE.X, TREE.Z
 
-	local usedAsset = spawnAsset("ChristmasTree", tree, at(x, 0, z), TREE_HEIGHT)
+	-- El asset ChristmasTree son 8 planos de calcomania transparente cruzados (parpadean al mover la camara):
+	-- el arbol se arma siempre con piezas opacas, sin usar ese modelo.
+	local usedAsset = nil
 	if usedAsset then
 		-- Solo el tronco choca, para que nadie quede atrapado dentro de las ramas
 		disc(tree, "TrunkCollider", 2.5, 8, at(x, 4, z), Color3.new(), {Transparency = 1, Solid = true})
@@ -453,32 +499,37 @@ local function buildTree(root)
 			local i = (y - 1.6) / 1.75
 			local r = math.max(1.1, 9 * (1 - i / tiers) + 0.7 + 0.35)
 			local a = k * 2.4
-			local b = ball(lights, "Light", 0.75, at(x + math.cos(a) * r, y, z + math.sin(a) * r), BALL_COLORS[k % #BALL_COLORS + 1], {Material = Enum.Material.Neon})
+			local bc = BALL_COLORS[k % #BALL_COLORS + 1]
+			local b = ball(lights, "Light", 0.75, at(x + math.cos(a) * r, y, z + math.sin(a) * r), bc, {Material = Enum.Material.Neon})
 			b:SetAttribute("Group", k % 3)
+			b:SetAttribute("Base", bc)   -- el cliente parte de este color, no del actual (que puede estar atenuado)
 		end
 	end
 
 	-- Estrella
 	local topY = TREE_HEIGHT - 0.5
+	-- Las dos puntas de la estrella tienen grosor distinto: con el mismo grosor las caras coincidian
+	-- (z-fighting) y la estrella parpadeaba al moverse la camara
 	local star = part(tree, "Star", Vector3.new(2.6, 2.6, 0.7), at(x, topY, z) * CFrame.Angles(0, 0, math.rad(45)), Color3.fromRGB(255, 226, 120), {Material = Enum.Material.Neon})
-	part(tree, "StarB", Vector3.new(2.6, 2.6, 0.7), at(x, topY, z), Color3.fromRGB(255, 226, 120), {Material = Enum.Material.Neon})
+	part(tree, "StarB", Vector3.new(2.6, 2.6, 0.5), at(x, topY, z), Color3.fromRGB(255, 226, 120), {Material = Enum.Material.Neon})
 	local sl = Instance.new("PointLight")
 	sl.Color = Color3.fromRGB(255, 226, 150)
-	sl.Range = 30
-	sl.Brightness = 2
+	sl.Range = 26
+	sl.Brightness = 1.6
+	sl.Shadows = false
 	sl.Parent = star
 
-	-- Luces de colores que bañan el arbol, el suelo y los regalos (sin sombras)
+	-- Luces de colores que bañan el arbol, el suelo y los regalos (sin sombras). Son pocas a proposito:
+	-- con muchas luces solapadas el motor las prioriza por distancia y las enciende y apaga al caminar.
 	local glowDefs = {
-		{Color3.fromRGB(255, 80, 80), 7, 5, 0.0},
-		{Color3.fromRGB(100, 170, 255), 12, 4, 2.1},
-		{Color3.fromRGB(120, 255, 160), 17, 3, 4.2},
+		{Color3.fromRGB(255, 90, 90), 7, 5, 0.0},
+		{Color3.fromRGB(100, 170, 255), 13, 4, 2.1},
 		{Color3.fromRGB(255, 210, 120), 5, 0, 0},
 	}
 	for i, g in ipairs(glowDefs) do
 		local a = g[4]
-		local _, l = lightAt(glows, "Glow" .. i, ORIGIN + Vector3.new(x + math.cos(a) * g[3], g[2], z + math.sin(a) * g[3]), g[1], 26, 1.4, false)
-		l:SetAttribute("Base", 1.4)
+		local _, l = lightAt(glows, "Glow" .. i, ORIGIN + Vector3.new(x + math.cos(a) * g[3], g[2], z + math.sin(a) * g[3]), g[1], 22, 1.2, false)
+		l:SetAttribute("Base", 1.2)
 	end
 end
 
@@ -540,9 +591,10 @@ local function buildLamps(root)
 	local f = Instance.new("Folder")
 	f.Name = "Lamps"
 	f.Parent = root
-	-- Dos faroles con sombras (costosas); el resto, sin
+	-- Ningun farol da sombras: las luces con sombra se encienden por distancia a la camara y,
+	-- al caminar cerca del arbol, cambiaban de una a otra (parpadeo del arbol y del suelo)
 	local spots = {
-		{-30, 6, true}, {30, 6, true}, {-46, 6}, {46, 6}, {-62, 6}, {62, 6},
+		{-30, 6}, {30, 6}, {-46, 6}, {46, 6}, {-62, 6}, {62, 6},
 		{0, -21}, {-32, -21}, {32, -21}, {-64, -21}, {64, -21},
 		{-9, 44}, {9, 44}, {-9, 56}, {9, 56},
 	}
@@ -553,7 +605,7 @@ local function buildLamps(root)
 		m.Name = "Lamp"
 		m.Parent = f
 		if spawnAsset("LampPost", m, at(x, 0, z), 12.5, {Solid = true}) then
-			lightAt(m, "Light", ORIGIN + Vector3.new(x, 11, z), Color3.fromRGB(255, 200, 130), 24, 1.6, s[3])
+			lightAt(m, "Light", ORIGIN + Vector3.new(x, 11, z), Color3.fromRGB(255, 200, 130), 24, 1.6, false)
 		else
 			part(m, "Base", Vector3.new(1.4, 0.8, 1.4), at(x, 0.4, z), pole, {Material = Enum.Material.Metal})
 			part(m, "Pole", Vector3.new(0.5, 11.4, 0.5), at(x, 6, z), pole, {Material = Enum.Material.Metal, Solid = true})
@@ -564,7 +616,7 @@ local function buildLamps(root)
 			l.Color = Color3.fromRGB(255, 200, 130)
 			l.Range = 24
 			l.Brightness = 1.6
-			l.Shadows = s[3] == true
+			l.Shadows = false
 			l.Parent = head
 		end
 	end
@@ -574,7 +626,7 @@ local function buildBenches(root)
 	local f = Instance.new("Folder")
 	f.Name = "Benches"
 	f.Parent = root
-	local spots = {{-34, -4}, {34, -4}, {-30, 28}, {30, 28}, {-12, 46}, {12, 46}, {-58, -4}, {58, -4}}
+	local spots = {{-34, -4}, {34, -4}, {-24, 30}, {30, 28}, {-12, 46}, {12, 46}, {-58, -4}, {58, -4}}
 	for _, s in ipairs(spots) do
 		local face = facing(s[1], s[2], TREE.X, TREE.Z)
 		local m = Instance.new("Model")
@@ -590,6 +642,407 @@ local function buildBenches(root)
 			part(m, "SnowSeat", Vector3.new(4.2, 0.12, 1.2), face * CFrame.new(0, 1.71, 0), SNOW, {Material = Enum.Material.Snow})
 		end
 	end
+end
+
+---------------------------------------------------------------------
+-- Parkour navideño: foso en la esquina suroeste con un recorrido de plataformas (se sube hasta ~24 studs).
+-- Alcanza para 5 o 6 jugadores a la vez (plataformas de 6x6 o mas). Los checkpoints, la caida y la meta se
+-- revisan con un loop del servidor (no con Touched). Todo vive en workspace.Lobby.Parkour.
+-- Coordenadas locales (X, Y = altura de la cara de arriba, Z) con origen en PK_X, PK_Z de la plaza.
+-- Saltos: separacion horizontal entre bordes <= 4 studs y subida <= 1.5 (el salto normal llega a 8 y 6).
+---------------------------------------------------------------------
+local PK_THICK = 1.2
+local PK_PLATFORMS = {
+	{Id = "A1", Kind = "Gift", X = 7, Y = 1.5, Z = 9, SX = 6, SZ = 6},
+	{Id = "A2", Kind = "Snow", X = -2.5, Y = 3, Z = 9, SX = 6, SZ = 6},
+	{Id = "A3", Kind = "Gift", X = -12, Y = 4.5, Z = 9, SX = 6, SZ = 6},
+	{Id = "CP1", Kind = "Check", Check = 1, X = -14.5, Y = 6, Z = 0.5, SX = 8, SZ = 8, Face = Vector3.new(0, 0, -1)},
+	{Id = "B1", Kind = "Candy", X = -15, Y = 7.5, Z = -10, SX = 6, SZ = 6},
+	{Id = "M1", Kind = "Ice", X = -5, Y = 9, Z = -10, SX = 7, SZ = 6, Move = {Axis = "X", To = 3, Time = 3.4}},
+	{Id = "B2", Kind = "Snow", X = 12, Y = 10.5, Z = -10, SX = 6, SZ = 6},
+	{Id = "B3", Kind = "Gift", X = 12, Y = 12, Z = -1.5, SX = 6, SZ = 6},
+	{Id = "CP2", Kind = "Check", Check = 2, X = 2, Y = 13.5, Z = -1.5, SX = 7, SZ = 7, Face = Vector3.new(-1, 0, 0)},
+	{Id = "SP", Kind = "Snow", X = -10.5, Y = 15, Z = 0, SX = 12, SZ = 12, Spinner = {Speed = 1.1}},
+	{Id = "CV", Kind = "Conveyor", X = -9, Y = 16.5, Z = -10.5, SX = 12, SZ = 4.5, Flow = Vector3.new(-6, 0, 0)},
+	{Id = "CP3", Kind = "Check", Check = 3, X = 3, Y = 18, Z = -10.5, SX = 6, SZ = 6, Face = Vector3.new(1, 0, 0)},
+	{Id = "D2", Kind = "Ice", X = 12, Y = 19.5, Z = -10.5, SX = 6, SZ = 6},
+	{Id = "D3", Kind = "Candy", X = 12, Y = 21, Z = -2, SX = 6, SZ = 6},
+	{Id = "M2", Kind = "Gift", X = 12, Y = 22.5, Z = 6, SX = 6, SZ = 6, Move = {Axis = "Z", To = 11, Time = 3.2, Delay = 1}},
+	{Id = "FIN", Kind = "Finish", X = 2, Y = 24, Z = 8, SX = 10, SZ = 10},
+}
+local PK_START = {X = 14.5, Z = 7}   -- tapete de salida, sobre el piso
+local PK_GIFT_PAIRS = {
+	{Color3.fromRGB(190, 40, 48), Color3.fromRGB(240, 220, 130)},
+	{Color3.fromRGB(34, 110, 62), Color3.fromRGB(235, 235, 235)},
+	{Color3.fromRGB(50, 90, 180), Color3.fromRGB(240, 220, 130)},
+	{Color3.fromRGB(150, 70, 170), Color3.fromRGB(235, 235, 235)},
+}
+local PK_CHECKS = {}     -- [indice] = definicion de checkpoint
+local PK_FINISH = nil
+for _, d in ipairs(PK_PLATFORMS) do
+	if d.Check then
+		PK_CHECKS[d.Check] = d
+	elseif d.Kind == "Finish" then
+		PK_FINISH = d
+	end
+end
+
+local pkChecks = {}      -- [player] = indice del ultimo checkpoint (nil = la salida)
+local pkRewarded = {}    -- [player] = true si ya cobro las monedas en este servidor
+local pkOnFinish = {}    -- [player] = true mientras sigue parado en la meta (para premiar una sola vez por llegada)
+local pkFinishPart = nil
+
+local function pk(x, y, z)
+	return ORIGIN + Vector3.new(PK_X + x, y, PK_Z + z)
+end
+
+local function pkStartCF()
+	local p = pk(PK_START.X, 3.4, PK_START.Z)
+	return CFrame.lookAt(p, p + Vector3.new(-1, 0, 0))
+end
+
+-- Franjas de neon en el borde de arriba (solo adorno, no chocan)
+local function edgeStrips(parent, d, color)
+	local y = d.Y + 0.02
+	local hx, hz = d.SX / 2 - 0.25, d.SZ / 2 - 0.25
+	local nope = {Material = Enum.Material.Neon, CastShadow = false}
+	for _, s in ipairs({-1, 1}) do
+		part(parent, d.Id .. "EdgeZ", Vector3.new(d.SX - 0.5, 0.12, 0.3), CFrame.new(pk(d.X, y, d.Z + s * hz)), color, nope)
+		part(parent, d.Id .. "EdgeX", Vector3.new(0.3, 0.12, d.SZ - 1.1), CFrame.new(pk(d.X + s * hx, y, d.Z)), color, nope)
+	end
+end
+
+-- Borde dibujado en la cara de arriba (para las plataformas que se mueven: son una sola pieza)
+local function topBorder(p, color)
+	local sg = Instance.new("SurfaceGui")
+	sg.Face = Enum.NormalId.Top
+	sg.LightInfluence = 0
+	sg.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
+	sg.PixelsPerStud = 24
+	sg.Parent = p
+	local f = Instance.new("Frame")
+	f.Size = UDim2.new(1, -12, 1, -12)
+	f.Position = UDim2.new(0, 6, 0, 6)
+	f.BackgroundTransparency = 1
+	f.BorderSizePixel = 0
+	f.Parent = sg
+	local st = Instance.new("UIStroke")
+	st.Color = color
+	st.Thickness = 5
+	st.Parent = f
+end
+
+local function topText(p, text, color, d)
+	local sg = Instance.new("SurfaceGui")
+	sg.Face = Enum.NormalId.Top
+	sg.LightInfluence = 0
+	sg.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
+	sg.PixelsPerStud = 24
+	sg.Parent = p
+	label(sg, {Text = text, TextColor3 = color, Font = Enum.Font.GothamBlack, Size = UDim2.new(0.8, 0, 0.3, 0), Position = UDim2.new(0.1, 0, 0.35, 0)})
+end
+
+local function candyPole(parent, name, wx, wz, height)
+	local n = 8
+	for i = 1, n do
+		disc(parent, name, 0.35, height / n, CFrame.new(ORIGIN + Vector3.new(wx, (i - 0.5) * height / n, wz)),
+			if i % 2 == 0 then Color3.fromRGB(235, 235, 235) else Color3.fromRGB(200, 40, 48))
+	end
+	ball(parent, name .. "Top", 0.9, CFrame.new(ORIGIN + Vector3.new(wx, height + 0.2, wz)), Color3.fromRGB(255, 226, 120), {Material = Enum.Material.Neon})
+end
+
+local function buildPlatform(parent, d, index)
+	local cf = CFrame.new(pk(d.X, d.Y - PK_THICK / 2, d.Z))
+	local size = Vector3.new(d.SX, PK_THICK, d.SZ)
+	local kind = d.Kind
+	local main
+	local moving = d.Move ~= nil
+	if kind == "Gift" then
+		local c = PK_GIFT_PAIRS[index % #PK_GIFT_PAIRS + 1]
+		main = part(parent, d.Id, size, cf, c[1], {Solid = true})
+		if moving then
+			topBorder(main, c[2])
+		else
+			part(parent, d.Id .. "RibbonA", Vector3.new(d.SX + 0.1, PK_THICK + 0.1, 0.9), cf, c[2], {CastShadow = false})
+			part(parent, d.Id .. "RibbonB", Vector3.new(0.9, PK_THICK + 0.1, d.SZ + 0.1), cf, c[2], {CastShadow = false})
+		end
+	elseif kind == "Snow" then
+		main = part(parent, d.Id, size, cf, SNOW, {Material = Enum.Material.Snow, Solid = true})
+		if not moving then
+			edgeStrips(parent, d, Color3.fromRGB(120, 210, 255))
+		end
+	elseif kind == "Ice" then
+		main = part(parent, d.Id, size, cf, Color3.fromRGB(170, 215, 245), {Material = Enum.Material.Ice, Solid = true})
+		if moving then
+			topBorder(main, Color3.fromRGB(255, 255, 255))
+		else
+			edgeStrips(parent, d, Color3.fromRGB(210, 240, 255))
+		end
+	elseif kind == "Candy" then
+		main = part(parent, d.Id, size, cf, Color3.fromRGB(240, 240, 240), {Solid = true})
+		for i = -1, 1, 2 do
+			part(parent, d.Id .. "Stripe", Vector3.new(d.SX / 6, PK_THICK + 0.1, d.SZ + 0.1), cf * CFrame.new(i * d.SX / 3, 0, 0),
+				Color3.fromRGB(200, 40, 48), {CastShadow = false})
+		end
+		part(parent, d.Id .. "StripeC", Vector3.new(d.SX / 6, PK_THICK + 0.1, d.SZ + 0.1), cf, Color3.fromRGB(200, 40, 48), {CastShadow = false})
+	elseif kind == "Conveyor" then
+		main = part(parent, d.Id, size, cf, Color3.fromRGB(46, 54, 78), {Solid = true})
+		main.AssemblyLinearVelocity = d.Flow
+		local n = math.floor(d.SX / 2)
+		for i = 1, n do
+			part(parent, d.Id .. "Chevron", Vector3.new(0.5, 0.12, d.SZ - 0.8), CFrame.new(pk(d.X - d.SX / 2 + (i - 0.5) * d.SX / n, d.Y + 0.02, d.Z)),
+				if i % 2 == 0 then Color3.fromRGB(255, 255, 255) else Color3.fromRGB(255, 90, 90), {Material = Enum.Material.Neon, CastShadow = false})
+		end
+	elseif kind == "Check" then
+		main = part(parent, d.Id, size, cf, Color3.fromRGB(28, 96, 58), {Solid = true})
+		edgeStrips(parent, d, Color3.fromRGB(255, 226, 120))
+		topText(main, "CHECKPOINT", Color3.fromRGB(255, 244, 200), d)
+		local l = Instance.new("PointLight")
+		l.Color = Color3.fromRGB(150, 255, 170)
+		l.Range = 12
+		l.Brightness = 0.9
+		l.Shadows = false
+		l.Parent = main
+	elseif kind == "Finish" then
+		main = part(parent, d.Id, size, cf, Color3.fromRGB(226, 184, 70), {Material = Enum.Material.Metal, Solid = true})
+		edgeStrips(parent, d, Color3.fromRGB(255, 255, 255))
+		topText(main, "FINISH", Color3.fromRGB(120, 24, 28), d)
+		local l = Instance.new("PointLight")
+		l.Color = Color3.fromRGB(255, 226, 150)
+		l.Range = 16
+		l.Brightness = 1.2
+		l.Shadows = false
+		l.Parent = main
+		-- Arbolito y campana de adorno en una esquina (no chocan)
+		for t = 0, 2 do
+			disc(parent, "FinishTree", 1.7 - t * 0.5, 1.2, CFrame.new(pk(d.X - 3.4, d.Y + 0.6 + t * 0.9, d.Z + 3.4)), Color3.fromRGB(26, 96, 50), {CastShadow = false})
+		end
+		ball(parent, "FinishStar", 0.7, CFrame.new(pk(d.X - 3.4, d.Y + 3.4, d.Z + 3.4)), Color3.fromRGB(255, 226, 120), {Material = Enum.Material.Neon})
+		ball(parent, "Bell", 1.4, CFrame.new(pk(d.X + 3.2, d.Y + 1.7, d.Z + 3.2)), Color3.fromRGB(240, 200, 80), {Material = Enum.Material.Metal, CastShadow = false})
+		pkFinishPart = main
+	end
+	main:SetAttribute("PkId", d.Id)
+
+	-- Plataformas que van y vienen (suave, con TweenService). Los jugadores se suben a ellas.
+	if moving then
+		local offset = if d.Move.Axis == "X" then Vector3.new(d.Move.To - d.X, 0, 0) else Vector3.new(0, 0, d.Move.To - d.Z)
+		local info = TweenInfo.new(d.Move.Time, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut, -1, true, d.Move.Delay or 0)
+		TweenService:Create(main, info, {CFrame = main.CFrame + offset}):Play()
+	end
+	return main
+end
+
+-- Barra giratoria sobre la plataforma grande: lenta y baja (se salta), para que en celular sea facil
+local function buildSpinner(parent, d, spinners)
+	local base = CFrame.new(pk(d.X, d.Y + 0.7, d.Z))
+	local bar = part(parent, "SpinnerBar", Vector3.new(10.5, 1.2, 1.2), base, Color3.fromRGB(200, 40, 48), {Material = Enum.Material.SmoothPlastic, Solid = true})
+	local stripe = Instance.new("SurfaceGui")
+	stripe.Face = Enum.NormalId.Top
+	stripe.LightInfluence = 0
+	stripe.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
+	stripe.PixelsPerStud = 24
+	stripe.Parent = bar
+	for i = 0, 4 do
+		local f = Instance.new("Frame")
+		f.BorderSizePixel = 0
+		f.BackgroundColor3 = Color3.fromRGB(245, 245, 245)
+		f.Size = UDim2.new(0.1, 0, 1, 0)
+		f.Position = UDim2.new(0.1 + i * 0.2, 0, 0, 0)
+		f.Parent = stripe
+	end
+	disc(parent, "SpinnerHub", 1.1, 1.6, CFrame.new(pk(d.X, d.Y + 0.8, d.Z)), Color3.fromRGB(255, 226, 120), {Material = Enum.Material.Neon, CastShadow = false})
+	table.insert(spinners, {Part = bar, Base = base, Speed = d.Spinner.Speed})
+end
+
+local function buildParkour(root)
+	local m = Instance.new("Model")
+	m.Name = "Parkour"
+	m.Parent = root
+
+	-- Foso (se ve una pared de nieve; el fondo es solo para que no se vea el vacio)
+	local w = PIT.X1 - PIT.X0
+	local h = PIT.Z1 - PIT.Z0
+	local wall = Color3.fromRGB(196, 210, 232)
+	part(m, "PitFloor", Vector3.new(w, 1, h), at((PIT.X0 + PIT.X1) / 2, -PIT.Depth - 0.5, (PIT.Z0 + PIT.Z1) / 2), Color3.fromRGB(150, 170, 205), {Material = Enum.Material.Snow, Solid = true})
+	local cy = -PIT.Depth / 2
+	local cx, cz = (PIT.X0 + PIT.X1) / 2, (PIT.Z0 + PIT.Z1) / 2
+	part(m, "PitWallW", Vector3.new(1, PIT.Depth, h), at(PIT.X0 + 0.5, cy, cz), wall, {Material = Enum.Material.Snow, Solid = true})
+	part(m, "PitWallE", Vector3.new(1, PIT.Depth, h), at(PIT.X1 - 0.5, cy, cz), wall, {Material = Enum.Material.Snow, Solid = true})
+	part(m, "PitWallN", Vector3.new(w - 2, PIT.Depth, 1), at(cx, cy, PIT.Z0 + 0.5), wall, {Material = Enum.Material.Snow, Solid = true})
+	part(m, "PitWallS", Vector3.new(w - 2, PIT.Depth, 1), at(cx, cy, PIT.Z1 - 0.5), wall, {Material = Enum.Material.Snow, Solid = true})
+	-- Postes de bastón de caramelo en las cuatro esquinas del foso
+	for _, c in ipairs({{PIT.X0 + 0.2, PIT.Z0 + 0.2}, {PIT.X1 - 0.2, PIT.Z0 + 0.2}, {PIT.X0 + 0.2, PIT.Z1 - 0.2}, {PIT.X1 - 0.2, PIT.Z1 - 0.2}}) do
+		candyPole(m, "CornerPole", c[1], c[2], 7)
+	end
+
+	-- Entrada: tapete, letrero y postes, mirando hacia el arbol (este)
+	local mx = PK_X + PK_START.X
+	disc(m, "StartRing", 3.3, 0.14, at(mx, 0.06, PK_Z + PK_START.Z), Color3.fromRGB(255, 226, 120), {Material = Enum.Material.Neon, CastShadow = false})
+	disc(m, "StartMat", 3, 0.2, at(mx, 0.1, PK_Z + PK_START.Z), Color3.fromRGB(190, 40, 48), {Material = Enum.Material.Fabric, CastShadow = false})
+	local sx = PK_X + 15.5
+	local face = CFrame.lookAt(ORIGIN + Vector3.new(sx, 9.6, PK_Z - 1), ORIGIN + Vector3.new(sx + 10, 9.6, PK_Z - 1))
+	local board = signPart(m, "ParkourSign", Vector3.new(12, 3.6, 0.5), face, "PARKOUR", Color3.fromRGB(255, 226, 150))
+	local back = textGui(board, Enum.NormalId.Back, 12, 3.6)
+	label(back, {Text = "PARKOUR", TextColor3 = Color3.fromRGB(255, 226, 150), Font = Enum.Font.GothamBlack})
+	signPart(m, "ParkourHint", Vector3.new(9, 1.5, 0.4),
+		CFrame.lookAt(ORIGIN + Vector3.new(sx, 7.2, PK_Z - 1), ORIGIN + Vector3.new(sx + 10, 7.2, PK_Z - 1)), "Reach the top!", Color3.fromRGB(235, 240, 250))
+	candyPole(m, "SignPole", sx, PK_Z - 7.4, 9)
+	candyPole(m, "SignPole", sx, PK_Z + 5.4, 9)
+	lightAt(m, "SignGlow", ORIGIN + Vector3.new(sx + 4, 8, PK_Z - 1), Color3.fromRGB(255, 214, 150), 18, 0.9, false)
+
+	-- Plataformas
+	local spinners = {}
+	for i, d in ipairs(PK_PLATFORMS) do
+		buildPlatform(m, d, i)
+		if d.Spinner then
+			buildSpinner(m, d, spinners)
+		end
+	end
+
+	-- La barra gira en el servidor (30 veces por segundo) mientras la plaza exista
+	if #spinners > 0 then
+		local acc = 0
+		local conn
+		conn = RunService.Heartbeat:Connect(function(dt)
+			if not m.Parent then
+				conn:Disconnect()
+				return
+			end
+			acc += dt
+			if acc < 1 / 30 then
+				return
+			end
+			acc = 0
+			local t = os.clock()
+			for _, s in ipairs(spinners) do
+				s.Part.CFrame = s.Base * CFrame.Angles(0, t * s.Speed, 0)
+			end
+		end)
+	end
+	pcall(function()
+		m.LevelOfDetail = Enum.ModelLevelOfDetail.Disabled
+	end)
+	return m
+end
+
+-- Manda al jugador a su ultimo checkpoint (o a la salida), sin daño y sin velocidad
+local function pkSendBack(player, char, rootPart)
+	local d = pkChecks[player] and PK_CHECKS[pkChecks[player]]
+	local cf
+	if d then
+		-- Un pequeño reparto para que 5 o 6 jugadores no aparezcan encimados
+		local ox = ((player.UserId % 5) - 2) * 0.8
+		local oz = ((math.floor(player.UserId / 5) % 5) - 2) * 0.8
+		local p = pk(d.X + ox, d.Y + 3.6, d.Z + oz)
+		cf = CFrame.lookAt(p, p + d.Face)
+	else
+		cf = pkStartCF()
+	end
+	char:PivotTo(cf)
+	rootPart.AssemblyLinearVelocity = Vector3.zero
+	rootPart.AssemblyAngularVelocity = Vector3.zero
+end
+
+local function pkNotify(player, text)
+	local remotes = ReplicatedStorage:FindFirstChild("Remotes")
+	local r = remotes and remotes:FindFirstChild("Notify")
+	if r and player.Parent then
+		r:FireClient(player, text)
+	end
+end
+
+local playerServiceCache = false
+local function getPlayerService()
+	if playerServiceCache == false then
+		playerServiceCache = nil
+		local mod = script.Parent:FindFirstChild("PlayerService")
+		if mod then
+			local ok, res = pcall(require, mod)
+			if ok then
+				playerServiceCache = res
+			end
+		end
+	end
+	return playerServiceCache
+end
+
+local function pkFinish(player)
+	pkChecks[player] = nil
+	local coins = 0
+	if not pkRewarded[player] then
+		local ps = getPlayerService()
+		if ps and ps.IsReady(player) then
+			pkRewarded[player] = true
+			coins = ps.AddCoins(player, PK_REWARD, true) or 0
+		end
+	end
+	if pkFinishPart and pkFinishPart.Parent then
+		Sounds.Play("CustomerBell", pkFinishPart, {Volume = 0.8})
+		task.delay(0.4, function()
+			if pkFinishPart and pkFinishPart.Parent then
+				Sounds.Play("CustomerBell", pkFinishPart, {Volume = 0.7, PlaybackSpeed = 1.25})
+			end
+		end)
+	end
+	pkNotify(player, if coins > 0 then ("PARKOUR COMPLETE! +" .. coins .. " coins") else "PARKOUR COMPLETE! Nice run!")
+end
+
+local function pkOn(d, lx, lz, y)
+	return math.abs(lx - d.X) <= d.SX / 2 + 0.3 and math.abs(lz - d.Z) <= d.SZ / 2 + 0.3 and y >= d.Y + 1 and y <= d.Y + 6.5
+end
+
+local function pkStep(player)
+	local char = player.Character
+	local rootPart = char and char:FindFirstChild("HumanoidRootPart")
+	local hum = char and char:FindFirstChildOfClass("Humanoid")
+	if not rootPart or not hum or hum.Health <= 0 then
+		return
+	end
+	local rel = rootPart.Position - ORIGIN
+	-- Fuera de la zona: se olvida el progreso (los que juegan una partida estan lejos y caen aqui)
+	if rel.X < PIT.X0 - 2 or rel.X > PIT.X1 + 8 or rel.Z < PIT.Z0 - 2 or rel.Z > PIT.Z1 + 2 then
+		pkChecks[player] = nil
+		pkOnFinish[player] = nil
+		return
+	end
+	-- Caida al foso
+	if rel.Y < PK_FALL_Y and rel.X > PIT.X0 and rel.X < PIT.X1 and rel.Z > PIT.Z0 and rel.Z < PIT.Z1 then
+		pkOnFinish[player] = nil
+		pkSendBack(player, char, rootPart)
+		return
+	end
+	if hum.FloorMaterial == Enum.Material.Air then
+		return
+	end
+	local lx, lz = rel.X - PK_X, rel.Z - PK_Z
+	for i, d in ipairs(PK_CHECKS) do
+		if i > (pkChecks[player] or 0) and pkOn(d, lx, lz, rel.Y) then
+			pkChecks[player] = i
+			pkNotify(player, "Checkpoint saved!")
+		end
+	end
+	if PK_FINISH and pkOn(PK_FINISH, lx, lz, rel.Y) then
+		if not pkOnFinish[player] then
+			pkOnFinish[player] = true
+			pkFinish(player)
+		end
+	else
+		pkOnFinish[player] = nil
+	end
+end
+
+local function startParkourLoop(model)
+	task.spawn(function()
+		while model.Parent do
+			for _, p in ipairs(Players:GetPlayers()) do
+				local ok, err = pcall(pkStep, p)
+				if not ok then
+					warn("Parkour: " .. tostring(err))
+				end
+			end
+			task.wait(0.15)
+		end
+	end)
 end
 
 ---------------------------------------------------------------------
@@ -829,15 +1282,23 @@ function LobbyService.Build()
 	buildBuildings(lobby)
 	buildTree(lobby)
 	buildGifts(lobby)
-	buildSnowman(lobby, -30, 34)
+	buildSnowman(lobby, -22, 40)
 	buildLamps(lobby)
 	buildBenches(lobby)
 	buildKiosk(lobby)
+	buildParkour(lobby)
 	buildScreen(lobby)
 	buildRings(lobby)
 	getOpenShopRemote()
 
+	-- Toda la plaza se manda completa y sin LOD: sin esto, con StreamingEnabled el arbol (y lo demas)
+	-- aparecia y desaparecia o cambiaba de detalle al acercarse
+	pcall(function()
+		lobby.LevelOfDetail = Enum.ModelLevelOfDetail.Disabled
+		lobby.ModelStreamingMode = Enum.ModelStreamingMode.Persistent
+	end)
 	lobby.Parent = workspace
+	startParkourLoop(lobby)
 
 	if not teleportHooked then
 		teleportHooked = true
@@ -846,6 +1307,9 @@ function LobbyService.Build()
 		end)
 		Players.PlayerRemoving:Connect(function(player)
 			teleporting[player] = nil
+			pkChecks[player] = nil
+			pkRewarded[player] = nil
+			pkOnFinish[player] = nil
 		end)
 	end
 	return lobby

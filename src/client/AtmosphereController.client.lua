@@ -131,7 +131,9 @@ task.spawn(function()
 	while true do
 		local char = player.Character
 		local root = char and char:FindFirstChild("HumanoidRootPart")
-		setLobbyLook(root ~= nil and (root.Position - Config.Lobby.Origin).Magnitude < (Config.Lobby.Radius or 110))
+		-- Histeresis: entra a Radius y sale a Radius + 8
+		local radius = (Config.Lobby.Radius or 110) + (if inLobbyLook then 8 else 0)
+		setLobbyLook(root ~= nil and (root.Position - Config.Lobby.Origin).Magnitude < radius)
 		task.wait(0.5)
 	end
 end)

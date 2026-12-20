@@ -58,7 +58,7 @@ local function collect()
 		if lights then
 			for i, b in ipairs(lights:GetChildren()) do
 				if b:IsA("BasePart") then
-					table.insert(treeBalls, {Part = b, Base = b.Color, Phase = i * 0.9 + (b:GetAttribute("Group") or 0) * 2.1})
+					table.insert(treeBalls, {Part = b, Base = b:GetAttribute("Base") or b.Color, Phase = i * 0.9 + (b:GetAttribute("Group") or 0) * 2.1})
 				end
 			end
 		end
@@ -66,7 +66,7 @@ local function collect()
 		if glows then
 			for i, g in ipairs(glows:GetDescendants()) do
 				if g:IsA("PointLight") then
-					table.insert(treeGlows, {Light = g, Base = g.Brightness, Phase = i * 1.7})
+					table.insert(treeGlows, {Light = g, Base = g:GetAttribute("Base") or g.Brightness, Phase = i * 1.7})
 				end
 			end
 		end
@@ -140,7 +140,8 @@ RunService.Heartbeat:Connect(function()
 end)
 
 ---------------------------------------------------------------------
--- Luces del arbol: parpadeo suave (unas 10 veces por segundo, solo en el lobby)
+-- Luces del arbol: respiracion muy lenta (periodo de unos 6 a 9 segundos, nunca un parpadeo rapido).
+-- Se actualiza 15 veces por segundo con cambios minimos, solo en el lobby.
 ---------------------------------------------------------------------
 local DIM = Color3.fromRGB(30, 30, 34)
 local blinkClock = 0
@@ -150,20 +151,20 @@ RunService.Heartbeat:Connect(function(dt)
 		return
 	end
 	blinkClock += dt
-	if blinkClock < 0.1 then
+	if blinkClock < 1 / 15 then
 		return
 	end
 	blinkTime += blinkClock
 	blinkClock = 0
 	for _, b in ipairs(treeBalls) do
 		if b.Part.Parent then
-			local f = 0.5 + 0.5 * math.sin(blinkTime * 1.8 + b.Phase)
-			b.Part.Color = b.Base:Lerp(DIM, (1 - f) * 0.7)
+			local f = 0.5 + 0.5 * math.sin(blinkTime * 0.8 + b.Phase)
+			b.Part.Color = b.Base:Lerp(DIM, (1 - f) * 0.35)
 		end
 	end
 	for _, g in ipairs(treeGlows) do
 		if g.Light.Parent then
-			g.Light.Brightness = g.Base * (0.78 + 0.22 * math.sin(blinkTime * 1.1 + g.Phase))
+			g.Light.Brightness = g.Base * (0.92 + 0.08 * math.sin(blinkTime * 0.7 + g.Phase))
 		end
 	end
 end)
@@ -232,9 +233,10 @@ local function setAmbience(on)
 			fade(rain, rainVolume * 0.3, 2)
 		end
 	else
-		for _, s in ipairs({wind, music}) do
-			fade(s, 0, 1.5)
+		-- Ojo: ipairs({nil, x}) se detiene en el primer nil, por eso no se usa una lista aqui
+		for _, s in {wind or false, music or false} do
 			if s then
+				fade(s, 0, 1.5)
 				task.delay(1.6, function()
 					s:Destroy()
 				end)
@@ -276,7 +278,10 @@ local function isInLobby()
 		return false
 	end
 	local d = root.Position - ORIGIN
-	return Vector3.new(d.X, 0, d.Z).Magnitude < RADIUS and math.abs(d.Y) < 120
+	local flat = Vector3.new(d.X, 0, d.Z).Magnitude
+	-- Histeresis: entra a RADIUS y sale hasta RADIUS + 8, para no prender y apagar todo en el borde
+	local limit = if inLobby then RADIUS + 8 else RADIUS
+	return flat < limit and math.abs(d.Y) < 120
 end
 
 -- Mientras no se sabe nada, los letreros quedan ocultos (no deben verse sobre la tienda)
