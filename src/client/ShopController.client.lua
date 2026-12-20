@@ -166,7 +166,9 @@ Remotes:WaitForChild("ShopData").OnClientEvent:Connect(function(d)
 	shop:Update(d)
 	daily:Update(d)
 	refreshMenu()
-	updatePerks()
+	if updatePerks then
+		updatePerks()
+	end
 	-- La recompensa diaria se abre sola al entrar al lobby si hay una disponible
 	if not autoOpened and d.DailyAvailable and d.CanTransact and shopAllowed() and phase() ~= "Night" then
 		autoOpened = true
