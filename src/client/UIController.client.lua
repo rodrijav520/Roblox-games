@@ -1049,6 +1049,7 @@ end)
 -- Estado del juego que manda el servidor
 ---------------------------------------------------------------------
 local lastPhase = nil
+local shownLine = nil
 
 Remotes.State.OnClientEvent:Connect(function(state)
 	lastState = state
@@ -1138,9 +1139,11 @@ Remotes.State.OnClientEvent:Connect(function(state)
 	-- Cliente en la ventanilla
 	local customer = state.Customer
 	if inNight and customer then
-		if not panel.Visible or customerLine.Text ~= customer.Line then
+		-- Se compara con la frase del servidor, no con el texto del label (LocalizeController lo puede traducir)
+		if not panel.Visible or shownLine ~= customer.Line then
 			patienceShown = customer.Patience or 1
 		end
+		shownLine = customer.Line
 		panel.Visible = true
 		customerLine.Text = customer.Line or ""
 		sellButton.Text = customer.SellText or "Sell"

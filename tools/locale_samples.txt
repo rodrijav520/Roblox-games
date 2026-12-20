@@ -1,0 +1,64 @@
+# Frases armadas pegando palabras en el codigo (una por linea, \n = salto de linea). Todas deben traducirse.
+Evening! I'm Mr. Tony. Can I get Donuts, please? Put it on my tab, I owe $15.
+Evening! I'm Ned. Can I get Milk and Eggs, please? I don't owe anything.
+Bob was taken by Mr. Bag!
+Not now! The Smiler is inside the store.
+We don't sell Glow Gum...
+This order needs Milk and Eggs. Grab them first.
+Grab Milk from the shelf first.
+Thanks! I still need Eggs.
+Bob handed over part of the order. Still missing: Eggs.
+That was not Mrs. Rose! Something got in...
+Sold to Miss June.
+Oops. That was the real Professor Ray.
+Grandpa Gus got tired of waiting.
+Night 3. The store feels different tonight.
+Night 5. Last night. Remember her note.
+5:00 AM. Night 2 done! Night 3 starts in 14. There's a new note on the counter.
+You made it through all 5 nights! Coins: 240
+Your hands are full. You put back Milk.
+Mr. Bag has the tab book. Ask them to check it!
+Holding: Milk, Tomato Soup
+Find it: Cooler + Storeroom
+Coins 120
+Saved 300
+Night 3/5
+Shift starts in 1:05
+Anomalies 3/25    Customers 2/12
+Page 2 of 12
+Everyone is ready (2/4)
+Waiting for others: 1/2 ready  ·  shift starts in 1:12
+Waiting for others: 1/2 ready
+TUTORIAL  -  Step 2 of 8
+FLASHLIGHT\nPress F to turn it on. Shine it at Mr. Bag to push him back. It reaches about 22 steps in front of you.\nThe battery lasts 14 seconds of light. It only drains while the light is on, and it refills every night.\nSave it for when he is chasing you.
+CONTROLS\nQ opens the tab book. R starts a report. F turns the flashlight on or off. E grabs products and opens doors.
+Find Mr. Tony in the book and compare everything: shirt, pants, glasses, hat, pet, what they ask for and what they owe. Press Next when you are done.
+Grab what they asked for. Find it: Cooler. Press E when you are close.
+Grab what they asked for. Find it: Cooler + Shelf. Tap the grab button when you are close.
+Flashlight (F): shine it at Mr. Bag to push him back. The battery drains while it is on (14 seconds per night) and refills every night. Press F to try it.
+Flashlight: shine it at Mr. Bag to push him back. The battery drains while it is on (14 seconds per night) and refills every night. Tap the LIGHT button to try it.
+Bob is restoring the power. Keep your eyes on it!
+Your dog is growling... something changed on the left wall.
+Something changed near the fridge.
+Daily reward: 100 Coins
+Camera: Mr. Tony is at the gate.
+Revive Bob (2 left)
+Revive Bob  R$ 49
+Revive now  R$ 39
+Use Extra Life (2)
+2x Coins 12:30
+Extra Lives: 2   |   Friend revives: 0   |   2x coins: 5:00 left
+Coin multiplier x2.0
+VIP only
+Comes with the VIP pass.
+Test (R$ 49)
+Day 3
+Claim Day 3
+1,500 Coins
+Players: 2/4
+Next shift in 5
+"Open up. Open up. Open up."
+Donuts  $1.50\nEggs  $3.00\nMilk  $99.99
+COOLER\nMilk, Eggs
+STOREROOM\nSoup, Coffee
+Mr. Bag got you. Watching Bob

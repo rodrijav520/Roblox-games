@@ -1,0 +1,49 @@
+# Literales que no son texto visible (nombres de piezas, claves, mensajes de depuracion)
+Label
+Title
+Body
+Ask
+Info
+Total
+Clock
+Masthead
+Headline
+Tag
+Text
+Month
+Danger
+ATM
+Msg
+Reveal
+Tips
+Battery
+Bell
+Pass
+Shirt
+Pants
+Glasses
+Hat
+Pet
+Buys
+Product
+Owes
+Debt
+Step
+Hint
+Mode
+Players
+Players: 0/
+State
+Bodega
+PM
+AM
+left arm
+right arm
+left leg
+right leg
+everyone ready
+next visit is Licha
+next customer orders 2 products
+Reveal (V) x
+FLASHLIGHT\nMilk Shine it at Mr. Bag to push him back. It reaches about 5 steps in front of you.\nThe battery lasts 5 seconds of light. It only drains while the light is on, and it refills every night.\nSave it for when he is chasing you.
+5:5 Milk
