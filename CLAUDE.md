@@ -34,6 +34,8 @@ Ronda 6 (20 dic 2026, agentes en Sonnet; probada en Studio con 1 jugador): tiend
 
 Sin probar todavía: el lobby con varios jugadores y el teleport a servidor privado (solo funciona publicado), partidas con 2 o más jugadores (espectador y candado del cuaderno) y monedas guardadas, que necesitan el juego publicado con acceso a API activado.
 
+Publicado el 20 dic 2026: experience "Don't Trust the Neighbors" (GameId 10791468333, PlaceId 96932212060485, Team Create, máx. 60 jugadores). Se publica desde Studio con Alt+P. El monstruo principal se llama The Hollow Man (antes Mr. Bag; por dentro sigue MrBag). Ronda 7: tienda 50x34 con fachada, 20 vecinos, 13 productos, partidas aleatorias (GameRandom/RunPlan, DebugGame 'seed'), Smiler con 5 escenas de entrada, voces con AudioTextToSpeech (src/shared/Voice.lua).
+
 ## Cómo se trabaja con Studio
 
 Ver README, sección de sincronización. Flujo: editar aquí, commit y push, luego en la PC `git fetch` + `node sync.js <sha> <archivos> --save` y probar con `scenario.js`. Studio tiene que estar abierto con el place y decir "MCP Ready".
