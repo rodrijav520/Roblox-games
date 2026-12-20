@@ -45,14 +45,14 @@ function RunPlan.New(mode, forcedSeed)
 	end
 
 	-- Susto de arranque: variante distinta a la de la noche anterior, y en un momento al azar dentro de una ventana
-	-- (la noche 1 siempre antes del minuto 1; las demas hasta el minuto y medio)
+	-- (la noche 1 despues de la apertura tranquila y antes del minuto 1; las demas hasta el minuto y medio)
 	local lastKind = nil
 	for n = 1, nights do
 		local kind = GameRandom.Pick(without(Config.FirstScareKinds, lastKind))
 		local base = Config.GetNight(n).FirstScare
 		local delay = base * GameRandom.Number(0.6, 1.35)
 		if n == 1 then
-			delay = math.clamp(delay, 14, 56)
+			delay = math.clamp(delay, 40, 58)
 		else
 			delay = math.clamp(delay, 16, 85)
 		end

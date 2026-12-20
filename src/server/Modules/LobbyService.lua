@@ -243,9 +243,7 @@ local function spawnAsset(name, parent, cf, height, opts)
 				if d.Size.Magnitude < 3 then
 					d.CastShadow = false
 				end
-				if d:IsA("MeshPart") then
-					d.RenderFidelity = Enum.RenderFidelity.Precise
-				end
+				-- (RenderFidelity no se puede cambiar desde un script en el juego)
 			elseif d:IsA("Light") then
 				d.Shadows = false
 			end

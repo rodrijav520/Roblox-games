@@ -190,7 +190,7 @@ local function activeAnomalyArea(minAge)
 			seenAt[a.Id] = seenAt[a.Id] or now
 			local age = now - seenAt[a.Id]
 			if age >= (minAge or 0) and age > bestAge then
-				bestArea, bestAge = Config.AnomalyAreas[a.Id], age
+				bestArea, bestAge = AnomalyService.AreaOf(a.Id), age
 			end
 		else
 			seenAt[a.Id] = nil

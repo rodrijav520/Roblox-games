@@ -59,6 +59,7 @@ local state = {
 	Order = nil,       -- pedido del cliente: {Items, Names, Delivered, Locations, Double, Fake, Time} (ver CustomerService.OrderPayload)
 	Chase = false,
 	Weather = nil,     -- "Drizzle" | "Heavy" | "Fog" (clima de la noche; el cliente lo usa para la lluvia y la niebla)
+	GuidePath = false, -- true en las noches de aprendizaje: GuideController dibuja el camino en el piso hasta el producto y la ventanilla
 }
 
 -- Aviso de clima al empezar la noche
@@ -73,6 +74,7 @@ local nightId = 0
 local nightStart = 0
 local currentMode = 1
 local params = Config.Difficulty(1, 1)
+local nightLength = Config.NightLength -- segundos de la noche en curso (Config.Nights[n].Length)
 local currentVisit = nil
 local recentAnomalies = {} -- ultimas anomalias (para no repetir ni amontonarlas en el mismo lugar)
 local lastReport = {}      -- [player] = os.clock()
@@ -111,6 +113,13 @@ end
 
 local function notify(player, text)
 	NotifyEvent:FireClient(player, text)
+end
+
+-- Aviso corto a todos los que juegan la partida
+local function notifyAll(text)
+	for _, player in ipairs(PlayerService.MatchPlayers()) do
+		NotifyEvent:FireClient(player, text)
+	end
 end
 
 local function addCoins(amount)
@@ -156,7 +165,7 @@ local function discoverForMatch(kind, id)
 end
 
 local function formatClock(elapsed)
-	local hoursPassed = (elapsed / Config.NightLength) * Config.NightHours
+	local hoursPassed = (elapsed / nightLength) * Config.NightHours
 	local hour24 = (Config.StartHour + math.floor(hoursPassed)) % 24
 	local minutes = math.floor(((hoursPassed % 1) * 60) / 10) * 10
 	local suffix = hour24 >= 12 and "PM" or "AM"
@@ -370,7 +379,8 @@ ReportEvent.OnServerEvent:Connect(function(player, target, position)
 
 	local reportedId = nil
 	if type(target) == "string" then
-		reportedId = if AnomalyService.Report(target) then target else nil
+		-- Reportar por id solo sirve para probar en Studio; en el juego real el cliente siempre manda el objeto
+		reportedId = if RunService:IsStudio() and AnomalyService.Report(target) then target else nil
 	else
 		local hit = if typeof(target) == "Instance" and target:IsDescendantOf(workspace) then target else nil
 		local pos = nil
@@ -398,7 +408,7 @@ ReportEvent.OnServerEvent:Connect(function(player, target, position)
 		end
 		setMessage(player.DisplayName .. " reported: " .. anomalyName .. ".")
 	else
-		addCoins(Config.Rewards.FalseReport)
+		addCoins(params.FalseReport or Config.Rewards.FalseReport)
 		notify(player, "Nothing strange there. You lost a few coins.")
 		broadcast()
 	end
@@ -442,9 +452,16 @@ end)
 -- La noche
 ---------------------------------------------------------------------
 local function customerLoop(id)
+	local firstVisit = true
 	while stillRunning(id) do
 		local gap = params.CustomerGap or {Config.GapMin, Config.GapMax}
-		task.wait(R.Number(gap[1], gap[2]))
+		local pause = R.Number(gap[1], gap[2])
+		-- Apertura tranquila: el primer cliente no llega hasta que pasa OpeningCalm (la noche 1 sirve para caminar y mirar)
+		if firstVisit then
+			pause = math.max(pause, params.OpeningCalm or 0)
+			firstVisit = false
+		end
+		task.wait(pause)
 		while chaseActive and stillRunning(id) do
 			task.wait(0.5)
 		end
@@ -453,7 +470,7 @@ local function customerLoop(id)
 		end
 
 		local visit
-		local progress = (os.clock() - nightStart) / Config.NightLength
+		local progress = (os.clock() - nightStart) / nightLength
 		local ending = matchPlan and matchPlan.Ending
 		if debugForceLicha or (params.Licha and not lichaDone and progress >= (ending and ending.At or Config.LichaAt)) then
 			lichaDone = true
@@ -461,6 +478,8 @@ local function customerLoop(id)
 			visit = CustomerService.NewLichaVisit(ending)
 		else
 			visit = CustomerService.NewVisit(params)
+			-- Paciencia segun la noche (el pedido doble conserva su tiempo extra)
+			visit.DecisionTime = (params.Patience or Config.DecisionTime) + (if #visit.Items > 1 then Config.DoubleOrderExtraTime else 0)
 		end
 
 		if visit.IsCopycat and not visit.IsLicha and not barked and R.Chance(0.8) then
@@ -563,7 +582,9 @@ local function chooseAnomaly()
 	local tiers = {{}, {}, {}, {}}
 	for _, a in ipairs(Config.Anomalies) do
 		local id = a.Id
-		if not AnomalyService.IsActive(id) and id ~= recentAnomalies[1] and id ~= recentAnomalies[2] then
+		-- En las noches de aprendizaje solo salen las anomalias mas evidentes
+		local allowed = not params.EasyOnly or a.Easy == true
+		if allowed and not AnomalyService.IsActive(id) and id ~= recentAnomalies[1] and id ~= recentAnomalies[2] then
 			local newTonight = not usedThisNight[id]
 			local notLastNight = not usedLastNight[id]
 			local tier
@@ -591,21 +612,43 @@ local function spawnAnomaly()
 	local id = chooseAnomaly()
 	local got = if id then AnomalyService.Trigger(id) else nil
 	if not got then
-		got = AnomalyService.TriggerRandom()
+		got = AnomalyService.TriggerRandom(params.EasyOnly)
 	end
 	if got then
 		table.insert(recentAnomalies, 1, got)
 		recentAnomalies[3] = nil
 		usedThisNight[got] = true
+		-- Aviso de donde cambio algo: la zona exacta en las noches de aprendizaje, algo vago despues
+		local assist = params.Assist or {}
+		if assist.Zone == "exact" then
+			local text = Config.AreaHints[AnomalyService.AreaOf(got) or ""] or Config.VagueHint
+			notifyAll(text)
+			setMessage(text)
+		elseif assist.Zone == "vague" then
+			notifyAll(Config.VagueHint)
+		end
 	end
 	return got
 end
 
 local function anomalyLoop(id)
+	local first = true
 	while stillRunning(id) do
-		task.wait(R.Number(params.AnomalyGap[1], params.AnomalyGap[2]))
+		local range = if first then params.AnomalyStart or params.AnomalyGap else params.AnomalyGap
+		first = false
+		task.wait(R.Number(range[1], range[2]))
 		while chaseActive and stillRunning(id) do
 			task.wait(0.5)
+		end
+		-- Noches de aprendizaje: solo una anomalia sin reportar a la vez. Se espera a que la reporten
+		-- (o a que acabe la noche) y se deja un respiro antes de la siguiente.
+		if params.SingleAnomaly and AnomalyService.CountActive() > 0 then
+			while stillRunning(id) and AnomalyService.CountActive() > 0 do
+				task.wait(1)
+			end
+			if stillRunning(id) then
+				task.wait(R.Number(6, 10))
+			end
 		end
 		if not stillRunning(id) then
 			break
@@ -618,7 +661,7 @@ local function anomalyLoop(id)
 				spawnAnomaly()
 			end
 		end
-		if AnomalyService.CountActive() >= (params.MaxActiveAnomalies or Config.MaxActiveAnomalies) then
+		if not params.SingleAnomaly and AnomalyService.CountActive() >= (params.MaxActiveAnomalies or Config.MaxActiveAnomalies) then
 			AnomalyService.ClearAll()
 			startChase("Too many strange things in the store. Something got in!")
 		end
@@ -641,6 +684,11 @@ end
 
 local function runNight(n)
 	params = Config.Difficulty(currentMode, n)
+	nightLength = params.Length or Config.NightLength
+	-- Ayudas para principiantes: el camino al producto (cliente) y el destello y brillo de las anomalias (servidor)
+	local assist = params.Assist or {}
+	state.GuidePath = assist.Path == true
+	AnomalyService.Configure({Flash = assist.Zone == "exact", ShimmerAfter = assist.Shimmer, ReportSlack = if assist.Zone == "exact" then 3 else 0.8})
 	-- Cada noche viene mas o menos cargada de Copycats segun el plan (en promedio queda igual)
 	local plan = matchPlan
 	if plan and plan.CopycatMult[n] then
@@ -689,7 +737,7 @@ local function runNight(n)
 		local elapsed = now - nightStart
 		PlayerService.DrainFlashlights(now - last)
 		last = now
-		state.Clock = formatClock(math.min(elapsed, Config.NightLength))
+		state.Clock = formatClock(math.min(elapsed, nightLength))
 		if not workspace.Store.WallClock:GetAttribute("Frozen") then
 			StoreService.SetWallClock((state.Clock:gsub(" [AP]M", "")))
 		end
@@ -702,7 +750,7 @@ local function runNight(n)
 			result = "Lost"
 			break
 		end
-		if elapsed >= Config.NightLength then
+		if elapsed >= nightLength then
 			result = "Won"
 			break
 		end
@@ -755,7 +803,7 @@ if RunService:IsStudio() then
 		elseif cmd == "anomaly" then
 			return (if arg then AnomalyService.Trigger(arg) else AnomalyService.TriggerRandom()) or "none"
 		elseif cmd == "skip" then
-			nightStart = os.clock() - Config.NightLength * (arg or 0.95)
+			nightStart = os.clock() - nightLength * (arg or 0.95)
 			return "skip"
 		elseif cmd == "night" then
 			debugStartNight = arg

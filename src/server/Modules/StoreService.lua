@@ -188,6 +188,7 @@ end
 
 local lightsOut = false
 local haunted = {} -- [entry] = true mientras The Hollow Man esta cerca
+local lightsOutToken = 0
 
 function StoreService.Flicker(times)
 	local lights = storeLights()
@@ -222,11 +223,17 @@ end
 function StoreService.LightsOut(seconds)
 	local lights = storeLights()
 	lightsOut = true
+	-- Si se pide otra vez mientras sigue apagado, solo la ultima llamada vuelve a prender
+	lightsOutToken += 1
+	local myToken = lightsOutToken
 	Sounds.Play("LightZap", lamp, {PlaybackSpeed = 0.7})
 	for _, e in ipairs(lights) do
 		setOn(e, false)
 	end
 	task.delay(seconds, function()
+		if myToken ~= lightsOutToken then
+			return
+		end
 		lightsOut = false
 		for _, e in ipairs(storeLights()) do
 			if not haunted[e] then
@@ -276,13 +283,14 @@ function StoreService.HauntLights(pos, radius)
 	end
 end
 
--- Alguien golpea la reja: la cortina tiembla
-function StoreService.Knock(times)
-	Sounds.Play("Knock", shutter)
+-- Alguien golpea la reja: la cortina tiembla. volume: volumen del golpe (por defecto el normal; los sustos suaves usan menos)
+function StoreService.Knock(times, volume)
+	Sounds.Play("Knock", shutter, if volume then {Volume = volume} else nil)
 	task.spawn(function()
 		local base = if shutterIsDown then shutterDownCF else shutterUpCF
+		local shake = if volume and volume < 0.6 then 0.06 else 0.15
 		for _ = 1, times or 4 do
-			shutter.CFrame = base * CFrame.new(0, 0, -0.15)
+			shutter.CFrame = base * CFrame.new(0, 0, -shake)
 			task.wait(0.07)
 			shutter.CFrame = base
 			task.wait(0.35)
@@ -397,7 +405,10 @@ function StoreService.CaneloBark()
 	if not canelo then
 		return
 	end
-	local head = canelo:FindFirstChild("Head")
+	local head = canelo:FindFirstChild("Head") or canelo.PrimaryPart or canelo:FindFirstChildWhichIsA("BasePart", true)
+	if not head then
+		return
+	end
 	local gui = Instance.new("BillboardGui")
 	gui.Size = UDim2.new(0, 110, 0, 40)
 	gui.StudsOffset = Vector3.new(0, 2, 0)

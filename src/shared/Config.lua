@@ -5,7 +5,7 @@
 local Config = {}
 
 -- Tiempos (segundos de tiempo real)
-Config.NightLength = 240        -- de 10 PM a 5 AM
+Config.NightLength = 240        -- de 10 PM a 5 AM (largo por defecto; cada noche puede traer su propio Length en Config.Nights)
 Config.StartHour = 22
 Config.NightHours = 7
 Config.TotalNights = 5
@@ -23,7 +23,7 @@ Config.Lobby = {
 		{Title = "MS. ALICE'S CORNER STORE", Body = "Ms. Alice has handed you the keys to her little corner store. Just for a few nights."},
 		{Title = "THE NEIGHBORS", Body = "After dark, the neighbors come to the window to buy something. You know every one of them."},
 		{Title = "THE COPYCATS", Body = "Some of them are not who they say they are. A shirt, a hat, a pet. One detail is always off."},
-		{Title = "MR. BAG", Body = "Sell to a Copycat and he gets in. Hide, and keep your flashlight on him."},
+		{Title = "THE HOLLOW MAN", Body = "Sell to a Copycat and he gets in. Hide, and keep your flashlight on him."},
 	},
 	HowTo = {"Check the tab book.", "Sell or shut the shutter.", "Report anomalies."},
 }
@@ -35,9 +35,9 @@ Config.ReportCooldown = 0.75    -- segundos entre reportes de un mismo jugador
 
 -- Clientes
 Config.WalkTime = 4
-Config.DecisionTime = 60        -- cuanto espera un cliente en la ventanilla
+Config.DecisionTime = 60        -- paciencia por defecto (cada noche usa su propio Patience de Config.Nights; la falsa Ms. Alice usa esta)
 Config.ImpatientAt = 0.25       -- con este pedazo de paciencia restante el cliente se queja
-Config.GapMin = 6               -- segundos entre un cliente y el siguiente (para 1 jugador, noche 1)
+Config.GapMin = 6               -- respaldo: segundos entre clientes si una noche no define CustomerGap
 Config.GapMax = 10
 Config.MaxHeld = 2              -- productos que un jugador puede llevar a la vez
 Config.DoubleOrderExtraTime = 30 -- segundos extra de paciencia en un pedido doble (2 productos)
@@ -46,20 +46,39 @@ Config.DoubleOrderExtraTime = 30 -- segundos extra de paciencia en un pedido dob
 Config.MaxActiveAnomalies = 3
 
 -- Dificultad base por noche (para 1 jugador). Config.Difficulty la ajusta segun el modo.
+-- Length          : segundos que dura la noche (las noches 1 y 2 un poco mas largas, para jugar sin prisa)
+-- Patience        : segundos que espera un cliente en la ventanilla (un pedido doble suma Config.DoubleOrderExtraTime)
+-- CustomerGap     : segundos entre un cliente y el siguiente
+-- OpeningCalm     : segundos al inicio de la noche sin cliente (para caminar y mirar la tienda)
+-- AnomalyStart    : cuando sale la primera anomalia (si no hay, usa AnomalyGap); AnomalyGap: espera entre anomalias
+-- SingleAnomaly   : solo puede haber 1 anomalia sin reportar; no se junta otra ni entra The Hollow Man por eso
+-- EasyOnly        : solo salen las anomalias marcadas Easy en Config.Anomalies (las mas evidentes)
+-- Assist          : ayudas para principiantes (Zone: avisa la zona; Shimmer: segundos para que brille sola; Path: camino en el piso)
+-- FalseReport     : monedas que cuesta un reporte falso
 -- SubtleChance: probabilidad de que un cambio del Copycat sea de los dificiles de ver (deuda, pantalon, pedido)
 -- DoubleOrder: probabilidad de que un vecino pida 2 productos (solo noches 4 y 5; con mas jugadores sube un poco)
 --
 -- Resumen de como escala (ver Config.Difficulty):
---   por noche   : mas Copycats, mas cambios sutiles, anomalias mas seguidas, The Hollow Man mas rapido, clientes un poco mas seguidos
+--   por noche   : mas Copycats, mas cambios sutiles, anomalias mas seguidas, The Hollow Man mas rapido, clientes mas seguidos y menos paciencia
 --   por jugador : cada jugador extra suma +3% Copycats, +4% cambios sutiles, anomalias 7% mas seguidas,
 --                 clientes 6% mas seguidos, The Hollow Man +0.3 de velocidad y +1 s de persecucion.
---                 Con 3 o 4 jugadores: cabe 1 anomalia activa mas y a veces salen dos juntas (10% y 20%).
+--                 Con 3 o 4 jugadores (noches 3 a 5): cabe 1 anomalia activa mas y a veces salen dos juntas (10% y 20%).
 Config.Nights = {
-	{CopycatChance = 0.30, Changes = {1, 1}, SubtleChance = 0.00, AnomalyGap = {33, 45}, ChaseTime = 13, BagSpeed = 8, FirstScare = 40, DoubleOrder = 0},
-	{CopycatChance = 0.35, Changes = {1, 1}, SubtleChance = 0.15, AnomalyGap = {29, 41}, ChaseTime = 15, BagSpeed = 9, FirstScare = 55, DoubleOrder = 0},
-	{CopycatChance = 0.38, Changes = {1, 2}, SubtleChance = 0.30, AnomalyGap = {26, 37}, ChaseTime = 18, BagSpeed = 10, FirstScare = 35, DoubleOrder = 0},
-	{CopycatChance = 0.42, Changes = {1, 2}, SubtleChance = 0.45, AnomalyGap = {23, 33}, ChaseTime = 20, BagSpeed = 11, FirstScare = 50, DoubleOrder = 0.30},
-	{CopycatChance = 0.46, Changes = {2, 2}, SubtleChance = 0.55, AnomalyGap = {21, 30}, ChaseTime = 22, BagSpeed = 12, FirstScare = 45, DoubleOrder = 0.45, Licha = true},
+	{Length = 270, Patience = 120, CustomerGap = {14, 20}, OpeningCalm = 35, AnomalyStart = {60, 72}, AnomalyGap = {60, 80},
+		SingleAnomaly = true, EasyOnly = true, Assist = {Zone = "exact", Shimmer = 25, Path = true}, FalseReport = -1,
+		CopycatChance = 0.30, Changes = {1, 1}, SubtleChance = 0.00, ChaseTime = 13, BagSpeed = 8, FirstScare = 48, DoubleOrder = 0},
+	{Length = 255, Patience = 100, CustomerGap = {11, 16}, OpeningCalm = 8, AnomalyStart = {38, 52}, AnomalyGap = {45, 60},
+		SingleAnomaly = true, EasyOnly = true, Assist = {Zone = "exact", Shimmer = 25, Path = true}, FalseReport = -1,
+		CopycatChance = 0.35, Changes = {1, 1}, SubtleChance = 0.10, ChaseTime = 15, BagSpeed = 9, FirstScare = 55, DoubleOrder = 0},
+	{Length = 240, Patience = 80, CustomerGap = {6, 10}, AnomalyStart = {26, 36}, AnomalyGap = {30, 42},
+		Assist = {Zone = "vague"}, FalseReport = -3,
+		CopycatChance = 0.38, Changes = {1, 2}, SubtleChance = 0.28, ChaseTime = 18, BagSpeed = 10, FirstScare = 35, DoubleOrder = 0},
+	{Length = 240, Patience = 70, CustomerGap = {5, 9}, AnomalyGap = {26, 37},
+		Assist = {Zone = "vague"}, FalseReport = -5,
+		CopycatChance = 0.42, Changes = {1, 2}, SubtleChance = 0.45, ChaseTime = 20, BagSpeed = 11, FirstScare = 50, DoubleOrder = 0.30},
+	{Length = 240, Patience = 65, CustomerGap = {5, 9}, AnomalyGap = {24, 34},
+		Assist = {Zone = "vague"}, FalseReport = -5,
+		CopycatChance = 0.46, Changes = {2, 2}, SubtleChance = 0.55, ChaseTime = 22, BagSpeed = 12, FirstScare = 45, DoubleOrder = 0.45, Licha = true},
 }
 Config.LichaAt = 0.8            -- en la noche 5, a que parte de la noche llega la falsa "Ms. Alice"
 
@@ -152,8 +171,8 @@ Config.Shop = {
 	},
 	-- Robux. Key = clave en Config.Monetization.Passes o Products
 	Robux = {
-		{Key = "VIP", Kind = "Pass", Name = "VIP", Desc = "2x coins forever, a VIP tag and a golden flashlight.", Price = 399},
-		{Key = "GuardDog", Kind = "Pass", Name = "Guard Dog", Desc = "A dog follows you and growls once a night when something in the store has changed.", Price = 249},
+		{Key = "VIP", Kind = "Pass", Name = "VIP", Desc = "2x coins forever, a VIP tag and a golden flashlight.", Price = 299},
+		{Key = "GuardDog", Kind = "Pass", Name = "Guard Dog", Desc = "A dog follows you and growls once a night when something in the store has changed.", Price = 149},
 		{Key = "ProFlashlight", Kind = "Pass", Name = "Pro Flashlight", Desc = "+50% battery and a wider beam.", Price = 149},
 		{Key = "ExtraLife", Kind = "Product", Name = "Extra Life", Desc = "Come back right away when The Hollow Man gets you. One per night.", Price = 39},
 		{Key = "ReviveFriend", Kind = "Product", Name = "Revive a Friend", Desc = "Bring back a teammate who was caught.", Price = 49},
@@ -300,35 +319,53 @@ Config.AnomalyAreas = {
 	MissingProduct = "Shelves", WallClock = "WallBack", Radio = "Shelves", Plant = "Corner", Chair = "Floor",
 	Register = "Counter", HookBag = "Window", LuckyCat = "Counter", Phone = "WallRight", PriceBoard = "WallLeft",
 	GumMachine = "Corner", Footprints = "Floor", Puddle = "Ceiling", FrostedFridge = "Fridge", BookColor = "Counter",
-	Broom = "Corner", Candle = "Floor", ShelfTilt = "Shelves", Poster = "Window", Basket = "Counter",
+	Broom = "Floor", Candle = "Floor", ShelfTilt = "Shelves", Poster = "Window", Basket = "Counter",
 }
 
--- Anomalias de la tienda (el servidor sabe aplicarlas, el cliente solo muestra los nombres)
+-- Aviso al aparecer una anomalia en las noches de aprendizaje (Assist.Zone = "exact"): una frase fija por zona.
+-- En las demas noches solo sale Config.VagueHint.
+Config.AreaHints = {
+	Window = "Something changed near the front window.",
+	WallLeft = "Something changed on the left wall.",
+	WallRight = "Something changed on the right wall.",
+	WallBack = "Something changed on the back wall.",
+	Fridge = "Something changed near the fridge.",
+	Ceiling = "Something changed up near the ceiling.",
+	Shelves = "Something changed around the shelves.",
+	Corner = "Something changed in a corner of the store.",
+	Floor = "Something changed on the floor.",
+	Counter = "Something changed near the counter.",
+}
+Config.VagueHint = "Something feels off..."
+
+-- Anomalias de la tienda (el servidor sabe aplicarlas, el cliente solo muestra los nombres).
+-- Easy = de las mas evidentes: las unicas que salen en las noches 1 y 2 (ver Nights[n].EasyOnly).
+-- Todas cambian algo grande, con sonido en el lugar; ninguna usa sangre.
 Config.Anomalies = {
-	{Id = "Calendar", Name = "Sooty handprints"},
+	{Id = "Calendar", Name = "Glowing handprints", Easy = true},
 	{Id = "Photo", Name = "Ms. Alice's photo changed"},
-	{Id = "ExtraSoda", Name = "The fridge sodas are glowing"},
-	{Id = "RedLight", Name = "The lights turned red"},
-	{Id = "MovedProduct", Name = "Products are on the floor"},
+	{Id = "ExtraSoda", Name = "The fridge sodas are glowing", Easy = true},
+	{Id = "RedLight", Name = "The lights turned red", Easy = true},
+	{Id = "MovedProduct", Name = "Products are on the floor", Easy = true},
 	{Id = "MissingProduct", Name = "A product is missing"},
-	{Id = "WallClock", Name = "The clock hands are spinning"},
-	{Id = "Radio", Name = "The radio is whispering"},
-	{Id = "Plant", Name = "The plant died"},
-	{Id = "Chair", Name = "A chair moved"},
-	{Id = "Register", Name = "The cash drawer is open"},
-	{Id = "HookBag", Name = "A plastic bag is breathing"},
-	{Id = "LuckyCat", Name = "The lucky cat is staring"},
-	{Id = "Phone", Name = "The phone is off the hook"},
-	{Id = "PriceBoard", Name = "A price changed"},
+	{Id = "WallClock", Name = "The clock hands are spinning", Easy = true},
+	{Id = "Radio", Name = "The radio is whispering", Easy = true},
+	{Id = "Plant", Name = "The plant was knocked over"},
+	{Id = "Chair", Name = "A chair is floating", Easy = true},
+	{Id = "Register", Name = "The cash drawer is open", Easy = true},
+	{Id = "HookBag", Name = "A plastic bag is breathing", Easy = true},
+	{Id = "LuckyCat", Name = "The lucky cat is staring", Easy = true},
+	{Id = "Phone", Name = "The phone is off the hook", Easy = true},
+	{Id = "PriceBoard", Name = "The price board changed"},
 	{Id = "GumMachine", Name = "The gumball machine is full of eyes"},
-	{Id = "Footprints", Name = "Muddy footprints"},
+	{Id = "Footprints", Name = "Muddy footprints", Easy = true},
 	{Id = "Puddle", Name = "Something is dripping from the ceiling"},
 	{Id = "FrostedFridge", Name = "Someone is inside the fridge"},
 	{Id = "BookColor", Name = "The tab book was torn apart"},
 	{Id = "Broom", Name = "The broom is standing by itself"},
-	{Id = "Candle", Name = "Candles are lit on the floor"},
-	{Id = "ShelfTilt", Name = "A shelf collapsed"},
-	{Id = "Poster", Name = "Writing on the wall"},
+	{Id = "Candle", Name = "Candles are lit on the floor", Easy = true},
+	{Id = "ShelfTilt", Name = "A shelf collapsed", Easy = true},
+	{Id = "Poster", Name = "Red writing on the wall"},
 	{Id = "Basket", Name = "A doll appeared"},
 }
 
@@ -377,21 +414,35 @@ function Config.Difficulty(mode, night)
 	local extra = mode - 1
 	local gapScale = 1 - 0.07 * extra          -- anomalias: 4 jugadores = 21% mas seguidas
 	local customerScale = 1 - 0.06 * extra     -- clientes: 4 jugadores = 18% mas seguidos
-	local nightShave = 0.4 * (night - 1)       -- cada noche el cliente llega ~0.4 s antes
+	local single = base.SingleAnomaly == true
+	local gap = base.CustomerGap or {Config.GapMin, Config.GapMax}
+	local anomalyGap = {math.max(single and 40 or 14, math.floor(base.AnomalyGap[1] * gapScale)), math.max(single and 50 or 20, math.floor(base.AnomalyGap[2] * gapScale))}
+	local start = base.AnomalyStart
 	return {
 		Mode = mode,
 		Night = night,
+		Length = base.Length or Config.NightLength,
+		-- Paciencia del cliente en la ventanilla (segundos); un pedido doble suma Config.DoubleOrderExtraTime
+		Patience = base.Patience or Config.DecisionTime,
 		CopycatChance = math.min(0.60, base.CopycatChance + 0.03 * extra),
 		Changes = base.Changes,
 		SubtleChance = math.min(0.75, base.SubtleChance + 0.04 * extra),
-		AnomalyGap = {math.max(14, math.floor(base.AnomalyGap[1] * gapScale)), math.max(20, math.floor(base.AnomalyGap[2] * gapScale))},
+		AnomalyGap = anomalyGap,
+		-- Cuando sale la primera anomalia de la noche (no cambia con el modo en las noches que la fijan)
+		AnomalyStart = if start then {start[1], start[2]} else anomalyGap,
 		-- Espera entre clientes (segundos)
-		CustomerGap = {math.max(4, math.floor(Config.GapMin * customerScale - nightShave)), math.max(6, math.floor(Config.GapMax * customerScale - nightShave))},
+		CustomerGap = {math.max(4, math.floor(gap[1] * customerScale)), math.max(6, math.floor(gap[2] * customerScale))},
+		-- Segundos al inicio de la noche sin clientes
+		OpeningCalm = base.OpeningCalm or 0,
 		-- Probabilidad de pedido doble (0 en las noches 1 a 3)
 		DoubleOrderChance = if base.DoubleOrder > 0 then math.min(0.65, base.DoubleOrder + 0.05 * extra) else 0,
-		-- Con 3 o 4 jugadores a veces aparecen dos anomalias juntas
-		DoubleAnomalyChance = math.max(0, 0.1 * (mode - 2)),
-		MaxActiveAnomalies = Config.MaxActiveAnomalies + (if mode >= 3 then 1 else 0),
+		-- Con 3 o 4 jugadores a veces aparecen dos anomalias juntas (nunca en las noches de aprendizaje)
+		DoubleAnomalyChance = if single then 0 else math.max(0, 0.1 * (mode - 2)),
+		MaxActiveAnomalies = if single then 1 else Config.MaxActiveAnomalies + (if mode >= 3 then 1 else 0),
+		SingleAnomaly = single,
+		EasyOnly = base.EasyOnly == true,
+		Assist = base.Assist or {},
+		FalseReport = base.FalseReport or Config.Rewards.FalseReport,
 		ChaseTime = base.ChaseTime + extra,
 		BagSpeed = base.BagSpeed + 0.3 * extra,
 		FirstScare = base.FirstScare,

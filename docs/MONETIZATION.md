@@ -8,8 +8,8 @@ Regla de diseño: Robux solo para comodidad y apariencia. Las ventajas se notan 
 
 | Clave en Config | Nombre | Qué da | Precio propuesto |
 |---|---|---|---|
-| VIP | VIP | Monedas x2 para siempre, etiqueta VIP sobre la cabeza, linterna dorada | 399 R$ |
-| GuardDog | Guard Dog | Un perro te sigue en la noche. Una vez por noche gruñe si una anomalía lleva más de 10 s sin reportar y te dice la zona ("something changed by the window"). No marca el objeto exacto. | 249 R$ |
+| VIP | VIP | Monedas x2 para siempre, etiqueta VIP sobre la cabeza, linterna dorada | 299 R$ |
+| GuardDog | Guard Dog | Un perro te sigue en la noche. Una vez por noche gruñe si una anomalía lleva más de 10 s sin reportar y te dice la zona ("something changed by the window"). No marca el objeto exacto. (En las noches 1 y 2 el juego ya avisa la zona a todos al aparecer la anomalía; el perro sigue sirviendo desde la noche 3.) | 149 R$ |
 | ProFlashlight | Pro Flashlight | +50% de batería, haz más ancho (cono -0.08) y +4 de alcance | 149 R$ |
 
 El pase llamativo que propongo es el perro: es lo que la gente quiere enseñar a sus amigos, se ve en pantalla y la ayuda es chica. La cámara de la puerta quedó como mejora con monedas (más abajo) para no repetir idea.
@@ -18,12 +18,14 @@ El pase llamativo que propongo es el perro: es lo que la gente quiere enseñar a
 
 | Clave en Config | Nombre | Qué da | Precio propuesto |
 |---|---|---|---|
-| ExtraLife | Extra Life | Revive al instante cuando te atrapa Mr. Bag, en un lugar seguro de la tienda y con 5 s de protección. Máximo 1 por noche por jugador. Si se compra fuera de una noche, queda guardada para la siguiente. | 39 R$ |
+| ExtraLife | Extra Life | Revive al instante cuando te atrapa The Hollow Man, en un lugar seguro de la tienda y con 5 s de protección. Máximo 1 por noche por jugador. Si se compra fuera de una noche, queda guardada para la siguiente. | 39 R$ |
 | ReviveFriend | Revive a Friend | Revive a un compañero atrapado. Máximo 1 vez por noche por compañero. | 49 R$ |
 | Boost2x | 2x Coins (30 min) | Monedas x2 durante 30 minutos (se suma al VIP: VIP + impulso = x3) | 49 R$ |
 | Coins500 | 500 Coins | 500 monedas | 49 R$ |
 | Coins1500 | 1,500 Coins | 1,500 monedas | 129 R$ |
 | Coins5000 | 5,000 Coins | 5,000 monedas | 399 R$ |
+
+Precios ajustados el 20 dic 2026: VIP 299 y Guard Dog 149 (antes 399 y 249), Pro Flashlight 149, Extra Life 39 por uso y los paquetes de monedas se quedan igual.
 
 Con una partida completa se juntan unas 500 a 700 monedas, y la tienda de monedas cuesta unas 1,500 en total; por eso el paquete de 500 por 49 R$ no rompe el juego.
 
@@ -64,7 +66,7 @@ La búsqueda web dio pocos datos exactos. Lo que sí encontré, con fuente, y lo
 | Flicker (terror) | Pase de 999 R$ con monedas x1.5 y doble de victorias | robloxflicker.fandom.com/wiki/Gamepasses | Media |
 | Piggy, The Mimic, That's Not My Neighbor | No encontré precios | Búsquedas sin resultado | Ninguna |
 
-Con eso fijé Extra Life en 39 R$ (entre los 24 y 30 de DOORS, con margen porque aquí se usa una vez por noche y no se acumula en packs) y el VIP en 399 R$ (bajo el 999 de Flicker porque el nuestro no tiene victorias dobles). Son propuestas, no cifras de mercado. Conviene probar 2 o 3 precios después de publicar y mirar las ventas en Creator Dashboard. Roblox aplica precios regionales a los productos dentro de la experiencia, así que cada jugador puede ver un monto distinto; el juego pide el precio real a Roblox cuando el id existe y solo usa estos números como respaldo.
+Con eso fijé Extra Life en 39 R$ (entre los 24 y 30 de DOORS, con margen porque aquí se usa una vez por noche y no se acumula en packs). El VIP quedó en 299 R$ y el Guard Dog en 149 R$ (el 20 dic 2026 bajaron desde 399 y 249): el 999 de Flicker incluye victorias dobles, que el nuestro no tiene, y un pase de ayuda como el perro no debería costar más que la linterna pro. Son propuestas, no cifras de mercado. Conviene probar 2 o 3 precios después de publicar y mirar las ventas en Creator Dashboard. Roblox aplica precios regionales a los productos dentro de la experiencia, así que cada jugador puede ver un monto distinto; el juego pide el precio real a Roblox cuando el id existe y solo usa estos números como respaldo.
 
 ## Cómo crear los ids (lo hace ella, después de publicar)
 
@@ -82,7 +84,7 @@ Los nombres de las claves no se cambian (VIP, GuardDog, ProFlashlight, ExtraLife
 
 - Con ids en 0, en Studio los botones de Robux dicen "Test (R$ ...)" y dan el producto gratis sin cobrar. En el juego publicado con id 0 dicen "Coming soon". Se apaga con `Config.Monetization.StudioTest = false`.
 - Los pases simulados no se guardan; los productos de prueba sí cambian el perfil (si el acceso a API está activo).
-- Extra Life: dejar que Mr. Bag te atrape (`DebugGame:Invoke("chase")`). Sale el ofrecimiento con cuenta de 8 s. Si caen todos, la noche espera esos 8 s antes de perderse.
+- Extra Life: dejar que The Hollow Man te atrape (`DebugGame:Invoke("chase")`). Sale el ofrecimiento con cuenta de 8 s. Si caen todos, la noche espera esos 8 s antes de perderse.
 - Revive a Friend: con 2 jugadores (Test > Clients and Servers), uno atrapado y el otro aparece un botón arriba a la derecha.
 - Recompensa diaria: se abre sola al entrar al lobby. Para repetirla hay que bajar `LastDaily` en el perfil.
 
