@@ -52,6 +52,44 @@ local function fadeOut(rig, seconds)
 	end
 end
 
+-- Aparece de a poco (en vez de pegarse de golpe). Lo deja invisible ahora y lo funde en segundo plano.
+local function appear(rig, seconds)
+	MrBagModel.SetFade(rig, 1)
+	task.spawn(function()
+		local steps = math.max(1, math.floor(seconds / 0.04))
+		for i = 1, steps do
+			if not rig.Model.Parent then
+				return
+			end
+			MrBagModel.SetFade(rig, 1 - i / steps)
+			task.wait(0.04)
+		end
+	end)
+end
+
+-- Gira un vector plano hacia otro, a lo mucho maxRad radianes (giro suave en vez de volteo instantaneo)
+local function turnToward(cur, goal, maxRad)
+	local ang = math.atan2(cur.X * goal.Z - cur.Z * goal.X, cur.X * goal.X + cur.Z * goal.Z)
+	local a = math.clamp(ang, -maxRad, maxRad)
+	local c, s = math.cos(a), math.sin(a)
+	local v = Vector3.new(cur.X * c - cur.Z * s, 0, cur.X * s + cur.Z * c)
+	return if v.Magnitude > 0.001 then v.Unit else cur
+end
+
+local function easeCurve(kind, t)
+	if kind == "smooth" then
+		return t * t * (3 - 2 * t)
+	elseif kind == "in" then
+		return t * t
+	end
+	return t
+end
+
+local TURN_RATE = 4.2     -- radianes por segundo al perseguir
+local TURN_RATE_FAST = 7  -- al abalanzarse o retroceder por la linterna
+local ACCEL = 6           -- que tan rapido alcanza la velocidad que quiere (mayor = mas brusco)
+local STRIDE = 4.4        -- studs entre pisadas
+
 local function notifyAll(text)
 	local remotes = ReplicatedStorage:FindFirstChild("Remotes")
 	local notify = remotes and remotes:FindFirstChild("Notify")
@@ -137,19 +175,34 @@ local function linger(rig, root, seconds, keep, vanishWhenSeen)
 end
 
 -- Mueve el modelo de a hasta b (con y) mirando hacia donde va. arc = cuanto sube a la mitad del camino.
+-- opts.Ease: "smooth" (arranca y frena suave), "in" (acelera como cayendo) o nada (velocidad constante).
+-- Devuelve la velocidad y la direccion con que termino, para que la persecucion siga sin tirones.
 local function travel(rig, a, b, seconds, opts)
 	opts = opts or {}
 	local started = os.clock()
 	local dir = flat(b - a)
 	local face = if dir.Magnitude > 0.05 then dir.Unit else (opts.Face or Vector3.new(0, 0, 1))
+	local heading = opts.StartFace or face
+	local lastP, lastT = a, started
+	local speed = 0
 	while true do
-		local e = (os.clock() - started) / seconds
+		local now = os.clock()
+		local e = (now - started) / seconds
 		local t = math.clamp(e, 0, 1)
-		local p = a:Lerp(b, t) + Vector3.new(0, math.sin(t * math.pi) * (opts.Arc or 0), 0)
-		MrBagModel.Pose(rig, CFrame.lookAt(p, p + face), {
-			Time = os.clock(),
+		local k = easeCurve(opts.Ease, t)
+		local p = a:Lerp(b, k) + Vector3.new(0, math.sin(t * math.pi) * (opts.Arc or 0), 0)
+		local dt = math.max(now - lastT, 1 / 240)
+		-- Velocidad real sobre el piso, suavizada (con ella se sincroniza el caminado)
+		speed = speed + ((flat(p - lastP).Magnitude / dt) - speed) * math.min(1, dt * 8)
+		lastP, lastT = p, now
+		heading = turnToward(heading, face, TURN_RATE_FAST * dt)
+		-- Si no avanza por el piso (cae del ducto) la velocidad no cuenta para las piernas
+		local legSpeed = if (opts.Walk or 1) <= 0 then 0 else speed
+		MrBagModel.Pose(rig, CFrame.lookAt(p, p + heading), {
+			Time = now,
 			Agitation = opts.Agitation or 0.7,
 			Walk = opts.Walk or 1,
+			Speed = legSpeed,
 			Lean = (opts.Lean or 0) * math.sin(t * math.pi),
 			Tilt = opts.Tilt or 0,
 			LookAt = nearestHead(p),
@@ -159,6 +212,7 @@ local function travel(rig, a, b, seconds, opts)
 		end
 		RunService.Heartbeat:Wait()
 	end
+	return speed, heading
 end
 
 ---------------------------------------------------------------------
@@ -328,6 +382,7 @@ local function breakIn(entry, rig, shouldStop)
 		-- Se ve su silueta detras del vidrio, se queda un instante y lo revienta
 		MrBagModel.Pose(rig, CFrame.lookAt(outsideFeet, outsideFeet + inward), {Time = os.clock(), Agitation = 0.8})
 		rig.Model.Parent = workspace
+		appear(rig, 0.7)
 		local glasses = namedParts(entry.Model, "Glass")
 		for _, g in ipairs(glasses) do
 			task.spawn(shake, g, 0.5, 0.08)
@@ -348,11 +403,13 @@ local function breakIn(entry, rig, shouldStop)
 		end
 		StoreService.Flicker(6)
 		-- Trepa por el hueco: sube un poco, se inclina y cae adentro
-		travel(rig, outsideFeet, inside, 1.3, {Arc = 1.6, Lean = 0.6, Walk = 0.6, ShouldStop = shouldStop})
+		-- (se agacha, se apoya en el marco y se deja caer: el arco y la inclinacion van suaves de punta a punta)
+		restore.EndSpeed, restore.EndFace = travel(rig, outsideFeet, inside, 1.6, {Arc = 1.4, Lean = 0.8, Walk = 0.6, Ease = "smooth", ShouldStop = shouldStop})
 	elseif entry.Name == "BackDoor" then
 		local door = entry.Model:FindFirstChild("Door", true)
 		MrBagModel.Pose(rig, CFrame.lookAt(outsideFeet, outsideFeet + inward), {Time = os.clock(), Agitation = 0.9})
 		rig.Model.Parent = workspace
+		appear(rig, 0.5)
 		if door then
 			remember(door)
 			table.insert(restore.Parts, door)
@@ -370,7 +427,7 @@ local function breakIn(entry, rig, shouldStop)
 			Sounds.Play("DoorBurst", soundAnchor(rig))
 		end
 		StoreService.Flicker(6)
-		travel(rig, outsideFeet, inside, 1.1, {Walk = 1, Lean = 0.15, ShouldStop = shouldStop})
+		restore.EndSpeed, restore.EndFace = travel(rig, outsideFeet, inside, 1.3, {Walk = 1, Lean = 0.15, Ease = "smooth", ShouldStop = shouldStop})
 	elseif entry.Name == "Vent" then
 		local cover = entry.Model:FindFirstChild("Cover", true)
 		if cover then
@@ -389,13 +446,18 @@ local function breakIn(entry, rig, shouldStop)
 		local top = Vector3.new(inside.X, math.max(outside.Y, 10), inside.Z)
 		MrBagModel.Pose(rig, CFrame.lookAt(top, top + inward), {Time = os.clock(), Agitation = 1})
 		rig.Model.Parent = workspace
-		travel(rig, top, inside, 1.0, {Walk = 0, Agitation = 1, Face = inward, ShouldStop = shouldStop})
+		appear(rig, 0.35)
+		-- Primero se asoma y se deja colgar, luego cae acelerando (como cayendo de verdad)
+		travel(rig, top, top - Vector3.new(0, 0.8, 0), 0.5, {Walk = 0, Agitation = 1, Face = inward, Lean = 0.3, Ease = "smooth", ShouldStop = shouldStop})
+		restore.EndSpeed, restore.EndFace = travel(rig, top - Vector3.new(0, 0.8, 0), inside, 0.9, {Walk = 0, Agitation = 1, Face = inward, Ease = "in", ShouldStop = shouldStop})
 		Sounds.Play("Footstep", soundAnchor(rig), {Volume = 0.8, PlaybackSpeed = 0.5})
+		restore.EndSpeed = 0
 	else
 		-- FrontShutter: si la cortina esta abajo la arranca; si no, dobla los barrotes y se mete por encima del mostrador
 		local shutter = workspace.Store:FindFirstChild("Shutter")
 		MrBagModel.Pose(rig, CFrame.lookAt(outsideFeet, outsideFeet + inward), {Time = os.clock(), Agitation = 0.9})
 		rig.Model.Parent = workspace
+		appear(rig, 0.5)
 		Sounds.Play("MetalScreech", shutter or soundAnchor(rig))
 		StoreService.Knock(4)
 		if shutter and shutter.Size.Y > 2.5 then
@@ -416,7 +478,7 @@ local function breakIn(entry, rig, shouldStop)
 		end
 		task.wait(0.6)
 		StoreService.Flicker(6)
-		travel(rig, outsideFeet, inside, 1.5, {Arc = 2.6, Lean = 0.9, Walk = 0.5, ShouldStop = shouldStop})
+		restore.EndSpeed, restore.EndFace = travel(rig, outsideFeet, inside, 1.8, {Arc = 2.3, Lean = 0.9, Walk = 0.5, Ease = "smooth", ShouldStop = shouldStop})
 	end
 	return restore
 end
@@ -456,16 +518,17 @@ function MrBagService.PeekWindow(seconds)
 	end)
 end
 
-local function chase(opts, rig, startPos)
+local function chase(opts, rig, startPos, startFace, startSpeed)
 	local pos = flat(startPos)
-	local facing = Vector3.new(0, 0, 1)
+	local facing = if startFace and flat(startFace).Magnitude > 0.05 then flat(startFace).Unit else Vector3.new(0, 0, 1)
+	local heading = facing           -- hacia donde mira el cuerpo (gira suave hacia lo que quiere)
+	local vel = facing * (startSpeed or 0) -- velocidad real sobre el piso (sube y baja sin saltos)
+	local stepDist = 0
 
 	local moving = true
 	local phaseEnds = os.clock() + 1.2
 	local tilt, tiltGoal, nod = 0, 0.25, 0
 	local nextRustle = os.clock() + 1.5
-	local walk = 0
-	local lastStep = 0
 	local seenTarget = false
 	local stareUntil = 0
 	local breath = Sounds.Loop("BagBreath", soundAnchor(rig), {Volume = 0.5, PlaybackSpeed = 0.7})
@@ -497,9 +560,10 @@ local function chase(opts, rig, startPos)
 		for _, light in ipairs(PlayerService.LitFlashlights()) do
 			local toBag = flat(pos - light.Position)
 			local dist = toBag.Magnitude
-			if dist > 0.1 and dist < Config.Flashlight.Range then
+			if dist > 0.1 and dist < (light.Range or Config.Flashlight.Range) then
 				local dir = toBag.Unit
-				if light.Aim:Dot(dir) > Config.Flashlight.Cone or light.Facing:Dot(dir) > Config.Flashlight.Cone + 0.1 then
+				local cone = light.Cone or Config.Flashlight.Cone -- con Pro Flashlight el cono es mas ancho
+				if light.Aim:Dot(dir) > cone or light.Facing:Dot(dir) > cone + 0.1 then
 					push = push + dir
 				end
 			end
@@ -574,26 +638,30 @@ local function chase(opts, rig, startPos)
 			end
 		end
 
+		-- La velocidad sube y baja de a poco (arranca, frena y retrocede deslizando, sin saltos)
+		local wantVel = step / math.max(dt, 1 / 240)
+		vel = vel:Lerp(wantVel, 1 - math.exp(-dt * ACCEL))
+		step = vel * dt
+
 		-- No atraviesa paredes ni puertas cerradas; si choca, se desliza por la pared
-		local moved = false
+		local before = pos
 		for _, try in ipairs({step, Vector3.new(step.X, 0, 0), Vector3.new(0, 0, step.Z)}) do
 			if try.Magnitude > 0 and MrBagService.CanStand(pos + try, pos) then
 				pos = pos + try
-				moved = try.Magnitude > 0.001
 				break
 			end
 		end
+		vel = (pos - before) / math.max(dt, 1 / 240)
+		local speedNow = vel.Magnitude
+		local walk = math.clamp(speedNow / math.max(1, opts.Speed * 0.5), 0, 1)
 
-		-- Las piernas solo se mueven cuando avanza; cada paso cruje el plastico
-		walk = walk + ((if moved then 1 else 0) - walk) * math.min(1, dt * 8)
-		local stepIndex = math.floor(now * MrBagModel.StepRate / math.pi)
-		if stepIndex ~= lastStep then
-			lastStep = stepIndex
-			if walk > 0.5 then
-				Sounds.Play("Footstep", soundAnchor(rig), {Volume = 0.25, PlaybackSpeed = 0.6 + math.random() * 0.2})
-				if math.random() < 0.35 then
-					Sounds.Play("BagRustle", soundAnchor(rig), {Volume = 0.3, PlaybackSpeed = 1.1 + math.random() * 0.2})
-				end
+		-- Cada paso cruje el plastico; las pisadas salen segun lo que avanza (no por reloj)
+		stepDist = stepDist + speedNow * dt
+		if stepDist >= STRIDE then
+			stepDist = stepDist - STRIDE
+			Sounds.Play("Footstep", soundAnchor(rig), {Volume = 0.25, PlaybackSpeed = 0.6 + math.random() * 0.2})
+			if math.random() < 0.35 then
+				Sounds.Play("BagRustle", soundAnchor(rig), {Volume = 0.3, PlaybackSpeed = 1.1 + math.random() * 0.2})
 			end
 		end
 
@@ -611,11 +679,17 @@ local function chase(opts, rig, startPos)
 			breath.PlaybackSpeed = 0.65 + near * 0.3
 		end
 
+		-- El cuerpo gira de a poco hacia donde quiere mirar; con la linterna encima se queda mirando la luz
 		local look = if lit then -push.Unit else facing
-		MrBagModel.Pose(rig, CFrame.lookAt(pos, pos + look), {
+		local lunging = agitation >= 1
+		heading = turnToward(heading, look, (if lunging or lit then TURN_RATE_FAST else TURN_RATE) * dt)
+		-- Camina de espaldas (velocidad negativa) cuando retrocede con la linterna encima
+		local signedSpeed = if vel:Dot(heading) < 0 then -speedNow else speedNow
+		MrBagModel.Pose(rig, CFrame.lookAt(pos, pos + heading), {
 			Time = now,
 			Agitation = agitation,
 			Walk = walk,
+			Speed = signedSpeed,
 			Tilt = tilt,
 			Nod = nod,
 			LookAt = lookAt,
@@ -648,7 +722,8 @@ function MrBagService.Run(opts)
 			return
 		end
 		Sounds.Play("BagRustle", soundAnchor(rig))
-		chase(opts, rig, if entry then entry.Inside else StoreService.Marker("BagEntry").Position)
+		chase(opts, rig, if entry then entry.Inside else StoreService.Marker("BagEntry").Position,
+			restore and restore.EndFace, restore and restore.EndSpeed)
 	end)
 
 	-- Se va: se desvanece, las luces vuelven y la entrada queda como estaba

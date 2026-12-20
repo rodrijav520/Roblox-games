@@ -1,0 +1,412 @@
+-- Shop (ModuleScript)
+-- Lugar en Studio: StarterPlayer > StarterPlayerScripts > UI > Shop
+-- Ventana de la tienda (pestanas Robux / Coins / Cosmetics) y ventana de la recompensa diaria.
+-- No habla con el servidor: recibe los datos con :Update(data) y manda acciones con send(accion, a, b).
+
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Shared = ReplicatedStorage:WaitForChild("Shared")
+local Config = require(Shared:WaitForChild("Config"))
+local Common = require(script.Parent:WaitForChild("Common"))
+
+local make, corner, stroke, label = Common.make, Common.corner, Common.stroke, Common.label
+
+local Shop = {}
+Shop.__index = Shop
+
+local GOLD = Color3.fromRGB(255, 215, 90)
+local PANEL = Color3.fromRGB(24, 26, 34)
+local ROW = Color3.fromRGB(36, 38, 50)
+local MUTED = Color3.fromRGB(176, 178, 190)
+local BTN = Color3.fromRGB(78, 84, 100)
+local BTN_ROBUX = Color3.fromRGB(46, 112, 72)
+local BTN_OFF = Color3.fromRGB(52, 52, 58)
+local BTN_ON = Color3.fromRGB(120, 92, 52)
+
+local Daily = {}
+Daily.__index = Daily
+
+local TABS = {"Robux", "Coins", "Cosmetics"}
+local SLOT_TITLES = {FlashColor = "Flashlight colors", Hat = "Caps", Uniform = "Uniforms"}
+local SLOT_NONE = {FlashColor = "Default", Hat = "None", Uniform = "None"}
+local SLOT_NONE_NAME = {FlashColor = "Classic Flashlight", Hat = "No cap", Uniform = "Default clothes"}
+
+local function formatTime(seconds)
+	seconds = math.max(0, math.floor(seconds))
+	return string.format("%d:%02d", seconds // 60, seconds % 60)
+end
+Shop.FormatTime = formatTime
+
+local function windowFrame(gui, name, maxW, maxH)
+	local frame = make("Frame", {
+		Name = name,
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = UDim2.fromScale(0.5, 0.5),
+		Size = UDim2.fromScale(0.86, 0.84),
+		BackgroundColor3 = PANEL,
+		BorderSizePixel = 0,
+		Visible = false,
+		ZIndex = 20,
+		Active = true,
+	}, gui)
+	corner(frame, 12)
+	stroke(frame, Color3.fromRGB(110, 96, 70), 2, 0.2)
+	make("UISizeConstraint", {MaxSize = Vector2.new(maxW, maxH), MinSize = Vector2.new(300, 240)}, frame)
+	return frame
+end
+
+local function closeButton(frame, onClick)
+	local b = Common.button(frame, "X", Color3.fromRGB(120, 40, 36), {
+		AnchorPoint = Vector2.new(1, 0),
+		Position = UDim2.new(1, -8, 0, 8),
+		Size = UDim2.new(0, 40, 0, 36),
+		TextSize = 18,
+		ZIndex = 22,
+	})
+	b.MouseButton1Click:Connect(onClick)
+	return b
+end
+
+---------------------------------------------------------------------
+-- Tienda
+---------------------------------------------------------------------
+function Shop.new(gui, send)
+	local self = setmetatable({}, Shop)
+	self.Send = send
+	self.Data = nil
+	self.Tab = "Robux"
+
+	local frame = windowFrame(gui, "ShopWindow", 780, 500)
+	self.Frame = frame
+	label(frame, {Size = UDim2.new(0, 160, 0, 36), Position = UDim2.new(0, 16, 0, 8), Text = "Shop", Font = Common.UI_BOLD, TextSize = 26, TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 21})
+	self.CoinsLabel = label(frame, {Size = UDim2.new(0, 190, 0, 36), Position = UDim2.new(1, -250, 0, 8), Text = "Coins 0", Font = Common.UI_BOLD, TextSize = 22, TextColor3 = GOLD, TextXAlignment = Enum.TextXAlignment.Right, ZIndex = 21})
+	closeButton(frame, function()
+		self:Close()
+	end)
+
+	local tabBar = make("Frame", {Size = UDim2.new(1, -24, 0, 38), Position = UDim2.new(0, 12, 0, 50), BackgroundTransparency = 1, ZIndex = 21}, frame)
+	make("UIListLayout", {FillDirection = Enum.FillDirection.Horizontal, Padding = UDim.new(0, 8), SortOrder = Enum.SortOrder.LayoutOrder}, tabBar)
+	self.TabButtons = {}
+	for i, name in ipairs(TABS) do
+		local b = Common.button(tabBar, name, BTN, {Size = UDim2.new(0, 120, 1, 0), TextSize = 17, LayoutOrder = i, ZIndex = 22})
+		b.MouseButton1Click:Connect(function()
+			self.Tab = name
+			self:Render()
+		end)
+		self.TabButtons[name] = b
+	end
+
+	self.Info = label(frame, {Size = UDim2.new(1, -28, 0, 24), Position = UDim2.new(0, 14, 0, 92), Text = "", TextSize = 15, TextColor3 = MUTED, TextXAlignment = Enum.TextXAlignment.Left, TextWrapped = false, ZIndex = 21})
+
+	local list = make("ScrollingFrame", {
+		Size = UDim2.new(1, -24, 1, -128),
+		Position = UDim2.new(0, 12, 0, 118),
+		BackgroundTransparency = 1,
+		BorderSizePixel = 0,
+		ScrollBarThickness = 6,
+		CanvasSize = UDim2.new(),
+		AutomaticCanvasSize = Enum.AutomaticSize.Y,
+		ZIndex = 21,
+	}, frame)
+	make("UIListLayout", {Padding = UDim.new(0, 6), SortOrder = Enum.SortOrder.LayoutOrder}, list)
+	self.List = list
+	return self
+end
+
+function Shop:IsOpen()
+	return self.Frame.Visible
+end
+
+function Shop:Open(tab)
+	if tab then
+		self.Tab = tab
+	end
+	self.Frame.Visible = true
+	self:Render()
+end
+
+function Shop:Close()
+	self.Frame.Visible = false
+end
+
+function Shop:Update(data)
+	self.Data = data
+	if self.Frame.Visible then
+		self:Render()
+	end
+end
+
+local order = 0
+local function nextOrder()
+	order += 1
+	return order
+end
+
+local function sectionTitle(parent, text)
+	label(parent, {Size = UDim2.new(1, -8, 0, 26), Text = text, Font = Common.UI_BOLD, TextSize = 16, TextColor3 = GOLD, TextXAlignment = Enum.TextXAlignment.Left, LayoutOrder = nextOrder(), ZIndex = 22})
+end
+
+-- Una fila: nombre, descripcion y un boton a la derecha
+local function row(parent, props)
+	local f = make("Frame", {Size = UDim2.new(1, -8, 0, 64), BackgroundColor3 = ROW, BorderSizePixel = 0, LayoutOrder = nextOrder(), ZIndex = 22}, parent)
+	corner(f, 8)
+	local left = 12
+	if props.Swatch then
+		local sw = make("Frame", {Size = UDim2.new(0, 18, 0, 18), Position = UDim2.new(0, 12, 0, 8), BackgroundColor3 = props.Swatch, BorderSizePixel = 0, ZIndex = 23}, f)
+		corner(sw, 9)
+		left = 38
+	end
+	label(f, {Size = UDim2.new(1, -(left + 150), 0, 22), Position = UDim2.new(0, left, 0, 5), Text = props.Name, Font = Common.UI_BOLD, TextSize = 17, TextXAlignment = Enum.TextXAlignment.Left, TextWrapped = false, ZIndex = 23})
+	label(f, {Size = UDim2.new(1, -(12 + 150), 0, 32), Position = UDim2.new(0, 12, 0, 28), Text = props.Desc or "", TextSize = 13, TextColor3 = MUTED, TextXAlignment = Enum.TextXAlignment.Left, TextYAlignment = Enum.TextYAlignment.Top, ZIndex = 23})
+	local b = Common.button(f, props.Button, props.Color or BTN, {AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -8, 0.5, 0), Size = UDim2.new(0, 130, 0, 42), TextSize = 15, ZIndex = 23})
+	if props.Enabled == false then
+		b.AutoButtonColor = false
+		b.BackgroundColor3 = BTN_OFF
+		b.TextColor3 = Color3.fromRGB(150, 150, 156)
+	elseif props.OnClick then
+		b.MouseButton1Click:Connect(props.OnClick)
+	end
+	return f
+end
+
+function Shop:RenderRobux(data)
+	local send = self.Send
+	local function entryRow(e)
+		local key = e.Key
+		local price = (data.Prices and data.Prices[key]) or e.Price
+		local text, enabled = "", true
+		if e.Kind == "Pass" and data.Passes and data.Passes[key] then
+			text, enabled = "Owned", false
+		elseif not (data.Buyable and data.Buyable[key]) then
+			text, enabled = "Coming soon", false
+		elseif data.Real and data.Real[key] then
+			text = "R$ " .. price
+		else
+			text = "Test (R$ " .. price .. ")"
+		end
+		row(self.List, {Name = e.Name, Desc = e.Desc, Button = text, Color = BTN_ROBUX, Enabled = enabled, OnClick = function()
+			send("Robux", key)
+		end})
+	end
+	sectionTitle(self.List, "Game passes (yours forever)")
+	for _, e in ipairs(Config.Shop.Robux) do
+		if e.Kind == "Pass" then
+			entryRow(e)
+		end
+	end
+	sectionTitle(self.List, "Lives and boosts")
+	for _, e in ipairs(Config.Shop.Robux) do
+		if e.Kind == "Product" and not e.Coins then
+			entryRow(e)
+		end
+	end
+	sectionTitle(self.List, "Coin packs")
+	for _, e in ipairs(Config.Shop.Robux) do
+		if e.Coins then
+			entryRow(e)
+		end
+	end
+end
+
+function Shop:RenderCoins(data)
+	local send = self.Send
+	local function upgradeRow(item)
+		local owned = data.Owned and data.Owned[item.Id]
+		local locked = item.Requires and not (data.Owned and data.Owned[item.Requires])
+		local text, enabled = tostring(item.Price) .. " coins", true
+		if owned then
+			text, enabled = "Owned", false
+		elseif locked then
+			text, enabled = "Locked", false
+		elseif (data.Coins or 0) < item.Price then
+			text = tostring(item.Price) .. " coins"
+		end
+		row(self.List, {Name = item.Name, Desc = item.Desc, Button = text, Color = BTN_ON, Enabled = enabled, OnClick = function()
+			send("BuyItem", item.Id)
+		end})
+	end
+	sectionTitle(self.List, "Flashlight")
+	for _, item in ipairs(Config.Shop.BatteryUpgrades) do
+		upgradeRow(item)
+	end
+	sectionTitle(self.List, "Store gear")
+	for _, item in ipairs(Config.Shop.Upgrades) do
+		upgradeRow(item)
+	end
+end
+
+function Shop:RenderCosmetics(data)
+	local send = self.Send
+	for _, slot in ipairs({"FlashColor", "Hat", "Uniform"}) do
+		sectionTitle(self.List, SLOT_TITLES[slot])
+		local equipped = (data.Equipped and data.Equipped[slot]) or SLOT_NONE[slot]
+		row(self.List, {
+			Name = SLOT_NONE_NAME[slot],
+			Desc = "No extra cost.",
+			Button = if equipped == SLOT_NONE[slot] then "Equipped" else "Equip",
+			Color = BTN,
+			Enabled = equipped ~= SLOT_NONE[slot],
+			OnClick = function()
+				send("Equip", slot, SLOT_NONE[slot])
+			end,
+		})
+		for _, item in ipairs(Config.Shop.Cosmetics) do
+			if item.Slot == slot then
+				local owned = (data.Owned and data.Owned[item.Id]) or (item.Pass and data.Passes and data.Passes[item.Pass])
+				local text, enabled, color, click = "", true, BTN, nil
+				if equipped == item.Id then
+					text, enabled = "Equipped", false
+				elseif owned then
+					text = "Equip"
+					click = function()
+						send("Equip", slot, item.Id)
+					end
+				elseif item.Pass then
+					text, enabled = item.Pass .. " only", false
+				else
+					text, color = tostring(item.Price) .. " coins", BTN_ON
+					click = function()
+						send("BuyItem", item.Id)
+					end
+				end
+				row(self.List, {Name = item.Name, Desc = if item.Pass then ("Comes with the " .. item.Pass .. " pass.") else "", Button = text, Color = color, Enabled = enabled, Swatch = item.Color, OnClick = click})
+			end
+		end
+	end
+end
+
+function Shop:Render()
+	order = 0
+	for _, c in ipairs(self.List:GetChildren()) do
+		if not c:IsA("UIListLayout") then
+			c:Destroy()
+		end
+	end
+	for name, b in pairs(self.TabButtons) do
+		b.BackgroundColor3 = if name == self.Tab then BTN_ON else BTN
+	end
+	local data = self.Data
+	if not data then
+		label(self.List, {Size = UDim2.new(1, 0, 0, 40), Text = "Loading...", TextSize = 18, ZIndex = 22})
+		return
+	end
+	self.CoinsLabel.Text = "Coins " .. (data.Coins or 0)
+	local b = data.Boosts or {}
+	local parts = {}
+	if self.Tab == "Robux" then
+		table.insert(parts, "Extra Lives: " .. (b.ExtraLives or 0))
+		table.insert(parts, "Friend revives: " .. (b.FriendRevives or 0))
+		if (b.Coins2xLeft or 0) > 0 then
+			table.insert(parts, "2x coins: " .. formatTime(b.Coins2xLeft) .. " left")
+		end
+	end
+	if (data.Mult or 1) > 1 then
+		table.insert(parts, string.format("Coin multiplier x%.1f", data.Mult))
+	end
+	if data.CanTransact == false then
+		table.insert(parts, "Your data is still loading")
+	end
+	self.Info.Text = table.concat(parts, "   |   ")
+
+	if self.Tab == "Robux" then
+		self:RenderRobux(data)
+	elseif self.Tab == "Coins" then
+		self:RenderCoins(data)
+	else
+		self:RenderCosmetics(data)
+	end
+end
+
+---------------------------------------------------------------------
+-- Recompensa diaria
+---------------------------------------------------------------------
+function Shop.newDaily(gui, send)
+	local self = setmetatable({}, Daily)
+	self.Send = send
+	self.Data = nil
+	local frame = windowFrame(gui, "DailyWindow", 620, 360)
+	self.Frame = frame
+	label(frame, {Size = UDim2.new(1, -70, 0, 36), Position = UDim2.new(0, 16, 0, 8), Text = "Daily reward", Font = Common.UI_BOLD, TextSize = 26, TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 21})
+	closeButton(frame, function()
+		self:Close()
+	end)
+	label(frame, {Size = UDim2.new(1, -28, 0, 24), Position = UDim2.new(0, 14, 0, 50), Text = "Come back every day. If you skip a day, the streak starts over.", TextSize = 15, TextColor3 = MUTED, TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 21})
+
+	local grid = make("Frame", {Size = UDim2.new(1, -24, 1, -170), Position = UDim2.new(0, 12, 0, 84), BackgroundTransparency = 1, ZIndex = 21}, frame)
+	make("UIGridLayout", {CellSize = UDim2.new(0, 112, 0, 96), CellPadding = UDim2.new(0, 8, 0, 8), SortOrder = Enum.SortOrder.LayoutOrder, HorizontalAlignment = Enum.HorizontalAlignment.Center}, grid)
+	self.Grid = grid
+	self.Button = Common.button(frame, "Claim", BTN_ROBUX, {AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -14), Size = UDim2.new(0, 200, 0, 46), TextSize = 19, ZIndex = 22})
+	self.Button.MouseButton1Click:Connect(function()
+		if self.Data and self.Data.DailyAvailable then
+			send("ClaimDaily")
+		end
+	end)
+	return self
+end
+
+function Daily:Render()
+	local data = self.Data
+	for _, c in ipairs(self.Grid:GetChildren()) do
+		if not c:IsA("UIGridLayout") then
+			c:Destroy()
+		end
+	end
+	if not data then
+		return
+	end
+	local day = data.DailyDay or 1
+	local available = data.DailyAvailable == true
+	local claimed = if available then day - 1 else (if day == 1 then 7 else day - 1)
+	for i, reward in ipairs(Config.DailyRewards) do
+		local isNow = available and i == day
+		local done = i <= claimed
+		local tile = make("Frame", {
+			LayoutOrder = i,
+			BackgroundColor3 = if isNow then Color3.fromRGB(70, 58, 30) else ROW,
+			BorderSizePixel = 0,
+			ZIndex = 22,
+		}, self.Grid)
+		corner(tile, 8)
+		if isNow then
+			stroke(tile, GOLD, 2, 0)
+		end
+		label(tile, {Size = UDim2.new(1, 0, 0, 22), Position = UDim2.new(0, 0, 0, 4), Text = "Day " .. i, Font = Common.UI_BOLD, TextSize = 15, TextColor3 = if isNow then GOLD else Common.WHITE, ZIndex = 23})
+		label(tile, {Size = UDim2.new(1, -8, 0, 44), Position = UDim2.new(0, 4, 0, 26), Text = reward.Label, TextSize = 13, ZIndex = 23, TextColor3 = if done then MUTED else Common.WHITE})
+		if done then
+			label(tile, {Size = UDim2.new(1, 0, 0, 20), Position = UDim2.new(0, 0, 1, -22), Text = "Claimed", TextSize = 13, TextColor3 = Color3.fromRGB(120, 190, 130), ZIndex = 23})
+		end
+	end
+	if available then
+		self.Button.Text = "Claim Day " .. day
+		self.Button.AutoButtonColor = true
+		self.Button.BackgroundColor3 = BTN_ROBUX
+		self.Button.TextColor3 = Common.WHITE
+	else
+		self.Button.Text = "Come back tomorrow"
+		self.Button.AutoButtonColor = false
+		self.Button.BackgroundColor3 = BTN_OFF
+		self.Button.TextColor3 = Color3.fromRGB(150, 150, 156)
+	end
+end
+
+function Daily:IsOpen()
+	return self.Frame.Visible
+end
+
+function Daily:Open()
+	self.Frame.Visible = true
+	self:Render()
+end
+
+function Daily:Close()
+	self.Frame.Visible = false
+end
+
+function Daily:Update(data)
+	self.Data = data
+	if self.Frame.Visible then
+		self:Render()
+	end
+end
+
+return Shop

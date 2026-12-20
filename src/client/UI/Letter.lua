@@ -43,7 +43,7 @@ function Letter.new(gui, deps)
 		BorderSizePixel = 0,
 		ZIndex = 31,
 	}, backdrop)
-	make("UISizeConstraint", {MaxSize = Vector2.new(1000, 760), MinSize = Vector2.new(560, 420)}, paper)
+	make("UISizeConstraint", {MaxSize = Vector2.new(1000, 760), MinSize = Vector2.new(480, 300)}, paper)
 	Common.agePaper(paper, 11)
 	Common.tape(paper, UDim2.new(0.08, 0, 0, 2), -14, 40)
 	Common.tape(paper, UDim2.new(0.93, 0, 0, 4), 11, 40)
@@ -51,16 +51,17 @@ function Letter.new(gui, deps)
 
 	self.Title = label(paper, {
 		Size = UDim2.new(0.62, 0, 0, 46),
-		Position = UDim2.new(0.34, 0, 0.04, 0),
+		Position = UDim2.new(0.34, 0, 0, 14),
 		Font = Common.TYPE,
-		TextSize = 32,
+		TextSize = Common.TEXT.Huge,
 		TextColor3 = Common.INK,
 		TextXAlignment = Enum.TextXAlignment.Left,
 		ZIndex = 33,
 	})
+	Common.fit(self.Title, 18, 32)
 	make("Frame", {
 		Size = UDim2.new(0.6, 0, 0, 2),
-		Position = UDim2.new(0.34, 0, 0.04, 48),
+		Position = UDim2.new(0.34, 0, 0, 62),
 		BackgroundColor3 = Common.INK_SOFT,
 		BackgroundTransparency = 0.3,
 		BorderSizePixel = 0,
@@ -68,8 +69,8 @@ function Letter.new(gui, deps)
 	}, paper)
 
 	local scroll = make("ScrollingFrame", {
-		Size = UDim2.new(0.62, 0, 0.6, -40),
-		Position = UDim2.new(0.34, 0, 0.04, 60),
+		Size = UDim2.new(0.62, 0, 1, -214),
+		Position = UDim2.new(0.34, 0, 0, 70),
 		BackgroundTransparency = 1,
 		BorderSizePixel = 0,
 		ScrollBarThickness = 5,
@@ -82,7 +83,7 @@ function Letter.new(gui, deps)
 		Size = UDim2.new(1, -10, 0, 0),
 		AutomaticSize = Enum.AutomaticSize.Y,
 		Font = Common.TYPE,
-		TextSize = 19,
+		TextSize = Common.TEXT.Body,
 		LineHeight = 1.15,
 		TextColor3 = Common.INK,
 		TextXAlignment = Enum.TextXAlignment.Left,
@@ -198,12 +199,16 @@ function Letter:BuildIllustrations()
 	end)
 end
 
--- opts: {Briefing = true} muestra el boton "I'm ready"
+-- opts: {Briefing = true} muestra el boton "I'm ready"; {Extra = "texto"} se agrega al final de la carta
 function Letter:Open(title, text, opts)
 	opts = opts or {}
 	self:BuildIllustrations()
 	self.Title.Text = title or ""
-	self.Body.Text = text or ""
+	local body = text or ""
+	if opts.Extra and opts.Extra ~= "" then
+		body = body .. "\n\n" .. opts.Extra
+	end
+	self.Body.Text = body
 	self.Briefing = opts.Briefing == true
 	self.ReadyButton.Visible = self.Briefing
 	self.ReadyStatus.Visible = self.Briefing

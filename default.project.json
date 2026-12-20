@@ -34,6 +34,21 @@
         },
         "Ready": {
           "$className": "RemoteEvent"
+        },
+        "OpenShop": {
+          "$className": "RemoteEvent"
+        },
+        "Pref": {
+          "$className": "RemoteEvent"
+        },
+        "ShopData": {
+          "$className": "RemoteEvent"
+        },
+        "ShopAction": {
+          "$className": "RemoteEvent"
+        },
+        "Offer": {
+          "$className": "RemoteEvent"
         }
       }
     },

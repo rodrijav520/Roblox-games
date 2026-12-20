@@ -7,6 +7,8 @@
 -- Si existe ReplicatedStorage.Assets.MrBag (un Model), se usa ese modelo en su lugar.
 -- El pivote queda en los pies (y = 0) y mira hacia -Z.
 
+local AvatarRig = require(script.Parent:WaitForChild("AvatarRig"))
+
 local MrBagModel = {}
 
 -- Velocidad del paso (radianes por segundo de la fase del caminado). MrBagService la usa para los pasos.
@@ -337,126 +339,19 @@ local function buildFromAsset(asset)
 end
 
 ---------------------------------------------------------------------
--- Avatar con esqueleto (R15) en Assets.MrBag: camina con animaciones reales
+-- Avatar con esqueleto (R15) en Assets.MrBag: camina con animaciones reales (ver AvatarRig)
 ---------------------------------------------------------------------
-local WALK_ANIM = "rbxassetid://507777826"
-local IDLE_ANIM = "rbxassetid://507766666"
 local AVATAR_HEIGHT = 8.6
 
 local function buildFromAvatar(asset)
-	local model = asset:Clone()
-	model.Name = "MrBag"
-	local hum = model:FindFirstChildOfClass("Humanoid")
-	local root = model:FindFirstChild("HumanoidRootPart")
-	for _, d in ipairs(model:GetDescendants()) do
-		if d:IsA("LuaSourceContainer") then
-			d:Destroy()
-		end
-	end
-	hum.DisplayDistanceType = Enum.HumanoidDisplayDistanceType.None
-	hum.HealthDisplayType = Enum.HumanoidHealthDisplayType.AlwaysOff
-	hum.RequiresNeck = false
-	hum.BreakJointsOnDeath = false
-
-	local _, size = model:GetBoundingBox()
-	if size.Y > 0.1 then
-		pcall(function()
-			model:ScaleTo(model:GetScale() * (AVATAR_HEIGHT / size.Y))
-		end)
-	end
-	for _, d in ipairs(model:GetDescendants()) do
-		if d:IsA("BasePart") then
-			d.CanCollide = false
-			d.CanQuery = false
-			d.CanTouch = false
-			d.Massless = d ~= root
-			d.Anchored = d == root
-		end
-	end
-
-	local cf, sz = model:GetBoundingBox()
-	local look = Vector3.new(root.CFrame.LookVector.X, 0, root.CFrame.LookVector.Z)
-	if look.Magnitude < 0.01 then
-		look = Vector3.new(0, 0, -1)
-	end
-	local yaw = math.rad(tonumber(asset:GetAttribute("YawOffset")) or 0)
-	local feetPos = Vector3.new(root.Position.X, cf.Position.Y - sz.Y / 2, root.Position.Z)
-	local feet = CFrame.lookAt(feetPos, feetPos + look.Unit) * CFrame.Angles(0, yaw, 0)
-	local rot = feet.Rotation
-
-	local rig = newRig(model)
-	rig.Mode = "avatar"
-	rig.Root = root
-	rig.Humanoid = hum
-	rig.FeetToRoot = feet:ToObjectSpace(root.CFrame)
-	rig.FeetToPivot = feet:ToObjectSpace(model:GetPivot())
-
-	-- La bolsa rota y la sangre (piezas soldadas a la cabeza y a las manos)
-	local head = model:FindFirstChild("Head")
-	if head then
-		local hs = head.Size
-		local hc = CFrame.new(head.Position) * rot
-		-- Sin adornos de piezas: el modelo realista asusta mas solo (las piezas se veian falsas)
-		local glow = Instance.new("PointLight")
-		glow.Range = 9
-		glow.Brightness = 0.7
-		glow.Color = Color3.fromRGB(255, 225, 200)
-		glow.Parent = head
-		rig.Glow = glow
-		rig.Eye = feet:PointToObjectSpace((hc * CFrame.new(0, 0.12 * hs.Y, -0.5 * hs.Z)).Position)
-	end
-	for _, d in ipairs(model:GetDescendants()) do
-		if d:IsA("BasePart") and d ~= root then
-			table.insert(rig.Parts, {Part = d, BaseTransparency = d.Transparency})
-		end
-	end
-	model.PrimaryPart = root
-	return model, rig
-end
-
-local function poseAvatar(rig, root, state)
-	local w = math.clamp(state.Walk or 0, 0, 1)
-	local ag = state.Agitation or 0
-	local t = state.Time or os.clock()
-	local twitch = math.sin(t * 23) * 0.015 * ag
-	local target = root * CFrame.Angles((state.Nod or 0) * 0.35 - 0.06 - (state.Lean or 0), 0, (state.Tilt or 0) * 0.25 + twitch)
-	if workspace and rig.Model:IsDescendantOf(workspace) then
-		rig.Root.CFrame = target * rig.FeetToRoot
-		if not rig.Tracks and rig.Humanoid then
-			rig.Tracks = {}
-			local animator = rig.Humanoid:FindFirstChildOfClass("Animator") or Instance.new("Animator")
-			animator.Parent = rig.Humanoid
-			for name, id in pairs({Walk = WALK_ANIM, Idle = IDLE_ANIM}) do
-				local anim = Instance.new("Animation")
-				anim.AnimationId = id
-				local ok, track = pcall(function()
-					return animator:LoadAnimation(anim)
-				end)
-				if ok and track then
-					track.Looped = true
-					track:Play(0.2, 0.01, 1)
-					rig.Tracks[name] = track
-				end
-			end
-		end
-		local tracks = rig.Tracks or {}
-		if tracks.Walk then
-			tracks.Walk:AdjustWeight(math.max(0.01, w), 0.25)
-			tracks.Walk:AdjustSpeed(0.55 + w * 0.45)
-		end
-		if tracks.Idle then
-			tracks.Idle:AdjustWeight(math.max(0.01, 1 - w), 0.25)
-			tracks.Idle:AdjustSpeed(0.4 + ag * 0.8)
-		end
-	else
-		rig.Model:PivotTo(target * rig.FeetToPivot)
-	end
-	local lit = state.Lit == true
-	if lit ~= rig.LastLit and rig.Glow then
-		rig.LastLit = lit
-		rig.Glow.Color = if lit then Color3.fromRGB(255, 70, 50) else Color3.fromRGB(255, 225, 200)
-		rig.Glow.Brightness = if lit then 2 else 0.7
-	end
+	-- Sin adornos de piezas: el modelo realista asusta mas solo (las piezas se veian falsas)
+	return AvatarRig.Build(asset, {
+		Name = "MrBag",
+		Height = AVATAR_HEIGHT,
+		Glow = {Range = 9, Brightness = 0.7, LitBrightness = 2},
+		CalmColor = Color3.fromRGB(255, 225, 200),
+		LitColor = Color3.fromRGB(255, 70, 50),
+	})
 end
 
 -- seed: cada Mr. Bag de piezas sale un poco distinto
@@ -477,11 +372,12 @@ end
 -- Animacion
 ---------------------------------------------------------------------
 -- state: {Time, Agitation (0 a 1), Tilt y Nod (radianes), LookAt (Vector3 del mundo), Lit (bool), Walk (0 a 1),
---        Lean (radianes hacia adelante: para trepar o arrastrarse al entrar)}
+--        Lean (radianes hacia adelante: para trepar o arrastrarse al entrar),
+--        Speed (studs por segundo reales; el avatar sincroniza el caminado con esto, negativo = de espaldas)}
 function MrBagModel.Pose(rig, root, state)
 	state = state or {}
 	if rig.Mode == "avatar" then
-		poseAvatar(rig, root, state)
+		AvatarRig.Pose(rig, root, state)
 		return
 	end
 	local t = state.Time or os.clock()

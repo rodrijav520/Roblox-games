@@ -1,8 +1,13 @@
 -- LobbyService (ModuleScript)
 -- Lugar en Studio: ServerScriptService > Modules > LobbyService
--- Sala de espera con 4 plataformas: "1 PLAYER" a "4 PLAYERS". Cuando una plataforma junta su cantidad de jugadores
--- (y se quedan parados unos segundos) empieza una partida con ese modo. Si el juego esta publicado, el grupo viaja a
--- un servidor privado; en Studio la partida se juega en este mismo servidor.
+-- Plaza de espera al aire libre (de noche, con nieve) con 4 aros de modo: SOLO, DUO, TRIO y SQUAD. Cuando un aro junta
+-- su cantidad de jugadores y se quedan parados unos segundos, empieza una partida con ese modo.
+-- Si el juego esta publicado, el grupo viaja a un servidor reservado (del mismo place o de Config.MatchPlaceId);
+-- en Studio la partida se juega en este mismo servidor.
+-- Todo se construye una sola vez, anclado y sin colisiones donde no hacen falta. Quien esta en cada aro se revisa
+-- con un loop (no con Touched) y los letreros solo cambian de texto cuando hace falta.
+-- El cliente (LobbyController) pone la nieve, el parpadeo del arbol, las diapositivas de la pantalla y oculta
+-- los letreros cuando el jugador no esta en la plaza.
 
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
@@ -13,29 +18,71 @@ local Config = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Co
 
 local LobbyService = {}
 
-local ORIGIN = Config.Lobby.Origin
-local PAD_COLORS = {
-	Color3.fromRGB(120, 200, 255),
-	Color3.fromRGB(140, 255, 160),
-	Color3.fromRGB(255, 210, 110),
-	Color3.fromRGB(255, 110, 110),
+local LOBBY = Config.Lobby
+local ORIGIN = LOBBY.Origin
+local HALF_X = (LOBBY.Size and LOBBY.Size.X or 160) / 2
+local HALF_Z = (LOBBY.Size and LOBBY.Size.Z or 120) / 2
+
+-- Modos y sus aros (coordenadas relativas al centro de la plaza; -Z es el norte, donde esta la pantalla)
+local MODES = {
+	{Name = "SOLO", Color = Color3.fromRGB(120, 200, 255)},
+	{Name = "DUO", Color = Color3.fromRGB(140, 255, 160)},
+	{Name = "TRIO", Color = Color3.fromRGB(255, 210, 110)},
+	{Name = "SQUAD", Color = Color3.fromRGB(255, 110, 110)},
+}
+local RING_X = {-48, -16, 16, 48}
+local RING_Z = -28
+local RING_R = 8
+local TREE = Vector3.new(0, 0, 12)   -- el arbol esta al centro-sur; los jugadores aparecen alrededor
+local TREE_HEIGHT = 30
+
+local STATE_COLORS = {
+	Waiting = Color3.fromRGB(175, 185, 205),
+	Ready = Color3.fromRGB(140, 255, 160),
+	Countdown = Color3.fromRGB(255, 210, 110),
+	Busy = Color3.fromRGB(255, 110, 110),
 }
 
-local lobby = nil
-local pads = {} -- [mode] = {Part, Label, Sub}
+local SNOW = Color3.fromRGB(234, 240, 249)
+local WARM = Color3.fromRGB(255, 214, 150)
 
+local lobby = nil
+local signs = {}          -- [mode] = {Players = TextLabel, State = TextLabel, PlayersText, StateText}
+local spawnCounter = 0
+local teleporting = {}    -- [player] = os.clock() hasta cuando se considera que ya viaja
+local teleportHooked = false
+
+---------------------------------------------------------------------
+-- Ayudantes de construccion
+---------------------------------------------------------------------
+-- Pieza anclada. Por defecto no choca ni se puede consultar (decoracion); Solid = true la hace solida.
 local function part(parent, name, size, cf, color, props)
 	local p = Instance.new("Part")
 	p.Name = name
+	p.Anchored = true
+	p.CanCollide = false
+	p.CanQuery = false
+	p.CanTouch = false
+	p.Material = Enum.Material.SmoothPlastic
 	p.Size = size
 	p.CFrame = cf
 	p.Color = color
-	p.Anchored = true
-	p.TopSurface = Enum.SurfaceType.Smooth
-	p.BottomSurface = Enum.SurfaceType.Smooth
-	p.Material = Enum.Material.SmoothPlastic
-	for k, v in pairs(props or {}) do
-		p[k] = v
+	local solid = false
+	if props then
+		for k, v in pairs(props) do
+			if k == "Solid" then
+				solid = v
+			else
+				p[k] = v
+			end
+		end
+	end
+	if solid then
+		p.CanCollide = true
+		p.CanQuery = true
+	end
+	if p.Material == Enum.Material.Neon or math.max(size.X, size.Y, size.Z) < 1.6 then
+		p.CastShadow = false
 	end
 	p.Parent = parent
 	return p
@@ -45,26 +92,726 @@ local function at(x, y, z)
 	return CFrame.new(ORIGIN + Vector3.new(x, y, z))
 end
 
-local function sign(parent, name, size, cf, text, textColor, font)
-	local p = part(parent, name, size, cf, Color3.fromRGB(12, 12, 14), {Material = Enum.Material.SmoothPlastic})
-	local sg = Instance.new("SurfaceGui")
-	sg.Face = Enum.NormalId.Back
-	sg.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
-	sg.PixelsPerStud = 40
-	sg.LightInfluence = 0
-	sg.Parent = p
-	local l = Instance.new("TextLabel")
-	l.Size = UDim2.new(1, 0, 1, 0)
-	l.BackgroundTransparency = 1
-	l.Text = text
-	l.TextColor3 = textColor
-	l.Font = font or Enum.Font.Creepster
-	l.TextScaled = true
-	l.Parent = sg
+-- Mira desde (x, z) hacia (tx, z2), a nivel del suelo. El frente de la pieza es el -Z local.
+local function facing(x, z, tx, tz)
+	local from = ORIGIN + Vector3.new(x, 0, z)
+	return CFrame.lookAt(from, ORIGIN + Vector3.new(tx, 0, tz))
+end
+
+-- Cilindro de pie (en Roblox el eje del cilindro es X, por eso se gira)
+local function disc(parent, name, radius, height, center, color, props)
+	local p = part(parent, name, Vector3.new(height, radius * 2, radius * 2), center * CFrame.Angles(0, 0, math.pi / 2), color, props)
+	p.Shape = Enum.PartType.Cylinder
+	p.Size = Vector3.new(height, radius * 2, radius * 2)
 	return p
 end
 
--- Construye la sala si no existe (se puede llamar varias veces)
+local function ball(parent, name, diameter, cf, color, props)
+	local p = part(parent, name, Vector3.new(diameter, diameter, diameter), cf, color, props)
+	p.Shape = Enum.PartType.Ball
+	p.Size = Vector3.new(diameter, diameter, diameter)
+	return p
+end
+
+-- Luz puntual en una pieza invisible
+local function lightAt(parent, name, worldPos, color, range, brightness, shadows)
+	local a = part(parent, name, Vector3.new(0.4, 0.4, 0.4), CFrame.new(worldPos), color, {Transparency = 1})
+	local l = Instance.new("PointLight")
+	l.Color = color
+	l.Range = range
+	l.Brightness = brightness
+	l.Shadows = shadows == true
+	l.Parent = a
+	return a, l
+end
+
+local function textGui(p, face, w, h, ppsOrCanvas)
+	local sg = Instance.new("SurfaceGui")
+	sg.Face = face
+	sg.LightInfluence = 0
+	sg.Brightness = 1.4
+	if ppsOrCanvas then
+		sg.SizingMode = Enum.SurfaceGuiSizingMode.FixedSize
+		sg.CanvasSize = ppsOrCanvas
+	else
+		sg.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
+		sg.PixelsPerStud = 40
+	end
+	sg.Parent = p
+	return sg
+end
+
+local function label(parent, props)
+	local l = Instance.new("TextLabel")
+	l.BackgroundTransparency = 1
+	l.BorderSizePixel = 0
+	l.TextScaled = true
+	l.Font = Enum.Font.GothamBold
+	l.TextColor3 = Color3.new(1, 1, 1)
+	l.Size = UDim2.new(1, 0, 1, 0)
+	for k, v in pairs(props or {}) do
+		l[k] = v
+	end
+	l.Parent = parent
+	return l
+end
+
+-- Letrero con texto en la cara frontal de una pieza oscura
+local function signPart(parent, name, size, cf, text, textColor, font)
+	local p = part(parent, name, size, cf, Color3.fromRGB(14, 14, 18))
+	local sg = textGui(p, Enum.NormalId.Front, size.X, size.Y)
+	label(sg, {Text = text, TextColor3 = textColor, Font = font or Enum.Font.GothamBlack})
+	return p
+end
+
+---------------------------------------------------------------------
+-- Assets opcionales: ReplicatedStorage.Assets.Lobby.<Nombre>
+---------------------------------------------------------------------
+local function assetSource(name)
+	local assets = ReplicatedStorage:FindFirstChild("Assets")
+	local folder = assets and assets:FindFirstChild("Lobby")
+	local src = folder and folder:FindFirstChild(name)
+	if src and (src:IsA("Model") or src:IsA("BasePart")) then
+		return src
+	end
+	return nil
+end
+
+-- Clona el asset, lo escala a la altura pedida y lo apoya en el suelo, centrado en cf. cf puede traer giro.
+-- opts.Solid = true deja que las piezas choquen; si no, ninguna choca. Devuelve el modelo o nil si el asset no existe.
+local function spawnAsset(name, parent, cf, height, opts)
+	local src = assetSource(name)
+	if not src then
+		return nil
+	end
+	local ok, model = pcall(function()
+		local clone = src:Clone()
+		if clone:IsA("BasePart") then
+			local m = Instance.new("Model")
+			m.Name = name
+			clone.Parent = m
+			clone = m
+		end
+		for _, d in ipairs(clone:GetDescendants()) do
+			if d:IsA("LuaSourceContainer") then
+				d:Destroy()
+			end
+		end
+		local _, size = clone:GetBoundingBox()
+		if size.Y > 0.01 then
+			pcall(function()
+				clone:ScaleTo(height / size.Y)
+			end)
+		end
+		clone:PivotTo(cf)
+		local bbCF, bbSize = clone:GetBoundingBox()
+		local delta = Vector3.new(cf.X - bbCF.X, cf.Y - (bbCF.Y - bbSize.Y / 2), cf.Z - bbCF.Z)
+		clone:PivotTo(clone:GetPivot() + delta)
+		local solid = opts and opts.Solid == true
+		for _, d in ipairs(clone:GetDescendants()) do
+			if d:IsA("BasePart") then
+				d.Anchored = true
+				d.CanTouch = false
+				d.CanCollide = solid
+				d.CanQuery = solid
+				if d.Size.Magnitude < 3 then
+					d.CastShadow = false
+				end
+			end
+		end
+		clone.Name = name
+		clone.Parent = parent
+		return clone
+	end)
+	if ok then
+		return model
+	end
+	warn("Asset del lobby con problemas (" .. name .. "): " .. tostring(model))
+	return nil
+end
+
+-- Tamaño del asset ya escalado a una altura (para ponerlo en fila, como las cercas)
+local function assetWidth(name, height)
+	local src = assetSource(name)
+	if not src then
+		return nil
+	end
+	local ok, w = pcall(function()
+		local c = src:Clone()
+		local size
+		if c:IsA("BasePart") then
+			size = c.Size
+		else
+			_, size = c:GetBoundingBox()
+		end
+		c:Destroy()
+		return math.max(size.X, size.Z) * (height / math.max(size.Y, 0.01))
+	end)
+	return ok and w or nil
+end
+
+---------------------------------------------------------------------
+-- Piezas de la plaza
+---------------------------------------------------------------------
+local function buildGround(root)
+	local g = Instance.new("Folder")
+	g.Name = "Ground"
+	g.Parent = root
+	part(g, "Floor", Vector3.new(HALF_X * 2 + 8, 1, HALF_Z * 2 + 8), at(0, -0.5, 0), SNOW, {Material = Enum.Material.Snow, Solid = true})
+
+	local pave = Color3.fromRGB(128, 128, 134)
+	local cobble = Color3.fromRGB(108, 104, 104)
+	-- Plaza redonda del arbol y caminos
+	disc(g, "TreePlaza", 24, 0.24, at(TREE.X, 0, TREE.Z), cobble, {Material = Enum.Material.Cobblestone})
+	part(g, "RoadEW", Vector3.new(HALF_X * 1.65, 0.16, 8), at(0, 0, TREE.Z), pave, {Material = Enum.Material.Pavement})
+	part(g, "RoadSouth", Vector3.new(8, 0.16, HALF_Z - TREE.Z), at(0, 0, (HALF_Z + TREE.Z) / 2), pave, {Material = Enum.Material.Pavement})
+	part(g, "RoadNorth", Vector3.new(HALF_X * 1.75, 0.16, 8), at(0, 0, -12), pave, {Material = Enum.Material.Pavement})
+	for mode = 1, 4 do
+		local x = RING_X[mode]
+		part(g, "Connector" .. mode, Vector3.new(6, 0.16, 18), at(x, 0, -19), pave, {Material = Enum.Material.Pavement})
+		disc(g, "RingPlaza" .. mode, RING_R + 3, 0.2, at(x, 0, RING_Z), cobble, {Material = Enum.Material.Cobblestone})
+	end
+end
+
+-- Muros invisibles (no se sale ni se cae) y cerca visible
+local function fenceLine(parent, ax, az, bx, bz)
+	local a = ORIGIN + Vector3.new(ax, 0, az)
+	local b = ORIGIN + Vector3.new(bx, 0, bz)
+	local len = (b - a).Magnitude
+	local dir = (b - a).Unit
+	local assetW = assetWidth("Fence", 3.5)
+	if assetW then
+		local n = math.max(1, math.floor(len / assetW + 0.5))
+		local made = 0
+		for i = 1, n do
+			local pos = a + dir * (len * (i - 0.5) / n)
+			-- Se asume que el lado largo de la cerca esta en X; si no, el coordinador puede girarla en el asset
+			local cf = CFrame.fromMatrix(pos, dir, Vector3.yAxis)
+			if spawnAsset("Fence", parent, cf, 3.5) then
+				made += 1
+			end
+		end
+		if made > 0 then
+			return
+		end
+	end
+	local mid = (a + b) / 2
+	local cf = CFrame.lookAt(mid, mid + dir)
+	local wood = Color3.fromRGB(190, 176, 152)
+	part(parent, "Rail", Vector3.new(0.25, 0.35, len), cf * CFrame.new(0, 1.0, 0), wood, {Material = Enum.Material.Wood})
+	part(parent, "Rail", Vector3.new(0.25, 0.35, len), cf * CFrame.new(0, 2.5, 0), wood, {Material = Enum.Material.Wood})
+	part(parent, "SnowOnRail", Vector3.new(0.4, 0.15, len), cf * CFrame.new(0, 2.75, 0), SNOW, {Material = Enum.Material.Snow})
+	local count = math.max(2, math.floor(len / 7) + 1)
+	for i = 0, count - 1 do
+		local pos = a + dir * (len * i / (count - 1))
+		part(parent, "Post", Vector3.new(0.6, 3.4, 0.6), CFrame.new(pos + Vector3.new(0, 1.7, 0)), wood, {Material = Enum.Material.Wood})
+	end
+end
+
+local function buildBoundary(root)
+	local f = Instance.new("Folder")
+	f.Name = "Boundary"
+	f.Parent = root
+	local clear = {Transparency = 1, Solid = true}
+	part(f, "WallN", Vector3.new(HALF_X * 2 + 12, 90, 4), at(0, 45, -HALF_Z - 1.5), Color3.new(), clear)
+	part(f, "WallS", Vector3.new(HALF_X * 2 + 12, 90, 4), at(0, 45, HALF_Z + 1.5), Color3.new(), clear)
+	part(f, "WallW", Vector3.new(4, 90, HALF_Z * 2 + 12), at(-HALF_X - 1.5, 45, 0), Color3.new(), clear)
+	part(f, "WallE", Vector3.new(4, 90, HALF_Z * 2 + 12), at(HALF_X + 1.5, 45, 0), Color3.new(), clear)
+	part(f, "Roof", Vector3.new(HALF_X * 2 + 12, 2, HALF_Z * 2 + 12), at(0, 91, 0), Color3.new(), clear)
+
+	local fences = Instance.new("Folder")
+	fences.Name = "Fences"
+	fences.Parent = f
+	local fx, fz = HALF_X - 1, HALF_Z - 1
+	fenceLine(fences, -fx, -fz, fx, -fz)
+	fenceLine(fences, -fx, fz, fx, fz)
+	fenceLine(fences, -fx, -fz, -fx, fz)
+	fenceLine(fences, fx, -fz, fx, fz)
+end
+
+-- Edificio bajo. frame = base del edificio, mirando hacia la plaza (el frente es el -Z local).
+local function building(parent, name, frame, w, h, d, wall, opts)
+	opts = opts or {}
+	local model = Instance.new("Model")
+	model.Name = name
+	model.Parent = parent
+	if not opts.NoAsset then
+		local pos = frame.Position
+		if spawnAsset("Building", model, CFrame.new(pos) * (frame - frame.Position), h * 1.3, {Solid = true}) then
+			return model
+		end
+	end
+	part(model, "Body", Vector3.new(w, h, d), frame * CFrame.new(0, h / 2, 0), wall, {Material = Enum.Material.Brick, Solid = true})
+	part(model, "RoofSnow", Vector3.new(w + 1, 0.9, d + 1), frame * CFrame.new(0, h + 0.45, 0), SNOW, {Material = Enum.Material.Snow, Solid = true})
+	local front = -d / 2 - 0.1
+	local cols = math.max(2, math.floor((w - 4) / 6))
+	for i = 1, cols do
+		local x = -w / 2 + w * (i - 0.5) / cols
+		local lit = (i + #name) % 3 ~= 0
+		part(model, "Window", Vector3.new(3, 3.2, 0.2), frame * CFrame.new(x, h * 0.62, front), if lit then WARM else Color3.fromRGB(40, 44, 56),
+			{Material = if lit then Enum.Material.Neon else Enum.Material.Glass})
+		part(model, "WindowFrame", Vector3.new(3.6, 3.8, 0.15), frame * CFrame.new(x, h * 0.62, front + 0.08), Color3.fromRGB(60, 50, 44))
+	end
+	part(model, "Door", Vector3.new(2.8, 4.6, 0.3), frame * CFrame.new(w * 0.3, 2.3, front), Color3.fromRGB(70, 44, 34), {Material = Enum.Material.Wood})
+	if opts.Light then
+		lightAt(model, "Glow", (frame * CFrame.new(0, h * 0.55, -d / 2 - 3)).Position, WARM, 16, 1.1, false)
+	end
+	if opts.Garland then
+		local colors = {Color3.fromRGB(255, 80, 80), Color3.fromRGB(255, 205, 80), Color3.fromRGB(90, 160, 255), Color3.fromRGB(120, 255, 150)}
+		local n = math.floor((w - 2) / 2.6)
+		for i = 0, n do
+			local x = -w / 2 + 1 + (w - 2) * i / n
+			ball(model, "Bulb", 0.6, frame * CFrame.new(x, h - 0.3 + math.sin(i * 1.7) * 0.15, -d / 2 - 0.6), colors[i % 4 + 1], {Material = Enum.Material.Neon})
+		end
+	end
+	return model
+end
+
+local function buildStoreFront(root)
+	local frame = facing(-73, TREE.Z, 0, TREE.Z)
+	local w, h, d = 36, 11, 14
+	local model = building(root, "StoreFront", frame, w, h, d, Color3.fromRGB(92, 60, 52), {NoAsset = true, Garland = true})
+	-- Ventanales grandes, puerta y letrero
+	local front = -d / 2 - 0.2
+	for _, x in ipairs({-9, 9}) do
+		part(model, "BigWindow", Vector3.new(11, 5, 0.2), frame * CFrame.new(x, 3.8, front), Color3.fromRGB(255, 226, 170), {Material = Enum.Material.Neon, Transparency = 0.12})
+		part(model, "BigWindowFrame", Vector3.new(11.8, 5.8, 0.2), frame * CFrame.new(x, 3.8, front + 0.08), Color3.fromRGB(40, 30, 26))
+	end
+	part(model, "StoreDoor", Vector3.new(3.4, 6.2, 0.3), frame * CFrame.new(0, 3.1, front), Color3.fromRGB(46, 70, 52), {Material = Enum.Material.Wood})
+	signPart(model, "StoreSign", Vector3.new(22, 3, 0.4), frame * CFrame.new(0, h - 1.2, -d / 2 - 0.35), "ALICE'S CORNER STORE", Color3.fromRGB(255, 226, 150))
+	signPart(model, "OpenSign", Vector3.new(3.4, 1.2, 0.2), frame * CFrame.new(5, 4.4, front - 0.1), "OPEN", Color3.fromRGB(255, 70, 70))
+	-- Toldo a rayas
+	for i = 1, 6 do
+		local x = -15 + (i - 0.5) * 5
+		part(model, "Awning", Vector3.new(5, 0.35, 4), frame * CFrame.new(x, 8.2, -d / 2 - 1.8) * CFrame.Angles(math.rad(-14), 0, 0),
+			if i % 2 == 0 then Color3.fromRGB(235, 235, 235) else Color3.fromRGB(190, 40, 44), {Material = Enum.Material.Fabric})
+	end
+	lightAt(model, "StoreGlow", (frame * CFrame.new(0, 4, -d / 2 - 5)).Position, Color3.fromRGB(255, 205, 140), 28, 2, false)
+end
+
+local function buildBuildings(root)
+	local f = Instance.new("Folder")
+	f.Name = "Buildings"
+	f.Parent = root
+	buildStoreFront(f)
+	-- x, z, ancho, fondo, alto, color
+	local list = {
+		{-74, -30, 22, 12, 9, Color3.fromRGB(112, 74, 62), true, false},
+		{-74, 46, 22, 12, 10, Color3.fromRGB(78, 88, 104), false, true},
+		{74, -30, 22, 12, 10, Color3.fromRGB(96, 82, 70), false, true},
+		{74, 46, 22, 12, 9, Color3.fromRGB(120, 92, 70), true, false},
+		{-52, 53, 20, 10, 8, Color3.fromRGB(84, 96, 88), false, false},
+		{-28, 53, 20, 10, 10, Color3.fromRGB(116, 66, 60), true, true},
+		{28, 53, 20, 10, 9, Color3.fromRGB(70, 82, 100), false, false},
+		{52, 53, 20, 10, 8, Color3.fromRGB(104, 84, 76), true, true},
+		{-70, -52, 16, 10, 8, Color3.fromRGB(90, 80, 96), false, false},
+		{70, -52, 16, 10, 9, Color3.fromRGB(100, 76, 70), false, false},
+	}
+	for i, b in ipairs(list) do
+		-- Los de los lados miran de frente al centro; los de abajo, hacia el arbol
+		local frame = if math.abs(b[1]) > 60 then facing(b[1], b[2], 0, b[2]) else facing(b[1], b[2], 0, TREE.Z)
+		building(f, "Building" .. i, frame, b[3], b[5], b[4], b[6], {Light = b[7], Garland = b[8]})
+	end
+end
+
+---------------------------------------------------------------------
+-- Arbol de Navidad, regalos, muñeco de nieve, faroles, bancos
+---------------------------------------------------------------------
+local BALL_COLORS = {
+	Color3.fromRGB(255, 70, 70), Color3.fromRGB(255, 205, 80), Color3.fromRGB(90, 160, 255),
+	Color3.fromRGB(255, 110, 200), Color3.fromRGB(110, 255, 220), Color3.fromRGB(255, 160, 60),
+}
+
+local function buildTree(root)
+	local tree = Instance.new("Model")
+	tree.Name = "Tree"
+	tree.Parent = root
+	local lights = Instance.new("Folder")
+	lights.Name = "TreeLights"
+	lights.Parent = tree
+	local glows = Instance.new("Folder")
+	glows.Name = "TreeGlow"
+	glows.Parent = tree
+	local x, z = TREE.X, TREE.Z
+
+	local usedAsset = spawnAsset("ChristmasTree", tree, at(x, 0, z), TREE_HEIGHT)
+	if usedAsset then
+		-- Solo el tronco choca, para que nadie quede atrapado dentro de las ramas
+		disc(tree, "TrunkCollider", 2.5, 8, at(x, 4, z), Color3.new(), {Transparency = 1, Solid = true})
+	else
+		disc(tree, "Trunk", 1.9, 5, at(x, 2.5, z), Color3.fromRGB(88, 58, 36), {Material = Enum.Material.Wood, Solid = true})
+		local tiers = 15
+		for i = 0, tiers - 1 do
+			local r = 9 * (1 - i / tiers) + 0.7
+			local shade = if i % 2 == 0 then Color3.fromRGB(26, 88, 46) else Color3.fromRGB(34, 104, 54)
+			disc(tree, "Tier" .. i, r, 2.1, at(x, 1.6 + i * 1.75, z), shade, {Material = Enum.Material.Grass, Solid = i < 3})
+		end
+		-- Bolitas de neon en espiral (el cliente las hace parpadear)
+		local count = 54
+		for k = 1, count do
+			local y = 3 + (k / count) * 23
+			local i = (y - 1.6) / 1.75
+			local r = math.max(1.1, 9 * (1 - i / tiers) + 0.7 + 0.35)
+			local a = k * 2.4
+			local b = ball(lights, "Light", 0.75, at(x + math.cos(a) * r, y, z + math.sin(a) * r), BALL_COLORS[k % #BALL_COLORS + 1], {Material = Enum.Material.Neon})
+			b:SetAttribute("Group", k % 3)
+		end
+	end
+
+	-- Estrella
+	local topY = TREE_HEIGHT - 0.5
+	local star = part(tree, "Star", Vector3.new(2.6, 2.6, 0.7), at(x, topY, z) * CFrame.Angles(0, 0, math.rad(45)), Color3.fromRGB(255, 226, 120), {Material = Enum.Material.Neon})
+	part(tree, "StarB", Vector3.new(2.6, 2.6, 0.7), at(x, topY, z), Color3.fromRGB(255, 226, 120), {Material = Enum.Material.Neon})
+	local sl = Instance.new("PointLight")
+	sl.Color = Color3.fromRGB(255, 226, 150)
+	sl.Range = 30
+	sl.Brightness = 2
+	sl.Parent = star
+
+	-- Luces de colores que bañan el arbol, el suelo y los regalos (sin sombras)
+	local glowDefs = {
+		{Color3.fromRGB(255, 80, 80), 7, 5, 0.0},
+		{Color3.fromRGB(100, 170, 255), 12, 4, 2.1},
+		{Color3.fromRGB(120, 255, 160), 17, 3, 4.2},
+		{Color3.fromRGB(255, 210, 120), 5, 0, 0},
+	}
+	for i, g in ipairs(glowDefs) do
+		local a = g[4]
+		local _, l = lightAt(glows, "Glow" .. i, ORIGIN + Vector3.new(x + math.cos(a) * g[3], g[2], z + math.sin(a) * g[3]), g[1], 26, 1.4, false)
+		l:SetAttribute("Base", 1.4)
+	end
+end
+
+local function buildGifts(root)
+	local f = Instance.new("Folder")
+	f.Name = "Gifts"
+	f.Parent = root
+	local rng = Random.new(1219)
+	local colors = {
+		{Color3.fromRGB(190, 40, 48), Color3.fromRGB(240, 220, 130)},
+		{Color3.fromRGB(34, 110, 62), Color3.fromRGB(235, 235, 235)},
+		{Color3.fromRGB(50, 90, 180), Color3.fromRGB(240, 220, 130)},
+		{Color3.fromRGB(235, 235, 235), Color3.fromRGB(190, 40, 48)},
+		{Color3.fromRGB(150, 70, 170), Color3.fromRGB(235, 235, 235)},
+	}
+	local count = 12
+	for i = 1, count do
+		local a = (i / count) * math.pi * 2 + rng:NextNumber(-0.18, 0.18)
+		local r = rng:NextNumber(10.8, 13.4)
+		local s = rng:NextNumber(2, 3.2)
+		local gx, gz = TREE.X + math.cos(a) * r, TREE.Z + math.sin(a) * r
+		local cf = at(gx, 0, gz) * CFrame.Angles(0, rng:NextNumber(0, 6.28), 0)
+		if not spawnAsset("Gift", f, cf, s, {Solid = true}) then
+			local c = colors[i % #colors + 1]
+			local h = s * rng:NextNumber(0.8, 1.1)
+			part(f, "Box", Vector3.new(s, h, s), cf * CFrame.new(0, h / 2, 0), c[1], {Solid = true})
+			part(f, "RibbonA", Vector3.new(s + 0.08, h + 0.08, 0.35), cf * CFrame.new(0, h / 2, 0), c[2])
+			part(f, "RibbonB", Vector3.new(0.35, h + 0.08, s + 0.08), cf * CFrame.new(0, h / 2, 0), c[2])
+			part(f, "Bow", Vector3.new(0.9, 0.6, 0.9), cf * CFrame.new(0, h + 0.3, 0), c[2])
+		end
+	end
+end
+
+local function buildSnowman(root, x, z)
+	local m = Instance.new("Model")
+	m.Name = "Snowman"
+	m.Parent = root
+	local face = facing(x, z, TREE.X, TREE.Z)
+	if spawnAsset("Snowman", m, face, 7, {Solid = true}) then
+		return
+	end
+	local mat = Enum.Material.Snow
+	ball(m, "Base", 4.8, face * CFrame.new(0, 2.4, 0), SNOW, {Material = mat, Solid = true})
+	ball(m, "Middle", 3.6, face * CFrame.new(0, 5.5, 0), SNOW, {Material = mat})
+	ball(m, "Head", 2.6, face * CFrame.new(0, 8.0, 0), SNOW, {Material = mat})
+	ball(m, "EyeL", 0.35, face * CFrame.new(-0.5, 8.3, -1.2), Color3.fromRGB(20, 20, 20))
+	ball(m, "EyeR", 0.35, face * CFrame.new(0.5, 8.3, -1.2), Color3.fromRGB(20, 20, 20))
+	part(m, "Nose", Vector3.new(0.35, 0.35, 1.3), face * CFrame.new(0, 7.95, -1.7), Color3.fromRGB(255, 130, 30))
+	for i = 1, 3 do
+		ball(m, "Button", 0.35, face * CFrame.new(0, 6.2 - i * 0.8, -1.75 + i * 0.05), Color3.fromRGB(20, 20, 20))
+	end
+	disc(m, "Scarf", 1.5, 0.5, face * CFrame.new(0, 6.7, 0), Color3.fromRGB(190, 40, 48), {Material = Enum.Material.Fabric})
+	disc(m, "HatBrim", 1.7, 0.2, face * CFrame.new(0, 9.2, 0), Color3.fromRGB(24, 24, 28))
+	disc(m, "Hat", 1.1, 1.5, face * CFrame.new(0, 10, 0), Color3.fromRGB(24, 24, 28))
+	lightAt(m, "Glow", (face * CFrame.new(0, 5, -4)).Position, Color3.fromRGB(200, 220, 255), 14, 0.6, false)
+end
+
+local function buildLamps(root)
+	local f = Instance.new("Folder")
+	f.Name = "Lamps"
+	f.Parent = root
+	-- Dos faroles con sombras (costosas); el resto, sin
+	local spots = {
+		{-30, 6, true}, {30, 6, true}, {-46, 6}, {46, 6}, {-62, 6}, {62, 6},
+		{0, -21}, {-32, -21}, {32, -21}, {-64, -21}, {64, -21},
+		{-9, 44}, {9, 44}, {-9, 56}, {9, 56},
+	}
+	local pole = Color3.fromRGB(34, 36, 40)
+	for _, s in ipairs(spots) do
+		local x, z = s[1], s[2]
+		local m = Instance.new("Model")
+		m.Name = "Lamp"
+		m.Parent = f
+		if spawnAsset("LampPost", m, at(x, 0, z), 12.5, {Solid = true}) then
+			lightAt(m, "Light", ORIGIN + Vector3.new(x, 11, z), Color3.fromRGB(255, 200, 130), 24, 1.6, s[3])
+		else
+			part(m, "Base", Vector3.new(1.4, 0.8, 1.4), at(x, 0.4, z), pole, {Material = Enum.Material.Metal})
+			part(m, "Pole", Vector3.new(0.5, 11.4, 0.5), at(x, 6, z), pole, {Material = Enum.Material.Metal, Solid = true})
+			part(m, "Cap", Vector3.new(2.2, 0.4, 2.2), at(x, 12.8, z), pole, {Material = Enum.Material.Metal})
+			part(m, "CapSnow", Vector3.new(1.9, 0.25, 1.9), at(x, 13.1, z), SNOW, {Material = Enum.Material.Snow})
+			local head = part(m, "Lantern", Vector3.new(1.4, 1.7, 1.4), at(x, 11.9, z), Color3.fromRGB(255, 208, 140), {Material = Enum.Material.Neon})
+			local l = Instance.new("PointLight")
+			l.Color = Color3.fromRGB(255, 200, 130)
+			l.Range = 24
+			l.Brightness = 1.6
+			l.Shadows = s[3] == true
+			l.Parent = head
+		end
+	end
+end
+
+local function buildBenches(root)
+	local f = Instance.new("Folder")
+	f.Name = "Benches"
+	f.Parent = root
+	local spots = {{-34, -4}, {34, -4}, {-30, 28}, {30, 28}, {-12, 46}, {12, 46}, {-58, -4}, {58, -4}}
+	for _, s in ipairs(spots) do
+		local face = facing(s[1], s[2], TREE.X, TREE.Z)
+		local m = Instance.new("Model")
+		m.Name = "Bench"
+		m.Parent = f
+		if not spawnAsset("Bench", m, face, 2.6, {Solid = true}) then
+			local wood = Color3.fromRGB(116, 78, 48)
+			local iron = Color3.fromRGB(32, 34, 38)
+			part(m, "Seat", Vector3.new(4.6, 0.3, 1.5), face * CFrame.new(0, 1.5, 0), wood, {Material = Enum.Material.Wood, Solid = true})
+			part(m, "Back", Vector3.new(4.6, 1.2, 0.25), face * CFrame.new(0, 2.3, 0.7) * CFrame.Angles(math.rad(-8), 0, 0), wood, {Material = Enum.Material.Wood})
+			part(m, "LegL", Vector3.new(0.25, 1.5, 1.3), face * CFrame.new(-2.1, 0.75, 0), iron, {Material = Enum.Material.Metal})
+			part(m, "LegR", Vector3.new(0.25, 1.5, 1.3), face * CFrame.new(2.1, 0.75, 0), iron, {Material = Enum.Material.Metal})
+			part(m, "SnowSeat", Vector3.new(4.2, 0.12, 1.2), face * CFrame.new(0, 1.71, 0), SNOW, {Material = Enum.Material.Snow})
+		end
+	end
+end
+
+---------------------------------------------------------------------
+-- Kiosco de la tienda (el boton abre la tienda de la interfaz)
+---------------------------------------------------------------------
+local function getOpenShopRemote()
+	local remotes = ReplicatedStorage:FindFirstChild("Remotes")
+	if not remotes then
+		return nil
+	end
+	local r = remotes:FindFirstChild("OpenShop")
+	if not r then
+		r = Instance.new("RemoteEvent")
+		r.Name = "OpenShop"
+		r.Parent = remotes
+	end
+	return r
+end
+
+local function buildKiosk(root)
+	local x, z = 60, 24
+	local m = Instance.new("Model")
+	m.Name = "Kiosk"
+	m.Parent = root
+	local frame = facing(x, z, 0, z)
+	if not spawnAsset("Kiosk", m, frame, 9, {Solid = true}) then
+		local wood = Color3.fromRGB(104, 70, 46)
+		part(m, "Counter", Vector3.new(7, 3.4, 4), frame * CFrame.new(0, 1.7, 0), wood, {Material = Enum.Material.WoodPlanks, Solid = true})
+		part(m, "Top", Vector3.new(7.6, 0.3, 4.6), frame * CFrame.new(0, 3.55, 0), Color3.fromRGB(200, 190, 170), {Solid = true})
+		for _, px in ipairs({-3.3, 3.3}) do
+			part(m, "Post", Vector3.new(0.4, 5.2, 0.4), frame * CFrame.new(px, 6.4, -1.8), wood, {Material = Enum.Material.Wood})
+		end
+		for i = 1, 6 do
+			part(m, "Awning", Vector3.new(1.3, 0.3, 5.4), frame * CFrame.new(-3.25 + (i - 0.5) * 1.3, 9.2, -1.2) * CFrame.Angles(math.rad(-10), 0, 0),
+				if i % 2 == 0 then Color3.fromRGB(240, 240, 240) else Color3.fromRGB(190, 40, 44), {Material = Enum.Material.Fabric})
+		end
+		signPart(m, "ShopSign", Vector3.new(5, 1.3, 0.3), frame * CFrame.new(0, 10.6, -3.6), "SHOP", Color3.fromRGB(255, 226, 150))
+		local colors = {Color3.fromRGB(255, 80, 80), Color3.fromRGB(255, 205, 80), Color3.fromRGB(90, 160, 255), Color3.fromRGB(120, 255, 150)}
+		for i = 0, 12 do
+			local px = -3.6 + 7.2 * i / 12
+			ball(m, "Bulb", 0.5, frame * CFrame.new(px, 8.7 + math.sin(i) * 0.12, -3.9), colors[i % 4 + 1], {Material = Enum.Material.Neon})
+		end
+		-- Algunos regalos sobre el mostrador
+		part(m, "Gift", Vector3.new(1.2, 1.2, 1.2), frame * CFrame.new(-2, 4.3, 0), Color3.fromRGB(190, 40, 48))
+		part(m, "Gift", Vector3.new(1, 1, 1), frame * CFrame.new(2.2, 4.2, 0.3), Color3.fromRGB(50, 90, 180))
+	end
+	lightAt(m, "KioskGlow", (frame * CFrame.new(0, 6, -4)).Position, Color3.fromRGB(255, 205, 140), 22, 1.6, false)
+
+	local trigger = part(m, "KioskTrigger", Vector3.new(4, 4, 4), frame * CFrame.new(0, 2, -3), Color3.new(), {Transparency = 1})
+	local prompt = Instance.new("ProximityPrompt")
+	prompt.Name = "ShopKiosk"
+	prompt.ActionText = "Open shop"
+	prompt.ObjectText = "Shop"
+	prompt.HoldDuration = 0
+	prompt.MaxActivationDistance = 12
+	prompt.RequiresLineOfSight = false
+	prompt.Parent = trigger
+	prompt.Triggered:Connect(function(player)
+		local r = getOpenShopRemote()
+		if r and player and player.Parent then
+			r:FireClient(player)
+		end
+	end)
+end
+
+---------------------------------------------------------------------
+-- Pantalla gigante (el cliente cambia las diapositivas)
+---------------------------------------------------------------------
+local function buildScreen(root)
+	local m = Instance.new("Model")
+	m.Name = "Screen"
+	m.Parent = root
+	local cz = -55
+	local face = facing(0, cz, 0, cz + 10)  -- el frente mira hacia la plaza (+Z)
+	for _, px in ipairs({-22, 22}) do
+		part(m, "Post", Vector3.new(1.6, 7, 1.6), at(px, 3.5, cz - 0.4), Color3.fromRGB(30, 32, 38), {Material = Enum.Material.Metal, Solid = true})
+	end
+	part(m, "Frame", Vector3.new(54.4, 28.4, 1.2), at(0, 20, cz - 0.5), Color3.fromRGB(26, 28, 34), {Material = Enum.Material.Metal, Solid = true})
+	local board = part(m, "Board", Vector3.new(52, 27, 0.6), at(0, 20, cz + 0.2) * (face - face.Position), Color3.fromRGB(8, 10, 18))
+	local sg = textGui(board, Enum.NormalId.Front, 52, 27, Vector2.new(1040, 540))
+	sg.Name = "ScreenGui"
+	sg.Brightness = 1.6
+
+	local bg = Instance.new("Frame")
+	bg.Size = UDim2.new(1, 0, 1, 0)
+	bg.BackgroundColor3 = Color3.fromRGB(10, 14, 28)
+	bg.BorderSizePixel = 0
+	bg.Parent = sg
+	local grad = Instance.new("UIGradient")
+	grad.Rotation = 90
+	grad.Color = ColorSequence.new(Color3.fromRGB(26, 22, 46), Color3.fromRGB(8, 10, 20))
+	grad.Parent = bg
+
+	label(bg, {Name = "Title", Text = "DON'T TRUST THE NEIGHBORS", Font = Enum.Font.Creepster, TextColor3 = Color3.fromRGB(214, 46, 46),
+		Size = UDim2.new(0.92, 0, 0.17, 0), Position = UDim2.new(0.04, 0, 0.03, 0)})
+
+	local left = Instance.new("Frame")
+	left.Name = "Story"
+	left.BackgroundColor3 = Color3.fromRGB(18, 22, 40)
+	left.BorderSizePixel = 0
+	left.Size = UDim2.new(0.58, 0, 0.62, 0)
+	left.Position = UDim2.new(0.04, 0, 0.25, 0)
+	left.Parent = bg
+	local lc = Instance.new("UICorner")
+	lc.CornerRadius = UDim.new(0, 12)
+	lc.Parent = left
+	local slides = LOBBY.Slides or {{Title = "", Body = ""}}
+	label(left, {Name = "SlideTitle", Text = slides[1].Title, Font = Enum.Font.GothamBlack, TextColor3 = Color3.fromRGB(255, 214, 120),
+		Size = UDim2.new(0.9, 0, 0.2, 0), Position = UDim2.new(0.05, 0, 0.07, 0), TextXAlignment = Enum.TextXAlignment.Left})
+	label(left, {Name = "SlideBody", Text = slides[1].Body, Font = Enum.Font.SpecialElite, TextColor3 = Color3.fromRGB(232, 232, 238),
+		Size = UDim2.new(0.9, 0, 0.5, 0), Position = UDim2.new(0.05, 0, 0.3, 0), TextXAlignment = Enum.TextXAlignment.Left,
+		TextYAlignment = Enum.TextYAlignment.Top, TextWrapped = true})
+	local dots = Instance.new("Frame")
+	dots.Name = "Dots"
+	dots.BackgroundTransparency = 1
+	dots.Size = UDim2.new(0.9, 0, 0.07, 0)
+	dots.Position = UDim2.new(0.05, 0, 0.88, 0)
+	dots.Parent = left
+	local layout = Instance.new("UIListLayout")
+	layout.FillDirection = Enum.FillDirection.Horizontal
+	layout.Padding = UDim.new(0, 8)
+	layout.Parent = dots
+	for i = 1, #slides do
+		local dot = Instance.new("Frame")
+		dot.Name = "Dot" .. i
+		dot.Size = UDim2.new(0, 14, 0, 14)
+		dot.BackgroundColor3 = if i == 1 then Color3.fromRGB(255, 214, 120) else Color3.fromRGB(80, 84, 104)
+		dot.BorderSizePixel = 0
+		dot.Parent = dots
+		local c = Instance.new("UICorner")
+		c.CornerRadius = UDim.new(1, 0)
+		c.Parent = dot
+	end
+
+	local right = Instance.new("Frame")
+	right.Name = "HowTo"
+	right.BackgroundColor3 = Color3.fromRGB(34, 20, 26)
+	right.BorderSizePixel = 0
+	right.Size = UDim2.new(0.32, 0, 0.62, 0)
+	right.Position = UDim2.new(0.64, 0, 0.25, 0)
+	right.Parent = bg
+	local rc = Instance.new("UICorner")
+	rc.CornerRadius = UDim.new(0, 12)
+	rc.Parent = right
+	label(right, {Text = "HOW TO PLAY", Font = Enum.Font.GothamBlack, TextColor3 = Color3.fromRGB(255, 120, 110),
+		Size = UDim2.new(0.9, 0, 0.16, 0), Position = UDim2.new(0.05, 0, 0.05, 0)})
+	local steps = LOBBY.HowTo or {}
+	for i, text in ipairs(steps) do
+		label(right, {Name = "Step" .. i, Text = i .. ".  " .. text, Font = Enum.Font.GothamBold, TextColor3 = Color3.fromRGB(236, 236, 240),
+			Size = UDim2.new(0.9, 0, 0.2, 0), Position = UDim2.new(0.05, 0, 0.25 + (i - 1) * 0.24, 0),
+			TextXAlignment = Enum.TextXAlignment.Left, TextWrapped = true})
+	end
+
+	label(bg, {Name = "Hint", Text = "Stand on a ring with your group to start the night shift.", Font = Enum.Font.GothamMedium,
+		TextColor3 = Color3.fromRGB(170, 180, 210), Size = UDim2.new(0.92, 0, 0.065, 0), Position = UDim2.new(0.04, 0, 0.9, 0)})
+
+	lightAt(m, "ScreenGlow", ORIGIN + Vector3.new(0, 18, cz + 14), Color3.fromRGB(150, 170, 255), 40, 0.9, false)
+end
+
+---------------------------------------------------------------------
+-- Aros de modo
+---------------------------------------------------------------------
+local function buildRings(root)
+	local rings = Instance.new("Folder")
+	rings.Name = "Rings"
+	rings.Parent = root
+	local signFolder = Instance.new("Folder")
+	signFolder.Name = "Signs"
+	signFolder.Parent = root
+
+	for mode = 1, 4 do
+		local def = MODES[mode]
+		local x = RING_X[mode]
+		local color = def.Color
+		disc(rings, "RingOuter" .. mode, RING_R, 0.3, at(x, 0.16, RING_Z), color, {Material = Enum.Material.Neon})
+		disc(rings, "RingInner" .. mode, RING_R - 0.8, 0.34, at(x, 0.18, RING_Z), Color3.fromRGB(26, 28, 38), {Material = Enum.Material.Metal})
+		disc(rings, "Beam" .. mode, RING_R - 0.9, 13, at(x, 6.8, RING_Z), color, {Material = Enum.Material.Neon, Transparency = 0.9})
+		lightAt(rings, "RingLight" .. mode, ORIGIN + Vector3.new(x, 6, RING_Z), color, 22, 1.5, false)
+
+		local anchor = part(signFolder, "Sign" .. mode, Vector3.new(0.5, 0.5, 0.5), at(x, 12, RING_Z), color, {Transparency = 1})
+		local bb = Instance.new("BillboardGui")
+		bb.Name = "ModeSign"
+		bb.Size = UDim2.fromScale(15, 8)
+		bb.StudsOffset = Vector3.new(0, 0, 0)
+		bb.AlwaysOnTop = false
+		bb.MaxDistance = 70
+		bb.LightInfluence = 0
+		bb.Active = false
+		bb.Adornee = anchor
+		bb.Parent = anchor
+		label(bb, {Name = "Mode", Text = def.Name, Font = Enum.Font.GothamBlack, TextColor3 = color, TextStrokeTransparency = 0.3,
+			Size = UDim2.new(1, 0, 0.42, 0)})
+		local playersLabel = label(bb, {Name = "Players", Text = "Players: 0/" .. mode, Font = Enum.Font.GothamBold,
+			TextColor3 = Color3.fromRGB(240, 240, 244), TextStrokeTransparency = 0.3, Size = UDim2.new(1, 0, 0.28, 0), Position = UDim2.new(0, 0, 0.42, 0)})
+		local stateLabel = label(bb, {Name = "State", Text = "WAITING", Font = Enum.Font.GothamBold,
+			TextColor3 = STATE_COLORS.Waiting, TextStrokeTransparency = 0.3, Size = UDim2.new(1, 0, 0.28, 0), Position = UDim2.new(0, 0, 0.7, 0)})
+		signs[mode] = {Players = playersLabel, State = stateLabel, PlayersText = playersLabel.Text, StateText = stateLabel.Text}
+	end
+end
+
+-- Cambia el texto de un letrero solo si cambio
+local function setSign(mode, count, state, color)
+	local s = signs[mode]
+	if not s then
+		return
+	end
+	local ptext = "Players: " .. math.min(count, mode) .. "/" .. mode
+	if s.PlayersText ~= ptext then
+		s.PlayersText = ptext
+		s.Players.Text = ptext
+	end
+	if s.StateText ~= state then
+		s.StateText = state
+		s.State.Text = state
+		s.State.TextColor3 = color
+	end
+end
+
+---------------------------------------------------------------------
+-- Construccion
+---------------------------------------------------------------------
+-- Construye la plaza si no existe (se puede llamar varias veces)
 function LobbyService.Build()
 	if lobby and lobby.Parent then
 		return lobby
@@ -73,121 +820,132 @@ function LobbyService.Build()
 	if old then
 		old:Destroy()
 	end
+	table.clear(signs)
 	lobby = Instance.new("Model")
 	lobby.Name = "Lobby"
 
-	local concrete = Color3.fromRGB(78, 74, 70)
-	local wall = Color3.fromRGB(92, 90, 88)
-	part(lobby, "Floor", Vector3.new(64, 1, 44), at(0, -0.5, 0), concrete, {Material = Enum.Material.Concrete})
-	part(lobby, "Ceiling", Vector3.new(64, 1, 44), at(0, 14.5, 0), Color3.fromRGB(20, 20, 22))
-	part(lobby, "WallN", Vector3.new(64, 15, 1), at(0, 7, -22.5), wall, {Material = Enum.Material.Concrete})
-	part(lobby, "WallS", Vector3.new(64, 15, 1), at(0, 7, 22.5), wall, {Material = Enum.Material.Concrete})
-	part(lobby, "WallW", Vector3.new(1, 15, 44), at(-32.5, 7, 0), wall, {Material = Enum.Material.Concrete})
-	part(lobby, "WallE", Vector3.new(1, 15, 44), at(32.5, 7, 0), wall, {Material = Enum.Material.Concrete})
-
-	-- Titulo en la pared del fondo
-	sign(lobby, "Title", Vector3.new(36, 6, 0.3), at(0, 10, -21.8), "DON'T TRUST THE NEIGHBORS", Color3.fromRGB(200, 30, 30))
-	sign(lobby, "Subtitle", Vector3.new(30, 1.6, 0.3), at(0, 6.4, -21.8),
-		"Stand on a pad with your group. The night shift starts when the pad is full.", Color3.fromRGB(220, 215, 200), Enum.Font.SpecialElite)
-
-	-- Luz tenue que parpadea y unos focos sobre las plataformas
-	for i, bx in ipairs({-18, 0, 18}) do
-		local b = part(lobby, "Bulb" .. i, Vector3.new(1, 1, 1), at(bx, 13.6, 4), Color3.fromRGB(255, 220, 170), {Material = Enum.Material.Neon, Shape = Enum.PartType.Ball, CanCollide = false})
-		local pl = Instance.new("PointLight")
-		pl.Range = 34
-		pl.Brightness = 2.6
-		pl.Color = Color3.fromRGB(255, 210, 160)
-		pl.Shadows = true
-		pl.Parent = b
-	end
-
-	for mode = 1, 4 do
-		local x = -21 + (mode - 1) * 14
-		local color = PAD_COLORS[mode]
-		local pad = part(lobby, "Pad" .. mode, Vector3.new(9, 0.4, 9), at(x, 0.2, -8), Color3.fromRGB(70, 70, 76), {Material = Enum.Material.DiamondPlate})
-		part(lobby, "PadRim" .. mode, Vector3.new(9.6, 0.25, 9.6), at(x, 0.05, -8), color, {Material = Enum.Material.Neon, CanCollide = false})
-		local spot = part(lobby, "PadLight" .. mode, Vector3.new(1.4, 0.3, 1.4), at(x, 13.8, -8), color, {Material = Enum.Material.Neon, CanCollide = false})
-		local sl = Instance.new("SpotLight")
-		sl.Face = Enum.NormalId.Bottom
-		sl.Range = 24
-		sl.Angle = 45
-		sl.Brightness = 4
-		sl.Color = color
-		sl.Parent = spot
-
-		local bb = Instance.new("BillboardGui")
-		bb.Size = UDim2.new(0, 260, 0, 110)
-		bb.StudsOffset = Vector3.new(0, 6, 0)
-		bb.AlwaysOnTop = true
-		bb.LightInfluence = 0
-		bb.Adornee = pad
-		bb.Parent = pad
-		local label = Instance.new("TextLabel")
-		label.Size = UDim2.new(1, 0, 0.6, 0)
-		label.BackgroundTransparency = 1
-		label.Font = Enum.Font.GothamBlack
-		label.TextColor3 = color
-		label.TextStrokeTransparency = 0.3
-		label.TextScaled = true
-		label.Text = if mode == 1 then "1 PLAYER" else mode .. " PLAYERS"
-		label.Parent = bb
-		local sub = Instance.new("TextLabel")
-		sub.Size = UDim2.new(1, 0, 0.4, 0)
-		sub.Position = UDim2.new(0, 0, 0.6, 0)
-		sub.BackgroundTransparency = 1
-		sub.Font = Enum.Font.GothamBold
-		sub.TextColor3 = Color3.fromRGB(235, 235, 235)
-		sub.TextStrokeTransparency = 0.3
-		sub.TextScaled = true
-		sub.Text = "0/" .. mode
-		sub.Parent = bb
-		pads[mode] = {Part = pad, Label = label, Sub = sub}
-	end
+	buildGround(lobby)
+	buildBoundary(lobby)
+	buildBuildings(lobby)
+	buildTree(lobby)
+	buildGifts(lobby)
+	buildSnowman(lobby, -30, 34)
+	buildLamps(lobby)
+	buildBenches(lobby)
+	buildKiosk(lobby)
+	buildScreen(lobby)
+	buildRings(lobby)
+	getOpenShopRemote()
 
 	lobby.Parent = workspace
+
+	if not teleportHooked then
+		teleportHooked = true
+		TeleportService.TeleportInitFailed:Connect(function(player)
+			teleporting[player] = nil
+		end)
+		Players.PlayerRemoving:Connect(function(player)
+			teleporting[player] = nil
+		end)
+	end
 	return lobby
 end
 
--- Mientras hay un turno jugandose en este servidor, las plataformas lo avisan
+-- Mientras hay un turno jugandose en este servidor, los aros lo avisan
 function LobbyService.SetBusy(on)
 	for mode = 1, 4 do
-		if pads[mode] then
-			pads[mode].Sub.Text = if on then "Shift in progress..." else "0/" .. mode
+		if on then
+			setSign(mode, 0, "IN PROGRESS", STATE_COLORS.Busy)
+		else
+			setSign(mode, 0, "WAITING", STATE_COLORS.Waiting)
 		end
 	end
 end
 
--- Donde aparece un jugador en la sala
-function LobbyService.SpawnCFrame()
-	local x = math.random(-10, 10)
-	local z = math.random(6, 14)
-	-- Mirando hacia las plataformas y el titulo (pared norte, -Z)
-	return at(x, 3, z)
-end
-
-local function onPad(mode, player)
-	local char = player.Character
-	local root = char and char:FindFirstChild("HumanoidRootPart")
-	local pad = pads[mode] and pads[mode].Part
-	if not root or not pad then
+---------------------------------------------------------------------
+-- Donde aparece un jugador: repartidos alrededor del arbol, mirando hacia los aros
+---------------------------------------------------------------------
+local function spotFree(pos)
+	local half = Vector3.new(HALF_X - 6, 0, HALF_Z - 6)
+	local rel = pos - ORIGIN
+	if math.abs(rel.X) > half.X or math.abs(rel.Z) > half.Z then
 		return false
 	end
-	local rel = pad.CFrame:PointToObjectSpace(root.Position)
-	return math.abs(rel.X) <= pad.Size.X / 2 and math.abs(rel.Z) <= pad.Size.Z / 2 and rel.Y > -1 and rel.Y < 7
-end
-
-local function setPadText(mode, text)
-	if pads[mode] then
-		pads[mode].Sub.Text = text
+	if not (lobby and lobby.Parent) then
+		return true
 	end
+	local params = OverlapParams.new()
+	params.FilterType = Enum.RaycastFilterType.Include
+	params.FilterDescendantsInstances = {lobby}
+	-- Con el centro a 3.2 studs el piso no cuenta; cualquier pieza solida cerca es un estorbo
+	local hits = workspace:GetPartBoundsInRadius(pos, 2.6, params)
+	for _, p in ipairs(hits) do
+		if p.CanCollide then
+			return false
+		end
+	end
+	return true
 end
 
--- Espera hasta que una plataforma se llena y aguanta la cuenta regresiva. Devuelve el modo y los jugadores.
+function LobbyService.SpawnCFrame()
+	spawnCounter += 1
+	local target = ORIGIN + Vector3.new(0, 3.2, RING_Z)
+	local base = spawnCounter * 2.399963 + math.random() * 0.5   -- angulo dorado: reparte bien aunque entren muchos
+	for attempt = 0, 7 do
+		local a = base + attempt * 0.8
+		local r = 17.5 + math.random() * 3.5
+		local pos = ORIGIN + Vector3.new(TREE.X + math.cos(a) * r, 3.2, TREE.Z + math.sin(a) * r)
+		if spotFree(pos) then
+			return CFrame.lookAt(pos, Vector3.new(target.X, pos.Y, target.Z))
+		end
+	end
+	local pos = ORIGIN + Vector3.new(0, 3.2, TREE.Z + 20)
+	return CFrame.lookAt(pos, Vector3.new(target.X, pos.Y, target.Z))
+end
+
+---------------------------------------------------------------------
+-- Quien esta en cada aro
+---------------------------------------------------------------------
+local function ringOf(player)
+	local char = player.Character
+	local root = char and char:FindFirstChild("HumanoidRootPart")
+	if not root then
+		return nil
+	end
+	local hum = char:FindFirstChildOfClass("Humanoid")
+	if hum and hum.Health <= 0 then
+		return nil
+	end
+	local pos = root.Position - ORIGIN
+	if math.abs(pos.Y) > 9 then
+		return nil
+	end
+	local limit = (RING_R - 0.6) ^ 2
+	for mode = 1, 4 do
+		local dx = pos.X - RING_X[mode]
+		local dz = pos.Z - RING_Z
+		if dx * dx + dz * dz <= limit then
+			return mode
+		end
+	end
+	return nil
+end
+
+local function isTeleporting(player)
+	local t = teleporting[player]
+	return t ~= nil and os.clock() < t
+end
+
+-- Espera hasta que un aro se llena y aguanta la cuenta regresiva. Devuelve el modo y los jugadores.
 -- eligible(player) dice quien puede entrar (por ejemplo, los que no estan jugando ya). busy() pausa la sala.
 function LobbyService.WaitForMatch(eligible, busy, forcedMode)
 	LobbyService.Build()
 	local countdown = {} -- [mode] = segundos restantes
+	local last = os.clock()
 	while true do
+		local now = os.clock()
+		local dt = now - last
+		last = now
 		if forcedMode and forcedMode() then
 			local mode = forcedMode()
 			local group = {}
@@ -201,67 +959,181 @@ function LobbyService.WaitForMatch(eligible, busy, forcedMode)
 			end
 		end
 		local isBusy = busy and busy()
-		for mode = 1, 4 do
-			local group = {}
-			if not isBusy then
-				for _, p in ipairs(Players:GetPlayers()) do
-					if eligible(p) and onPad(mode, p) then
-						table.insert(group, p)
+		local groups = {{}, {}, {}, {}}
+		if not isBusy then
+			-- Una sola pasada por todos los jugadores, sin importar cuantos haya
+			for _, p in ipairs(Players:GetPlayers()) do
+				if not isTeleporting(p) and eligible(p) then
+					local mode = ringOf(p)
+					if mode then
+						table.insert(groups[mode], p)
 					end
 				end
 			end
+		end
+		for mode = 1, 4 do
+			local group = groups[mode]
 			if isBusy then
 				countdown[mode] = nil
-				setPadText(mode, "Store busy...")
+				setSign(mode, 0, "IN PROGRESS", STATE_COLORS.Busy)
 			elseif #group >= mode then
-				local left = (countdown[mode] or Config.MatchCountdown) - 0.5
+				local left = (countdown[mode] or Config.MatchCountdown) - dt
 				countdown[mode] = left
-				setPadText(mode, string.format("Starting in %d", math.max(1, math.ceil(left))))
 				if left <= 0 then
+					setSign(mode, #group, "READY", STATE_COLORS.Ready)
 					local chosen = {}
 					for i = 1, mode do
 						chosen[i] = group[i]
 					end
 					for m = 1, 4 do
-						setPadText(m, "0/" .. m)
+						setSign(m, 0, "WAITING", STATE_COLORS.Waiting)
 					end
 					return mode, chosen
 				end
+				setSign(mode, #group, "Next shift in " .. math.max(1, math.ceil(left)), STATE_COLORS.Countdown)
 			else
 				countdown[mode] = nil
-				setPadText(mode, #group .. "/" .. mode)
+				setSign(mode, #group, "WAITING", STATE_COLORS.Waiting)
 			end
 		end
-		task.wait(0.5)
+		task.wait(0.3)
 	end
 end
 
--- Esta partida corre en un servidor privado creado desde la sala?
-function LobbyService.IsMatchServer()
+---------------------------------------------------------------------
+-- Places: sala y partida (pueden ser el mismo place o dos places del mismo experience)
+---------------------------------------------------------------------
+local function isReservedServer()
 	return game.PrivateServerId ~= "" and game.PrivateServerOwnerId == 0
+end
+
+local function matchPlaceId()
+	local id = tonumber(Config.MatchPlaceId) or 0
+	return if id ~= 0 then id else game.PlaceId
+end
+
+local function lobbyPlaceId()
+	local id = tonumber(Config.LobbyPlaceId) or 0
+	return if id ~= 0 then id else game.PlaceId
+end
+
+-- Intenta varias veces una llamada que puede fallar (servicios web). Devuelve ok, resultado
+local function retry(label, tries, fn)
+	local lastErr = nil
+	for i = 1, tries do
+		local ok, res = pcall(fn)
+		if ok then
+			return true, res
+		end
+		lastErr = res
+		warn(label .. " fallo (" .. i .. "/" .. tries .. "): " .. tostring(res))
+		if i < tries then
+			task.wait(1.5 * i)
+		end
+	end
+	return false, lastErr
+end
+
+local function stillHere(group)
+	local list = {}
+	for _, p in ipairs(group) do
+		if p.Parent == Players then
+			table.insert(list, p)
+		end
+	end
+	return list
+end
+
+-- Que papel juega este servidor?
+--   "Lobby"  = la sala (servidor publico)
+--   "Match"  = una partida (servidor reservado)
+--   "Orphan" = alguien entro directo al place de partida, sin pasar por la sala
+function LobbyService.GetRole()
+	if isReservedServer() then
+		return "Match"
+	end
+	local matchId = tonumber(Config.MatchPlaceId) or 0
+	if matchId ~= 0 and game.PlaceId == matchId and not RunService:IsStudio() then
+		return "Orphan"
+	end
+	return "Lobby"
+end
+
+-- Esta partida corre en un servidor que no es la sala? (reservado, o place de partida sin sala)
+function LobbyService.IsMatchServer()
+	return LobbyService.GetRole() ~= "Lobby"
 end
 
 function LobbyService.CanTeleport()
 	return game.PlaceId ~= 0 and not RunService:IsStudio()
 end
 
--- Manda al grupo a un servidor privado con el modo elegido. Devuelve true si el viaje empezo.
+-- Si alguien entra directo al place de partida y hay un place de sala, lo manda para alla.
+-- Devuelve true si se encarga de mandarlos (entonces aqui no se juega).
+function LobbyService.RedirectOrphans()
+	local id = tonumber(Config.LobbyPlaceId) or 0
+	if id == 0 or id == game.PlaceId or not LobbyService.CanTeleport() then
+		return false
+	end
+	local function send(player)
+		task.spawn(function()
+			local ok = retry("Mandar a la sala", 4, function()
+				TeleportService:TeleportAsync(id, {player})
+			end)
+			if not ok then
+				warn("No se pudo mandar a " .. player.Name .. " a la sala")
+			end
+		end)
+	end
+	Players.PlayerAdded:Connect(send)
+	for _, p in ipairs(Players:GetPlayers()) do
+		send(p)
+	end
+	return true
+end
+
+-- Manda al grupo a un servidor reservado con el modo elegido. Devuelve true si el viaje empezo.
 function LobbyService.TeleportToMatch(group, mode)
 	if not LobbyService.CanTeleport() then
 		return false
 	end
-	local ok, err = pcall(function()
-		local code = TeleportService:ReserveServer(game.PlaceId)
-		TeleportService:TeleportToPrivateServer(game.PlaceId, code, group, nil, {Mode = mode})
+	local target = matchPlaceId()
+	local okCode, code = retry("ReserveServer", 3, function()
+		return TeleportService:ReserveServer(target)
+	end)
+	if not okCode then
+		warn("No se pudo crear la partida privada, se juega aqui")
+		return false
+	end
+	local members = stillHere(group)
+	if #members == 0 then
+		return false
+	end
+	local ok = retry("TeleportAsync", 3, function()
+		local options = Instance.new("TeleportOptions")
+		options.ReservedServerAccessCode = code
+		options:SetTeleportData({Mode = mode})
+		TeleportService:TeleportAsync(target, members, options)
 	end)
 	if not ok then
-		warn("No se pudo crear la partida privada, se juega aqui: " .. tostring(err))
+		-- Camino viejo, por si TeleportAsync con opciones no esta disponible
+		ok = retry("TeleportToPrivateServer", 2, function()
+			TeleportService:TeleportToPrivateServer(target, code, stillHere(group), nil, {Mode = mode})
+		end)
+	end
+	if ok then
+		-- Mientras viajan siguen parados en el aro: no se arma otra partida con ellos
+		for _, p in ipairs(members) do
+			teleporting[p] = os.clock() + 25
+		end
+	else
+		warn("No se pudo viajar a la partida, se juega aqui")
 	end
 	return ok
 end
 
--- En un servidor privado: el modo que traen los jugadores (o la cantidad de jugadores si no viene)
-function LobbyService.IncomingMode(timeout)
+-- En un servidor de partida: el modo que traen los jugadores. Si no viene, fallbackMode (o la cantidad de jugadores)
+function LobbyService.IncomingMode(timeout, fallbackMode)
 	local deadline = os.clock() + (timeout or 20)
 	while #Players:GetPlayers() == 0 and os.clock() < deadline do
 		task.wait(0.5)
@@ -274,19 +1146,27 @@ function LobbyService.IncomingMode(timeout)
 			return math.clamp(math.floor(tonumber(data.Mode)), 1, Config.MaxPlayers)
 		end
 	end
+	if fallbackMode then
+		return math.clamp(fallbackMode, 1, Config.MaxPlayers)
+	end
 	return math.clamp(#Players:GetPlayers(), 1, Config.MaxPlayers)
 end
 
--- Al terminar en un servidor privado, todos vuelven a un servidor publico (la sala)
+-- Al terminar una partida, todos vuelven a la sala
 function LobbyService.ReturnToLobby(group)
 	if not LobbyService.CanTeleport() then
 		return false
 	end
-	local ok, err = pcall(function()
-		TeleportService:TeleportAsync(game.PlaceId, group)
+	local members = stillHere(group)
+	if #members == 0 then
+		return true
+	end
+	local target = lobbyPlaceId()
+	local ok = retry("Volver a la sala", 3, function()
+		TeleportService:TeleportAsync(target, members)
 	end)
 	if not ok then
-		warn("No se pudo volver a la sala: " .. tostring(err))
+		warn("No se pudo volver a la sala")
 	end
 	return ok
 end

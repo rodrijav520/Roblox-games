@@ -124,69 +124,148 @@ end
 ---------------------------------------------------------------------
 -- Mascotas
 ---------------------------------------------------------------------
--- Perros y gatos se arman en el piso junto al dueno y luego se suben, de perfil, a la repisa de afuera
--- de la ventanilla (unos 1.3 studs sobre los pies del dueno y 0.9 hacia la ventanilla) para que se vean desde adentro.
-local PET_PIVOT = CFrame.new(2.1, 0, 0.1)
+-- Cada mascota se describe como una lista de piezas en su propio marco: el origen queda en el piso, bajo el centro
+-- del cuerpo (el pajaro: en el centro de su cuerpo), el frente es -Z. CharacterBuilder.CreatePet() las convierte en
+-- piezas sin anclar ni padre; el que las use (este builder o NeighborRig) las coloca con el CFrame de "placement".
+-- Perros y gatos se suben, de perfil, a la repisa de afuera de la ventanilla (unos 1.3 studs sobre los pies del dueno
+-- y 0.9 hacia la ventanilla) para que se vean desde adentro. El perico va en el hombro derecho.
 local PET_ON_SILL = CFrame.new(3.0, 1.32, -0.9) * CFrame.Angles(0, math.rad(90), 0)
+local PET_ON_SHOULDER = CFrame.new(1.45, 4.3, 0.05)
 
-local function liftPet(model)
-	for _, p in ipairs(model:GetChildren()) do
-		if p:IsA("BasePart") and p:GetAttribute("Seg") == "Pet" then
-			p.CFrame = PET_ON_SILL * PET_PIVOT:ToObjectSpace(p.CFrame)
-		end
+local V = Vector3.new
+local FABRIC = Enum.Material.Fabric
+
+local function dogSpecs()
+	local fur = Color3.fromRGB(125, 85, 50)
+	local tan = Color3.fromRGB(196, 158, 108)
+	local dark = darker(fur, 0.35)
+	local list = {}
+	local function add(name, size, color, cf, opts)
+		table.insert(list, {Name = name, Size = size, Color = color, CFrame = cf, Opts = opts or {}})
 	end
+	local body = {Mesh = "Sphere", Material = FABRIC}
+	add("DogBody", V(0.85, 0.8, 1.6), fur, CFrame.new(0, 0.95, 0.1), body)
+	add("DogChest", V(0.8, 0.85, 0.75), fur, CFrame.new(0, 1.0, -0.5), body)
+	add("DogNeck", V(0.5, 0.65, 0.5), fur, CFrame.new(0, 1.35, -0.8) * CFrame.Angles(math.rad(-30), 0, 0), body)
+	add("DogHead", V(0.7, 0.65, 0.72), fur, CFrame.new(0, 1.62, -1.0), body)
+	add("DogMuzzle", V(0.38, 0.3, 0.5), tan, CFrame.new(0, 1.5, -1.4), body)
+	add("DogNose", V(0.17, 0.12, 0.13), BLACK, CFrame.new(0, 1.57, -1.64), {Mesh = "Sphere"})
+	add("DogCollar", V(0.62, 0.13, 0.55), Color3.fromRGB(190, 40, 40), CFrame.new(0, 1.3, -0.84) * CFrame.Angles(math.rad(-30), 0, 0), {})
+	add("DogTag", V(0.1, 0.1, 0.05), Color3.fromRGB(215, 185, 80), CFrame.new(0, 1.12, -1.1), {Mesh = "Sphere", Material = Enum.Material.Metal})
+	for _, side in ipairs({-1, 1}) do
+		add("DogEye", V(0.12, 0.12, 0.07), BLACK, CFrame.new(side * 0.17, 1.72, -1.31), {Mesh = "Sphere"})
+		-- Brillo apenas visible en el ojo
+		add("DogEyeGlint", V(0.04, 0.04, 0.03), WHITE, CFrame.new(side * 0.15, 1.75, -1.345), {Mesh = "Sphere", Material = Enum.Material.Neon, Shadow = false})
+		add("DogEar", V(0.16, 0.5, 0.32), dark, CFrame.new(side * 0.38, 1.55, -0.95) * CFrame.Angles(0, 0, math.rad(18 * side)), body)
+		add("DogLegFront", V(0.2, 0.7, 0.22), fur, CFrame.new(side * 0.25, 0.38, -0.55), {Material = FABRIC})
+		add("DogLegBack", V(0.24, 0.7, 0.34), fur, CFrame.new(side * 0.27, 0.38, 0.75), {Mesh = "Sphere", Material = FABRIC})
+		add("DogPawFront", V(0.24, 0.12, 0.34), tan, CFrame.new(side * 0.25, 0.06, -0.6), {Mesh = "Sphere"})
+		add("DogPawBack", V(0.24, 0.12, 0.34), tan, CFrame.new(side * 0.27, 0.06, 0.7), {Mesh = "Sphere"})
+	end
+	add("DogTail", V(0.13, 0.13, 0.5), dark, CFrame.new(0, 1.32, 1.12) * CFrame.Angles(math.rad(-40), 0, 0), body)
+	add("DogTailTip", V(0.15, 0.15, 0.3), tan, CFrame.new(0, 1.6, 1.38) * CFrame.Angles(math.rad(-60), 0, 0), body)
+	return list, PET_ON_SILL
+end
+
+local function catSpecs()
+	local fur = Color3.fromRGB(215, 130, 55)
+	local stripe = darker(fur, 0.28)
+	local cream = Color3.fromRGB(240, 220, 190)
+	local list = {}
+	local function add(name, size, color, cf, opts)
+		table.insert(list, {Name = name, Size = size, Color = color, CFrame = cf, Opts = opts or {}})
+	end
+	local body = {Mesh = "Sphere", Material = FABRIC}
+	add("CatBody", V(0.62, 0.6, 1.3), fur, CFrame.new(0, 0.68, 0.1), body)
+	add("CatChest", V(0.5, 0.45, 0.4), cream, CFrame.new(0, 0.66, -0.42), body)
+	add("CatHead", V(0.66, 0.58, 0.6), fur, CFrame.new(0, 1.05, -0.65), body)
+	add("CatMuzzle", V(0.28, 0.2, 0.2), cream, CFrame.new(0, 0.95, -0.92), body)
+	add("CatNose", V(0.08, 0.06, 0.05), Color3.fromRGB(205, 110, 115), CFrame.new(0, 1.0, -1.02), {Mesh = "Sphere"})
+	for i = -1, 1 do
+		add("CatStripe", V(0.64, 0.1, 0.12), stripe, CFrame.new(0, 0.97, 0.1 + i * 0.3) * CFrame.Angles(math.rad(-i * 8), 0, 0), {Material = FABRIC, Shadow = false})
+	end
+	for _, side in ipairs({-1, 1}) do
+		add("CatEar", V(0.2, 0.26, 0.1), stripe, CFrame.new(side * 0.2, 1.4, -0.6) * CFrame.Angles(0, 0, math.rad(-14 * side)), {Class = "WedgePart", Material = FABRIC})
+		add("CatEye", V(0.12, 0.1, 0.04), Color3.fromRGB(200, 225, 80), CFrame.new(side * 0.15, 1.1, -0.93), {Mesh = "Sphere", Material = Enum.Material.Neon, Shadow = false})
+		-- Pupila vertical
+		add("CatPupil", V(0.03, 0.09, 0.03), BLACK, CFrame.new(side * 0.15, 1.1, -0.955), {Shadow = false})
+		for w = -1, 1 do
+			add("CatWhisker", V(0.01, 0.01, 0.4), WHITE, CFrame.new(side * 0.3, 0.95 + w * 0.04, -0.9) * CFrame.Angles(0, math.rad(side * (18 + w * 8)), 0), {Shadow = false})
+		end
+		add("CatLegFront", V(0.16, 0.45, 0.16), fur, CFrame.new(side * 0.18, 0.24, -0.38), {Material = FABRIC})
+		add("CatLegBack", V(0.2, 0.45, 0.3), fur, CFrame.new(side * 0.2, 0.26, 0.6), {Mesh = "Sphere", Material = FABRIC})
+		add("CatPaw", V(0.18, 0.1, 0.24), cream, CFrame.new(side * 0.18, 0.05, -0.42), {Mesh = "Sphere", Shadow = false})
+	end
+	add("CatTail", V(0.12, 0.12, 0.7), fur, CFrame.new(0, 0.95, 0.95) * CFrame.Angles(math.rad(-40), 0, 0), body)
+	add("CatTailTip", V(0.13, 0.13, 0.45), stripe, CFrame.new(0, 1.42, 1.2) * CFrame.Angles(math.rad(-75), 0, 0), body)
+	return list, PET_ON_SILL
+end
+
+local function birdSpecs()
+	local green = Color3.fromRGB(46, 160, 80)
+	local list = {}
+	local function add(name, size, color, cf, opts)
+		table.insert(list, {Name = name, Size = size, Color = color, CFrame = cf, Opts = opts or {}})
+	end
+	add("BirdBody", V(0.4, 0.55, 0.45), green, CFrame.Angles(math.rad(-10), 0, 0), {Mesh = "Sphere"})
+	add("BirdHead", V(0.36, 0.36, 0.36), Color3.fromRGB(220, 60, 50), CFrame.new(0, 0.42, -0.1), {Mesh = "Sphere"})
+	add("BirdBeak", V(0.1, 0.12, 0.18), Color3.fromRGB(240, 190, 50), CFrame.new(0, 0.38, -0.3), {})
+	for _, side in ipairs({-1, 1}) do
+		add("BirdEye", V(0.07, 0.07, 0.05), BLACK, CFrame.new(side * 0.13, 0.47, -0.21), {Mesh = "Sphere", Shadow = false})
+		add("BirdWing", V(0.08, 0.42, 0.38), darker(green, 0.2), CFrame.new(side * 0.22, -0.02, 0.03), {Mesh = "Sphere"})
+	end
+	add("BirdTail", V(0.22, 0.08, 0.55), Color3.fromRGB(50, 90, 200), CFrame.new(0, -0.25, 0.35) * CFrame.Angles(math.rad(35), 0, 0), {})
+	return list, PET_ON_SHOULDER
+end
+
+-- Devuelve (lista de piezas sin padre, CFrame de colocacion en el marco del dueno con los pies en y = 0, nombre del segmento).
+-- Las piezas ya traen su CFrame local; el que las use multiplica placement * part.CFrame. kind: "Cat" | "Dog" | "Bird"
+function CharacterBuilder.CreatePet(kind)
+	local specs, placement
+	if kind == "Cat" then
+		specs, placement = catSpecs()
+	elseif kind == "Dog" then
+		specs, placement = dogSpecs()
+	elseif kind == "Bird" then
+		specs, placement = birdSpecs()
+	else
+		return {}, CFrame.identity, "Pet"
+	end
+	local seg = if kind == "Bird" then "Torso" else "Pet"
+	local parts = {}
+	for _, s in ipairs(specs) do
+		local o = s.Opts
+		local p = Instance.new(o.Class or "Part")
+		p.Name = s.Name
+		p.Size = s.Size
+		p.Color = s.Color
+		p.Material = o.Material or Enum.Material.SmoothPlastic
+		if p:IsA("Part") then
+			p.TopSurface = Enum.SurfaceType.Smooth
+			p.BottomSurface = Enum.SurfaceType.Smooth
+		end
+		p.Anchored = true
+		p.CanCollide = false
+		p.CanQuery = false
+		p.CanTouch = false
+		p.CastShadow = o.Shadow ~= false and s.Size.Magnitude > 0.5
+		p.CFrame = s.CFrame
+		if o.Mesh then
+			local mesh = Instance.new("SpecialMesh")
+			mesh.MeshType = Enum.MeshType[o.Mesh]
+			mesh.Parent = p
+		end
+		p:SetAttribute("Seg", seg)
+		table.insert(parts, p)
+	end
+	return parts, placement, seg
 end
 
 local function addPet(model, pet)
-	if pet == "Cat" then
-		local fur = Color3.fromRGB(215, 130, 55)
-		local stripe = darker(fur, 0.25)
-		newPart(model, "CatBody", Vector3.new(0.6, 0.55, 1.25), fur, Vector3.new(2.1, 0.6, 0.1), "Pet", {Material = Enum.Material.Fabric})
-		newPart(model, "CatStripe", Vector3.new(0.62, 0.12, 0.9), stripe, Vector3.new(2.1, 0.86, 0.15), "Pet", {Material = Enum.Material.Fabric})
-		ball(model, "CatHead", 0.62, fur, Vector3.new(2.1, 1.02, -0.62), "Pet", {Material = Enum.Material.Fabric})
-		for _, side in ipairs({-1, 1}) do
-			newPart(model, "CatEar", Vector3.new(0.14, 0.24, 0.14), stripe,
-				CFrame.new(2.1 + side * 0.18, 1.36, -0.6) * CFrame.Angles(0, 0, math.rad(-12 * side)), "Pet")
-			newPart(model, "CatEye", Vector3.new(0.1, 0.08, 0.03), Color3.fromRGB(200, 220, 80), Vector3.new(2.1 + side * 0.12, 1.08, -0.92), "Pet",
-				{Material = Enum.Material.Neon})
-			newPart(model, "CatLegFront", Vector3.new(0.15, 0.4, 0.15), fur, Vector3.new(2.1 + side * 0.18, 0.2, -0.35), "Pet")
-			newPart(model, "CatLegBack", Vector3.new(0.15, 0.4, 0.15), fur, Vector3.new(2.1 + side * 0.18, 0.2, 0.55), "Pet")
-		end
-		newPart(model, "CatNose", Vector3.new(0.08, 0.06, 0.03), Color3.fromRGB(200, 110, 110), Vector3.new(2.1, 0.98, -0.94), "Pet")
-		newPart(model, "CatTail", Vector3.new(0.12, 0.12, 0.85), fur,
-			CFrame.new(2.1, 1.05, 0.95) * CFrame.Angles(math.rad(-50), 0, 0), "Pet")
-		liftPet(model)
-	elseif pet == "Dog" then
-		local fur = Color3.fromRGB(125, 85, 50)
-		local dark = darker(fur, 0.35)
-		newPart(model, "DogBody", Vector3.new(0.85, 0.75, 1.6), fur, Vector3.new(2.15, 0.85, 0.1), "Pet", {Material = Enum.Material.Fabric})
-		newPart(model, "DogChest", Vector3.new(0.8, 0.7, 0.4), fur, CFrame.new(2.15, 1.05, -0.65) * CFrame.Angles(math.rad(15), 0, 0), "Pet", {Material = Enum.Material.Fabric})
-		newPart(model, "DogHead", Vector3.new(0.7, 0.65, 0.7), fur, Vector3.new(2.15, 1.55, -0.95), "Pet", {Material = Enum.Material.Fabric})
-		newPart(model, "DogSnout", Vector3.new(0.4, 0.32, 0.4), darker(fur, 0.15), Vector3.new(2.15, 1.42, -1.42), "Pet")
-		newPart(model, "DogNose", Vector3.new(0.18, 0.12, 0.08), BLACK, Vector3.new(2.15, 1.52, -1.64), "Pet")
-		newPart(model, "DogCollar", Vector3.new(0.76, 0.14, 0.72), Color3.fromRGB(190, 40, 40), Vector3.new(2.15, 1.22, -0.92), "Pet")
-		for _, side in ipairs({-1, 1}) do
-			newPart(model, "DogEar", Vector3.new(0.14, 0.45, 0.32), dark,
-				CFrame.new(2.15 + side * 0.4, 1.5, -0.9) * CFrame.Angles(0, 0, math.rad(10 * side)), "Pet")
-			newPart(model, "DogEye", Vector3.new(0.09, 0.09, 0.03), BLACK, Vector3.new(2.15 + side * 0.17, 1.65, -1.31), "Pet")
-			newPart(model, "DogLegFront", Vector3.new(0.2, 0.55, 0.2), fur, Vector3.new(2.15 + side * 0.25, 0.28, -0.5), "Pet")
-			newPart(model, "DogLegBack", Vector3.new(0.2, 0.55, 0.2), fur, Vector3.new(2.15 + side * 0.25, 0.28, 0.7), "Pet")
-		end
-		newPart(model, "DogTail", Vector3.new(0.12, 0.12, 0.7), dark,
-			CFrame.new(2.15, 1.25, 1.1) * CFrame.Angles(math.rad(-35), 0, 0), "Pet")
-		liftPet(model)
-	elseif pet == "Bird" then
-		-- Perico en el hombro derecho
-		local green = Color3.fromRGB(46, 160, 80)
-		newPart(model, "BirdBody", Vector3.new(0.4, 0.55, 0.45), green, CFrame.new(1.45, 4.3, 0.05) * CFrame.Angles(math.rad(-10), 0, 0), "Torso")
-		ball(model, "BirdHead", 0.36, Color3.fromRGB(220, 60, 50), Vector3.new(1.45, 4.72, -0.05), "Head")
-		newPart(model, "BirdBeak", Vector3.new(0.1, 0.12, 0.18), Color3.fromRGB(240, 190, 50), Vector3.new(1.45, 4.68, -0.27), "Head")
-		newPart(model, "BirdEye", Vector3.new(0.38, 0.06, 0.06), BLACK, Vector3.new(1.45, 4.76, -0.12), "Head")
-		for _, side in ipairs({-1, 1}) do
-			newPart(model, "BirdWing", Vector3.new(0.08, 0.42, 0.38), darker(green, 0.2), Vector3.new(1.45 + side * 0.22, 4.28, 0.08), "Torso")
-		end
-		newPart(model, "BirdTail", Vector3.new(0.22, 0.08, 0.55), Color3.fromRGB(50, 90, 200),
-			CFrame.new(1.45, 4.05, 0.4) * CFrame.Angles(math.rad(35), 0, 0), "Torso")
+	local parts, placement = CharacterBuilder.CreatePet(pet)
+	for _, p in ipairs(parts) do
+		p.CFrame = placement * p.CFrame
+		p.Parent = model
 	end
 end
 

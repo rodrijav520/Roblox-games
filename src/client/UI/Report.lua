@@ -16,7 +16,7 @@ Report.__index = Report
 local MAX_DISTANCE = 90
 local BIG_PART = 28 -- piezas mas grandes que esto (paredes, piso) no se resaltan
 
--- deps: {Remotes, Sounds, OnStart = function(), OnStop = function(), OnMiss = function()}
+-- deps: {Remotes, Sounds, BarParent (donde va la barra), BarOrder, OnStart, OnStop, OnMiss, OnSubmit(instancia)}
 function Report.new(gui, deps)
 	local self = setmetatable({}, Report)
 	self.Deps = deps
@@ -24,34 +24,48 @@ function Report.new(gui, deps)
 
 	local bar = make("Frame", {
 		Name = "ReportBar",
-		AnchorPoint = Vector2.new(0.5, 0),
-		Position = UDim2.new(0.5, 0, 0, 100),
 		Size = UDim2.new(0, 560, 0, 64),
 		BackgroundColor3 = Color3.fromRGB(18, 14, 14),
 		BackgroundTransparency = 0.1,
 		Visible = false,
+		LayoutOrder = deps.BarOrder or 0,
 		ZIndex = 25,
-	}, gui)
+	}, deps.BarParent or gui)
+	if not deps.BarParent then
+		bar.AnchorPoint = Vector2.new(0.5, 0)
+		bar.Position = UDim2.new(0.5, 0, 0, 100)
+	end
 	Common.corner(bar, 10)
 	Common.stroke(bar, Color3.fromRGB(200, 60, 50), 2, 0.1)
 	label(bar, {
-		Size = UDim2.new(1, -20, 0, 26),
-		Position = UDim2.new(0, 10, 0, 6),
+		Size = UDim2.new(1, -150, 0, 24),
+		Position = UDim2.new(0, 12, 0, 6),
 		Font = Common.UI_BOLD,
-		TextSize = 20,
+		TextSize = Common.TEXT.Body,
 		TextColor3 = Color3.fromRGB(255, 120, 100),
+		TextXAlignment = Enum.TextXAlignment.Left,
 		Text = "REPORT MODE",
 		ZIndex = 26,
 	})
-	label(bar, {
-		Size = UDim2.new(1, -20, 0, 22),
-		Position = UDim2.new(0, 10, 0, 34),
+	self.Hint = label(bar, {
+		Size = UDim2.new(1, -150, 0, 24),
+		Position = UDim2.new(0, 12, 0, 32),
 		Font = Common.UI,
-		TextSize = 16,
+		TextSize = Common.TEXT.Small,
 		TextColor3 = Color3.fromRGB(235, 230, 220),
-		Text = "Click the thing that changed.  R or Esc to cancel.",
+		TextXAlignment = Enum.TextXAlignment.Left,
+		Text = "Click the thing that changed. Press R or Esc to cancel.",
 		ZIndex = 26,
 	})
+	local cancel = Common.button(bar, "CANCEL", Color3.fromRGB(110, 40, 32), {
+		Size = UDim2.new(0, 120, 0, 46),
+		Position = UDim2.new(1, -132, 0.5, -23),
+		TextSize = Common.TEXT.Small,
+		ZIndex = 27,
+	})
+	cancel.Activated:Connect(function()
+		self:Stop()
+	end)
 	self.Bar = bar
 
 	-- Mira al centro, para cuando el mouse esta fijo (primera persona o shift lock)
@@ -87,7 +101,12 @@ function Report.new(gui, deps)
 			highlight.Parent = cam
 		end
 		cross.Visible = UserInputService.MouseBehavior == Enum.MouseBehavior.LockCenter
-		local result = self:Cast(UserInputService:GetMouseLocation(), true)
+		local result
+		if self.TouchPoint then
+			result = self:Cast(self.TouchPoint, false)
+		elseif not Common.IsTouchUI() then
+			result = self:Cast(UserInputService:GetMouseLocation(), true)
+		end
 		local target = result and self:TargetOf(result.Instance)
 		highlight.Adornee = target
 		highlight.Enabled = target ~= nil
@@ -104,23 +123,52 @@ function Report.new(gui, deps)
 		if processed then
 			return
 		end
-		local isClick = input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch
-		if not isClick then
+		local isMouse = input.UserInputType == Enum.UserInputType.MouseButton1
+		if input.UserInputType == Enum.UserInputType.Touch then
+			-- En celular se reporta al soltar el dedo, si casi no se movio (si no, era para girar la camara)
+			self.TouchStart = Vector2.new(input.Position.X, input.Position.Y)
+			self.TouchPoint = self.TouchStart
+			self.TouchInput = input
 			return
 		end
-		local screen = if input.UserInputType == Enum.UserInputType.Touch
-			then Vector2.new(input.Position.X, input.Position.Y)
-			else UserInputService:GetMouseLocation()
-		local result = self:Cast(screen, input.UserInputType == Enum.UserInputType.MouseButton1)
-		self:Stop()
-		deps.Sounds.Play("FlashClick")
-		if result then
-			deps.Remotes.ReportAnomaly:FireServer(result.Instance, result.Position)
-		elseif deps.OnMiss then
-			deps.OnMiss()
+		if not isMouse then
+			return
+		end
+		self:Submit(UserInputService:GetMouseLocation(), true)
+	end)
+
+	UserInputService.InputChanged:Connect(function(input)
+		if self.Active and self.TouchInput == input then
+			self.TouchPoint = Vector2.new(input.Position.X, input.Position.Y)
+		end
+	end)
+	UserInputService.InputEnded:Connect(function(input)
+		if not self.Active or self.TouchInput ~= input then
+			return
+		end
+		local start = self.TouchStart
+		local pos = Vector2.new(input.Position.X, input.Position.Y)
+		self.TouchInput, self.TouchStart, self.TouchPoint = nil, nil, nil
+		if start and (pos - start).Magnitude < 16 then
+			self:Submit(pos, false)
 		end
 	end)
 	return self
+end
+
+-- Dispara el reporte sobre lo que hay en ese punto de la pantalla
+function Report:Submit(screen, withInset)
+	local result = self:Cast(screen, withInset)
+	self:Stop()
+	self.Deps.Sounds.Play("FlashClick")
+	if result then
+		self.Deps.Remotes.ReportAnomaly:FireServer(result.Instance, result.Position)
+		if self.Deps.OnSubmit then
+			self.Deps.OnSubmit(result.Instance)
+		end
+	elseif self.Deps.OnMiss then
+		self.Deps.OnMiss()
+	end
 end
 
 -- Rayo desde la camara por un punto de la pantalla. withInset: GetMouseLocation ya incluye la barra de arriba.
@@ -170,6 +218,7 @@ function Report:Start()
 		return
 	end
 	self.Active = true
+	self.Hint.Text = Common.Pick("Click the thing that changed. Press R or Esc to cancel.", "Tap the thing that changed.")
 	self.Bar.Visible = true
 	if self.Deps.OnStart then
 		self.Deps.OnStart()
@@ -181,6 +230,7 @@ function Report:Stop()
 		return
 	end
 	self.Active = false
+	self.TouchInput, self.TouchStart, self.TouchPoint = nil, nil, nil
 	self.Bar.Visible = false
 	self.Cross.Visible = false
 	self.Highlight.Enabled = false

@@ -28,12 +28,14 @@ local shutterIsDown = false
 shutter.Size = shutterUpSize
 shutter.CFrame = shutterUpCF
 
-local held = {} -- [player] = productId
+local held = {} -- [player] = {productId, ...} (hasta Config.MaxHeld, el mas viejo primero)
 
 ---------------------------------------------------------------------
 -- Productos
 ---------------------------------------------------------------------
-function StoreService.SetupProducts(onGrab)
+-- onGrab(player, product, dropped): dropped es el producto que solto por llevar las manos llenas (o nil)
+-- canGrab(player): opcional, devuelve false si ese jugador no puede agarrar ahora (espectador, fuera de la partida)
+function StoreService.SetupProducts(onGrab, canGrab)
 	local folder = store:WaitForChild("Products")
 	for _, product in ipairs(Config.Products) do
 		local part = folder:FindFirstChild(product.Id)
@@ -46,9 +48,24 @@ function StoreService.SetupProducts(onGrab)
 			prompt.RequiresLineOfSight = false
 			prompt.Parent = part
 			prompt.Triggered:Connect(function(player)
-				held[player] = product.Id
+				if canGrab and not canGrab(player) then
+					return
+				end
+				local list = held[player]
+				if not list then
+					list = {}
+					held[player] = list
+				end
+				if table.find(list, product.Id) then
+					return
+				end
+				local dropped = nil
+				if #list >= (Config.MaxHeld or 2) then
+					dropped = table.remove(list, 1)
+				end
+				table.insert(list, product.Id)
 				if onGrab then
-					onGrab(player, product)
+					onGrab(player, product, if dropped then Config.GetProduct(dropped) else nil)
 				end
 			end)
 		else
@@ -57,8 +74,34 @@ function StoreService.SetupProducts(onGrab)
 	end
 end
 
+-- Lista de ids que lleva el jugador (copia; vacia si no lleva nada)
+function StoreService.GetHeldList(player)
+	return table.clone(held[player] or {})
+end
+
+-- Compatibilidad: el primer producto que lleva
 function StoreService.GetHeld(player)
-	return held[player]
+	local list = held[player]
+	return list and list[1] or nil
+end
+
+-- Suelta un producto (por id); sin id, suelta todo lo que lleva
+function StoreService.RemoveHeld(player, productId)
+	local list = held[player]
+	if not list then
+		return
+	end
+	if productId == nil then
+		held[player] = nil
+		return
+	end
+	local idx = table.find(list, productId)
+	if idx then
+		table.remove(list, idx)
+	end
+	if #list == 0 then
+		held[player] = nil
+	end
 end
 
 function StoreService.ClearHeld(player)

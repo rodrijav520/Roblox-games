@@ -2,7 +2,12 @@
 -- Lugar en Studio: StarterPlayer > StarterPlayerScripts > UI > Common
 -- Colores, fuentes y ayudantes para armar la interfaz. Todo el texto usa tamano fijo para que se lea parejo.
 
+local UserInputService = game:GetService("UserInputService")
+
 local Common = {}
+
+-- Tamanos de letra unicos para toda la interfaz
+Common.TEXT = {Small = 15, Body = 18, Large = 22, Title = 28, Huge = 34}
 
 Common.DARK = Color3.fromRGB(20, 22, 30)
 Common.PAPER = Color3.fromRGB(236, 224, 190)
@@ -29,6 +34,34 @@ Common.HAND = font("Kalam", Enum.Font.Cartoon)
 Common.TITLE = font("Creepster", Enum.Font.Fantasy)
 Common.UI = Enum.Font.GothamMedium
 Common.UI_BOLD = Enum.Font.GothamBold
+
+-- Interfaz tactil: celular o tableta sin teclado (o si lo ultimo que se uso fue un toque)
+function Common.IsTouchUI()
+	if not UserInputService.TouchEnabled then
+		return false
+	end
+	return (not UserInputService.KeyboardEnabled) or UserInputService.LastInputType == Enum.UserInputType.Touch
+end
+
+-- Texto distinto para PC y celular
+function Common.Pick(pcText, touchText)
+	return if Common.IsTouchUI() then touchText else pcText
+end
+
+-- Marca guardada del jugador (flag replicado como atributo); nil si no existe
+function Common.Flag(player, key)
+	local ok, v = pcall(function()
+		return player:GetAttribute(key)
+	end)
+	return ok and v or nil
+end
+
+-- Limita el tamano de un texto escalado (legible en celular)
+function Common.fit(textObject, minSize, maxSize)
+	textObject.TextScaled = true
+	Common.make("UITextSizeConstraint", {MinTextSize = minSize or 12, MaxTextSize = maxSize or 24}, textObject)
+	return textObject
+end
 
 function Common.make(className, props, parent)
 	local obj = Instance.new(className)

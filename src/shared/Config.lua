@@ -14,27 +14,52 @@ Config.TimeBetweenNights = 20
 Config.BriefingTime = 75        -- antes de la noche 1: tiempo para leer la carta y el cuaderno (termina antes si todos dan "Listo")
 Config.MatchCountdown = 5       -- segundos parados en una plataforma del lobby antes de empezar
 Config.MaxPlayers = 4
-Config.Lobby = {Origin = Vector3.new(0, 0, 420)}  -- sala de espera, lejos de la tienda
+-- Plaza de espera al aire libre, lejos de la tienda. Radius: hasta donde se considera "en el lobby" (cliente y servidor).
+Config.Lobby = {
+	Origin = Vector3.new(0, 0, 700),
+	Size = Vector3.new(160, 0, 120),
+	Radius = 110,
+	Slides = {
+		{Title = "MS. ALICE'S CORNER STORE", Body = "Ms. Alice has handed you the keys to her little corner store. Just for a few nights."},
+		{Title = "THE NEIGHBORS", Body = "After dark, the neighbors come to the window to buy something. You know every one of them."},
+		{Title = "THE COPYCATS", Body = "Some of them are not who they say they are. A shirt, a hat, a pet. One detail is always off."},
+		{Title = "MR. BAG", Body = "Sell to a Copycat and he gets in. Hide, and keep your flashlight on him."},
+	},
+	HowTo = {"Check the tab book.", "Sell or shut the shutter.", "Report anomalies."},
+}
+-- Places del mismo experience. 0 = el mismo place de siempre. Si MatchPlaceId es otro, las partidas corren ahi
+-- (servidor reservado) y LobbyPlaceId es a donde vuelven al terminar. El mismo archivo se publica en los dos.
+Config.MatchPlaceId = 0
+Config.LobbyPlaceId = 0
 Config.ReportCooldown = 0.75    -- segundos entre reportes de un mismo jugador
 
 -- Clientes
 Config.WalkTime = 4
 Config.DecisionTime = 60        -- cuanto espera un cliente en la ventanilla
 Config.ImpatientAt = 0.25       -- con este pedazo de paciencia restante el cliente se queja
-Config.GapMin = 6
+Config.GapMin = 6               -- segundos entre un cliente y el siguiente (para 1 jugador, noche 1)
 Config.GapMax = 10
+Config.MaxHeld = 2              -- productos que un jugador puede llevar a la vez
+Config.DoubleOrderExtraTime = 30 -- segundos extra de paciencia en un pedido doble (2 productos)
 
 -- Anomalias: si se juntan estas sin reportar, entra Mr. Bag
 Config.MaxActiveAnomalies = 3
 
 -- Dificultad base por noche (para 1 jugador). Config.Difficulty la ajusta segun el modo.
 -- SubtleChance: probabilidad de que un cambio del Copycat sea de los dificiles de ver (deuda, pantalon, pedido)
+-- DoubleOrder: probabilidad de que un vecino pida 2 productos (solo noches 4 y 5; con mas jugadores sube un poco)
+--
+-- Resumen de como escala (ver Config.Difficulty):
+--   por noche   : mas Copycats, mas cambios sutiles, anomalias mas seguidas, Mr. Bag mas rapido, clientes un poco mas seguidos
+--   por jugador : cada jugador extra suma +3% Copycats, +4% cambios sutiles, anomalias 7% mas seguidas,
+--                 clientes 6% mas seguidos, Mr. Bag +0.3 de velocidad y +1 s de persecucion.
+--                 Con 3 o 4 jugadores: cabe 1 anomalia activa mas y a veces salen dos juntas (10% y 20%).
 Config.Nights = {
-	{CopycatChance = 0.30, Changes = {1, 1}, SubtleChance = 0.00, AnomalyGap = {33, 45}, ChaseTime = 13, BagSpeed = 8, FirstScare = 40},
-	{CopycatChance = 0.35, Changes = {1, 1}, SubtleChance = 0.15, AnomalyGap = {29, 41}, ChaseTime = 15, BagSpeed = 9, FirstScare = 55},
-	{CopycatChance = 0.38, Changes = {1, 2}, SubtleChance = 0.30, AnomalyGap = {26, 37}, ChaseTime = 18, BagSpeed = 10, FirstScare = 35},
-	{CopycatChance = 0.42, Changes = {1, 2}, SubtleChance = 0.45, AnomalyGap = {23, 33}, ChaseTime = 20, BagSpeed = 11, FirstScare = 50},
-	{CopycatChance = 0.46, Changes = {2, 2}, SubtleChance = 0.55, AnomalyGap = {21, 30}, ChaseTime = 22, BagSpeed = 12, FirstScare = 45, Licha = true},
+	{CopycatChance = 0.30, Changes = {1, 1}, SubtleChance = 0.00, AnomalyGap = {33, 45}, ChaseTime = 13, BagSpeed = 8, FirstScare = 40, DoubleOrder = 0},
+	{CopycatChance = 0.35, Changes = {1, 1}, SubtleChance = 0.15, AnomalyGap = {29, 41}, ChaseTime = 15, BagSpeed = 9, FirstScare = 55, DoubleOrder = 0},
+	{CopycatChance = 0.38, Changes = {1, 2}, SubtleChance = 0.30, AnomalyGap = {26, 37}, ChaseTime = 18, BagSpeed = 10, FirstScare = 35, DoubleOrder = 0},
+	{CopycatChance = 0.42, Changes = {1, 2}, SubtleChance = 0.45, AnomalyGap = {23, 33}, ChaseTime = 20, BagSpeed = 11, FirstScare = 50, DoubleOrder = 0.30},
+	{CopycatChance = 0.46, Changes = {2, 2}, SubtleChance = 0.55, AnomalyGap = {21, 30}, ChaseTime = 22, BagSpeed = 12, FirstScare = 45, DoubleOrder = 0.45, Licha = true},
 }
 Config.LichaAt = 0.8            -- en la noche 5, a que parte de la noche llega la falsa "Ms. Alice"
 
@@ -56,6 +81,7 @@ Config.Flashlight = {
 -- Monedas
 Config.Rewards = {
 	GoodSale = 10,
+	DoubleSaleBonus = 5,        -- extra por entregar un pedido doble completo
 	CaughtCopycat = 15,
 	ReportOk = 10,
 	FalseReport = -5,
@@ -66,6 +92,85 @@ Config.Rewards = {
 }
 
 Config.DataStoreName = "DTN_Players_v1"
+
+---------------------------------------------------------------------
+-- Monetizacion. Los ids se crean en Creator Dashboard despues de publicar (ver docs/MONETIZATION.md).
+-- Con id 0 el boton dice "Coming soon" y no pasa nada (en Studio simula la compra para probar).
+---------------------------------------------------------------------
+Config.Monetization = {
+	Passes = {VIP = 0, ProFlashlight = 0, GuardDog = 0},
+	Products = {ExtraLife = 0, ReviveFriend = 0, Coins500 = 0, Coins1500 = 0, Coins5000 = 0, Boost2x = 0},
+	CoinPacks = {Coins500 = 500, Coins1500 = 1500, Coins5000 = 5000},
+	StudioTest = true,          -- en Studio, un id en 0 simula la compra gratis (en el juego publicado nunca)
+	ExtraLifeOffer = 8,         -- segundos que dura el ofrecimiento al ser atrapado (y la gracia si caen todos)
+	PurchaseWaitMax = 45,       -- tope de espera mientras Roblox muestra la ventana de compra
+	ReviveShield = 5,           -- segundos sin poder ser atrapado despues de revivir
+	Boost2xSeconds = 1800,      -- duracion del impulso 2x monedas
+	VipFlashColor = Color3.fromRGB(255, 205, 80),
+	ProFlashlight = {BatteryBonus = 0.5, ConeWider = 0.08, RangeBonus = 4},
+	DailyBatteryBonus = 0.25,   -- premio diario "Extra battery" (una noche)
+	Dog = {GrowlAfter = 10},    -- segundos que una anomalia debe llevar sin reportar para que el perro gruña
+	CameraUsesPerNight = 1,     -- mejora "Gate Camera" (monedas)
+}
+
+-- Recompensa diaria: 7 dias. Si se salta un dia (UTC), vuelve al dia 1.
+Config.DailyRewards = {
+	{Type = "Coins", Amount = 100, Label = "100 Coins"},
+	{Type = "Reveal", Amount = 1, Label = "Reveal an anomaly", Desc = "One use. Press V in a night to see where something changed."},
+	{Type = "Tips", Amount = 1, Label = "+10% tips", Desc = "One night. 10% more coins at the end of the shift."},
+	{Type = "Coins", Amount = 200, Label = "200 Coins"},
+	{Type = "Battery", Amount = 1, Label = "Extra battery", Desc = "One night. +25% flashlight battery."},
+	{Type = "ExtraLife", Amount = 1, Label = "Extra Life", Desc = "Come back once after Mr. Bag gets you."},
+	{Type = "Coins", Amount = 500, Label = "500 Coins + Extra Life", Extra = "ExtraLife"},
+}
+
+-- Tienda. Price = Robux de referencia (el cliente muestra el real si el id ya existe).
+Config.Shop = {
+	-- Mejoras con monedas del juego
+	BatteryUpgrades = {
+		{Id = "Battery1", Name = "Spare Batteries I", Desc = "+15% flashlight battery", Price = 150, Bonus = 0.15},
+		{Id = "Battery2", Name = "Spare Batteries II", Desc = "+15% flashlight battery", Price = 300, Bonus = 0.15, Requires = "Battery1"},
+		{Id = "Battery3", Name = "Spare Batteries III", Desc = "+15% flashlight battery", Price = 500, Bonus = 0.15, Requires = "Battery2"},
+	},
+	Upgrades = {
+		{Id = "Bell", Name = "Door Bell", Desc = "A bell rings when a neighbor reaches the window.", Price = 200},
+		{Id = "GateCamera", Name = "Gate Camera", Desc = "Press C once per night to see who is at the gate.", Price = 250},
+	},
+	Cosmetics = {
+		{Id = "FlashRed", Slot = "FlashColor", Name = "Red Flashlight", Price = 150, Color = Color3.fromRGB(255, 120, 110)},
+		{Id = "FlashBlue", Slot = "FlashColor", Name = "Blue Flashlight", Price = 150, Color = Color3.fromRGB(140, 180, 255)},
+		{Id = "FlashGreen", Slot = "FlashColor", Name = "Green Flashlight", Price = 150, Color = Color3.fromRGB(150, 255, 160)},
+		{Id = "FlashPurple", Slot = "FlashColor", Name = "Purple Flashlight", Price = 200, Color = Color3.fromRGB(200, 150, 255)},
+		{Id = "FlashGold", Slot = "FlashColor", Name = "Golden Flashlight", Price = 0, Color = Color3.fromRGB(255, 205, 80), Pass = "VIP"},
+		{Id = "CapBlack", Slot = "Hat", Name = "Black Cap", Price = 100, Color = Color3.fromRGB(28, 28, 32)},
+		{Id = "CapRed", Slot = "Hat", Name = "Red Cap", Price = 100, Color = Color3.fromRGB(160, 36, 32)},
+		{Id = "CapGreen", Slot = "Hat", Name = "Green Cap", Price = 100, Color = Color3.fromRGB(40, 110, 62)},
+		{Id = "CapGuard", Slot = "Hat", Name = "Night Guard Cap", Price = 250, Color = Color3.fromRGB(30, 44, 80)},
+		{Id = "VestGreen", Slot = "Uniform", Name = "Employee Vest", Price = 200, Color = Color3.fromRGB(46, 120, 70)},
+		{Id = "VestNavy", Slot = "Uniform", Name = "Night Shift Uniform", Price = 250, Color = Color3.fromRGB(34, 48, 84)},
+		{Id = "VestOrange", Slot = "Uniform", Name = "Hi-Vis Vest", Price = 300, Color = Color3.fromRGB(230, 120, 30)},
+	},
+	-- Robux. Key = clave en Config.Monetization.Passes o Products
+	Robux = {
+		{Key = "VIP", Kind = "Pass", Name = "VIP", Desc = "2x coins forever, a VIP tag and a golden flashlight.", Price = 399},
+		{Key = "GuardDog", Kind = "Pass", Name = "Guard Dog", Desc = "A dog follows you and growls once a night when something in the store has changed.", Price = 249},
+		{Key = "ProFlashlight", Kind = "Pass", Name = "Pro Flashlight", Desc = "+50% battery and a wider beam.", Price = 149},
+		{Key = "ExtraLife", Kind = "Product", Name = "Extra Life", Desc = "Come back right away when Mr. Bag gets you. One per night.", Price = 39},
+		{Key = "ReviveFriend", Kind = "Product", Name = "Revive a Friend", Desc = "Bring back a teammate who was caught.", Price = 49},
+		{Key = "Boost2x", Kind = "Product", Name = "2x Coins (30 min)", Desc = "Double coins for 30 minutes.", Price = 49},
+		{Key = "Coins500", Kind = "Product", Name = "500 Coins", Desc = "A small pile of coins.", Price = 49, Coins = 500},
+		{Key = "Coins1500", Kind = "Product", Name = "1,500 Coins", Desc = "A bag of coins.", Price = 129, Coins = 1500},
+		{Key = "Coins5000", Kind = "Product", Name = "5,000 Coins", Desc = "A big chest of coins.", Price = 399, Coins = 5000},
+	},
+}
+
+-- Indice por id de todo lo que se compra con monedas
+Config.Shop.Items = {}
+for _, group in ipairs({Config.Shop.BatteryUpgrades, Config.Shop.Upgrades, Config.Shop.Cosmetics}) do
+	for _, item in ipairs(group) do
+		Config.Shop.Items[item.Id] = item
+	end
+end
 
 -- Colores con nombre (el cuaderno muestra el nombre)
 Config.Colors = {
@@ -212,25 +317,32 @@ function Config.GetNight(n)
 	return Config.Nights[math.clamp(n, 1, #Config.Nights)]
 end
 
--- Parametros de una noche segun el modo (1 a 4 jugadores). Con mas jugadores salen mas anomalias, mas Copycats
--- y Mr. Bag es un poco mas rapido; cada noche sube un poco. Solo, sigue siendo jugable.
+-- Parametros de una noche segun el modo (1 a 4 jugadores). Con mas jugadores salen un poco mas de anomalias
+-- y de clientes; Mr. Bag es apenas mas rapido. Cada noche sube un poco. Solo, sigue siendo jugable.
 function Config.Difficulty(mode, night)
 	mode = math.clamp(math.floor(tonumber(mode) or 1), 1, Config.MaxPlayers)
+	night = math.clamp(math.floor(tonumber(night) or 1), 1, #Config.Nights)
 	local base = Config.GetNight(night)
 	local extra = mode - 1
-	local gapScale = 1 - 0.13 * extra
+	local gapScale = 1 - 0.07 * extra          -- anomalias: 4 jugadores = 21% mas seguidas
+	local customerScale = 1 - 0.06 * extra     -- clientes: 4 jugadores = 18% mas seguidos
+	local nightShave = 0.4 * (night - 1)       -- cada noche el cliente llega ~0.4 s antes
 	return {
 		Mode = mode,
 		Night = night,
-		CopycatChance = math.min(0.65, base.CopycatChance + 0.04 * extra),
+		CopycatChance = math.min(0.60, base.CopycatChance + 0.03 * extra),
 		Changes = base.Changes,
-		SubtleChance = math.min(0.8, base.SubtleChance + 0.05 * extra),
-		AnomalyGap = {math.max(10, math.floor(base.AnomalyGap[1] * gapScale)), math.max(14, math.floor(base.AnomalyGap[2] * gapScale))},
+		SubtleChance = math.min(0.75, base.SubtleChance + 0.04 * extra),
+		AnomalyGap = {math.max(14, math.floor(base.AnomalyGap[1] * gapScale)), math.max(20, math.floor(base.AnomalyGap[2] * gapScale))},
+		-- Espera entre clientes (segundos)
+		CustomerGap = {math.max(4, math.floor(Config.GapMin * customerScale - nightShave)), math.max(6, math.floor(Config.GapMax * customerScale - nightShave))},
+		-- Probabilidad de pedido doble (0 en las noches 1 a 3)
+		DoubleOrderChance = if base.DoubleOrder > 0 then math.min(0.65, base.DoubleOrder + 0.05 * extra) else 0,
 		-- Con 3 o 4 jugadores a veces aparecen dos anomalias juntas
-		DoubleAnomalyChance = math.max(0, 0.2 * (mode - 2)),
+		DoubleAnomalyChance = math.max(0, 0.1 * (mode - 2)),
 		MaxActiveAnomalies = Config.MaxActiveAnomalies + (if mode >= 3 then 1 else 0),
 		ChaseTime = base.ChaseTime + extra,
-		BagSpeed = base.BagSpeed + 0.5 * extra,
+		BagSpeed = base.BagSpeed + 0.3 * extra,
 		FirstScare = base.FirstScare,
 		Licha = base.Licha,
 	}

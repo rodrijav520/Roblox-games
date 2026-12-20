@@ -52,3 +52,16 @@ Avatar R15 generado con `generate_avatar` del MCP de Studio (pipeline npc), 15 M
 `MrBagModel` lo escala a 8.6 studs, mueve solo el HumanoidRootPart y reproduce las animaciones de Roblox de caminar (507777826) y de reposo (507766666).
 
 En el Output salen avisos "ContentId ... No asset content representation found" de sus mallas; no afectan cómo se ve.
+
+## Vecinos (R15 del catálogo, no viven en el place)
+
+`NeighborRig` (servidor) arma cada vecino con `Players:CreateHumanoidModelFromDescription`. Los ids se piden en cada arranque, no hay nada guardado en el place. Si no cargan (sin internet en Studio), el juego usa los vecinos de piezas de `CharacterBuilder`.
+
+- Cuerpos (bundles gratis): 238 Man, 239 Woman, 337 City Life Woman. Cabezas dinámicas con cara animada: 949 Man Face, 948 Woman Face. Las piezas salen de `AssetService:GetBundleDetailsAsync` y su tipo de `MarketplaceService:GetProductInfo`.
+- Pelo: 63690008 Pal Hair, 62234425 Brown Hair, 376526888 Straight Blonde Hair, 376548738 Brown Charmer Hair, 2956239660 Long Red Hair, 7193454569 Braided Hair Black, 9244150641 Braided Hair Cool Brown, 16630147 Beautiful Hair for Beautiful People, 1772336109 Down to Earth Hair.
+- Lentes: 4197739997 Reading Glasses, 11884330 Nerd Glasses, 12014310349 Low Thin Round Glasses Black, 4143016822 Vintage Glasses.
+- Gorras y sombreros: 607702162 Roblox Baseball Cap, 48474313 Red Roblox Cap, 4904891637 Black Trendy Hat, 4904907858 White Trendy Hat, 5945411921 Cute White Winter Beanie.
+- Barba: 4995497755 Stubble Beard, 6351051364 Full Black Trimmed Beard.
+- Animaciones de Roblox: caminar 507777826, reposo 507766666, saludo 507770239.
+
+Qué vecino usa cada uno está en la tabla `STYLES` de `src/server/Modules/NeighborRig.lua`. Los retratos del cuaderno los arma el servidor en `ReplicatedStorage.NeighborPortraits/<Id>` (los lee `src/shared/PortraitSource.lua`).

@@ -15,6 +15,13 @@ Sounds.List = {
 	AmbientDrone = {Id = "rbxassetid://9112775375", Volume = 0.25, Looped = true},
 	Wind = {Id = "rbxassetid://9113732233", Volume = 0.2, Looped = true},
 	Heartbeat = {Id = "rbxassetid://9043365842", Volume = 0.6, Looped = true},
+	-- Lobby: viento frio (mismo audio que Wind, mas fuerte) y caja musical navideña (APM)
+	LobbyWind = {Id = "rbxassetid://9113732233", Volume = 0.45, Looped = true},
+	LobbyMusic = {Id = "rbxassetid://117654061589364", Volume = 0.22, Looped = true},
+	-- The Smiler: estatica mientras se mueve, risa y el interruptor de la caja de fusibles
+	SmilerStatic = {Id = "rbxassetid://133315589251772", Volume = 0.45, Looped = true, Range = 45},
+	SmilerLaugh = {Id = "rbxassetid://7491116690", Volume = 0.6, Range = 45, Duration = 3},
+	Breaker = {Id = "rbxassetid://9119717286", Volume = 0.8, Range = 40, Duration = 2},
 	-- Eventos (Duration corta el audio si es largo)
 	Knock = {Id = "rbxassetid://9116635173", Volume = 0.9, Range = 60, Duration = 2.5},
 	Bark = {Id = "rbxassetid://8678449977", Volume = 0.8, Range = 80, Duration = 3},

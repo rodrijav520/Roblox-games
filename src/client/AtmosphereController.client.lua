@@ -83,7 +83,7 @@ local inLobbyLook = false
 local function setLobbyLook(on)
 	if on == inLobbyLook then return end
 	inLobbyLook = on
-	Lighting.Ambient = on and Color3.fromRGB(62, 58, 66) or storeLook.Ambient
+	Lighting.Ambient = on and Color3.fromRGB(78, 84, 108) or storeLook.Ambient
 	if nightAtmo then
 		nightAtmo.Density = on and 0.12 or storeLook.Density
 		nightAtmo.Haze = on and 0.4 or storeLook.Haze
@@ -101,7 +101,7 @@ task.spawn(function()
 	while true do
 		local char = player.Character
 		local root = char and char:FindFirstChild("HumanoidRootPart")
-		setLobbyLook(root ~= nil and (root.Position - Config.Lobby.Origin).Magnitude < 70)
+		setLobbyLook(root ~= nil and (root.Position - Config.Lobby.Origin).Magnitude < (Config.Lobby.Radius or 110))
 		task.wait(0.5)
 	end
 end)

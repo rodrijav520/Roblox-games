@@ -1,33 +1,22 @@
 -- CustomerService (ModuleScript)
 -- Lugar en Studio: ServerScriptService > Modules > CustomerService
 -- Arma a los clientes (vecinos reales o Copycats), los hace caminar, respirar y hablar.
--- Los vecinos reales parpadean y se mueven un poco; los Copycats nunca parpadean y se quedan mirando.
+-- Los vecinos son R15 realistas (ver NeighborRig). Los reales parpadean y se mueven un poco; los Copycats nunca parpadean y se quedan mirando.
 
 local TweenService = game:GetService("TweenService")
-local RunService = game:GetService("RunService")
-local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared:WaitForChild("Config"))
-local CharacterBuilder = require(Shared:WaitForChild("CharacterBuilder"))
 local Sounds = require(Shared:WaitForChild("Sounds"))
+local NeighborRig = require(script.Parent:WaitForChild("NeighborRig"))
 
 local CustomerService = {}
 
 local markers = workspace:WaitForChild("Store"):WaitForChild("Markers")
 
-local UPDATE_RATE = 1 / 30
-local STEP_CADENCE = 11
-
--- Articulaciones relativas al torso (el torso queda en y = 3 al construir)
-local JOINTS = {
-	Head = CFrame.new(0, 1.0, 0),
-	ArmL = CFrame.new(-1.43, 0.9, 0),
-	ArmR = CFrame.new(1.43, 0.9, 0),
-	LegL = CFrame.new(-0.5, -0.95, 0),
-	LegR = CFrame.new(0.5, -0.95, 0),
-}
+-- Precalienta los modelos R15 de los vecinos y sus retratos para el cuaderno (en segundo plano)
+NeighborRig.Init()
 
 local function copyTable(t)
 	local c = {}
@@ -185,195 +174,28 @@ local function standCFrame(position, lookAtPosition)
 end
 
 ---------------------------------------------------------------------
--- Animacion: cada visita tiene un "esqueleto" simple y una sola conexion a Heartbeat
+-- Movimiento: el modelo y su animacion viven en NeighborRig (R15 o piezas); aqui solo se mueve la raiz
 ---------------------------------------------------------------------
-local function nearestPlayerPos(from)
-	local best, bestDist = nil, math.huge
-	for _, player in ipairs(Players:GetPlayers()) do
-		local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
-		if root and root.Position.Y < 100 then
-			local d = (root.Position - from).Magnitude
-			if d < bestDist then
-				best, bestDist = root.Position, d
-			end
-		end
-	end
-	return best
-end
-
-local function setLids(visit, closed)
-	for _, lid in ipairs(visit.Lids) do
-		lid.Transparency = if closed then 0 else 1
-	end
-end
-
-local function applyPose(visit)
-	local pose = visit.Pose
-	local root = visit.Root
-	local t = pose.Time
-	local swing = if pose.Moving then math.sin(pose.Phase) else 0
-
-	local body = root
-	if pose.Moving then
-		body = root * CFrame.new(0, math.abs(swing) * 0.12, 0)
-	else
-		-- Respiracion y balanceo leve
-		body = root * CFrame.new(0, math.sin(t * 1.7) * 0.03, 0) * CFrame.Angles(0, 0, math.sin(t * 0.8) * 0.012)
-	end
-
-	local idleArm = if pose.Moving then 0 else math.sin(t * 1.7) * 0.04
-	local segs = {
-		Torso = CFrame.identity,
-		Pet = CFrame.identity,
-		Head = CFrame.Angles(pose.HeadPitch, pose.HeadYaw, 0) * CFrame.Angles(0, 0, pose.HeadTilt),
-		ArmL = CFrame.Angles(swing * 0.6 + idleArm, 0, 0),
-		ArmR = CFrame.Angles(-swing * 0.6 - idleArm, 0, 0),
-		LegL = CFrame.Angles(-swing * 0.5, 0, 0),
-		LegR = CFrame.Angles(swing * 0.5, 0, 0),
-	}
-	local segCF = {}
-	for seg, rot in pairs(segs) do
-		local j = JOINTS[seg]
-		segCF[seg] = if j then j * rot * j:Inverse() else rot
-	end
-
-	local parts, cfs = {}, {}
-	for _, entry in ipairs(visit.Rig) do
-		local base = if entry.Seg == "Pet" then root else body
-		table.insert(parts, entry.Part)
-		table.insert(cfs, base * (segCF[entry.Seg] or CFrame.identity) * entry.Base)
-	end
-	if visit.Model:IsDescendantOf(workspace) then
-		workspace:BulkMoveTo(parts, cfs, Enum.BulkMoveMode.FireCFrameChanged)
-	else
-		for i, p in ipairs(parts) do
-			p.CFrame = cfs[i]
-		end
-	end
-end
-
-local function updateLife(visit, dt)
-	local pose = visit.Pose
-	local t = pose.Time
-
-	if pose.Moving then
-		local before = math.sin(pose.Phase)
-		pose.Phase = pose.Phase + dt * STEP_CADENCE
-		local after = math.sin(pose.Phase)
-		if (before < 0) ~= (after < 0) then
-			Sounds.Play("Footstep", visit.Model.PrimaryPart, {Volume = 0.25})
-		end
-		pose.HeadYaw = pose.HeadYaw * 0.8
-		pose.HeadTilt = pose.HeadTilt * 0.8
-		pose.HeadPitch = pose.HeadPitch * 0.8
-		return
-	end
-
-	if not pose.AtWindow then
-		return
-	end
-
-	if visit.IsCopycat then
-		-- Se queda mirando al jugador mas cercano, inclina la cabeza despacio y nunca parpadea
-		local target = nearestPlayerPos(visit.Root.Position)
-		local wantYaw = 0
-		if target then
-			local rel = visit.Root:PointToObjectSpace(target)
-			wantYaw = math.clamp(math.atan2(-rel.X, -rel.Z), -0.8, 0.8)
-		end
-		if t > pose.NextGlance then
-			-- De vez en cuando revisa el interior de la tienda, como buscando algo
-			pose.GlanceYaw = (math.random() * 2 - 1) * 0.7
-			pose.GlanceUntil = t + 1.5 + math.random() * 1.5
-			pose.NextGlance = t + 6 + math.random() * 5
-		end
-		if t < pose.GlanceUntil then
-			wantYaw = pose.GlanceYaw
-		end
-		pose.HeadYaw = pose.HeadYaw + (wantYaw - pose.HeadYaw) * math.min(1, dt * 1.2)
-		pose.HeadTilt = pose.HeadTilt + (pose.MaxTilt - pose.HeadTilt) * math.min(1, dt * 0.15)
-		pose.HeadPitch = pose.HeadPitch * 0.9
-	else
-		-- Parpadea y se mueve un poco: mira a los lados o hacia abajo
-		if t > pose.NextBlink then
-			setLids(visit, true)
-			pose.BlinkUntil = t + 0.12
-			pose.NextBlink = t + 2 + math.random() * 3
-		elseif pose.BlinkUntil > 0 and t > pose.BlinkUntil then
-			setLids(visit, false)
-			pose.BlinkUntil = 0
-		end
-		if t > pose.NextFidget then
-			pose.FidgetYaw = (math.random() * 2 - 1) * 0.35
-			pose.FidgetPitch = if math.random() < 0.3 then 0.25 else 0
-			pose.NextFidget = t + 2.5 + math.random() * 3
-		end
-		pose.HeadYaw = pose.HeadYaw + (pose.FidgetYaw - pose.HeadYaw) * math.min(1, dt * 3)
-		pose.HeadPitch = pose.HeadPitch + (pose.FidgetPitch - pose.HeadPitch) * math.min(1, dt * 3)
-		pose.HeadTilt = pose.HeadTilt * 0.9
-	end
-end
-
-local function setupRig(visit)
-	local model = visit.Model
-	local origin = model.PrimaryPart.CFrame
-	local rig, lids = {}, {}
-	for _, p in ipairs(model:GetDescendants()) do
-		if p:IsA("BasePart") then
-			table.insert(rig, {Part = p, Seg = p:GetAttribute("Seg") or "Torso", Base = origin:ToObjectSpace(p.CFrame)})
-			if p.Name == "LidL" or p.Name == "LidR" then
-				table.insert(lids, p)
-			end
-		end
-	end
-	visit.Rig = rig
-	visit.Lids = lids
-	visit.Root = origin
-	visit.Pose = {
-		Time = 0, Phase = 0, Moving = false, AtWindow = false,
-		HeadYaw = 0, HeadTilt = 0, HeadPitch = 0,
-		MaxTilt = (if math.random() < 0.5 then -1 else 1) * (0.25 + math.random() * 0.15),
-		NextGlance = 4 + math.random() * 4, GlanceUntil = 0, GlanceYaw = 0,
-		NextBlink = 1 + math.random() * 2, BlinkUntil = 0,
-		NextFidget = 2, FidgetYaw = 0, FidgetPitch = 0,
-	}
-
-	local acc = 0
-	visit.Conn = RunService.Heartbeat:Connect(function(dt)
-		if not model.Parent then
-			return
-		end
-		visit.Pose.Time = visit.Pose.Time + dt
-		updateLife(visit, dt)
-		acc = acc + dt
-		if acc >= UPDATE_RATE then
-			acc = 0
-			applyPose(visit)
-		end
-	end)
-end
-
-local function stopRig(visit)
-	if visit.Conn then
-		visit.Conn:Disconnect()
-		visit.Conn = nil
-	end
-end
-
+-- Camina (o gira) hasta targetCFrame en "seconds" segundos
 local function moveTo(visit, targetCFrame, seconds, walking)
+	local rig = visit.Rig
+	local startCF = visit.Root
+	local distance = (targetCFrame.Position - startCF.Position).Magnitude
+	rig:SetMoving(walking == true, if seconds > 0 then distance / seconds else 0)
 	local value = Instance.new("CFrameValue")
-	value.Value = visit.Root
+	value.Value = startCF
 	local conn = value.Changed:Connect(function(cf)
 		visit.Root = cf
+		rig:SetRoot(cf)
 	end)
-	visit.Pose.Moving = walking == true
 	local tween = TweenService:Create(value, TweenInfo.new(seconds, Enum.EasingStyle.Linear), {Value = targetCFrame})
 	tween:Play()
 	tween.Completed:Wait()
 	conn:Disconnect()
 	value:Destroy()
 	visit.Root = targetCFrame
-	visit.Pose.Moving = false
+	rig:SetRoot(targetCFrame)
+	rig:SetMoving(false)
 end
 
 local function orderLine(name, orderName, owes)
@@ -386,16 +208,34 @@ local function orderLine(name, orderName, owes)
 	return line
 end
 
-local function newVisitRecord(neighbor, look, isCopycat, model, head)
+-- Segundo producto de un pedido doble: uno comun, de preferencia de otro lugar de la tienda
+-- (Cooler, Storeroom, Shelf) para que el grupo se reparta. avoidId: producto que no puede salir
+local function pickSecondItem(firstId, avoidId)
+	local first = firstId and Config.GetProduct(firstId)
+	local otherPlace, any = {}, {}
+	for _, p in ipairs(Config.Products) do
+		if p.Id ~= firstId and p.Id ~= avoidId then
+			table.insert(any, p.Id)
+			if not first or p.Location ~= first.Location then
+				table.insert(otherPlace, p.Id)
+			end
+		end
+	end
+	local pool = if #otherPlace > 0 then otherPlace else any
+	return pool[math.random(1, #pool)]
+end
+
+local function newVisitRecord(neighbor, look, isCopycat, rig)
 	local visit = {
 		Neighbor = neighbor,
 		Look = look,
 		IsCopycat = isCopycat,
-		Model = model,
-		Speech = buildSpeech(head),
+		Rig = rig,
+		Model = rig.Model,
+		Root = rig.Model.PrimaryPart.CFrame,
+		Speech = buildSpeech(rig.Head),
 		Decided = false,
 	}
-	setupRig(visit)
 	return visit
 end
 
@@ -423,29 +263,137 @@ function CustomerService.NewVisit(nightParams)
 		look, changes = makeCopycat(neighbor, math.random(nightParams.Changes[1], nightParams.Changes[2]), nightParams.SubtleChance)
 	end
 
-	local orderName
+	-- Productos del pedido (1 o 2). Un pedido raro (FakeOrderName) no se puede entregar
+	local items = {}
 	if look.FakeOrderName then
-		orderName = look.FakeOrderName
+		table.insert(items, {Name = look.FakeOrderName, Fake = true})
 	else
 		local product = Config.GetProduct(look.Order)
-		orderName = product and product.Name or "something"
+		table.insert(items, {Id = look.Order, Name = product and product.Name or "something", Location = product and product.Location})
 	end
+	local forceDouble = CustomerService.ForceDouble
+	CustomerService.ForceDouble = false
+	if forceDouble or math.random() < (nightParams.DoubleOrderChance or 0) then
+		-- Un Copycat que cambio su producto de siempre no puede pedir justo el de siempre como segundo
+		local avoid = nil
+		if isCopycat and changes and (table.find(changes, "Order") or table.find(changes, "FakeOrder")) then
+			avoid = neighbor.Order
+		end
+		local secondId = pickSecondItem(items[1].Id, avoid)
+		local second = Config.GetProduct(secondId)
+		if second then
+			table.insert(items, {Id = second.Id, Name = second.Name, Location = second.Location})
+			if math.random() < 0.5 then
+				items[1], items[2] = items[2], items[1]
+			end
+		end
+	end
+	local names, hasFake, fakeName = {}, false, nil
+	for _, it in ipairs(items) do
+		table.insert(names, it.Name)
+		if it.Fake then
+			hasFake, fakeName = true, it.Name
+		end
+	end
+	local orderName = table.concat(names, " and ")
 
-	local model, head = CharacterBuilder.Build(look, isCopycat)
-	local visit = newVisitRecord(neighbor, look, isCopycat, model, head)
+	local visit = newVisitRecord(neighbor, look, isCopycat, NeighborRig.Create(look, isCopycat))
 	visit.Changes = changes
-	visit.OrderId = if look.FakeOrderName then nil else look.Order
+	visit.Items = items
+	visit.Delivered = {}
+	visit.HasFake = hasFake
+	visit.FakeName = fakeName
+	visit.OrderId = items[1].Id          -- compatibilidad: primer producto (nil si es un pedido raro)
 	visit.OrderName = orderName
+	visit.DecisionTime = Config.DecisionTime + (if #items > 1 then Config.DoubleOrderExtraTime else 0)
 	visit.Line = orderLine(neighbor.Name, orderName, look.Owes)
 	return visit
+end
+
+-- Lo que ve la interfaz: state.Order = {Items, Names, Delivered, Locations, Double, Fake, Time}
+-- Items: ids de producto (o el nombre si es un pedido raro); Delivered/Locations van por id
+function CustomerService.OrderPayload(visit)
+	if not visit or visit.IsLicha or not visit.Items or #visit.Items == 0 then
+		return nil
+	end
+	local items, names, delivered, locations = {}, {}, {}, {}
+	for _, it in ipairs(visit.Items) do
+		table.insert(items, it.Id or it.Name)
+		table.insert(names, it.Name)
+		if it.Id then
+			locations[it.Id] = it.Location
+			if visit.Delivered[it.Id] then
+				delivered[it.Id] = true
+			end
+		end
+	end
+	return {Items = items, Names = names, Delivered = delivered, Locations = locations,
+		Double = #items > 1, Fake = visit.HasFake == true, Time = visit.DecisionTime}
+end
+
+-- Nombres de lo que todavia falta entregar
+function CustomerService.MissingNames(visit)
+	local list = {}
+	for _, it in ipairs(visit.Items or {}) do
+		if not (it.Id and visit.Delivered[it.Id]) then
+			table.insert(list, it.Name)
+		end
+	end
+	return list
+end
+
+-- Lugares donde todavia hay que buscar ("Cooler + Storeroom"), sin repetir; nil si no falta nada
+function CustomerService.MissingPlaces(visit)
+	local places = {}
+	for _, it in ipairs(visit.Items or {}) do
+		if it.Location and not visit.Delivered[it.Id] and not table.find(places, it.Location) then
+			table.insert(places, it.Location)
+		end
+	end
+	if #places == 0 then
+		return nil
+	end
+	return table.concat(places, " + ")
+end
+
+function CustomerService.IsComplete(visit)
+	if not visit.Items or #visit.Items == 0 or visit.HasFake then
+		return false
+	end
+	for _, it in ipairs(visit.Items) do
+		if not visit.Delivered[it.Id] then
+			return false
+		end
+	end
+	return true
+end
+
+-- Entrega los productos que lleva un jugador (lista de ids) y devuelve los ids que sirvieron
+function CustomerService.Deliver(visit, heldIds)
+	local given = {}
+	if visit.HasFake then
+		return given
+	end
+	for _, id in ipairs(heldIds) do
+		for _, it in ipairs(visit.Items or {}) do
+			if it.Id == id and not visit.Delivered[id] then
+				visit.Delivered[id] = true
+				table.insert(given, id)
+				break
+			end
+		end
+	end
+	return given
 end
 
 -- La visita final de la noche 5: Mr. Bag disfrazado de Ms. Alice
 function CustomerService.NewLichaVisit()
 	local look = Config.Licha
-	local model, head = CharacterBuilder.Build(look, true)
-	local visit = newVisitRecord(look, look, true, model, head)
+	local visit = newVisitRecord(look, look, true, NeighborRig.Create(look, true))
 	visit.IsLicha = true
+	visit.Items = {}
+	visit.Delivered = {}
+	visit.DecisionTime = Config.DecisionTime
 	visit.OrderId = nil
 	visit.OrderName = ""
 	visit.Line = look.Line
@@ -453,29 +401,19 @@ function CustomerService.NewLichaVisit()
 	return visit
 end
 
--- La mascota va sentada en la repisa de la ventanilla: mientras su dueno camina por la banqueta no se muestra
-local function setPetVisible(visit, visible)
-	for _, p in ipairs(visit.Model:GetDescendants()) do
-		if p:IsA("BasePart") and p:GetAttribute("Seg") == "Pet" then
-			if p:GetAttribute("BaseTransparency") == nil then
-				p:SetAttribute("BaseTransparency", p.Transparency)
-			end
-			p.Transparency = if visible then p:GetAttribute("BaseTransparency") else 1
-		end
-	end
-end
-
 function CustomerService.WalkIn(visit)
 	local spawnPos = markers.CustomerSpawn.Position
 	local spotPos = markers.CustomerSpot.Position
 	visit.Root = standCFrame(spawnPos, spotPos)
-	applyPose(visit)
-	setPetVisible(visit, false)
+	visit.Rig:SetRoot(visit.Root)
+	visit.Rig:Snap()
+	-- La mascota va sentada en la repisa de la ventanilla: mientras su dueno camina por la banqueta no se muestra
+	visit.Rig:SetPetVisible(false)
 	visit.Model.Parent = workspace
 	moveTo(visit, standCFrame(spotPos, spotPos + (spotPos - spawnPos)), Config.WalkTime, true)
 	moveTo(visit, standCFrame(spotPos, spotPos + Vector3.new(0, 0, 5)), 0.3, false)
-	setPetVisible(visit, true)
-	visit.Pose.AtWindow = true
+	visit.Rig:SetPetVisible(true)
+	visit.Rig:SetAtWindow(true)
 	Sounds.Play("CustomerBell", visit.Model.PrimaryPart)
 	CustomerService.Say(visit, visit.Line)
 end
@@ -515,26 +453,25 @@ end
 
 function CustomerService.WalkOut(visit)
 	if not visit.Model.Parent then
-		stopRig(visit)
+		visit.Rig:Destroy()
 		return
 	end
 	local spotPos = markers.CustomerSpot.Position
 	local exitPos = markers.CustomerExit.Position
 	task.wait(1.2)
 	CustomerService.Say(visit, "")
-	visit.Pose.AtWindow = false
-	setLids(visit, false)
-	setPetVisible(visit, false)
+	visit.Rig:SetAtWindow(false)
+	visit.Rig:SetPetVisible(false)
 	moveTo(visit, standCFrame(spotPos, exitPos), 0.3, false)
 	moveTo(visit, standCFrame(exitPos, exitPos + (exitPos - spotPos)), Config.WalkTime, true)
-	stopRig(visit)
-	visit.Model:Destroy()
+	visit.Rig:Destroy()
 end
 
 function CustomerService.Remove(visit)
 	if visit then
-		stopRig(visit)
-		if visit.Model then
+		if visit.Rig then
+			visit.Rig:Destroy()
+		elseif visit.Model then
 			visit.Model:Destroy()
 		end
 	end
