@@ -30,6 +30,8 @@ Ronda de realismo (19 dic 2026, también probada en Studio): contenido para púb
 
 Ronda 5 (19 dic 2026, probada en Studio con 1 jugador): lobby con modos, carta ilustrada, cuaderno tipo álbum con contadores, reporte por clic, sin sangre, props realistas (modelos en docs/ASSETS.md), entradas de Mr. Bag con vidrio roto, más dificultad por jugadores y por noche.
 
+Ronda 6 (20 dic 2026, agentes en Sonnet; probada en Studio con 1 jugador): tienda 1.7x (40x28), lobby navideño al aire libre, vecinos R15 con cabeza dinámica (NeighborRig), retratos en ReplicatedStorage.NeighborPortraits, segundo monstruo The Smiler (noches 3-4, ambos en la 5; caja de fusibles en la oficina), pedidos de 2 productos en noches 4-5, cinemática y tutorial que se saltan, botones para celular, tienda con Robux y recompensa diaria (ids en Config.Monetization, en 0 hasta que ella los cree), traducción automática ES/EN (src/shared/Locale.lua; forzar con el atributo Language del jugador).
+
 Sin probar todavía: el lobby con varios jugadores y el teleport a servidor privado (solo funciona publicado), partidas con 2 o más jugadores (espectador y candado del cuaderno) y monedas guardadas, que necesitan el juego publicado con acceso a API activado.
 
 ## Cómo se trabaja con Studio
