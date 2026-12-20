@@ -323,7 +323,7 @@ end
 
 local flashes = {
 	flashLight("LightningFront", Vector3.new(-6, 30, -42), Vector3.new(0, 0, -2)),
-	flashLight("LightningSide", Vector3.new(-36, 22, -8), Vector3.new(-7, 0, -0.5)),
+	flashLight("LightningSide", Vector3.new(-48, 24, -8), Vector3.new(-15, 0, 1)),
 }
 
 local function lightning()

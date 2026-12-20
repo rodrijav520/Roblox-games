@@ -304,6 +304,8 @@ local function setDoor(name, open)
 		Sounds.Play(if open then "DoorOpen" else "DoorClose", info.Door)
 	end
 	info.Door:SetAttribute("Open", open)
+	-- Abierta no choca con nadie; cerrada cierra el paso
+	info.Door.CanCollide = not open
 	TweenService:Create(info.Door, TweenInfo.new(0.35, Enum.EasingStyle.Quad), {CFrame = if open then info.Opened else info.Closed}):Play()
 	info.Prompt.ActionText = if open then "Close" else "Open"
 end
@@ -315,8 +317,10 @@ function StoreService.SetupDoors()
 			local closed = d.CFrame
 			local half = d.Size.Z / 2
 			-- Gira desde la orilla del frente, hacia adentro del cuarto
-			local inward = if room.Zone.Position.X < d.Position.X then 1 else -1
-			local opened = closed * CFrame.new(0, 0, -half) * CFrame.Angles(0, math.rad(95) * inward, 0) * CFrame.new(0, 0, half)
+			-- Gira 90 grados hacia adentro del cuarto (la bisagra esta en la esquina de la pared del cuarto) y queda pegada
+			-- a esa pared, sin estorbar el paso. Hacia -X en la bodega (izquierda) y hacia +X en el cuarto frio (derecha).
+			local inward = if room.Zone.Position.X < d.Position.X then -1 else 1
+			local opened = closed * CFrame.new(0, 0, -half) * CFrame.Angles(0, math.rad(90) * inward, 0) * CFrame.new(0, 0, half)
 			local prompt = Instance.new("ProximityPrompt")
 			prompt.ObjectText = if room.Name == "Bodega" then "Storeroom" else "Cooler"
 			prompt.HoldDuration = 0
@@ -458,6 +462,7 @@ local clockModel = store:WaitForChild("WallClock")
 local clockFace = clockModel:FindFirstChild("Face")
 local hourHand = clockModel:FindFirstChild("HourHand")
 local minuteHand = clockModel:FindFirstChild("MinuteHand")
+local secondHand = clockModel:FindFirstChild("SecondHand")
 -- Centro del reloj con el frente (-Z) hacia quien lo mira (el mapa pone la cara 0.07 adelante y girada 90 grados)
 local clockCenter = clockFace and (clockFace.CFrame * CFrame.Angles(0, math.rad(-90), 0) * CFrame.new(0, 0, 0.07))
 
@@ -476,6 +481,17 @@ function StoreService.SetWallClock(text, force)
 	local minuteAngle = (m / 60) * math.pi * 2
 	hourHand.CFrame = clockCenter * CFrame.Angles(0, 0, hourAngle) * CFrame.new(0, hourHand.Size.Y / 2 - 0.04, -0.15)
 	minuteHand.CFrame = clockCenter * CFrame.Angles(0, 0, minuteAngle) * CFrame.new(0, minuteHand.Size.Y / 2 - 0.04, -0.17)
+end
+
+-- La aguja de los segundos da un paso por segundo (solo adorno; no depende de la hora de la noche)
+if secondHand and clockCenter then
+	task.spawn(function()
+		while secondHand.Parent do
+			local angle = (math.floor(os.clock()) % 60) / 60 * math.pi * 2
+			secondHand.CFrame = clockCenter * CFrame.Angles(0, 0, angle) * CFrame.new(0, secondHand.Size.Y / 2 - 0.2, -0.19)
+			task.wait(1)
+		end
+	end)
 end
 
 return StoreService

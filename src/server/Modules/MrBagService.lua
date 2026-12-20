@@ -422,6 +422,7 @@ local function breakIn(entry, rig, shouldStop)
 				task.wait(0.45)
 			end
 			Sounds.Play("DoorBurst", door)
+			door.CanCollide = false -- reventada: no estorba el paso (restorePart la devuelve al reponer)
 			TweenService:Create(door, TweenInfo.new(0.18, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {CFrame = doorOpenCF(door, entry.Inside)}):Play()
 		else
 			Sounds.Play("DoorBurst", soundAnchor(rig))
@@ -884,8 +885,8 @@ end
 local function glimpseRoom(keep)
 	local options = {}
 	local spots = {
-		Bodega = Vector3.new(-20.5, 0, 6.5),
-		Cooler = Vector3.new(20.3, 0, -2.3),
+		Bodega = Vector3.new(-31.5, 0, 14.25),
+		Cooler = Vector3.new(31.5, 0, 14.75),
 	}
 	for room, spot in pairs(spots) do
 		if StoreService.IsDoorOpen(room) then

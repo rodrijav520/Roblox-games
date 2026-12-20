@@ -67,6 +67,23 @@ local function container(name)
 	return store:FindFirstChild(name)
 end
 
+-- Lugares libres del piso en medio de los pasillos: marcadores Store.Markers.FloorSpot1.. del mapa (con respaldo)
+local function floorSpots()
+	local list = {}
+	local markers = store:FindFirstChild("Markers")
+	if markers then
+		for _, m in ipairs(markers:GetChildren()) do
+			if string.sub(m.Name, 1, 9) == "FloorSpot" and m:IsA("BasePart") then
+				table.insert(list, Vector3.new(m.Position.X, 0, m.Position.Z))
+			end
+		end
+	end
+	if #list == 0 then
+		list = {Vector3.new(-4.75, 0, 7), Vector3.new(4.75, 0, 7), Vector3.new(3, 0, -1.2)}
+	end
+	return list
+end
+
 local function partOf(inst)
 	if not inst then
 		return nil
@@ -401,7 +418,7 @@ d.Calendar = function()
 			return Vector3.new(s.Z * 0.95, s.Y * 0.8, 0.02), facing(pos, Vector3.new(-1, 0, 0))
 		end,
 		function()
-			local pos = Vector3.new(math.random(-5, 5), 8.1, 9.93)
+			local pos = Vector3.new(math.random(-12, 6), 9.4, 20.43)
 			return Vector3.new(6, 2.6, 0.02), facing(pos, Vector3.new(0, 0, -1))
 		end,
 	}
@@ -722,9 +739,9 @@ d.Chair = function()
 	local undo = savePivot(chair)
 	local cf = chair:GetPivot()
 	local places = {
-		CFrame.new(0, cf.Position.Y, 1.2) * cf.Rotation,
+		CFrame.new(3, cf.Position.Y, -1.2) * cf.Rotation,
 		CFrame.new(-2.5, cf.Position.Y, -3.8) * cf.Rotation * CFrame.Angles(0, math.pi, 0),
-		CFrame.new(4.5, cf.Position.Y, 4.5) * cf.Rotation * CFrame.Angles(0, math.rad(90), 0),
+		CFrame.new(4.75, cf.Position.Y, 7) * cf.Rotation * CFrame.Angles(0, math.rad(90), 0),
 	}
 	chair:PivotTo(pick(places))
 	spot(centerOf(chair), 2.2)
@@ -777,7 +794,7 @@ d.HookBag = function()
 	if place == 1 and hook then
 		top = CFrame.new(partOf(hook).Position + Vector3.new(0, -0.15, 0.45))
 	elseif place == 2 then
-		top = CFrame.new(math.random(-4, 4), 8.6, math.random(0, 5))
+		top = CFrame.new(({-4.75, 4.75})[math.random(1, 2)], 10.6, math.random(3, 10))
 		table.insert(made, spawnPart("String", Vector3.new(0.04, 1.4, 0.04), top * CFrame.new(0, 0.7, 0), Color3.fromRGB(30, 30, 30)))
 	else
 		local y = counterTop()
@@ -957,11 +974,11 @@ d.Footprints = function()
 	local doorPos = StoreService.DoorPoint(if toBodega then "Bodega" else "Cooler")
 	local path
 	if toBodega then
-		local door = doorPos or Vector3.new(-12.5, 0, 7.25)
-		path = {Vector3.new(-6, 0, -5), Vector3.new(-8.5, 0, -1), Vector3.new(-10, 0, 4), Vector3.new(door.X, 0, door.Z), Vector3.new(door.X - 3.5, 0, door.Z)}
+		local door = doorPos or Vector3.new(-20.5, 0, 11.75)
+		path = {Vector3.new(-6, 0, -4), Vector3.new(-15, 0, -2), Vector3.new(-15, 0, door.Z), Vector3.new(door.X, 0, door.Z), Vector3.new(door.X - 4, 0, door.Z)}
 	else
-		local door = doorPos or Vector3.new(12.5, 0, -2.25)
-		path = {Vector3.new(6, 0, -5), Vector3.new(8.5, 0, -3.5), Vector3.new(door.X, 0, door.Z), Vector3.new(door.X + 3.5, 0, door.Z)}
+		local door = doorPos or Vector3.new(20.5, 0, 14.75)
+		path = {Vector3.new(6, 0, -4), Vector3.new(15, 0, -2), Vector3.new(15, 0, 9), Vector3.new(15, 0, door.Z), Vector3.new(door.X, 0, door.Z), Vector3.new(door.X + 4, 0, door.Z)}
 	end
 	local prints = {}
 	local stepCount = 0
@@ -986,11 +1003,11 @@ end
 
 -- "Something is dripping from the ceiling": una mancha negra en el techo, gotas y un charco oscuro
 d.Puddle = function()
-	local where = pick({Vector3.new(3, 0, 1), Vector3.new(-5, 0, 3), Vector3.new(6, 0, 5), Vector3.new(-2, 0, -2.5)})
+	local where = pick(floorSpots())
 	local water = Color3.fromRGB(20, 22, 26)
 	local puddle = spawnPart("Puddle", Vector3.new(0.05, 4.5, 4.5), CFrame.new(where.X, 0.03, where.Z) * CFrame.Angles(0, 0, math.rad(90)), water,
 		{Shape = Enum.PartType.Cylinder, Material = Enum.Material.Glass, Transparency = 0.1, Reflectance = 0.2})
-	local stain = spawnPart("CeilingStain", Vector3.new(2.6, 0.03, 2.6), CFrame.new(where.X, 9.97, where.Z), Color3.fromRGB(28, 26, 22), {Transparency = 0.2})
+	local stain = spawnPart("CeilingStain", Vector3.new(2.6, 0.03, 2.6), CFrame.new(where.X, 11.97, where.Z), Color3.fromRGB(28, 26, 22), {Transparency = 0.2})
 	local drip = Instance.new("ParticleEmitter")
 	drip.Rate = 5
 	drip.Lifetime = NumberRange.new(0.9, 1.1)
@@ -1072,7 +1089,7 @@ d.Broom = function()
 	local broom = target(container("Broom"))
 	local undo = savePivot(broom)
 	local original = broom:GetPivot()
-	local where = pick({Vector3.new(1.8, 0, 3), Vector3.new(-4, 0, 5), Vector3.new(6, 0, 0)})
+	local where = pick(floorSpots())
 	local at = Vector3.new(where.X, original.Position.Y, where.Z)
 	local stop = animate(function(_, t)
 		broom:PivotTo(CFrame.new(at) * CFrame.Angles(0, t * 0.6, math.sin(t * 3.1) * 0.03))
@@ -1088,7 +1105,7 @@ end
 -- "Candles are lit on the floor": un circulo de velas prendidas en medio de la tienda
 d.Candle = function()
 	local made, flames = {}, {}
-	local center = pick({Vector3.new(-1, 0, 2.8), Vector3.new(5, 0, 3), Vector3.new(-6, 0, 0)})
+	local center = pick(floorSpots())
 	local spots = {}
 	local wallCandle = container("Candle")
 	if wallCandle then
@@ -1136,17 +1153,19 @@ d.ShelfTilt = function()
 	s.CFrame = hinge * CFrame.Angles(math.rad(-20), 0, 0) * hinge:ToObjectSpace(s.CFrame)
 	local stock = container("Stock")
 	if stock then
-		for i = 1, 4 do
-			local box = stock:FindFirstChild("TopBox" .. i)
-			if box then
+		-- Todas las cajas de arriba de la repisa caen al piso frente a ella
+		local i = 0
+		for _, box in ipairs(stock:GetChildren()) do
+			if string.sub(box.Name, 1, 6) == "TopBox" and box:IsA("BasePart") then
+				i += 1
 				saved[box] = box.CFrame
-				box.CFrame = CFrame.new(box.Position.X + math.random(-6, 6) / 10, box.Size.Y / 2, 6.8 - (i % 2) * 0.9) * CFrame.Angles(0, math.rad(i * 37), math.rad(if i % 2 == 0 then 90 else 0))
+				box.CFrame = CFrame.new(box.Position.X + math.random(-6, 6) / 10, box.Size.Y / 2, s.Position.Z - 2.4 - (i % 2) * 0.9) * CFrame.Angles(0, math.rad(i * 37), math.rad(if i % 2 == 0 then 90 else 0))
 				target(box)
 			end
 		end
 	end
 	spot(s.Position, 4)
-	spot(Vector3.new(s.Position.X, 0.5, 6.6), 4)
+	spot(Vector3.new(s.Position.X, 0.5, s.Position.Z - 2.6), 5)
 	cue(s, "LightZap")
 	return function()
 		for part, cf in pairs(saved) do
@@ -1159,9 +1178,9 @@ end
 d.Poster = function()
 	local text = pick({"HE'S INSIDE", "DON'T TRUST THEM", "BEHIND YOU", "HE SEES YOU"})
 	local places = {
-		{Vector3.new(0, 8.85, -7.47), INSIDE, Vector3.new(10, 2.1, 0.02)},
-		{Vector3.new(0, 8.4, 9.93), Vector3.new(0, 0, -1), Vector3.new(12, 2.2, 0.02)},
-		{Vector3.new(-11.93, 7.4, -1), Vector3.new(1, 0, 0), Vector3.new(7, 2, 0.02)},
+		{Vector3.new(0, 9.9, -7.47), INSIDE, Vector3.new(10, 2.1, 0.02)},
+		{Vector3.new(-4.75, 9.4, 20.43), Vector3.new(0, 0, -1), Vector3.new(12, 2.2, 0.02)},
+		{Vector3.new(-19.93, 10.2, 1.0), Vector3.new(1, 0, 0), Vector3.new(7, 2, 0.02)},
 	}
 	local where = pick(places)
 	local p, gui = panel("Writing", where[3], facing(where[1], where[2]))
@@ -1191,7 +1210,7 @@ end
 -- "A doll is sitting on the counter": una muneca que voltea la cabeza hacia ti (mostrador, repisa o piso)
 d.Basket = function()
 	local top = counterTop()
-	local seats = {Vector3.new(0.9, top + 0.12, -6.3), Vector3.new(0, 0.12, 2.2)}
+	local seats = {Vector3.new(0.9, top + 0.12, -6.3), Vector3.new(0, 0.12, -1.5)}
 	local shelf = store:FindFirstChild("Shelves") and store.Shelves:FindFirstChild("ShelfTop")
 	if shelf then
 		table.insert(seats, shelf.Position + Vector3.new(math.random(-6, 6), shelf.Size.Y / 2 + 0.12, -0.2))
