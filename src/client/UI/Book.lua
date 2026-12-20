@@ -423,7 +423,7 @@ function Book.new(gui, deps)
 	Common.corner(coach, 8)
 	Common.stroke(coach, Color3.fromRGB(200, 150, 40), 2, 0)
 	self.CoachText = label(coach, {
-		Size = UDim2.new(1, -94, 1, -6),
+		Size = UDim2.new(1, -124, 1, -6),
 		Position = UDim2.new(0, 8, 0, 3),
 		Font = Common.UI_BOLD,
 		TextColor3 = Common.INK,
@@ -432,8 +432,8 @@ function Book.new(gui, deps)
 	})
 	Common.fit(self.CoachText, 10, 15)
 	self.CoachNext = button(coach, "Next", Color3.fromRGB(58, 84, 52), {
-		Size = UDim2.new(0, 76, 0, 34),
-		Position = UDim2.new(1, -82, 0.5, -17),
+		Size = UDim2.new(0, 106, 0, 34),
+		Position = UDim2.new(1, -112, 0.5, -17),
 		TextSize = Common.TEXT.Small,
 		ZIndex = 22,
 	})

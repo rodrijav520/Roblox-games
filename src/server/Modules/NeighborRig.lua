@@ -983,6 +983,22 @@ local function buildPortrait(neighbor, style, template, folder)
 	local model = template:Clone()
 	applyOutfit(model, neighbor, style)
 	attachPet(model, neighbor.Pet)
+	-- Fuera del Workspace las articulaciones no acomodan las piezas: se deja un momento
+	-- en el Workspace (lejos y sin anclar) para que el cuerpo quede armado y luego se ancla
+	for _, d in ipairs(model:GetDescendants()) do
+		if d:IsA("BasePart") then
+			d.Anchored = false
+			d.CanCollide = false
+		end
+	end
+	local root = model:FindFirstChild("HumanoidRootPart")
+	model:PivotTo(CFrame.new(0, 4000 + math.random(0, 200), 0))
+	if root then
+		root.Anchored = true
+	end
+	model.Parent = workspace
+	RunService.Heartbeat:Wait()
+	RunService.Heartbeat:Wait()
 	for _, d in ipairs(model:GetDescendants()) do
 		if d:IsA("BasePart") then
 			d.Anchored = true
