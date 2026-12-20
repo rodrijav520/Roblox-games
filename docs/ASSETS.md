@@ -64,4 +64,6 @@ En el Output salen avisos "ContentId ... No asset content representation found" 
 - Barba: 4995497755 Stubble Beard, 6351051364 Full Black Trimmed Beard.
 - Animaciones de Roblox: caminar 507777826, reposo 507766666, saludo 507770239.
 
+Ronda 7: 20 vecinos. Los 8 nuevos (Ms. Diana, Mr. Hank, Lily, Sam, Mrs. Chen, Dr. Patel, Mr. Omar, Granny Mae) reutilizan los mismos ids de pelo, lentes, gorras y barba de arriba, combinados distinto. El color de pelo cambia con `HairTint` (se pinta el accesorio; sin textura) y `Bald = true` deja al vecino sin pelo (Mr. Hank, solo barba y gorra). No se agregaron ids nuevos del catálogo.
+
 Qué vecino usa cada uno está en la tabla `STYLES` de `src/server/Modules/NeighborRig.lua`. Los retratos del cuaderno los arma el servidor en `ReplicatedStorage.NeighborPortraits/<Id>` (los lee `src/shared/PortraitSource.lua`).

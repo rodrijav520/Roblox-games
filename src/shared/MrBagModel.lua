@@ -1,6 +1,6 @@
 -- MrBagModel (ModuleScript)
 -- Lugar en Studio: ReplicatedStorage > Shared > MrBagModel
--- Arma a Mr. Bag (sirve en el servidor y en el cliente) y lo anima.
+-- Arma a The Hollow Man (sirve en el servidor y en el cliente) y lo anima.
 -- Un hombre altisimo y flaco envuelto en bolsas plasticas: piernas largas que caminan, brazos que casi tocan
 -- las rodillas, una bolsa amarrada en la cabeza donde se marca la cara (frente, nariz, boca abierta) y un
 -- solo agujero roto donde brilla algo. Las asas de la bolsa le cuelgan como orejas.
@@ -354,7 +354,7 @@ local function buildFromAvatar(asset)
 	})
 end
 
--- seed: cada Mr. Bag de piezas sale un poco distinto
+-- seed: cada The Hollow Man de piezas sale un poco distinto
 function MrBagModel.Build(seed)
 	local asset = findAsset()
 	if asset then

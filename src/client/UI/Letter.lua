@@ -4,7 +4,15 @@
 -- En la sesion de lectura (Briefing) trae el boton "I'm ready".
 
 local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local TweenService = game:GetService("TweenService")
+
+-- Voz de Ms. Alice (opcional: si falla, la carta funciona igual sin boton de escuchar)
+local Voice = nil
+pcall(function()
+	Voice = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Voice"))
+end)
+local autoListened = false -- la lectura automatica solo pasa la primera vez
 
 local Common = require(script.Parent:WaitForChild("Common"))
 local make, label, button = Common.make, Common.label, Common.button
@@ -50,7 +58,7 @@ function Letter.new(gui, deps)
 	self.Paper = paper
 
 	self.Title = label(paper, {
-		Size = UDim2.new(0.62, 0, 0, 46),
+		Size = UDim2.new(0.5, 0, 0, 46),
 		Position = UDim2.new(0.34, 0, 0, 14),
 		Font = Common.TYPE,
 		TextSize = Common.TEXT.Huge,
@@ -139,6 +147,24 @@ function Letter.new(gui, deps)
 		self:Close()
 	end)
 
+	-- Boton para escuchar la carta con la voz de Ms. Alice
+	self.ListenButton = button(paper, "Listen", Color3.fromRGB(70, 62, 48), {
+		AnchorPoint = Vector2.new(1, 0),
+		Size = UDim2.new(0, 104, 0, 34),
+		Position = UDim2.new(1, -18, 0, 16),
+		Font = Common.TYPE,
+		TextSize = 16,
+		ZIndex = 36,
+		Visible = false,
+	})
+	self.ListenButton.MouseButton1Click:Connect(function()
+		if self.Speaking and not self.Speaking.Done then
+			self:StopListening()
+		else
+			self:Listen()
+		end
+	end)
+
 	return self
 end
 
@@ -209,6 +235,12 @@ function Letter:Open(title, text, opts)
 		body = body .. "\n\n" .. opts.Extra
 	end
 	self.Body.Text = body
+	-- Lo que se escucha es el texto de la carta (sin la ayuda extra de la linterna)
+	if self.SpeakText ~= text then
+		self:StopListening()
+	end
+	self.SpeakText = text
+	self.ListenButton.Visible = Voice ~= nil and Voice.Enabled() and (text or "") ~= ""
 	self.Briefing = opts.Briefing == true
 	self.ReadyButton.Visible = self.Briefing
 	self.ReadyStatus.Visible = self.Briefing
@@ -223,10 +255,50 @@ function Letter:Open(title, text, opts)
 		self.Paper.Position = UDim2.new(0.5, 0, 0.58, 0)
 		TweenService:Create(self.Paper, TweenInfo.new(0.35, Enum.EasingStyle.Quad), {Position = UDim2.new(0.5, 0, 0.52, 0)}):Play()
 		self.Deps.Sounds.Play("PaperRustle")
+		-- Primera vez que se abre la carta de reglas: se lee sola si quedan pedidos de voz de sobra
+		if self.Briefing and not autoListened and Voice and Voice.Enabled() and Voice.CanAfford(2) and Voice.CanAfford(0) then
+			autoListened = true
+			self:Listen()
+		end
+	end
+end
+
+-- Lee la carta en voz alta (voz de senora mayor). Un segundo clic la corta.
+function Letter:Listen()
+	if not Voice or not self.SpeakText or self.SpeakText == "" then
+		return
+	end
+	self:StopListening()
+	local handle = Voice.Say(self.SpeakText, "Alice", {Channel = "Letter", Interrupt = true, Priority = 2})
+	if handle.Skipped and handle.Done then
+		return
+	end
+	self.Speaking = handle
+	self.ListenButton.Text = "Stop"
+	task.spawn(function()
+		handle:Wait()
+		if self.Speaking == handle then
+			self.Speaking = nil
+			self.ListenButton.Text = "Listen"
+		end
+	end)
+end
+
+function Letter:StopListening()
+	if self.Speaking then
+		local h = self.Speaking
+		self.Speaking = nil
+		pcall(function()
+			h:Cancel()
+		end)
+	end
+	if self.ListenButton then
+		self.ListenButton.Text = "Listen"
 	end
 end
 
 function Letter:Close()
+	self:StopListening()
 	self.Backdrop.Visible = false
 end
 

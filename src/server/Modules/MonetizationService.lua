@@ -850,7 +850,7 @@ ShopActionEvent.OnServerEvent:Connect(function(player, action, arg, arg2)
 			return
 		end
 		if arg == "ExtraLife" and not (nightActive and PlayerService.IsCaught(player)) then
-			notify(player, "You can use an Extra Life when Mr. Bag catches you. It is saved for later.")
+			notify(player, "You can use an Extra Life when The Hollow Man catches you. It is saved for later.")
 		end
 		promptRobux(player, arg)
 	elseif action == "UseExtraLife" then

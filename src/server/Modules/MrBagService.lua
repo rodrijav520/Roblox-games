@@ -1,6 +1,6 @@
 -- MrBagService (ModuleScript)
 -- Lugar en Studio: ServerScriptService > Modules > MrBagService
--- Mr. Bag irrumpe en la tienda por una entrada al azar (rompe la ventana lateral, revienta la puerta trasera,
+-- The Hollow Man irrumpe en la tienda por una entrada al azar (rompe la ventana lateral, revienta la puerta trasera,
 -- cae del ducto del techo o arranca la cortina), persigue al jugador mas cercano, retrocede con la linterna
 -- y no entra a un cuarto si tiene la puerta cerrada. Durante la noche tambien acecha y desaparece.
 
@@ -16,6 +16,9 @@ local MrBagModel = require(Shared:WaitForChild("MrBagModel"))
 local Modules = ServerScriptService:WaitForChild("Modules")
 local StoreService = require(Modules:WaitForChild("StoreService"))
 local PlayerService = require(Modules:WaitForChild("PlayerService"))
+local GameRandom = require(Modules:WaitForChild("GameRandom"))
+-- Todo el azar de The Hollow Man sale del Random de la partida (semilla nueva en cada partida), no del math.random global
+local math = GameRandom.Math
 
 local MrBagService = {}
 
@@ -28,7 +31,18 @@ local ENTRY_MESSAGES = {
 	FrontShutter = "Something tore through the front gate!",
 }
 
-local lastEntry = nil
+local lastEntries = {}   -- ultimas entradas usadas (la mas nueva primero), para no repetir
+local planSeed = nil      -- semilla de la partida a la que pertenecen lastEntries, lastGlimpse y glimpseBias
+
+-- Una partida nueva (semilla distinta) empieza sin historial y con otros gustos de apariciones
+local function syncMatch()
+	local seed = GameRandom.Seed()
+	if planSeed ~= seed then
+		planSeed = seed
+		lastEntries = {}
+		MrBagService.ResetMatchState()
+	end
+end
 
 local function flat(v)
 	return Vector3.new(v.X, 0, v.Z)
@@ -270,19 +284,29 @@ local function entries()
 end
 
 local function pickEntry()
+	syncMatch()
 	local list = entries()
+	-- No repite ninguna de las dos ultimas entradas si quedan otras (con 4 entradas siempre quedan 2)
 	local options = {}
 	for _, e in ipairs(list) do
-		if e.Name ~= lastEntry then
+		if not table.find(lastEntries, e.Name) then
 			table.insert(options, e)
+		end
+	end
+	if #options == 0 then
+		for _, e in ipairs(list) do
+			if e.Name ~= lastEntries[1] then
+				table.insert(options, e)
+			end
 		end
 	end
 	if #options == 0 then
 		options = list
 	end
-	local pick = options[math.random(1, math.max(1, #options))]
+	local pick = GameRandom.Pick(options)
 	if pick then
-		lastEntry = pick.Name
+		table.insert(lastEntries, 1, pick.Name)
+		lastEntries[3] = nil
 	end
 	return pick
 end
@@ -366,7 +390,7 @@ local function windowBars()
 	return {list[1], list[2]}
 end
 
--- La secuencia de irrupcion. Deja a Mr. Bag parado en entry.Inside. Devuelve la lista de cosas a restaurar.
+-- La secuencia de irrupcion. Deja a The Hollow Man parado en entry.Inside. Devuelve la lista de cosas a restaurar.
 local function breakIn(entry, rig, shouldStop)
 	local restore = {Parts = {}, Debris = {}}
 	local inside = flat(entry.Inside)
@@ -499,7 +523,7 @@ end
 ---------------------------------------------------------------------
 -- Persecucion
 ---------------------------------------------------------------------
--- Mr. Bag se asoma por la ventanilla un momento
+-- The Hollow Man se asoma por la ventanilla un momento
 function MrBagService.PeekWindow(seconds)
 	local spot = StoreService.Marker("CustomerSpot").Position
 	local model, rig = build()
@@ -885,8 +909,8 @@ end
 local function glimpseRoom(keep)
 	local options = {}
 	local spots = {
-		Bodega = Vector3.new(-31.5, 0, 14.25),
-		Cooler = Vector3.new(31.5, 0, 14.75),
+		Bodega = Vector3.new(-36.5, 0, 14.25),
+		Cooler = Vector3.new(36.5, 0, 14.75),
 	}
 	for room, spot in pairs(spots) do
 		if StoreService.IsDoorOpen(room) then
@@ -953,35 +977,45 @@ local GLIMPSES = {
 	{Name = "Room", Fn = glimpseRoom, MinNight = 3, Weight = 3},
 }
 
-local lastGlimpse = nil
+local lastGlimpses = {}   -- las dos ultimas apariciones (no se repiten)
+local glimpseBias = {}     -- gusto de esta partida: cada tipo de aparicion pesa entre 0.5 y 1.6 veces su peso base
+
+function MrBagService.ResetMatchState()
+	lastGlimpses = {}
+	glimpseBias = {}
+	for _, g in ipairs(GLIMPSES) do
+		glimpseBias[g.Name] = GameRandom.Number(0.5, 1.6)
+	end
+end
 
 local function pickGlimpse(nightNumber)
-	local total = 0
+	syncMatch()
 	local options = {}
 	for _, g in ipairs(GLIMPSES) do
-		if nightNumber >= g.MinNight and g.Name ~= lastGlimpse then
+		if nightNumber >= g.MinNight and not table.find(lastGlimpses, g.Name) then
 			table.insert(options, g)
-			total = total + g.Weight
 		end
 	end
-	local r = math.random() * total
-	for _, g in ipairs(options) do
-		r = r - g.Weight
-		if r <= 0 then
-			lastGlimpse = g.Name
-			return g.Fn
-		end
+	local g = GameRandom.Weighted(options, function(item)
+		return item.Weight * (glimpseBias[item.Name] or 1)
+	end)
+	if not g then
+		return glimpseKnock
 	end
-	return glimpseKnock
+	table.insert(lastGlimpses, 1, g.Name)
+	lastGlimpses[3] = nil
+	return g.Fn
 end
 
 -- Corre toda la noche. Cada noche las apariciones son mas seguidas. Nunca durante una persecucion.
+-- Los tiempos varian: a veces vienen dos seguidas y a veces hay un rato largo de calma.
 function MrBagService.Ambient(nightNumber, isRunning, isChasing)
 	local function keep()
 		return isRunning() and not isChasing()
 	end
-	-- La primera tarda un poco, para no pisar el primer susto
-	local gap = 20 + math.random() * 10
+	syncMatch()
+	-- La primera tarda un poco (para no pisar el primer susto), pero cuanto cambia cada noche
+	local gap = 14 + math.random() * 28
 	while isRunning() do
 		local untilTime = os.clock() + gap
 		while os.clock() < untilTime and isRunning() do
@@ -993,11 +1027,17 @@ function MrBagService.Ambient(nightNumber, isRunning, isChasing)
 		if not isChasing() then
 			local ok, err = pcall(pickGlimpse(nightNumber), keep)
 			if not ok then
-				warn("Mr. Bag glimpse failed: " .. tostring(err))
+				warn("The Hollow Man glimpse failed: " .. tostring(err))
 			end
 		end
 		local base = math.max(8, 32 - nightNumber * 5)
 		gap = base + math.random() * 12
+		local roll = math.random()
+		if roll < 0.15 then
+			gap = gap * 0.6   -- dos casi seguidas
+		elseif roll > 0.85 then
+			gap = gap * 1.6   -- un rato de calma
+		end
 	end
 end
 

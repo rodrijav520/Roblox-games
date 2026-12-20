@@ -15,6 +15,7 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared:WaitForChild("Config"))
 local CharacterBuilder = require(Shared:WaitForChild("CharacterBuilder"))
 local MrBagModel = require(Shared:WaitForChild("MrBagModel"))
+local SmilerModel = require(Shared:WaitForChild("SmilerModel"))
 local Sounds = require(Shared:WaitForChild("Sounds"))
 local Remotes = ReplicatedStorage:WaitForChild("Remotes")
 
@@ -373,7 +374,7 @@ local function flashlightHelp()
 	local f = Config.Flashlight or {}
 	local start = Common.Pick("Press F to turn it on.", "Tap the LIGHT button to turn it on.")
 	return string.format(
-		"FLASHLIGHT\n%s Shine it at Mr. Bag to push him back. It reaches about %d steps in front of you.\nThe battery lasts %d seconds of light. It only drains while the light is on, and it refills every night.\nSave it for when he is chasing you.",
+		"FLASHLIGHT\n%s Shine it at The Hollow Man to push him back. It reaches about %d steps in front of you.\nThe battery lasts %d seconds of light. It only drains while the light is on, and it refills every night.\nSave it for when he is chasing you.",
 		start, f.Range or 22, f.Battery or 14)
 end
 
@@ -662,7 +663,7 @@ end)
 layout()
 
 ---------------------------------------------------------------------
--- Sustos: Mr. Bag entra (todos) o te atrapa (solo a ti). Cortos y sin sangre.
+-- Sustos: The Hollow Man entra (todos) o te atrapa (solo a ti). Cortos y sin sangre.
 ---------------------------------------------------------------------
 local scare = make("Frame", {
 	Size = UDim2.new(1, 0, 1, 0),
@@ -671,7 +672,7 @@ local scare = make("Frame", {
 	Visible = false,
 	ZIndex = 50,
 }, gui)
--- Primer plano del Mr. Bag de verdad, iluminado desde abajo
+-- Primer plano del The Hollow Man de verdad, iluminado desde abajo
 local scareView = make("ViewportFrame", {
 	Size = UDim2.new(1.1, 0, 1.1, 0),
 	AnchorPoint = Vector2.new(0.5, 0.5),
@@ -703,19 +704,133 @@ local function getScareBag()
 	return scareRig
 end
 
-local EYE = MrBagModel.EyeLocal or Vector3.new(0.08, 8.0, -1.7)  -- si Mr. Bag es un avatar, se usa rig.Eye
+local EYE = MrBagModel.EyeLocal or Vector3.new(0.08, 8.0, -1.7)  -- si The Hollow Man es un avatar, se usa rig.Eye
+
+-- The Smiler: su propia cara en primer plano (el modelo se arma sin deformar articulaciones: aqui no hay fisica)
+local smilerScareRig = nil
+local function getScareSmiler()
+	if not smilerScareRig then
+		local ok, model, rig = pcall(SmilerModel.Build, true)
+		if ok and model then
+			model.Parent = nil
+			smilerScareRig = rig
+		end
+	end
+	return smilerScareRig
+end
+
+-- Estatica: unas rayas que saltan por la pantalla (se arman al primer uso)
+local staticBars = nil
+local function getStaticBars()
+	if not staticBars then
+		staticBars = {}
+		for i = 1, 24 do
+			staticBars[i] = make("Frame", {
+				Size = UDim2.new(1, 0, 0, 3),
+				BackgroundColor3 = Color3.fromRGB(220, 224, 228),
+				BackgroundTransparency = 1,
+				BorderSizePixel = 0,
+				Visible = false,
+				ZIndex = 53,
+			}, scare)
+		end
+	end
+	return staticBars
+end
+
+local function showStatic(on)
+	for _, bar in ipairs(getStaticBars()) do
+		bar.Visible = on
+		if not on then
+			bar.BackgroundTransparency = 1
+		end
+	end
+end
+
+local function shuffleStatic(strength)
+	for _, bar in ipairs(getStaticBars()) do
+		bar.Position = UDim2.new(math.random() * 0.3 - 0.15, 0, math.random(), 0)
+		bar.Size = UDim2.new(0.6 + math.random() * 0.6, 0, 0, math.random(1, 5))
+		bar.BackgroundTransparency = 0.45 + math.random() * 0.5 - strength * 0.2
+	end
+end
 
 local scareToken = 0
-Remotes.Scare.OnClientEvent:Connect(function(kind)
+Remotes.Scare.OnClientEvent:Connect(function(kind, who)
 	scareToken = scareToken + 1
 	local myToken = scareToken
 	scare.Visible = true
-	if kind == "caught" then
+	local smilerRig = nil
+	if kind == "caught" and who == "Smiler" then
+		smilerRig = getScareSmiler()
+	end
+	if smilerRig then
+		-- Susto del Smiler: la sonrisa de cerca, la cabeza que se clava en la camara, sacudida y estatica
+		scare.BackgroundColor3 = Color3.fromRGB(3, 3, 5)
+		scare.BackgroundTransparency = 0
+		scareView.Ambient = Color3.fromRGB(50, 56, 66)
+		scareView.LightColor = Color3.fromRGB(190, 215, 255)
+		scareView.LightDirection = Vector3.new(0.1, 0.55, 0.9)
+		tint.BackgroundColor3 = Color3.fromRGB(150, 180, 210)
+		if scareRig and scareRig.Model then
+			scareRig.Model.Parent = nil
+		end
+		smilerRig.Model.Parent = scareView
+		scareView.Visible = true
+		scareView.ImageTransparency = 0
+		Sounds.Play("Stinger")
+		Sounds.Play("SmilerStatic", nil, {Volume = 0.8, Duration = 1.6})
+		task.delay(0.12, function()
+			Sounds.Play("SmilerLaugh", nil, {Volume = 0.9, PlaybackSpeed = 0.7, Duration = 2})
+		end)
+		local head = smilerRig.HeadPart
+		local hs = if head then math.max(head.Size.Y, 1) else 1.4
+		local focus = (smilerRig.Mouth or ((smilerRig.Eye or Vector3.new(0, 8.4, -0.6)) - Vector3.new(0, 0.5, 0))) + Vector3.new(0, hs * 0.1, 0)
+		local started = os.clock()
+		local snapTilt = (if math.random() < 0.5 then -1 else 1) * 0.5
+		local nextStatic = 0
+		showStatic(true)
+		local conn
+		conn = RunService.RenderStepped:Connect(function()
+			local e = os.clock() - started
+			local a = math.clamp(e / 0.2, 0, 1)
+			local dist = hs * (5.5 - 4.55 * (1 - (1 - a) ^ 3))
+			local shake = hs * (0.03 + a * 0.1) * (if e > 0.5 then 1.5 else 1)
+			local camPos = focus + Vector3.new((math.random() - 0.5) * shake, (math.random() - 0.5) * shake, -dist)
+			scareCam.FieldOfView = 52 + a * 26 + (if math.random() < 0.08 then 6 else 0)
+			scareCam.CFrame = CFrame.lookAt(camPos, focus) * CFrame.Angles(0, 0, math.sin(e * 38) * 0.04 * a)
+			tint.BackgroundTransparency = 0.8 + math.sin(e * 45) * 0.1
+			if e >= nextStatic then
+				nextStatic = e + 0.045
+				shuffleStatic(a)
+			end
+			SmilerModel.Pose(smilerRig, CFrame.new(), {
+				Time = e * 3,
+				Frozen = true,
+				Stare = true,
+				LookAt = camPos + Vector3.new(0, 0, -2),
+				Tilt = if e > 0.15 then snapTilt else 0,
+				Shake = 1,
+			})
+		end)
+		task.wait(1.45)
+		conn:Disconnect()
+		showStatic(false)
+	elseif kind == "caught" then
+		scare.BackgroundColor3 = Color3.fromRGB(5, 5, 8)
+		scareView.Ambient = Color3.fromRGB(70, 66, 62)
+		scareView.LightColor = Color3.fromRGB(255, 230, 210)
+		scareView.LightDirection = Vector3.new(0.15, 1, 0.35)
+		tint.BackgroundColor3 = Color3.fromRGB(130, 0, 0)
 		scare.BackgroundTransparency = 0
 		scareView.Visible = true
 		scareView.ImageTransparency = 0
 		Sounds.Play("Stinger")
 		local rig = getScareBag()
+		if smilerScareRig then
+			smilerScareRig.Model.Parent = nil
+		end
+		rig.Model.Parent = scareView
 		EYE = rig.Eye or EYE
 		local started = os.clock()
 		local snapTilt = (if math.random() < 0.5 then -1 else 1) * 0.45
@@ -740,7 +855,8 @@ Remotes.Scare.OnClientEvent:Connect(function(kind)
 		task.wait(1.3)
 		conn:Disconnect()
 	else
-		-- Mr. Bag entro: un parpadeo oscuro rapido y el crujido de las bolsas
+		-- The Hollow Man entro: un parpadeo oscuro rapido y el crujido de las bolsas
+		scare.BackgroundColor3 = Color3.fromRGB(5, 5, 8)
 		scareView.Visible = false
 		scare.BackgroundTransparency = 0.12
 		Sounds.Play("BagRustle")
@@ -760,7 +876,7 @@ Remotes.Scare.OnClientEvent:Connect(function(kind)
 end)
 
 ---------------------------------------------------------------------
--- Espectador: si Mr. Bag te atrapa, miras a los demas hasta el final de la noche
+-- Espectador: si The Hollow Man te atrapa, miras a los demas hasta el final de la noche
 ---------------------------------------------------------------------
 local spectate = make("Frame", {
 	Size = UDim2.new(0, 460, 0, 70),
@@ -796,12 +912,12 @@ local function updateSpectate()
 	local others = aliveOthers()
 	local cam = workspace.CurrentCamera
 	if #others == 0 then
-		spectateLabel.Text = "Mr. Bag got you. Waiting for the night to end..."
+		spectateLabel.Text = "The Hollow Man got you. Waiting for the night to end..."
 		return
 	end
 	specIndex = ((specIndex - 1) % #others) + 1
 	local target = others[specIndex]
-	spectateLabel.Text = string.format("Mr. Bag got you. Watching %s", target.DisplayName)
+	spectateLabel.Text = string.format("The Hollow Man got you. Watching %s", target.DisplayName)
 	local hum = target.Character and target.Character:FindFirstChildOfClass("Humanoid")
 	if hum and cam then
 		cam.CameraSubject = hum
@@ -839,7 +955,7 @@ local holderPill = label(banners, {
 corner(holderPill, 8)
 
 ---------------------------------------------------------------------
--- Monstruos: aviso grande al llegar y recordatorio corto despues. Mr. Bag: linterna o esconderse.
+-- Monstruos: aviso grande al llegar y recordatorio corto despues. The Hollow Man: linterna o esconderse.
 ---------------------------------------------------------------------
 local monsterBox = make("Frame", {
 	Size = UDim2.new(0, 620, 0, 0),
@@ -924,7 +1040,7 @@ local function monsterTexts(kind, chasing, batteryLeft, serverHint)
 	local hide = serverHint or Common.Pick(
 		"You can also hide in the storeroom or the cooler. Shut the door with E.",
 		"You can also hide in the storeroom or the cooler. Shut the door behind you.")
-	local title = if chasing then "Mr. Bag is after you!" else "Mr. Bag is in the store!"
+	local title = if chasing then "The Hollow Man is after you!" else "The Hollow Man is in the store!"
 	return title, push, hide
 end
 

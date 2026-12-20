@@ -1,6 +1,6 @@
 -- AvatarRig (ModuleScript)
 -- Lugar en Studio: ReplicatedStorage > Shared > AvatarRig
--- Lo que comparten los monstruos que son un avatar R15 guardado en ReplicatedStorage.Assets (Mr. Bag y The Smiler).
+-- Lo que comparten los monstruos que son un avatar R15 guardado en ReplicatedStorage.Assets (The Hollow Man y The Smiler).
 -- Build(asset, opts) clona y escala el avatar y devuelve (model, rig). Pose(rig, root, state) lo coloca y lo anima.
 --
 -- Movimiento suave: en el servidor el HumanoidRootPart va suelto (sin anclar, dueno de red = servidor) y lo guian

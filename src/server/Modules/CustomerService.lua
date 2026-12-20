@@ -10,6 +10,8 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared:WaitForChild("Config"))
 local Sounds = require(Shared:WaitForChild("Sounds"))
 local NeighborRig = require(script.Parent:WaitForChild("NeighborRig"))
+local GameRandom = require(script.Parent:WaitForChild("GameRandom"))
+local R = GameRandom -- el azar de la partida (semilla nueva en cada partida; ver GameRandom)
 
 local CustomerService = {}
 
@@ -33,7 +35,7 @@ local function pickOther(list, current)
 			table.insert(options, v)
 		end
 	end
-	return options[math.random(1, #options)]
+	return R.Pick(options)
 end
 
 
@@ -55,9 +57,15 @@ local function applyChange(fake, neighbor, change)
 		end
 		fake.Order = pickOther(ids, neighbor.Order)
 	elseif change == "FakeOrder" then
-		fake.FakeOrderName = Config.FakeProducts[math.random(1, #Config.FakeProducts)]
+		fake.FakeOrderName = R.Pick(Config.FakeProducts)
 	elseif change == "Owes" then
-		fake.Owes = neighbor.Owes + math.random(1, 4) * 5
+		-- Debe mas o, si ya debia algo, a veces debe menos
+		local step = R.Int(1, 4) * 5
+		if (neighbor.Owes or 0) >= step and R.Chance(0.4) then
+			fake.Owes = neighbor.Owes - step
+		else
+			fake.Owes = (neighbor.Owes or 0) + step
+		end
 	end
 end
 
@@ -65,21 +73,29 @@ end
 local CLEAR_CHANGES = {"Shirt", "Hat", "Glasses", "Pet", "FakeOrder"}
 local SUBTLE_CHANGES = {"Owes", "Pants", "Order"}
 
-local function shuffled(list)
-	local t = table.clone(list)
-	for i = #t, 2, -1 do
-		local j = math.random(1, i)
-		t[i], t[j] = t[j], t[i]
+local shuffled = R.Shuffle
+
+-- Lo que cambio el ultimo Copycat: el siguiente prefiere otros detalles, para que no se repita el patron
+local lastChanges = {}
+
+-- Baraja y manda al final lo que se uso en el Copycat anterior
+local function rankedPool(list)
+	local fresh, used = {}, {}
+	for _, c in ipairs(shuffled(list)) do
+		table.insert(if table.find(lastChanges, c) then used else fresh, c)
 	end
-	return t
+	for _, c in ipairs(used) do
+		table.insert(fresh, c)
+	end
+	return fresh
 end
 
 -- Cambia de 1 a 2 detalles del vecino para crear un Copycat.
 -- subtleChance: probabilidad de que cada cambio sea de los dificiles (deuda, pantalon, pedido cambiado)
 local function makeCopycat(neighbor, howMany, subtleChance)
 	local fake = copyTable(neighbor)
-	local clear = shuffled(CLEAR_CHANGES)
-	local subtle = shuffled(SUBTLE_CHANGES)
+	local clear = rankedPool(CLEAR_CHANGES)
+	local subtle = rankedPool(SUBTLE_CHANGES)
 	local changes = {}
 	local function take(pool)
 		local change = table.remove(pool, 1)
@@ -96,20 +112,23 @@ local function makeCopycat(neighbor, howMany, subtleChance)
 		return change
 	end
 	for _ = 1, howMany do
-		local pool = if (math.random() < (subtleChance or 0) and #subtle > 0) or #clear == 0 then subtle else clear
+		local pool = if (R.Chance(subtleChance or 0) and #subtle > 0) or #clear == 0 then subtle else clear
 		local change = take(pool)
 		if change then
 			applyChange(fake, neighbor, change)
 			table.insert(changes, change)
 		end
 	end
+	lastChanges = changes
 	return fake, changes
 end
 
--- Bolsa barajada: todos los vecinos pasan antes de que alguno repita, y nunca el mismo dos veces seguidas
+-- Bolsa barajada: todos los vecinos pasan antes de que alguno repita, y nunca el mismo dos veces seguidas.
+-- Es de toda la partida (se vuelve a barajar cuando se acaba), asi cada noche viene un grupo distinto en otro orden.
 local bag = {}
 local lastNeighbor = nil
 local copycatStreak, realStreak = 0, 0
+local realStreakMax = 4
 
 local function drawNeighbor()
 	if #bag == 0 then
@@ -123,11 +142,18 @@ local function drawNeighbor()
 	return n
 end
 
--- Empieza una partida nueva: bolsa y rachas en cero
+-- Empieza una partida nueva: bolsa y rachas en cero (llamar despues de GameRandom.Reseed)
 function CustomerService.ResetRun()
 	bag = {}
 	lastNeighbor = nil
+	lastChanges = {}
 	copycatStreak, realStreak = 0, 0
+	realStreakMax = R.Int(4, 5)
+end
+
+-- Cuantos vecinos faltan en la bolsa antes de que se vuelva a barajar (para DebugGame "seed")
+function CustomerService.BagLeft()
+	return #bag
 end
 
 local function buildSpeech(head)
@@ -167,6 +193,21 @@ local function buildSpeech(head)
 	return label
 end
 
+-- Datos para la voz (la reproduce el cliente, ver Shared/Voice.lua): quien habla y que frases se vienen, para precargarlas
+local function tagSpeech(visit)
+	pcall(function()
+		local gui = visit.Speech.Parent
+		gui:SetAttribute("VoiceId", visit.Neighbor.Id)
+		gui:SetAttribute("VoiceCopy", visit.IsCopycat == true)
+		gui:SetAttribute("VoiceFake", visit.IsLicha == true)
+		gui:SetAttribute("Preload", visit.Line)
+		if visit.IsLicha then
+			gui:SetAttribute("PreloadClue", visit.Clue)
+			gui:SetAttribute("PreloadImpatient", visit.ImpatientLine)
+		end
+	end)
+end
+
 local function standCFrame(position, lookAtPosition)
 	local p = position + Vector3.new(0, 3, 0)
 	local l = Vector3.new(lookAtPosition.X, p.Y, lookAtPosition.Z)
@@ -198,14 +239,35 @@ local function moveTo(visit, targetCFrame, seconds, walking)
 	rig:SetMoving(false)
 end
 
+-- Frases del vecino: se arma una al azar de cada grupo (saludo, quien es, que pide, como menciona la deuda).
+-- Cada pieza es una oracion sola y tiene su traduccion en Locale.lua.
+local GREETINGS = {"Evening!", "Good evening!", "Hi there!", "Cold night, huh?", "Sorry to bother you.", "Quiet night, isn't it?", "Hello!"}
+local INTROS = {"I'm %s.", "It's me, %s.", "My name is %s."}
+local ASKS = {"Can I get %s, please?", "Could I have %s, please?", "I'll take %s.", "I came for %s.", "Just %s, please."}
+local DEBT_LINES = {"Put it on my tab, I owe $%d.", "Add it to my tab, I owe $%d so far.", "I owe you $%d, I haven't forgotten.", "Put it on my tab. It's up to $%d now."}
+local CLEAR_LINES = {"I don't owe anything.", "My tab is clear.", "I'm all paid up."}
+
 local function orderLine(name, orderName, owes)
-	local line = "Evening! I'm " .. name .. ". Can I get " .. orderName .. ", please?"
-	if owes > 0 then
-		line = line .. " Put it on my tab, I owe $" .. owes .. "."
-	else
-		line = line .. " I don't owe anything."
+	local parts = {}
+	if R.Chance(0.9) then
+		table.insert(parts, R.Pick(GREETINGS))
 	end
-	return line
+	table.insert(parts, string.format(R.Pick(INTROS), name))
+	table.insert(parts, string.format(R.Pick(ASKS), orderName))
+	if owes > 0 then
+		table.insert(parts, string.format(R.Pick(DEBT_LINES), owes))
+	else
+		table.insert(parts, R.Pick(CLEAR_LINES))
+	end
+	return table.concat(parts, " ")
+end
+
+local THANKS_REAL = {"Thanks, see you tomorrow!", "Thank you! Stay warm.", "Appreciate it. Goodnight!", "Perfect, thanks. Lock up tonight!"}
+local THANKS_COPY = {"Thank youuuu...", "Thanks. Thanks. Thanks.", "Much obliged... much obliged..."}
+
+-- Lo que dice al recibir su pedido
+function CustomerService.ThanksLine(visit)
+	return R.Pick(if visit and visit.IsCopycat then THANKS_COPY else THANKS_REAL)
 end
 
 -- Segundo producto de un pedido doble: uno comun, de preferencia de otro lugar de la tienda
@@ -222,7 +284,7 @@ local function pickSecondItem(firstId, avoidId)
 		end
 	end
 	local pool = if #otherPlace > 0 then otherPlace else any
-	return pool[math.random(1, #pool)]
+	return R.Pick(pool)
 end
 
 local function newVisitRecord(neighbor, look, isCopycat, rig)
@@ -246,11 +308,11 @@ end
 -- nightParams: lo que devuelve Config.Difficulty(modo, noche)
 function CustomerService.NewVisit(nightParams)
 	local neighbor = drawNeighbor()
-	local isCopycat = math.random() < nightParams.CopycatChance
+	local isCopycat = R.Chance(nightParams.CopycatChance)
 	-- Sin rachas raras: nunca mas de 2 Copycats seguidos ni mas de 4 vecinos reales seguidos
 	if copycatStreak >= 2 then
 		isCopycat = false
-	elseif realStreak >= 4 and nightParams.CopycatChance > 0 then
+	elseif realStreak >= realStreakMax and nightParams.CopycatChance > 0 then
 		isCopycat = true
 	end
 	if isCopycat then
@@ -260,7 +322,7 @@ function CustomerService.NewVisit(nightParams)
 	end
 	local look, changes = neighbor, nil
 	if isCopycat then
-		look, changes = makeCopycat(neighbor, math.random(nightParams.Changes[1], nightParams.Changes[2]), nightParams.SubtleChance)
+		look, changes = makeCopycat(neighbor, R.Int(nightParams.Changes[1], nightParams.Changes[2]), nightParams.SubtleChance)
 	end
 
 	-- Productos del pedido (1 o 2). Un pedido raro (FakeOrderName) no se puede entregar
@@ -273,7 +335,7 @@ function CustomerService.NewVisit(nightParams)
 	end
 	local forceDouble = CustomerService.ForceDouble
 	CustomerService.ForceDouble = false
-	if forceDouble or math.random() < (nightParams.DoubleOrderChance or 0) then
+	if forceDouble or R.Chance(nightParams.DoubleOrderChance or 0) then
 		-- Un Copycat que cambio su producto de siempre no puede pedir justo el de siempre como segundo
 		local avoid = nil
 		if isCopycat and changes and (table.find(changes, "Order") or table.find(changes, "FakeOrder")) then
@@ -283,7 +345,7 @@ function CustomerService.NewVisit(nightParams)
 		local second = Config.GetProduct(secondId)
 		if second then
 			table.insert(items, {Id = second.Id, Name = second.Name, Location = second.Location})
-			if math.random() < 0.5 then
+			if R.Chance(0.5) then
 				items[1], items[2] = items[2], items[1]
 			end
 		end
@@ -307,6 +369,7 @@ function CustomerService.NewVisit(nightParams)
 	visit.OrderName = orderName
 	visit.DecisionTime = Config.DecisionTime + (if #items > 1 then Config.DoubleOrderExtraTime else 0)
 	visit.Line = orderLine(neighbor.Name, orderName, look.Owes)
+	tagSpeech(visit)
 	return visit
 end
 
@@ -386,8 +449,9 @@ function CustomerService.Deliver(visit, heldIds)
 	return given
 end
 
--- La visita final de la noche 5: Mr. Bag disfrazado de Ms. Alice
-function CustomerService.NewLichaVisit()
+-- La visita final de la noche 5: The Hollow Man disfrazado de Ms. Alice. variant = uno de Config.LichaVariants
+-- (lo que pide, la pista que la delata y su frase de impaciencia cambian segun la variante).
+function CustomerService.NewLichaVisit(variant)
 	local look = Config.Licha
 	local visit = newVisitRecord(look, look, true, NeighborRig.Create(look, true))
 	visit.IsLicha = true
@@ -396,8 +460,12 @@ function CustomerService.NewLichaVisit()
 	visit.DecisionTime = Config.DecisionTime
 	visit.OrderId = nil
 	visit.OrderName = ""
-	visit.Line = look.Line
+	visit.Line = variant and variant.Line or look.Line
+	visit.ImpatientLine = variant and variant.Impatient
+	visit.Clue = variant and variant.Clue
+	visit.Variant = variant and variant.Id
 	visit.SellText = "Open the gate"
+	tagSpeech(visit)
 	return visit
 end
 
@@ -430,22 +498,26 @@ local IMPATIENT_REAL = {
 	"Could you hurry up a little?",
 	"It's cold out here...",
 	"Is anyone working tonight?",
+	"Everything okay in there?",
+	"I'll catch my death out here.",
 }
 local IMPATIENT_COPY = {
 	"I can wait. I can wait a long time.",
 	"Open up. Open up. Open up.",
 	"Why are you looking at me like that?",
+	"Aren't you going to open?",
+	"Look at me. Look at me.",
 }
 
 -- El cliente se queja cuando se le acaba la paciencia. Devuelve la frase.
 function CustomerService.Impatient(visit)
 	local line
 	if visit.IsLicha then
-		line = "Sweetie, it's freezing. Please open the gate."
+		line = visit.ImpatientLine or "Sweetie, it's freezing. Please open the gate."
 	elseif visit.IsCopycat then
-		line = IMPATIENT_COPY[math.random(1, #IMPATIENT_COPY)]
+		line = R.Pick(IMPATIENT_COPY)
 	else
-		line = IMPATIENT_REAL[math.random(1, #IMPATIENT_REAL)]
+		line = R.Pick(IMPATIENT_REAL)
 	end
 	CustomerService.Say(visit, line)
 	return line

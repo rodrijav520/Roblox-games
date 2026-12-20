@@ -27,11 +27,13 @@ local Locale = {}
 ---------------------------------------------------------------------
 local ES = {
 	-- Nombres propios que se quedan igual
-	["Mr. Bag"] = "Mr. Bag",
+	["The Hollow Man"] = "The Hollow Man",
 	["The Smiler"] = "The Smiler",
 	["Louie"] = "Louie",
 	["Ned"] = "Ned",
 	["Penny"] = "Penny",
+	["Lily"] = "Lily",
+	["Sam"] = "Sam",
 	["VIP"] = "VIP",
 	["Robux"] = "Robux",
 	["SNACKS"] = "SNACKS",
@@ -51,6 +53,18 @@ local ES = {
 	["None"] = "Ninguna", ["Cat"] = "Gato", ["Dog"] = "Perro", ["Bird"] = "Pájaro",
 	["Yes"] = "Sí", ["No"] = "No", ["Nothing"] = "Nada",
 
+	-- Voces (boton de la carta y susurros de los monstruos)
+	["Listen"] = "Escuchar", ["Stop"] = "Parar",
+	["I see you..."] = "Te veo...",
+	["Come back..."] = "Vuelve...",
+	["Don't look away..."] = "No apartes la vista...",
+	["Behind you..."] = "Detrás de ti...",
+	["Stay still..."] = "Quédate quieto...",
+	["Hee hee hee..."] = "Ji ji ji...",
+	["Smile for me..."] = "Sonríeme...",
+	["Why aren't you smiling?"] = "¿Por qué no sonríes?",
+	["Found you..."] = "Te encontré...",
+
 	-- Productos y lugares
 	["Bubble Soda"] = "Soda burbuja",
 	["Donuts"] = "Donas",
@@ -61,6 +75,14 @@ local ES = {
 	["Morning Coffee"] = "Café de la mañana",
 	["Milk"] = "Leche",
 	["Tomato Soup"] = "Sopa de tomate",
+	["Orange Juice"] = "Jugo de naranja",
+	["Frozen Pizza"] = "Pizza congelada",
+	["Toilet Paper"] = "Papel higiénico",
+	["Peanut Butter"] = "Mantequilla de maní",
+	["Moon Cheese"] = "Queso de luna",
+	["Left-Handed Spoons"] = "Cucharas para zurdos",
+	["Whispering Water"] = "Agua susurrante",
+	["Bottled Fog"] = "Niebla embotellada",
 	["Blue Moon Juice"] = "Jugo luna azul",
 	["Glow Gum"] = "Chicle brillante",
 	["Square Eggs"] = "Huevos cuadrados",
@@ -90,7 +112,7 @@ local ES = {
 	["No battery"] = "Sin batería",
 	["or as soon as everyone presses I'M READY"] = "o apenas todos presionen ¡ESTOY LISTO!",
 	["Nothing there. Aim at something in the store."] = "No hay nada ahí. Apunta a algo de la tienda.",
-	["Mr. Bag got you. Waiting for the night to end..."] = "Mr. Bag te atrapó. Esperando a que termine la noche...",
+	["The Hollow Man got you. Waiting for the night to end..."] = "The Hollow Man te atrapó. Esperando a que termine la noche...",
 
 	-- Avisos de monstruos
 	["The Smiler is in the store!"] = "¡The Smiler está en la tienda!",
@@ -100,11 +122,11 @@ local ES = {
 	["Tap the flashlight button to push him back!"] = "¡Toca el botón de la linterna para empujarlo!",
 	["You can also hide in the storeroom or the cooler. Shut the door with E."] = "También puedes esconderte en la bodega o en el cuarto frío. Cierra la puerta con E.",
 	["You can also hide in the storeroom or the cooler. Shut the door behind you."] = "También puedes esconderte en la bodega o en el cuarto frío. Cierra la puerta detrás de ti.",
-	["Mr. Bag is after you!"] = "¡Mr. Bag te persigue!",
-	["Mr. Bag is in the store!"] = "¡Mr. Bag está en la tienda!",
+	["The Hollow Man is after you!"] = "¡The Hollow Man te persigue!",
+	["The Hollow Man is in the store!"] = "¡The Hollow Man está en la tienda!",
 	["HIDE in the storeroom or cooler and shut the door, or push him back with your flashlight (F)!"] = "¡ESCÓNDETE en la bodega o en el cuarto frío y cierra la puerta, o empújalo con la linterna (F)!",
 	["It only moves when nobody is looking. Keep your eyes on it and restore power at the fuse box!"] = "Solo se mueve cuando nadie lo mira. No le quites los ojos de encima y restablece la luz en la caja de fusibles.",
-	["Mr. Bag left... for now."] = "Mr. Bag se fue... por ahora.",
+	["The Hollow Man left... for now."] = "The Hollow Man se fue... por ahora.",
 	["The Smiler left... for now."] = "The Smiler se fue... por ahora.",
 	["The power is back. The Smiler is gone."] = "Volvió la luz. The Smiler se fue.",
 	["Power restored! The Smiler is gone."] = "¡Volvió la luz! The Smiler se fue.",
@@ -116,6 +138,12 @@ local ES = {
 	["Something got in..."] = "Algo entró...",
 	["Too many strange things in the store. Something got in!"] = "Demasiadas cosas raras en la tienda. ¡Algo entró!",
 	["The lights went out... someone is banging on the gate."] = "Se fue la luz... alguien golpea la reja.",
+	["The phone rang and rang... then it went quiet."] = "El teléfono sonó y sonó... y luego se quedó en silencio.",
+	["The radio turned itself on. Only static... and a whisper."] = "La radio se prendió sola. Solo estática... y un susurro.",
+	["Someone is walking on the roof."] = "Alguien camina por el techo.",
+	["A light drizzle tonight."] = "Esta noche cae una llovizna ligera.",
+	["The rain is coming down hard."] = "La lluvia cae con fuerza.",
+	["Thick fog is rolling in."] = "Llega una niebla espesa.",
 	["WOOF! WOOF!"] = "¡GUAU! ¡GUAU!",
 
 	-- Mensajes de la noche (GameManager)
@@ -137,12 +165,30 @@ local ES = {
 	["Nothing strange there. You lost a few coins."] = "No hay nada raro ahí. Perdiste unas monedas.",
 	["Sweetie? ...Fine. I'll wait."] = "¿Cariño? ...Bueno. Esperaré.",
 	["Nobody is attending? I'll come back later."] = "¿Nadie atiende? Vuelvo más tarde.",
-	["Mr. Bag took over the store. Try again."] = "Mr. Bag se apoderó de la tienda. Inténtalo de nuevo.",
+	["The Hollow Man took over the store. Try again."] = "The Hollow Man se apoderó de la tienda. Inténtalo de nuevo.",
 	["Read the rules and the tab book. The shift starts when everyone is ready."] = "Lee las reglas y el cuaderno. El turno empieza cuando todos estén listos.",
 	["Pick a pad with your group to start the night shift."] = "Elige una plataforma con tu grupo para empezar el turno de noche.",
 
 	-- Frases de los vecinos
 	["Evening!"] = "¡Buenas noches!",
+	["Good evening!"] = "¡Buenas noches!",
+	["Hi there!"] = "¡Hola!",
+	["Hello!"] = "¡Hola!",
+	["Cold night, huh?"] = "Qué noche tan fría, ¿no?",
+	["Sorry to bother you."] = "Perdón por molestar.",
+	["Quiet night, isn't it?"] = "Noche tranquila, ¿verdad?",
+	["Put it on my tab."] = "Anótalo en mi cuenta.",
+	["My tab is clear."] = "Mi cuenta está limpia.",
+	["I'm all paid up."] = "Estoy al corriente.",
+	["Thank you! Stay warm."] = "¡Gracias! Abrígate.",
+	["Appreciate it. Goodnight!"] = "Te lo agradezco. ¡Buenas noches!",
+	["Perfect, thanks. Lock up tonight!"] = "Perfecto, gracias. ¡Cierra bien esta noche!",
+	["Thanks. Thanks. Thanks."] = "Gracias. Gracias. Gracias.",
+	["Much obliged... much obliged..."] = "Muy agradecido... muy agradecido...",
+	["Everything okay in there?"] = "¿Todo bien ahí adentro?",
+	["I'll catch my death out here."] = "Me voy a congelar aquí afuera.",
+	["Aren't you going to open?"] = "¿No vas a abrir?",
+	["Look at me. Look at me."] = "Mírame. Mírame.",
 	["I don't owe anything."] = "No te debo nada.",
 	["Hello? I don't have all night."] = "¿Hola? No tengo toda la noche.",
 	["Could you hurry up a little?"] = "¿Podrías apurarte un poco?",
@@ -152,6 +198,13 @@ local ES = {
 	["Open up. Open up. Open up."] = "Abre. Abre. Abre.",
 	["Why are you looking at me like that?"] = "¿Por qué me miras así?",
 	["Sweetie, it's freezing. Please open the gate."] = "Cariño, me estoy congelando. Por favor, abre la reja.",
+	["Sweetie, it's Ms. Alice. My car broke down and my phone is dead. Could you let me in to call someone?"] = "Cariño, soy la Sra. Alice. Se me descompuso el carro y mi teléfono no tiene batería. ¿Me dejas entrar para llamar a alguien?",
+	["Hello, dear. Ms. Alice here. I came to check the register. Open up, would you?"] = "Hola, querida. Habla la Sra. Alice. Vine a revisar la caja. ¿Me abres?",
+	["Please, sweetie. It's so cold out here."] = "Por favor, cariño. Hace mucho frío aquí afuera.",
+	["Don't make an old woman wait outside, dear."] = "No hagas esperar afuera a una anciana, querida.",
+	["Don't bother with the tab book, sweetie. Just open the gate."] = "No te molestes con el cuaderno, cariño. Solo abre la reja.",
+	["And could you turn that flashlight off? It hurts my eyes."] = "¿Y podrías apagar esa linterna? Me lastima los ojos.",
+	["I only want to count the bags. All of them."] = "Solo quiero contar las bolsas. Todas.",
 	["Hi sweetie, it's me, Ms. Alice. I forgot my keys. Could you open the gate for me?"] = "Hola, cariño, soy yo, la Sra. Alice. Olvidé mis llaves. ¿Me abres la reja?",
 
 	-- Cuaderno
@@ -199,7 +252,7 @@ local ES = {
 	["Keep an eye on the store, too. Things change when you are not looking."] = "Vigila también la tienda. Las cosas cambian cuando no estás mirando.",
 	["If the lights go out, hide in the cooler and close the door."] = "Si se va la luz, escóndete en el cuarto frío y cierra la puerta.",
 	["Or in the storeroom. Shut the door behind you."] = "O en la bodega. Cierra la puerta detrás de ti.",
-	["Because something made of plastic bags walks this store at night."] = "Porque algo hecho de bolsas de plástico camina por esta tienda de noche.",
+	["Because something pale and hollow walks this store at night."] = "Porque algo pálido y hueco camina por esta tienda de noche.",
 	["DON'T TRUST THE NEIGHBORS"] = "NO CONFÍES EN LOS VECINOS",
 	["Make it to 5 AM."] = "Llega hasta las 5 AM.",
 	["Press Space or Enter to skip"] = "Presiona Espacio o Enter para saltar",
@@ -209,7 +262,7 @@ local ES = {
 	["FLASHLIGHT"] = "LINTERNA",
 	["Press F to turn it on."] = "Presiona F para encenderla.",
 	["Tap the LIGHT button to turn it on."] = "Toca el botón LUZ para encenderla.",
-	["Shine it at Mr. Bag to push him back."] = "Apúntala a Mr. Bag para empujarlo.",
+	["Shine it at The Hollow Man to push him back."] = "Apúntala a The Hollow Man para empujarlo.",
 	["It only drains while the light is on, and it refills every night."] = "Solo se gasta mientras está encendida y se recarga cada noche.",
 	["Save it for when he is chasing you."] = "Guárdala para cuando te persiga.",
 	["CONTROLS"] = "CONTROLES",
@@ -263,9 +316,9 @@ local ES = {
 	["Extra battery"] = "Batería extra",
 	["One night. +25% flashlight battery."] = "Una noche. +25% de batería en la linterna.",
 	["Extra Life"] = "Vida extra",
-	["Come back once after Mr. Bag gets you."] = "Vuelve una vez después de que Mr. Bag te atrape.",
+	["Come back once after The Hollow Man gets you."] = "Vuelve una vez después de que The Hollow Man te atrape.",
 	["500 Coins + Extra Life"] = "500 monedas + Vida extra",
-	["Mr. Bag got you!"] = "¡Mr. Bag te atrapó!",
+	["The Hollow Man got you!"] = "¡The Hollow Man te atrapó!",
 	["Come back now with an Extra Life."] = "Vuelve ahora con una Vida extra.",
 	["Revive now"] = "Revivir ahora",
 	["No thanks"] = "No, gracias",
@@ -294,7 +347,7 @@ local ES = {
 	["2x coins forever, a VIP tag and a golden flashlight."] = "Monedas x2 para siempre, una etiqueta VIP y una linterna dorada.",
 	["A dog follows you and growls once a night when something in the store has changed."] = "Un perro te sigue y gruñe una vez por noche cuando algo de la tienda cambió.",
 	["+50% battery and a wider beam."] = "+50% de batería y un haz más ancho.",
-	["Come back right away when Mr. Bag gets you. One per night."] = "Vuelve de inmediato cuando Mr. Bag te atrape. Una por noche.",
+	["Come back right away when The Hollow Man gets you. One per night."] = "Vuelve de inmediato cuando The Hollow Man te atrape. Una por noche.",
 	["Bring back a teammate who was caught."] = "Trae de vuelta a un compañero atrapado.",
 	["Double coins for 30 minutes."] = "Monedas dobles por 30 minutos.",
 	["A small pile of coins."] = "Un montoncito de monedas.",
@@ -329,7 +382,7 @@ local ES = {
 	["Ding-dong! Someone is coming to the window."] = "¡Ding-dong! Alguien viene a la ventanilla.",
 	["Daily reward active: +10% tips tonight."] = "Recompensa diaria activa: +10% de propinas esta noche.",
 	["Daily reward active: extra flashlight battery tonight."] = "Recompensa diaria activa: batería extra en la linterna esta noche.",
-	["You can use an Extra Life when Mr. Bag catches you. It is saved for later."] = "Puedes usar una Vida extra cuando Mr. Bag te atrape. Queda guardada para después.",
+	["You can use an Extra Life when The Hollow Man catches you. It is saved for later."] = "Puedes usar una Vida extra cuando The Hollow Man te atrape. Queda guardada para después.",
 	["Nobody to revive right now."] = "No hay a quién revivir ahora.",
 
 	-- Prompts de la tienda y el lobby
@@ -380,6 +433,14 @@ local ES = {
 	["I found plastic bags behind the cooler today. Dozens of them, all tied in knots. They were still warm."] = "Hoy encontré bolsas de plástico detrás del cuarto frío. Docenas, todas amarradas con nudos. Todavía estaban tibias.",
 	["I'm leaving the store to you for a few nights. Don't wait up for me."] = "Te dejo la tienda por unas noches. No me esperes.",
 	["Last page"] = "Última página",
+	["Note on the counter"] = "Nota en el mostrador",
+	["You made it to morning. I knew you would."] = "Llegaste a la mañana. Sabía que lo lograrías.",
+	["The real keys were under the register all along. Lock up when you leave, and never open the gate for anyone who says they're me."] = "Las llaves de verdad estuvieron bajo la caja todo el tiempo. Cierra cuando te vayas y nunca le abras la reja a nadie que diga ser yo.",
+	["If you shut the gate on her, good. She sounds just like me, doesn't she?"] = "Si le cerraste la reja, bien hecho. Suena igualita a mí, ¿verdad?",
+	["Keep the flashlight close. You may need it again."] = "Ten la linterna a la mano. Quizá la necesites otra vez.",
+	["Dawn already? I lost count of the nights."] = "¿Ya amaneció? Perdí la cuenta de las noches.",
+	["The bags behind the cooler are gone now. I don't know where they went, and I'd rather not ask."] = "Las bolsas detrás del cuarto frío ya no están. No sé adónde se fueron y prefiero no preguntar.",
+	["Thank you for staying."] = "Gracias por quedarte.",
 	["Listen to me. I never come to the store at night. Never."] = "Escúchame. Yo nunca vengo a la tienda de noche. Nunca.",
 	["If someone at the gate says they're me, don't open it. Not even if they know your name."] = "Si alguien en la reja dice que soy yo, no abras. Ni aunque sepa tu nombre.",
 	["- Alice"] = "- Alice",
@@ -450,6 +511,19 @@ local ES = {
 	["EMPLOYEES ONLY"] = "SOLO EMPLEADOS", ["KEEP CLOSED"] = "MANTENER CERRADO",
 	["DELIVERIES"] = "ENTREGAS",
 	["OPEN 24H"] = "ABIERTO 24 H",
+	-- Fachada, vitrinas y relleno de la tienda grande
+	["PANTRY"] = "DESPENSA", ["ORANGE\nJUICE"] = "JUGO DE\nNARANJA", ["SOFT ROLLS"] = "ROLLOS SUAVES", ["PEANUT\nBUTTER"] = "CREMA DE\nCACAHUATE",
+	["2  PASTA & SNACKS"] = "2  PASTA Y SNACKS", ["3  JUICE & PANTRY"] = "3  JUGOS Y DESPENSA", ["4  CANDY & PET FOOD"] = "4  DULCES Y COMIDA DE MASCOTA",
+	["5  HOME & CARE"] = "5  HOGAR Y CUIDADO", ["6  SWEETS & SNACKS"] = "6  DULCES Y SNACKS", ["7  CANNED & PASTA"] = "7  ENLATADOS Y PASTA",
+	["8  BREAKFAST"] = "8  DESAYUNO", ["9  PAPER & CLEANING"] = "9  PAPEL Y LIMPIEZA",
+	["LOST CAT\nAnswers to Biscuit"] = "GATO PERDIDO\nResponde a Biscuit", ["GUITAR\nLESSONS"] = "CLASES DE\nGUITARRA",
+	["ROOM FOR\nRENT"] = "SE RENTA\nCUARTO", ["BAKE SALE\nSATURDAY"] = "VENTA DE PAN\nEL SÁBADO", ["FREE\nFIREWOOD"] = "LEÑA\nGRATIS",
+	["CHOIR\nPRACTICE"] = "ENSAYO DEL\nCORO", ["FIRE\nEXIT"] = "SALIDA DE\nINCENDIOS",
+	["STAFF SCHEDULE\nMon  Ms. Alice\nTue  Ms. Alice\nWed  Ms. Alice\nFri  ???"] = "TURNOS\nLun  Sra. Alice\nMar  Sra. Alice\nMié  Sra. Alice\nVie  ???",
+	["2 FOR $5\nSODA"] = "2 POR $5\nSODA", ["ICE COLD\nDRINKS"] = "BEBIDAS\nHELADAS", ["FRESH\nBREAD"] = "PAN\nFRESCO",
+	["BIG\nSALE"] = "GRAN\nVENTA", ["OPEN\nLATE"] = "ABIERTO\nHASTA TARDE", ["HOT\nCOFFEE"] = "CAFÉ\nCALIENTE",
+	["MAIL"] = "CORREO", ["WASH & DRY"] = "LAVANDERÍA", ["OLD BOOKS"] = "LIBROS USADOS",
+	["The Hollow Man is already outside."] = "The Hollow Man ya está afuera.",
 	["1  BREAKFAST & CANNED"] = "1  DESAYUNO Y ENLATADOS",
 	["2  SNACKS & PANTRY"] = "2  SNACKS Y DESPENSA",
 	["3  HOME & PAPER"] = "3  HOGAR Y PAPEL",
@@ -485,13 +559,15 @@ local RULES = {
 	{"^(R%$ ?[%d,%.]+)$", "%1"},
 	{"^(R%$ ?[%d,%.]+%))$", "%1"},
 
-	-- Titulos de los vecinos (un solo nombre propio; "Mr. Bag" ya esta en el diccionario)
+	-- Titulos de los vecinos (un solo nombre propio; "The Hollow Man" ya esta en el diccionario)
 	{"^Mr%. ([%w']+)$", "Sr. %1"},
 	{"^Mrs%. ([%w']+)$", "Sra. %1"},
 	{"^Ms%. ([%w']+)$", "Sra. %1"},
 	{"^Miss ([%w']+)$", "Srta. %1"},
 	{"^Professor ([%w']+)$", "Profesor %1"},
 	{"^Grandpa ([%w']+)$", "Abuelo %1"},
+	{"^Dr%. ([%w']+)$", "Dr. %1"},
+	{"^Granny ([%w']+)$", "Abuela %1"},
 	-- Productos con cantidad
 	{"^([%d,]+) Coins$", "%1 monedas"},
 	{"^(%d+) coins$", "%1 monedas"},
@@ -504,7 +580,7 @@ local RULES = {
 	{"^Holding: (.+)$", "Llevas: %L1"},
 	{"^Find it: (.+)$", "Búscalo: %m1"},
 	{"^Shift starts in (%d+:%d+)$", "El turno empieza en %1"},
-	{"^Mr%. Bag got you%. Watching (.+)$", "Mr. Bag te atrapó. Viendo a %1"},
+	{"^The Hollow Man got you%. Watching (.+)$", "The Hollow Man te atrapó. Viendo a %1"},
 	{"^(.+) has the tab book%. Ask them to check it!$", "%1 tiene el cuaderno. ¡Pídele que lo revise!"},
 	{"^Page (%d+) of (%d+)$", "Página %1 de %2"},
 	{"^Anomalies (%d+)/(%d+)(%s+)Customers (%d+)/(%d+)$", "Anomalías %1/%2%3Clientes %4/%5"},
@@ -518,10 +594,10 @@ local RULES = {
 		"Busca %a1 en el cuaderno y compara todo: camisa, pantalón, lentes, sombrero, mascota, lo que pide y lo que debe. Presiona Siguiente cuando termines."},
 	{"^Grab what they asked for%. Find it: (.+)%. Press E when you are close%.$", "Agarra lo que pidieron. Búscalo: %m1. Presiona E cuando estés cerca."},
 	{"^Grab what they asked for%. Find it: (.+)%. Tap the grab button when you are close%.$", "Agarra lo que pidieron. Búscalo: %m1. Toca el botón de agarrar cuando estés cerca."},
-	{"^Flashlight %(F%): shine it at Mr%. Bag to push him back%. The battery drains while it is on %((%d+) seconds per night%) and refills every night%. Press F to try it%.$",
-		"Linterna (F): apúntala a Mr. Bag para empujarlo. La batería se gasta mientras está encendida (%1 segundos por noche) y se recarga cada noche. Presiona F para probarla."},
-	{"^Flashlight: shine it at Mr%. Bag to push him back%. The battery drains while it is on %((%d+) seconds per night%) and refills every night%. Tap the LIGHT button to try it%.$",
-		"Linterna: apúntala a Mr. Bag para empujarlo. La batería se gasta mientras está encendida (%1 segundos por noche) y se recarga cada noche. Toca el botón LUZ para probarla."},
+	{"^Flashlight %(F%): shine it at The Hollow Man to push him back%. The battery drains while it is on %((%d+) seconds per night%) and refills every night%. Press F to try it%.$",
+		"Linterna (F): apúntala a The Hollow Man para empujarlo. La batería se gasta mientras está encendida (%1 segundos por noche) y se recarga cada noche. Presiona F para probarla."},
+	{"^Flashlight: shine it at The Hollow Man to push him back%. The battery drains while it is on %((%d+) seconds per night%) and refills every night%. Tap the LIGHT button to try it%.$",
+		"Linterna: apúntala a The Hollow Man para empujarlo. La batería se gasta mientras está encendida (%1 segundos por noche) y se recarga cada noche. Toca el botón LUZ para probarla."},
 	{"^It reaches about (%d+) steps in front of you%.$", "Alcanza unos %1 pasos frente a ti."},
 	{"^The battery lasts (%d+) seconds of light%.$", "La batería dura %1 segundos de luz."},
 
@@ -529,6 +605,15 @@ local RULES = {
 	{"^I'm (.+)%.$", "Soy %n1."},
 	{"^Can I get (.+), please%?$", "¿Me das %L1, por favor?"},
 	{"^Put it on my tab, I owe %$(%d+)%.$", "Anótalo en mi cuenta, te debo $%1."},
+	{"^It's me, (.+)%.$", "Soy yo, %t1."},
+	{"^My name is (.+)%.$", "Me llamo %t1."},
+	{"^Could I have (.+), please%?$", "¿Me podrías dar %L1, por favor?"},
+	{"^I'll take (.+)%.$", "Me llevo %L1."},
+	{"^I came for (.+)%.$", "Vengo por %L1."},
+	{"^Just (.+), please%.$", "Solo %L1, por favor."},
+	{"^Add it to my tab, I owe %$(%d+) so far%.$", "Agrégalo a mi cuenta, te debo $%1 hasta ahora."},
+	{"^I owe you %$(%d+), I haven't forgotten%.$", "Te debo $%1, no se me ha olvidado."},
+	{"^It's up to %$(%d+) now%.$", "Ya voy en $%1."},
 
 	-- Avisos del servidor (GameManager)
 	{"^(.+) was taken by (.+)!$", "%t2 atrapó a %1."},
@@ -628,9 +713,9 @@ local function mapList(s: string, fn: (string) -> string): string
 end
 
 local function withArticle(es: string): string
-	if string.find(es, "^Sr%.") or string.find(es, "^Profesor") or string.find(es, "^Abuelo") then
+	if string.find(es, "^Sr%.") or string.find(es, "^Profesor") or string.find(es, "^Abuelo") or string.find(es, "^Dr%.") then
 		return "el " .. es
-	elseif string.find(es, "^Sra%.") or string.find(es, "^Srta%.") then
+	elseif string.find(es, "^Sra%.") or string.find(es, "^Srta%.") or string.find(es, "^Abuela") then
 		return "la " .. es
 	end
 	return es
@@ -690,7 +775,7 @@ end
 local ABBREVIATIONS = {{"Mrs%. ", "Mrs.\2"}, {"Mr%. ", "Mr.\2"}, {"Ms%. ", "Ms.\2"}, {"Dr%. ", "Dr.\2"}}
 
 -- Parte un texto en oraciones. Devuelve {texto, separador, texto, separador, ...} (el ultimo separador es "").
--- "Mr. Bag" no cuenta como fin de oracion y "left... for now" tampoco (lo que sigue debe empezar con mayuscula o numero).
+-- "The Hollow Man" no cuenta como fin de oracion y "left... for now" tampoco (lo que sigue debe empezar con mayuscula o numero).
 local function splitSentences(s: string): {string}
 	for _, pair in ipairs(ABBREVIATIONS) do
 		s = string.gsub(s, pair[1], pair[2])

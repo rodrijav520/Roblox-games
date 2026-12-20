@@ -5,10 +5,16 @@
 -- Se va cuando alguien restaura la luz en la caja de fusibles (aviso "Restore power", 3 segundos sosteniendo)
 -- mientras los demas lo vigilan. Con un solo jugador se puede: camina de espaldas mirandolo hasta la caja.
 --
+-- Cada visita empieza con una escena de aparicion al azar (nunca la misma dos veces seguidas): luces que parpadean y
+-- lo acercan, el ducto del techo, la puerta de la bodega o del cuarto frio, detras del vecino de la ventanilla o un
+-- pasillo oscuro. Despues empieza la persecucion de siempre. Las apariciones de lejos (noches 3 a 5) tambien varian:
+-- detras de una gondola, en el monitor de camaras, reflejado en la ventana, bajo el poste de la calle...
+--
 -- "Mirarlo": MonsterClient manda cada 0.2 s si la camara lo ve (RemoteEvent Remotes.MonsterLook). El servidor
 -- no se fia: comprueba la distancia, que lo que dice la camara coincida con donde esta y tira un rayo desde la
 -- cabeza del jugador. Si un cliente no manda nada, se usa hacia donde mira el cuerpo del jugador.
 
+local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 local CollectionService = game:GetService("CollectionService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -62,7 +68,7 @@ lookEvent.OnServerEvent:Connect(function(player, visible, look)
 	reports[player] = {T = os.clock(), Visible = visible, Look = dir}
 end)
 
-game:GetService("Players").PlayerRemoving:Connect(function(player)
+Players.PlayerRemoving:Connect(function(player)
 	reports[player] = nil
 end)
 
@@ -337,21 +343,94 @@ local function setFuseActive(on)
 	end
 end
 
+
 ---------------------------------------------------------------------
--- Donde aparece
+-- Mapa: todo se busca por nombre (Workspace.Store: Entries, Rooms, Markers, Zones...) y nada va en coordenadas fijas
+---------------------------------------------------------------------
+local function storeFolder(name)
+	local s = workspace:FindFirstChild("Store")
+	return s and s:FindFirstChild(name)
+end
+
+local function shopZone()
+	local z = storeFolder("Zones")
+	return z and z:FindFirstChild("Shop")
+end
+
+local function inShop(p, margin)
+	return StoreService.RegionOf(p, margin or 1) == "Shop"
+end
+
+-- Sin muebles macizos en p (para parar ahi a alguien de 9 studs)
+local function clearSpot(p)
+	local params = OverlapParams.new()
+	for _, part in ipairs(workspace:GetPartBoundsInBox(CFrame.new(p.X, 3, p.Z), Vector3.new(1.4, 5, 1.4), params)) do
+		if part.CanCollide and part.Transparency < 0.9 and part.Size.Y > 0.6 then
+			return false
+		end
+	end
+	return true
+end
+
+local function nearestDist(p)
+	local _, d = nearestHead(p)
+	return d
+end
+
+-- Primer punto valido (dentro de la tienda y libre) sobre el rayo origin + dir * d, bajando d hasta minD
+local function rayPoint(origin, dir, d, minD)
+	local dd = d
+	while dd >= minD do
+		local p = origin + dir * dd
+		if inShop(p, 1) and clearSpot(p) then
+			return p, dd
+		end
+		dd = dd - 1
+	end
+	return nil, nil
+end
+
+local function cfFacing(p, dir)
+	local d = flat(dir)
+	if d.Magnitude < 0.01 then
+		d = Vector3.new(0, 0, 1)
+	end
+	return CFrame.lookAt(p, p + d.Unit)
+end
+
+local function entryList()
+	local list = {}
+	local folder = storeFolder("Entries")
+	if folder then
+		for _, name in ipairs({"SideWindow", "BackDoor", "Vent", "FrontShutter"}) do
+			local model = folder:FindFirstChild(name)
+			local o = model and model:FindFirstChild("Outside", true)
+			local i = model and model:FindFirstChild("Inside", true)
+			if o and i and o:IsA("BasePart") and i:IsA("BasePart") then
+				table.insert(list, {Name = name, Model = model, Outside = o.Position, Inside = i.Position})
+			end
+		end
+	end
+	return list
+end
+
+local function findEntry(name)
+	for _, e in ipairs(entryList()) do
+		if e.Name == name then
+			return e
+		end
+	end
+	return nil
+end
+
+---------------------------------------------------------------------
+-- Donde aparece (si no hay escena)
 ---------------------------------------------------------------------
 -- Entra por el punto de entrada mas lejano a los jugadores (nadie lo ve llegar)
 local function pickSpawn()
 	local points = {}
-	local store = workspace:FindFirstChild("Store")
-	local folder = store and store:FindFirstChild("Entries")
-	if folder then
-		for _, e in ipairs(folder:GetChildren()) do
-			local inside = e:FindFirstChild("Inside", true)
-			if inside and inside:IsA("BasePart") then
-				table.insert(points, flat(inside.Position))
-			end
-		end
+	for _, e in ipairs(entryList()) do
+		table.insert(points, flat(e.Inside))
 	end
 	local bagEntry = StoreService.Marker("BagEntry")
 	if bagEntry then
@@ -360,7 +439,7 @@ local function pickSpawn()
 	local best, bestDist = nil, -1
 	for _, p in ipairs(points) do
 		local _, d = nearestHead(p)
-		d = d or 50
+		d = if d == math.huge then 50 else d
 		if d > bestDist then
 			best, bestDist = p, d
 		end
@@ -373,43 +452,684 @@ function SmilerService.SpeedFor(night, mode)
 end
 
 ---------------------------------------------------------------------
+-- Ayudas de las escenas de aparicion
+-- ctx = {Model, Rig, Stop() -> bool, AnimT, Cleanups}
+---------------------------------------------------------------------
+local function anchorOf(ctx)
+	return soundAnchor(ctx.Rig)
+end
+
+local function onCleanup(ctx, fn)
+	table.insert(ctx.Cleanups, fn)
+end
+
+-- Un sonido en bucle que dura lo que la escena (se apaga en cuanto empieza la persecucion)
+local function introLoop(ctx, name, volume)
+	local s = Sounds.Loop(name, anchorOf(ctx), {Volume = volume})
+	if s then
+		table.insert(ctx.Sounds, s)
+	end
+	return s
+end
+
+local function dropIntroSounds(ctx)
+	for _, s in ipairs(ctx.Sounds) do
+		s:Destroy()
+	end
+	ctx.Sounds = {}
+end
+
+-- Una pose del Smiler en cf. extra pisa o completa el estado.
+local function pose(ctx, cf, extra)
+	local st = {Time = ctx.AnimT, LookAt = (nearestHead(cf.Position)), Agitation = 0.15}
+	if extra then
+		for k, v in pairs(extra) do
+			st[k] = v
+		end
+	end
+	SmilerModel.Pose(ctx.Rig, cf, st)
+end
+
+-- Se queda en cf (animandose) unos segundos. Devuelve false si la noche termino.
+local function stay(ctx, cf, seconds, extra)
+	local t0 = os.clock()
+	repeat
+		if ctx.Stop() then
+			return false
+		end
+		pose(ctx, cf, extra)
+		RunService.Heartbeat:Wait()
+	until os.clock() - t0 >= seconds
+	return true
+end
+
+local EASE = {
+	linear = function(a)
+		return a
+	end,
+	smooth = function(a)
+		return a * a * (3 - 2 * a)
+	end,
+	["in"] = function(a)
+		return a * a * a
+	end,
+	out = function(a)
+		return 1 - (1 - a) ^ 3
+	end,
+}
+
+-- Lo mueve de from a to (CFrames de los pies). o: {Ease, Speed (studs/s para el paso; 0 si cae o flota), Frozen, Stare, Lean,
+-- Shake, Fade = {de, a}, KeepEyes, Haunt (radio de las luces), Steps (false = sin pisadas)}
+local function glide(ctx, from, to, seconds, o)
+	o = o or {}
+	local ease = EASE[o.Ease or "linear"]
+	local speed = o.Speed or (to.Position - from.Position).Magnitude / math.max(seconds, 0.05)
+	local t0 = os.clock()
+	local last = t0
+	local stride = 0
+	while true do
+		if ctx.Stop() then
+			return false
+		end
+		local now = os.clock()
+		local dt = now - last
+		last = now
+		local a = math.clamp((now - t0) / math.max(seconds, 0.05), 0, 1)
+		local cf = from:Lerp(to, ease(a))
+		if speed > 0.4 and not o.Frozen then
+			ctx.AnimT = ctx.AnimT + dt
+		end
+		if o.Fade then
+			SmilerModel.SetFade(ctx.Rig, o.Fade[1] + (o.Fade[2] - o.Fade[1]) * a, o.KeepEyes)
+		end
+		pose(ctx, cf, {
+			Speed = speed, Walk = math.clamp(speed / 6.5, 0, 1), Frozen = o.Frozen, Stare = o.Stare, Lean = o.Lean, Shake = o.Shake,
+		})
+		if speed > 0.4 and o.Steps ~= false then
+			stride = stride + speed * dt
+			if stride >= 3.8 then
+				stride = stride - 3.8
+				Sounds.Play("Footstep", anchorOf(ctx), {Volume = 0.3, PlaybackSpeed = 0.85 + math.random() * 0.2})
+			end
+		end
+		if o.Haunt then
+			StoreService.HauntLights(cf.Position, o.Haunt)
+		end
+		if a >= 1 then
+			return true
+		end
+		RunService.Heartbeat:Wait()
+	end
+end
+
+local function shakePart(part, seconds, amount)
+	local base = part.CFrame
+	local stop = os.clock() + seconds
+	while os.clock() < stop and part.Parent do
+		part.CFrame = base * CFrame.new((math.random() - 0.5) * amount, (math.random() - 0.5) * amount * 0.5, (math.random() - 0.5) * amount)
+		task.wait(0.04)
+	end
+	if part.Parent then
+		part.CFrame = base
+	end
+end
+
+-- Pone al Smiler (invisible) en el workspace en cf, sin que se vea el salto
+local function place(ctx, cf, fade)
+	SmilerModel.SetFade(ctx.Rig, fade or 1)
+	pose(ctx, cf, {Frozen = true})
+	ctx.Model.Parent = workspace
+end
+
+local function facePlayer(p)
+	local head = nearestHead(p)
+	return if head then flat(head - p) else Vector3.new(0, 0, 1)
+end
+
+---------------------------------------------------------------------
+-- Escenas de aparicion. Cada una devuelve (pos plana, direccion) donde queda al terminar, o nil si no se pudo.
+---------------------------------------------------------------------
+
+-- a) Las luces parpadean y se apagan tres veces; cada vez que vuelven esta mas cerca. En la ultima ya esta adentro.
+local function sceneLights(ctx)
+	local rig = ctx.Rig
+	local start = pickSpawn()
+	local head = nearestHead(start)
+	if not head then
+		return nil
+	end
+	local target = flat(head)
+	local away = flat(start - target)
+	away = if away.Magnitude > 0.5 then away.Unit else Vector3.new(0, 0, 1)
+	-- La ultima parada queda a 14 studs del jugador mas cercano, nunca mas cerca
+	local p2, d2 = rayPoint(target, away, 14, 12)
+	if not p2 then
+		return nil
+	end
+	local p0, d0 = rayPoint(target, away, math.clamp((start - target).Magnitude, 22, 34), d2 + 6)
+	p0 = p0 or p2
+	d0 = d0 or d2
+	local p1 = rayPoint(target, away, (d0 + d2) / 2, d2 + 1) or p2
+	local stages = {{p0, 1.5}, {p1, 1.3}, {p2, 1.8}}
+
+	place(ctx, cfFacing(p0, target - p0), 1)
+	introLoop(ctx, "SmilerStatic", 0.2)
+	StoreService.Flicker(8)
+	if not stay(ctx, cfFacing(p0, target - p0), 1.6, {Frozen = true}) then
+		return nil
+	end
+	for i, st in ipairs(stages) do
+		local p, dark = st[1], st[2]
+		local cf = cfFacing(p, target - p)
+		StoreService.LightsOut(dark)
+		if not stay(ctx, cfFacing(stages[math.max(1, i - 1)][1], target - stages[math.max(1, i - 1)][1]), 0.35, {Frozen = true}) then
+			return nil
+		end
+		-- A oscuras aparece mas cerca: solo se le ven los ojos
+		SmilerModel.SetFade(rig, 0)
+		Sounds.Play("SmilerLaugh", anchorOf(ctx), {Volume = 0.25 + i * 0.12, PlaybackSpeed = 0.8})
+		if not stay(ctx, cf, dark - 0.35 + 0.2, {Frozen = true, Stare = true}) then
+			return nil
+		end
+		-- Vuelve la luz y ahi esta, clavado, mirando
+		if not stay(ctx, cf, 1.0, {Frozen = true, Stare = true}) then
+			return nil
+		end
+		if i < #stages then
+			StoreService.Flicker(5)
+			if not stay(ctx, cf, 0.9, {Frozen = true, Stare = true}) then
+				return nil
+			end
+		end
+	end
+	return flat(p2), target - p2
+end
+
+-- b) Se arrastra por el ducto del techo, cuelga de los pies, se queda mirando y cae de forma antinatural
+local function sceneVent(ctx)
+	local e = findEntry("Vent")
+	if not e then
+		return nil
+	end
+	local cover = e.Model:FindFirstChild("Cover", true)
+	local holeY = if cover then cover.Position.Y else e.Outside.Y - 2
+	local land = Vector3.new(e.Inside.X, 0, e.Inside.Z)
+	local near, nearD = nearestHead(land)
+	if not near then
+		return nil
+	end
+	-- Que no caiga encima de alguien
+	if nearD < 9 then
+		local out = flat(land - near)
+		out = if out.Magnitude > 0.1 then out.Unit else Vector3.new(1, 0, 0)
+		local moved = rayPoint(land, out, 9 - nearD + 3, 1)
+		if moved then
+			land = moved
+		end
+	end
+	local face = flat(near - land)
+	face = if face.Magnitude > 0.1 then face.Unit else Vector3.new(0, 0, 1)
+	local function flipped(y)
+		local p = Vector3.new(land.X, y, land.Z)
+		return CFrame.lookAt(p, p - face) * CFrame.Angles(math.pi, 0, 0)
+	end
+	local standing = cfFacing(land, face)
+
+	place(ctx, flipped(holeY + 9.8), 0)
+	-- El ducto traquetea y la tapa se sacude
+	local anchor = anchorOf(ctx)
+	if cover then
+		local origCF, origAnchored = cover.CFrame, cover.Anchored
+		onCleanup(ctx, function()
+			if cover.Parent then
+				cover.Anchored = origAnchored
+				cover.AssemblyLinearVelocity = Vector3.zero
+				cover.AssemblyAngularVelocity = Vector3.zero
+				cover.CFrame = origCF
+			end
+		end)
+		Sounds.Play("VentRattle", cover)
+		StoreService.Flicker(10)
+		shakePart(cover, 1.3, 0.14)
+		Sounds.Play("Whisper", cover)
+		if ctx.Stop() then
+			return nil
+		end
+		Sounds.Play("Knock", cover, {PlaybackSpeed = 1.3, Volume = 0.8})
+		cover.Anchored = false
+		cover.AssemblyLinearVelocity = Vector3.new(0, -4, 0)
+		cover.AssemblyAngularVelocity = Vector3.new(math.random() * 6, math.random() * 6, math.random() * 6)
+	else
+		Sounds.Play("VentRattle", anchor)
+		StoreService.Flicker(10)
+		task.wait(1.4)
+	end
+	-- Asoma la cabeza y baja muy despacio, colgado de los pies
+	if not glide(ctx, flipped(holeY + 9.8), flipped(holeY + 0.6), 3.6, {Ease = "smooth", Speed = 0, Steps = false, Shake = 0.5}) then
+		return nil
+	end
+	Sounds.Play("SmilerLaugh", anchor, {Volume = 0.5, PlaybackSpeed = 0.75})
+	if not stay(ctx, flipped(holeY + 0.6), 1.3, {Speed = 0, Stare = true}) then
+		return nil
+	end
+	-- Se suelta y cae girando
+	StoreService.Flicker(4)
+	if not glide(ctx, flipped(holeY + 0.6), standing, 0.75, {Ease = "in", Speed = 0, Steps = false, Stare = true}) then
+		return nil
+	end
+	Sounds.Play("Footstep", anchor, {Volume = 0.9, PlaybackSpeed = 0.45})
+	Sounds.Play("Knock", anchor, {Volume = 0.6, PlaybackSpeed = 0.5})
+	-- Cae encogido y se estira de a poco
+	local crouch = standing
+	if not stay(ctx, crouch, 0.5, {Speed = 0, Lean = 0.8, Stare = true}) then
+		return nil
+	end
+	if not glide(ctx, crouch, standing, 0.9, {Ease = "smooth", Speed = 0, Steps = false, Stare = true}) then
+		return nil
+	end
+	return flat(land), face
+end
+
+-- Geometria de un cuarto: la puerta, hacia donde se entra y cuanto fondo tiene
+local function roomGeometry(name)
+	local rooms = storeFolder("Rooms")
+	local room = rooms and rooms:FindFirstChild(name)
+	local zone = room and room:FindFirstChild("Zone")
+	local doorPos = StoreService.DoorPoint(name)
+	if not zone or not doorPos then
+		return nil
+	end
+	local door = flat(doorPos)
+	local inward = flat(zone.Position - door)
+	if inward.Magnitude < 1 then
+		return nil
+	end
+	if math.abs(inward.X) >= math.abs(inward.Z) then
+		inward = Vector3.new(if inward.X >= 0 then 1 else -1, 0, 0)
+	else
+		inward = Vector3.new(0, 0, if inward.Z >= 0 then 1 else -1)
+	end
+	local depth = if inward.X ~= 0 then zone.Size.X else zone.Size.Z
+	return {Door = door, Inward = inward, Depth = depth}
+end
+
+-- Cuartos con la puerta abierta y nadie adentro
+local function doorOptions()
+	local list = {}
+	for _, room in ipairs({"Bodega", "Cooler"}) do
+		if StoreService.IsDoorOpen(room) then
+			local occupied = false
+			for _, entry in ipairs(PlayerService.Alive()) do
+				if StoreService.RegionOf(entry.Root.Position) == room then
+					occupied = true
+				end
+			end
+			local geo = roomGeometry(room)
+			if geo and not occupied then
+				table.insert(list, {Room = room, Geo = geo})
+			end
+		end
+	end
+	return list
+end
+
+-- c) Se asoma despacio por la puerta de la bodega o del cuarto frio con la cabeza ladeada, y luego sale
+local function sceneDoor(ctx)
+	local options = doorOptions()
+	if #options == 0 then
+		return nil
+	end
+	local pick = options[math.random(1, #options)]
+	local g = pick.Geo
+	local lateral = Vector3.new(-g.Inward.Z, 0, g.Inward.X) * (if math.random() < 0.5 then 1 else -1)
+	local deep = g.Door + g.Inward * math.min(g.Depth * 0.55, 7)
+	local peek = g.Door + g.Inward * 1.4 + lateral * 0.5
+	local out = g.Door - g.Inward * 2.2
+	for _, d in ipairs({3.6, 3.0, 2.4}) do
+		local p = g.Door - g.Inward * d
+		if inShop(p, 0.5) and clearSpot(p) then
+			out = p
+			break
+		end
+	end
+	local toShop = -g.Inward
+	local anchor = anchorOf(ctx)
+
+	place(ctx, cfFacing(deep, toShop), 1)
+	introLoop(ctx, "SmilerStatic", 0.15)
+	Sounds.Play("Whisper", anchor, {Volume = 0.5})
+	-- Primero solo se le ven los ojos en lo oscuro; viene hacia la puerta casi sin moverse
+	local walk = math.clamp((deep - peek).Magnitude / 1.7, 2.5, 5.5)
+	if not glide(ctx, cfFacing(deep, toShop), cfFacing(peek, toShop), walk, {Ease = "smooth", Lean = 0.4, Fade = {1, 0.15}, KeepEyes = 0.2, Shake = 0.6}) then
+		return nil
+	end
+	-- Asomado en el marco, congelado, la cabeza girada hacia quien este
+	Sounds.Play("SmilerLaugh", anchor, {Volume = 0.45, PlaybackSpeed = 0.7})
+	StoreService.Flicker(3)
+	SmilerModel.SetFade(ctx.Rig, 0)
+	if not stay(ctx, cfFacing(peek, toShop), 1.7, {Frozen = true, Stare = true}) then
+		return nil
+	end
+	if not glide(ctx, cfFacing(peek, toShop), cfFacing(out, toShop), 2.3, {Ease = "smooth", Lean = 0.3, Shake = 0.4}) then
+		return nil
+	end
+	return flat(out), toShop
+end
+
+-- ¿Hay un vecino parado en la ventanilla? (cualquier modelo con Humanoid que no sea jugador ni monstruo)
+local function customerNear(pos, except)
+	local params = OverlapParams.new()
+	for _, part in ipairs(workspace:GetPartBoundsInRadius(pos, 4.5, params)) do
+		local m = part:FindFirstAncestorOfClass("Model")
+		if m and m ~= except and m:FindFirstChildOfClass("Humanoid") and not Players:GetPlayerFromCharacter(m)
+			and not CollectionService:HasTag(m, TAG) then
+			return true
+		end
+	end
+	return false
+end
+
+-- d) Aparece de pie detras del vecino de la ventanilla; cuando el vecino se va, atraviesa la reja hecho sombra y se materializa adentro
+local function sceneWindow(ctx)
+	local spot = StoreService.Marker("CustomerSpot")
+	local zone = shopZone()
+	if not spot or not zone then
+		return nil
+	end
+	local spotPos = flat(spot.Position)
+	local toShop = flat(zone.Position - spotPos)
+	toShop = if toShop.Magnitude > 0.1 then toShop.Unit else Vector3.new(0, 0, 1)
+	local side = Vector3.new(-toShop.Z, 0, toShop.X) * (if math.random() < 0.5 then 1 else -1)
+	local behind = spotPos - toShop * 3.4 + side * 1.3
+	local shutter = workspace:FindFirstChild("Store") and workspace.Store:FindFirstChild("Shutter")
+	local gatePos = if shutter then flat(shutter.Position) else spotPos + toShop * 3
+	local anchor = anchorOf(ctx)
+	local standCF = cfFacing(behind, toShop)
+
+	place(ctx, standCF, 1)
+	-- Una silueta que se va formando tras el vecino
+	Sounds.Play("LightZap", anchor, {Volume = 0.3, PlaybackSpeed = 0.6})
+	if not glide(ctx, standCF, standCF, 1.6, {Speed = 0, Frozen = true, Fade = {1, 0.4}, KeepEyes = 0.25}) then
+		return nil
+	end
+	-- Se queda quieto mientras haya vecino (de 3 a 8 segundos), siempre mirando hacia la tienda
+	local t0 = os.clock()
+	while os.clock() - t0 < 8 do
+		if ctx.Stop() then
+			return nil
+		end
+		if os.clock() - t0 > 3 and not customerNear(spotPos, ctx.Model) then
+			break
+		end
+		pose(ctx, standCF, {Frozen = true, Stare = true})
+		RunService.Heartbeat:Wait()
+	end
+	-- Hecho sombra, atraviesa la reja
+	local gateCF = cfFacing(gatePos + toShop * 0.8, toShop)
+	StoreService.Knock(2)
+	Sounds.Play("MetalScreech", shutter or anchor, {Volume = 0.35, PlaybackSpeed = 1.2})
+	local static = introLoop(ctx, "SmilerStatic", 0.35)
+	if not glide(ctx, standCF, gateCF, 1.8, {Ease = "smooth", Speed = 2.2, Fade = {0.4, 0.82}, KeepEyes = 0.3, Shake = 0.7}) then
+		return nil
+	end
+	-- Se materializa adentro, a buena distancia de los jugadores
+	local dest = nil
+	for d = 9, 24 do
+		local p = spotPos + toShop * d
+		if inShop(p, 1) and clearSpot(p) and nearestDist(p) >= 10 then
+			dest = p
+			break
+		end
+	end
+	if not dest then
+		dest = pickSpawn()
+	end
+	StoreService.Flicker(8)
+	SmilerModel.SetFade(ctx.Rig, 1)
+	task.wait(0.35)
+	local destCF = cfFacing(dest, facePlayer(dest))
+	pose(ctx, destCF, {Frozen = true, Stare = true})
+	if static then
+		static:Destroy()
+		static = nil
+	end
+	Sounds.Play("LightZap", anchor, {Volume = 0.6, PlaybackSpeed = 0.7})
+	Sounds.Play("SmilerLaugh", anchor, {Volume = 0.6, PlaybackSpeed = 0.8})
+	if not glide(ctx, destCF, destCF, 0.6, {Speed = 0, Frozen = true, Stare = true, Fade = {1, 0}}) then
+		return nil
+	end
+	if not stay(ctx, destCF, 0.8, {Frozen = true, Stare = true}) then
+		return nil
+	end
+	return flat(dest), facePlayer(dest)
+end
+
+-- Una calle entre las gondolas (el mapa pone las gondolas en Store.Gondolas; cada una trae una pieza "Collision")
+local function aislesX()
+	local list = {}
+	local folder = storeFolder("Gondolas")
+	local xs = {}
+	if folder then
+		for _, g in ipairs(folder:GetChildren()) do
+			local col = g:FindFirstChild("Collision")
+			if col and col:IsA("BasePart") then
+				table.insert(xs, col.Position.X)
+			end
+		end
+	end
+	table.sort(xs)
+	for i = 2, #xs do
+		table.insert(list, (xs[i - 1] + xs[i]) / 2)
+	end
+	return list
+end
+
+-- e) Sale de la oscuridad al fondo de un pasillo, caminando muy despacio con la cabeza temblando
+local function sceneCorridor(ctx)
+	local zone = shopZone()
+	if not zone then
+		return nil
+	end
+	local players = PlayerService.Alive()
+	if #players == 0 then
+		return nil
+	end
+	local viewer = players[math.random(1, #players)].Root.Position
+	local half = zone.Size / 2
+	local center = zone.Position
+	-- X: el pasillo entre gondolas mas cercano al jugador (o su propia X)
+	local x = viewer.X
+	local bestD = math.huge
+	for _, ax in ipairs(aislesX()) do
+		if math.abs(ax - viewer.X) < bestD then
+			bestD, x = math.abs(ax - viewer.X), ax
+		end
+	end
+	x = math.clamp(x, center.X - half.X + 2, center.X + half.X - 2)
+	-- Z: el extremo de la tienda mas lejano al jugador; camina hacia el
+	local sign = if viewer.Z < center.Z then 1 else -1
+	local startZ = center.Z + sign * (half.Z - 2.4)
+	local dirZ = Vector3.new(0, 0, -sign)
+	local start = Vector3.new(x, 0, startZ)
+	local tries = 0
+	while (not inShop(start, 1) or not clearSpot(start)) and tries < 8 do
+		start = start + dirZ * 1
+		tries = tries + 1
+	end
+	local total = (start - flat(viewer)).Magnitude
+	local length = math.clamp(total - 13, 4, 11)
+	local stop = start + dirZ * length
+	-- Que no termine metido en un mueble ni a menos de 12 studs de nadie
+	while length > 3 and (not clearSpot(stop) or nearestDist(stop) < 12) do
+		length = length - 1
+		stop = start + dirZ * length
+	end
+	if length < 3 then
+		return nil
+	end
+	local anchor = anchorOf(ctx)
+	local startCF, stopCF = cfFacing(start, dirZ), cfFacing(stop, dirZ)
+
+	place(ctx, startCF, 1)
+	introLoop(ctx, "SmilerStatic", 0.15)
+	-- Apagon corto; vuelve la luz y alla al fondo ya viene caminando
+	StoreService.Flicker(6)
+	if not stay(ctx, startCF, 1.2, {Frozen = true}) then
+		return nil
+	end
+	StoreService.LightsOut(2.6)
+	task.wait(0.4)
+	if not glide(ctx, startCF, cfFacing(start + dirZ * 0.6, dirZ), 1.0, {Speed = 1.2, Fade = {1, 0.2}, KeepEyes = 0.1, Shake = 1}) then
+		return nil
+	end
+	local walkTime = length / 1.25
+	if not glide(ctx, cfFacing(start + dirZ * 0.6, dirZ), stopCF, walkTime, {Speed = 1.25, Lean = 0.2, Shake = 1, Fade = {0.2, 0}, Haunt = 16}) then
+		return nil
+	end
+	StoreService.HauntLights(nil)
+	Sounds.Play("SmilerLaugh", anchor, {Volume = 0.5, PlaybackSpeed = 0.75})
+	if not stay(ctx, stopCF, 0.8, {Frozen = true, Stare = true}) then
+		return nil
+	end
+	return flat(stop), dirZ
+end
+
+-- La de siempre: se forma de golpe con las luces parpadeando (por si el mapa no trae lo que pide una escena)
+local function sceneDefault(ctx)
+	local pos = pickSpawn()
+	local face = facePlayer(pos)
+	local cf = cfFacing(pos, face)
+	place(ctx, cf, 1)
+	StoreService.Flicker(10)
+	Sounds.Play("LightZap", anchorOf(ctx), {PlaybackSpeed = 0.6})
+	glide(ctx, cf, cf, 0.9, {Speed = 0, Frozen = true, Fade = {1, 0}})
+	return pos, face
+end
+
+local SCENES = {
+	{Name = "lights", Fn = sceneLights, Can = function()
+		return #entryList() > 0 or StoreService.Marker("BagEntry") ~= nil
+	end},
+	{Name = "vent", Fn = sceneVent, Can = function()
+		return findEntry("Vent") ~= nil
+	end},
+	{Name = "door", Fn = sceneDoor, Can = function()
+		return #doorOptions() > 0
+	end},
+	{Name = "window", Fn = sceneWindow, Can = function()
+		return StoreService.Marker("CustomerSpot") ~= nil and shopZone() ~= nil
+	end},
+	{Name = "corridor", Fn = sceneCorridor, Can = function()
+		return shopZone() ~= nil
+	end},
+}
+
+local lastScene = nil
+
+-- Elige una escena al azar y nunca la misma dos veces seguidas. forced = nombre (para probar).
+local function chooseScene(forced)
+	if type(forced) == "string" and forced ~= "" then
+		for _, s in ipairs(SCENES) do
+			if s.Name == forced then
+				lastScene = s.Name
+				return s
+			end
+		end
+		if forced == "default" then
+			return nil
+		end
+	end
+	local options = {}
+	for _, s in ipairs(SCENES) do
+		local ok, can = pcall(s.Can)
+		if ok and can and s.Name ~= lastScene then
+			table.insert(options, s)
+		end
+	end
+	if #options == 0 then
+		return nil
+	end
+	local pick = options[math.random(1, #options)]
+	lastScene = pick.Name
+	return pick
+end
+
+-- Toca la escena y devuelve (pos plana, direccion). Si falla, entra como siempre.
+local function playIntro(ctx, forced)
+	local scene = chooseScene(forced)
+	local pos, heading = nil, nil
+	if scene then
+		local ok, p, h = pcall(scene.Fn, ctx)
+		if ok and p then
+			pos, heading = p, h
+		elseif not ok then
+			warn("Smiler scene '" .. scene.Name .. "' failed: " .. tostring(p))
+		end
+	end
+	if ctx.Stop() then
+		return nil, nil
+	end
+	if not pos or not inShop(pos, 0.5) then
+		pos, heading = sceneDefault(ctx)
+	end
+	heading = flat(heading)
+	heading = if heading.Magnitude > 0.05 then heading.Unit else Vector3.new(0, 0, 1)
+	SmilerModel.SetFade(ctx.Rig, 0)
+	return pos, heading
+end
+
+---------------------------------------------------------------------
 -- Visita: se queda hasta que le restauran la luz
 ---------------------------------------------------------------------
--- opts: {Speed, Duration, OnCatch = function(player), ShouldStop = function() -> bool}
+-- opts: {Speed, Duration, OnCatch = function(player), ShouldStop = function() -> bool, Scene = nombre de escena (opcional)}
 -- Devuelve "restored", "timeout" o "stopped". Bloquea hasta que se va.
+-- Para probar una escena: workspace:SetAttribute("SmilerScene", "lights" | "vent" | "door" | "window" | "corridor") y luego DebugGame "smiler".
 function SmilerService.Run(opts)
 	local model, rig = build()
 	local run = {Restored = false}
 	currentRun = run
 	local speed = opts.Speed or SmilerService.SpeedFor(3, 1)
 	local duration = opts.Duration or MAX_DURATION
+	local ctx = {
+		Model = model, Rig = rig, AnimT = 0, Cleanups = {}, Sounds = {},
+		Stop = function()
+			return opts.ShouldStop ~= nil and opts.ShouldStop() == true
+		end,
+	}
 
-	local pos = pickSpawn()
-	local firstTarget = nearestHead(pos)
-	local heading = if firstTarget and flat(firstTarget - pos).Magnitude > 0.1 then flat(firstTarget - pos).Unit else Vector3.new(0, 0, 1)
-	SmilerModel.SetFade(rig, 1)
-	SmilerModel.Pose(rig, CFrame.lookAt(pos, pos + heading), {Time = 0, Frozen = false})
-	model.Parent = workspace
-	setFuseActive(true)
-	StoreService.Flicker(10)
-	Sounds.Play("LightZap", soundAnchor(rig), {PlaybackSpeed = 0.6})
-	task.spawn(fade, rig, model, 1, 0, 0.9)
+	local forced = opts.Scene or workspace:GetAttribute("SmilerScene")
+	if workspace:GetAttribute("SmilerScene") ~= nil then
+		workspace:SetAttribute("SmilerScene", nil)
+	end
 
-	local staticSound = Sounds.Loop("SmilerStatic", soundAnchor(rig), {Volume = 0.5})
-	local staticOn = true
-	local started = os.clock()
-	local vel = Vector3.zero
-	local animT = 0
-	local stepDist = 0
-	local nextGiggle = started + 3
-	local lastHaunt = false
+	local staticSound = nil
 	local result = "timeout"
+	local pos = Vector3.zero
 
 	local ok, err = pcall(function()
+		local p, heading = playIntro(ctx, forced)
+		if not p then
+			result = "stopped"
+			return
+		end
+		pos = p
+		dropIntroSounds(ctx)
+		setFuseActive(true)
+
+		local lastStatic = 0.5
+		staticSound = Sounds.Loop("SmilerStatic", soundAnchor(rig), {Volume = lastStatic})
+		local staticOn = true
+		local started = os.clock()
+		local vel = Vector3.zero
+		local animT = ctx.AnimT
+		local stepDist = 0
+		local nextGiggle = started + 3
+		local lastHaunt = false
+
 		while true do
 			local dt = RunService.Heartbeat:Wait()
 			local now = os.clock()
-			if opts.ShouldStop and opts.ShouldStop() then
+			if ctx.Stop() then
 				result = "stopped"
 				return
 			end
@@ -483,7 +1203,9 @@ function SmilerService.Run(opts)
 				end
 			end
 
-			-- Sonido: estatica y risitas solo mientras se mueve; congelado, silencio total
+			-- Sonido: estatica y risitas solo mientras se mueve; congelado, silencio total.
+			-- Cuanto mas cerca esta, mas fuerte la estatica y mas seguidas las risitas.
+			local closeness = math.clamp(1 - (bestDist - 4) / 30, 0, 1)
 			if staticSound then
 				if moving ~= staticOn then
 					staticOn = moving
@@ -493,6 +1215,11 @@ function SmilerService.Run(opts)
 						staticSound:Pause()
 					end
 				end
+				local vol = 0.25 + closeness * 0.5
+				if math.abs(vol - lastStatic) > 0.03 then
+					lastStatic = vol
+					staticSound.Volume = vol
+				end
 			end
 			if moving then
 				stepDist = stepDist + speedNow * dt
@@ -501,8 +1228,8 @@ function SmilerService.Run(opts)
 					Sounds.Play("Footstep", soundAnchor(rig), {Volume = 0.3, PlaybackSpeed = 1.15})
 				end
 				if now >= nextGiggle then
-					nextGiggle = now + 2.2 + math.random() * 2.5
-					Sounds.Play("SmilerLaugh", soundAnchor(rig), {Volume = 0.55, PlaybackSpeed = 0.95 + math.random() * 0.1})
+					nextGiggle = now + (2.2 + math.random() * 2.5) * (1 - closeness * 0.5)
+					Sounds.Play("SmilerLaugh", soundAnchor(rig), {Volume = 0.55 + closeness * 0.25, PlaybackSpeed = 0.9 + math.random() * 0.15})
 				end
 				StoreService.HauntLights(pos, 14)
 				lastHaunt = true
@@ -523,8 +1250,9 @@ function SmilerService.Run(opts)
 				Speed = if moving then speedNow else 0,
 				Frozen = watched,
 				LookAt = look,
-				Tilt = math.sin(animT * 1.9) * 0.28,
+				Tilt = math.sin(animT * 1.9) * 0.15,
 				Agitation = 0.15,
+				Shake = closeness * 0.5,
 			})
 		end
 	end)
@@ -532,6 +1260,10 @@ function SmilerService.Run(opts)
 	-- Se va
 	if staticSound then
 		staticSound:Destroy()
+	end
+	dropIntroSounds(ctx)
+	for _, fn in ipairs(ctx.Cleanups) do
+		pcall(fn)
 	end
 	setFuseActive(false)
 	currentRun = nil
@@ -556,14 +1288,17 @@ end
 ---------------------------------------------------------------------
 -- Apariciones de lejos: noches 3 a 5, sin atacar. Desaparece apenas lo miran.
 ---------------------------------------------------------------------
--- Lo deja parado en pos mirando a faceDir hasta que lo vean, keep() sea false o pasen maxSeconds
-local function glimpse(pos, faceDir, keep, maxSeconds)
+-- Lo deja parado en pos mirando a faceDir hasta que lo vean, keep() sea false o pasen maxSeconds.
+-- o: {Ghost = transparencia final (0 a 1), Tilt, Lean}
+local function glimpse(pos, faceDir, keep, maxSeconds, o)
+	o = o or {}
+	local ghost = o.Ghost or 0
 	local model, rig = build()
 	local root = CFrame.lookAt(pos, pos + faceDir)
 	SmilerModel.SetFade(rig, 1)
-	SmilerModel.Pose(rig, root, {Time = 0})
+	SmilerModel.Pose(rig, root, {Time = 0, Frozen = true})
 	model.Parent = workspace
-	task.spawn(fade, rig, model, 1, 0, 0.5)
+	task.spawn(fade, rig, model, 1, ghost, 0.5)
 	Sounds.Play("LightZap", soundAnchor(rig), {Volume = 0.25, PlaybackSpeed = 0.6})
 	local started = os.clock()
 	local seen = 0
@@ -580,47 +1315,57 @@ local function glimpse(pos, faceDir, keep, maxSeconds)
 		else
 			seen = math.max(0, seen - dt)
 		end
-		SmilerModel.Pose(rig, root, {Time = 0, LookAt = nearestHead(pos), Tilt = 0.25})
+		-- Quieto como una estatua; la cabeza se clava en el jugador mas cercano
+		SmilerModel.Pose(rig, root, {Time = 0, LookAt = nearestHead(pos), Frozen = os.clock() - started > 0.5, Stare = true, Tilt = o.Tilt, Lean = o.Lean})
 	end
 	if seenIt then
 		-- Se esfuma en cuanto lo miran
 		Sounds.Play("LightZap", soundAnchor(rig), {Volume = 0.5, PlaybackSpeed = 1.4})
 		StoreService.Flicker(3)
-		fade(rig, model, 0, 1, 0.12)
+		fade(rig, model, ghost, 1, 0.12)
 	else
-		fade(rig, model, 0, 1, 0.4)
+		fade(rig, model, ghost, 1, 0.4)
 	end
 	model:Destroy()
+	return true
+end
+
+-- Algun jugador vivo lo veria en p (a la altura de la cabeza)?
+local function visibleToSomeone(p, minD, maxD)
+	for _, entry in ipairs(PlayerService.Alive()) do
+		local d = (flat(entry.Root.Position) - flat(p)).Magnitude
+		if d >= minD and d <= maxD and lineOfSight(entry.Root.Position + Vector3.new(0, 1.5, 0), p + Vector3.new(0, 8, 0), {entry.Player.Character}) then
+			return entry
+		end
+	end
+	return nil
 end
 
 -- Parado detras del vecino que esta en la ventanilla
 local function glimpseWindow(keep)
 	local spot = StoreService.Marker("CustomerSpot")
-	local store = workspace:FindFirstChild("Store")
-	local shop = store and store:FindFirstChild("Zones") and store.Zones:FindFirstChild("Shop")
+	local shop = shopZone()
 	if not spot then
-		return
+		return false
 	end
 	local toShop = if shop then flat(shop.Position - spot.Position) else Vector3.new(0, 0, 1)
 	toShop = if toShop.Magnitude > 0.1 then toShop.Unit else Vector3.new(0, 0, 1)
 	local side = Vector3.new(-toShop.Z, 0, toShop.X) * (if math.random() < 0.5 then 1 else -1)
 	local pos = flat(spot.Position) - toShop * 3.4 + side * 1.7
-	glimpse(pos, toShop, keep, 6)
+	return glimpse(pos, toShop, keep, 6, {Tilt = 0.3, Ghost = 0.15})
 end
 
 -- Al fondo de la tienda, lejos pero a la vista de alguien
 local function glimpseHall(keep)
-	local store = workspace:FindFirstChild("Store")
-	local zone = store and store:FindFirstChild("Zones") and store.Zones:FindFirstChild("Shop")
+	local zone = shopZone()
 	if not zone then
-		return
+		return false
 	end
 	local players = PlayerService.Alive()
 	if #players == 0 then
-		return
+		return false
 	end
 	local half = zone.Size / 2
-	local overlap = OverlapParams.new()
 	for _ = 1, 14 do
 		local lp = Vector3.new((math.random() * 2 - 1) * (half.X - 2), 0, (math.random() * 2 - 1) * (half.Z - 2))
 		local world = zone.CFrame:PointToWorldSpace(lp)
@@ -636,22 +1381,239 @@ local function glimpseHall(keep)
 				break
 			end
 		end
-		if okPoint then
-			-- Que no quede metido dentro de un mueble
-			local blocked = false
-			for _, part in ipairs(workspace:GetPartBoundsInBox(CFrame.new(p + Vector3.new(0, 3, 0)), Vector3.new(1.4, 5, 1.4), overlap)) do
-				if part.CanCollide and part.Transparency < 0.9 and part.Size.Y > 0.6 then
-					blocked = true
-					break
+		if okPoint and clearSpot(p) then
+			local face = flat(viewer.Root.Position - p)
+			return glimpse(p, if face.Magnitude > 0.1 then face.Unit else Vector3.new(0, 0, 1), keep, 7, {Tilt = 0.3})
+		end
+	end
+	return false
+end
+
+-- Asomado detras de una gondola: se le ve la cabeza y los hombros por encima de la repisa, ladeado
+local function glimpseGondola(keep)
+	local folder = storeFolder("Gondolas")
+	local players = PlayerService.Alive()
+	if not folder or #players == 0 then
+		return false
+	end
+	local options = {}
+	for _, g in ipairs(folder:GetChildren()) do
+		local col = g:FindFirstChild("Collision")
+		if col and col:IsA("BasePart") then
+			for _, entry in ipairs(players) do
+				local dx = col.Position.X - entry.Root.Position.X
+				local dist = (flat(col.Position) - flat(entry.Root.Position)).Magnitude
+				-- Del otro lado de la gondola respecto del jugador, ni muy cerca ni muy lejos
+				if math.abs(dx) > 3.5 and dist > 8 and dist < 38 then
+					local sign = if dx >= 0 then 1 else -1
+					local p = Vector3.new(col.Position.X + sign * (col.Size.X / 2 + 0.7), 0, col.Position.Z + (math.random() - 0.5) * col.Size.Z * 0.6)
+					table.insert(options, {Pos = p, Viewer = entry})
 				end
-			end
-			if not blocked then
-				local face = flat(viewer.Root.Position - p)
-				glimpse(p, if face.Magnitude > 0.1 then face.Unit else Vector3.new(0, 0, 1), keep, 7)
-				return
 			end
 		end
 	end
+	for _ = 1, math.min(#options, 8) do
+		local i = math.random(1, #options)
+		local o = table.remove(options, i)
+		if clearSpot(o.Pos) and lineOfSight(o.Viewer.Root.Position + Vector3.new(0, 1.5, 0), o.Pos + Vector3.new(0, 8.2, 0), {o.Viewer.Player.Character}) then
+			local face = flat(o.Viewer.Root.Position - o.Pos)
+			return glimpse(o.Pos, face.Unit, keep, 7, {Tilt = 0.45, Lean = 0.3})
+		end
+	end
+	return false
+end
+
+-- En el monitor de camaras de la oficina: una silueta con la sonrisa en uno de los cuadros, entre la estatica
+local function glimpseMonitor(keep)
+	local store = workspace:FindFirstChild("Store")
+	local monitor = store and store:FindFirstChild("SecurityMonitor", true)
+	local screen = monitor and monitor:FindFirstChild("Screen")
+	if not screen or not screen:IsA("BasePart") or not keep() then
+		return false
+	end
+	local near = nearestDist(screen.Position)
+	if near > 45 then
+		return false
+	end
+	local gui = Instance.new("SurfaceGui")
+	gui.Name = "SmilerFeed"
+	gui.Face = Enum.NormalId.Back -- el mismo lado que la cuadricula del mapa
+	gui.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
+	gui.PixelsPerStud = 100
+	gui.LightInfluence = 0
+	gui.Parent = screen
+
+	local q = math.random(0, 3)
+	local qx, qy = (q % 2) * 0.5, math.floor(q / 2) * 0.5
+	local function frame(parent, pos, size, color, transparency)
+		local f = Instance.new("Frame")
+		f.BorderSizePixel = 0
+		f.Position = UDim2.fromScale(pos[1], pos[2])
+		f.Size = UDim2.fromScale(size[1], size[2])
+		f.BackgroundColor3 = color
+		f.BackgroundTransparency = transparency or 0
+		f.Parent = parent
+		return f
+	end
+	local cell = frame(gui, {qx + 0.012, qy + 0.012}, {0.476, 0.476}, Color3.fromRGB(10, 14, 16))
+	local tag = Instance.new("TextLabel")
+	tag.BackgroundTransparency = 1
+	tag.Position = UDim2.fromScale(0.05, 0.04)
+	tag.Size = UDim2.fromScale(0.4, 0.14)
+	tag.Text = "CAM " .. (q + 1)
+	tag.TextColor3 = Color3.fromRGB(120, 200, 140)
+	tag.Font = Enum.Font.Code
+	tag.TextScaled = true
+	tag.TextXAlignment = Enum.TextXAlignment.Left
+	tag.Parent = cell
+	-- La figura: delgada y palida, con la cabeza ladeada y una sonrisa de dientes
+	local figure = Instance.new("Frame")
+	figure.BackgroundTransparency = 1
+	figure.Position = UDim2.fromScale(0.3, 0.12)
+	figure.Size = UDim2.fromScale(0.4, 0.86)
+	figure.Rotation = 0
+	figure.Parent = cell
+	frame(figure, {0.4, 0.34}, {0.2, 0.62}, Color3.fromRGB(34, 34, 40))
+	frame(figure, {0.32, 0.36}, {0.07, 0.5}, Color3.fromRGB(34, 34, 40))
+	frame(figure, {0.61, 0.36}, {0.07, 0.5}, Color3.fromRGB(34, 34, 40))
+	local headHolder = Instance.new("Frame")
+	headHolder.BackgroundTransparency = 1
+	headHolder.Position = UDim2.fromScale(0.36, 0.06)
+	headHolder.Size = UDim2.fromScale(0.28, 0.3)
+	headHolder.Rotation = (if math.random() < 0.5 then -1 else 1) * (14 + math.random() * 10)
+	headHolder.Parent = figure
+	local skull = frame(headHolder, {0, 0}, {1, 1}, Color3.fromRGB(205, 208, 204))
+	local corner = Instance.new("UICorner")
+	corner.CornerRadius = UDim.new(0.5, 0)
+	corner.Parent = skull
+	frame(headHolder, {0.22, 0.28}, {0.14, 0.08}, Color3.fromRGB(10, 10, 12))
+	frame(headHolder, {0.64, 0.28}, {0.14, 0.08}, Color3.fromRGB(10, 10, 12))
+	for i = 0, 6 do
+		local u = i / 6 * 2 - 1
+		frame(headHolder, {0.5 + u * 0.3 - 0.035, 0.62 - (1 - u * u) * -0.08 - 0.08}, {0.07, 0.07}, Color3.fromRGB(245, 242, 230))
+	end
+	local noise = {}
+	for i = 1, 5 do
+		noise[i] = frame(cell, {math.random() * 0.8, math.random()}, {0.2 + math.random() * 0.3, 0.012}, Color3.fromRGB(180, 180, 180), 0.35)
+	end
+
+	Sounds.Play("SmilerStatic", screen, {Volume = 0.35, Duration = 3.5})
+	task.delay(1.2, function()
+		if gui.Parent then
+			Sounds.Play("SmilerLaugh", screen, {Volume = 0.2, PlaybackSpeed = 0.8})
+		end
+	end)
+	-- Parpadea y se corta: la figura aparece y desaparece entre la estatica
+	local t0 = os.clock()
+	local total = 3.5 + math.random() * 1.5
+	while os.clock() - t0 < total and keep() do
+		figure.Visible = math.random() > 0.18
+		for _, n in ipairs(noise) do
+			n.Position = UDim2.fromScale(math.random() * 0.8, math.random())
+		end
+		task.wait(0.08 + math.random() * 0.12)
+	end
+	gui:Destroy()
+	return true
+end
+
+-- Reflejado en el vidrio de la ventana lateral: aparece detras de quien esta cerca, como en el reflejo
+local function glimpseReflection(keep)
+	local e = findEntry("SideWindow")
+	local glass = e and e.Model:FindFirstChild("Glass", true)
+	if not glass or not glass:IsA("BasePart") then
+		return false
+	end
+	local s = glass.Size
+	local axis
+	if s.X <= s.Y and s.X <= s.Z then
+		axis = glass.CFrame.RightVector
+	elseif s.Y <= s.Z then
+		axis = glass.CFrame.UpVector
+	else
+		axis = glass.CFrame.LookVector
+	end
+	local n = flat(axis)
+	if n.Magnitude < 0.2 then
+		return false
+	end
+	n = n.Unit
+	for _, entry in ipairs(PlayerService.Alive()) do
+		local rel = flat(entry.Root.Position - glass.Position)
+		local d = rel.Magnitude
+		if d > 4 and d < 18 then
+			-- n apunta hacia el lado donde esta el jugador
+			local inward = if rel:Dot(n) >= 0 then n else -n
+			-- Detras del jugador, mas adentro de la tienda; su reflejo queda del otro lado del vidrio, a la misma distancia
+			local behindPlayer = flat(entry.Root.Position) + inward * 6
+			local dist = (behindPlayer - flat(glass.Position)):Dot(inward)
+			local image = behindPlayer - inward * (2 * dist)
+			if lineOfSight(entry.Root.Position + Vector3.new(0, 1.5, 0), image + Vector3.new(0, 8, 0), {entry.Player.Character, glass}) then
+				Sounds.Play("Knock", glass, {Volume = 0.25, PlaybackSpeed = 1.7})
+				return glimpse(image, inward, keep, 5, {Ghost = 0.55, Tilt = 0.4})
+			end
+		end
+	end
+	return false
+end
+
+-- En la calle, bajo el poste de luz que parpadea
+local function glimpseStreet(keep)
+	local street = workspace:FindFirstChild("Street")
+	local lampHead = street and street:FindFirstChild("LampHead")
+	if not lampHead then
+		return false
+	end
+	local pos = Vector3.new(lampHead.Position.X + 0.4, 0, lampHead.Position.Z - 3.2)
+	if not visibleToSomeone(pos, 4, 70) then
+		return false
+	end
+	local light = lampHead:FindFirstChildWhichIsA("Light")
+	local face = Vector3.new(-pos.X * 0.02, 0, 1)
+	task.spawn(function()
+		local stop = os.clock() + 3
+		while os.clock() < stop and light and lampHead.Parent do
+			light.Enabled = math.random() > 0.35
+			task.wait(0.1 + math.random() * 0.25)
+		end
+		if light then
+			light.Enabled = true
+		end
+	end)
+	Sounds.Play("LightZap", lampHead, {Volume = 0.3})
+	return glimpse(pos, face, keep, 6, {Tilt = 0.35})
+end
+
+local GLIMPSES = {
+	{Name = "window", Fn = glimpseWindow, Weight = 3, NeedsCustomer = true},
+	{Name = "hall", Fn = glimpseHall, Weight = 2},
+	{Name = "gondola", Fn = glimpseGondola, Weight = 3},
+	{Name = "monitor", Fn = glimpseMonitor, Weight = 2},
+	{Name = "reflection", Fn = glimpseReflection, Weight = 2},
+	{Name = "street", Fn = glimpseStreet, Weight = 2},
+}
+local lastGlimpse = nil
+
+-- Elige una aparicion al azar con peso, distinta de la anterior. exclude = nombres que ya fallaron esta vez.
+local function pickGlimpse(hasCustomer, exclude)
+	local options, total = {}, 0
+	for _, g in ipairs(GLIMPSES) do
+		if g.Name ~= lastGlimpse and not exclude[g.Name] and (not g.NeedsCustomer or (hasCustomer and hasCustomer())) then
+			table.insert(options, g)
+			total = total + g.Weight
+		end
+	end
+	if total == 0 then
+		return nil
+	end
+	local r = math.random() * total
+	for _, g in ipairs(options) do
+		r = r - g.Weight
+		if r <= 0 then
+			return g
+		end
+	end
+	return options[#options]
 end
 
 -- Corre toda la noche (solo noches 3 a 5). Nunca durante una visita.
@@ -673,10 +1635,22 @@ function SmilerService.Ambient(nightNumber, isRunning, isChasing, hasCustomer)
 			break
 		end
 		if not isChasing() then
-			local fn = if hasCustomer and hasCustomer() and math.random() < 0.6 then glimpseWindow else glimpseHall
-			local ok, err = pcall(fn, keep)
-			if not ok then
-				warn("Smiler glimpse failed: " .. tostring(err))
+			-- Si el lugar elegido no sirve ahora (nadie lo veria), prueba otro
+			local tried = {}
+			for _ = 1, 4 do
+				local g = pickGlimpse(hasCustomer, tried)
+				if not g or not keep() then
+					break
+				end
+				local ok, shown = pcall(g.Fn, keep)
+				if not ok then
+					warn("Smiler glimpse '" .. g.Name .. "' failed: " .. tostring(shown))
+				end
+				if ok and shown then
+					lastGlimpse = g.Name
+					break
+				end
+				tried[g.Name] = true
 			end
 		end
 		gap = math.max(16, 44 - (nightNumber - 3) * 8) + math.random() * 14

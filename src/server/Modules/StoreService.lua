@@ -187,7 +187,7 @@ local function setOn(e, on)
 end
 
 local lightsOut = false
-local haunted = {} -- [entry] = true mientras Mr. Bag esta cerca
+local haunted = {} -- [entry] = true mientras The Hollow Man esta cerca
 
 function StoreService.Flicker(times)
 	local lights = storeLights()
@@ -236,7 +236,7 @@ function StoreService.LightsOut(seconds)
 	end)
 end
 
--- Mientras Mr. Bag esta adentro la tienda queda en penumbra (asi se nota la linterna)
+-- Mientras The Hollow Man esta adentro la tienda queda en penumbra (asi se nota la linterna)
 function StoreService.SetDim(on)
 	for _, e in ipairs(storeLights()) do
 		e.Light.Brightness = if on then e.Brightness * 0.3 else e.Brightness
@@ -244,7 +244,7 @@ function StoreService.SetDim(on)
 	lamp.Color = if on then Color3.fromRGB(120, 115, 100) else Color3.fromRGB(255, 250, 230)
 end
 
--- Las luces cerca de Mr. Bag parpadean o se mueren; al alejarse vuelven. pos = nil restaura todo.
+-- Las luces cerca de The Hollow Man parpadean o se mueren; al alejarse vuelven. pos = nil restaura todo.
 function StoreService.HauntLights(pos, radius)
 	radius = radius or 12
 	for _, e in ipairs(storeLights()) do
@@ -373,7 +373,7 @@ function StoreService.DoorPoint(roomName)
 	return room and room.DoorPoint.Position
 end
 
--- Un jugador esta a salvo si esta en un cuarto con la puerta cerrada (y Mr. Bag no esta adentro)
+-- Un jugador esta a salvo si esta en un cuarto con la puerta cerrada (y The Hollow Man no esta adentro)
 function StoreService.IsHidden(pos, bagPos)
 	local region = StoreService.RegionOf(pos)
 	if region == nil or region == "Shop" then

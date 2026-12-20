@@ -1,7 +1,7 @@
 -- GameManager (Script)
 -- Lugar en Studio: ServerScriptService > GameManager
 -- Controla la partida: sala de espera con modos de 1 a 4 jugadores, lectura de las reglas, las 5 noches,
--- clientes, anomalias, Mr. Bag, monedas y descubrimientos.
+-- clientes, anomalias, The Hollow Man, monedas y descubrimientos.
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -17,6 +17,12 @@ local PlayerService = require(Modules:WaitForChild("PlayerService"))
 local MonsterDirector = require(Modules:WaitForChild("MonsterDirector"))
 local MonetizationService = require(Modules:WaitForChild("MonetizationService"))
 local LobbyService = require(Modules:WaitForChild("LobbyService"))
+local GameRandom = require(Modules:WaitForChild("GameRandom"))
+local RunPlan = require(Modules:WaitForChild("RunPlan"))
+local FirstScare = require(Modules:WaitForChild("FirstScare"))
+-- Todo el azar de la partida (clientes, anomalias, sustos, finales) sale de GameRandom: semilla nueva en cada partida
+local math = GameRandom.Math
+local R = GameRandom
 
 local Remotes = ReplicatedStorage:WaitForChild("Remotes")
 local StateEvent = Remotes:WaitForChild("State")
@@ -52,6 +58,14 @@ local state = {
 	HeldItems = {},    -- [userId] = {ids de producto} (hasta Config.MaxHeld)
 	Order = nil,       -- pedido del cliente: {Items, Names, Delivered, Locations, Double, Fake, Time} (ver CustomerService.OrderPayload)
 	Chase = false,
+	Weather = nil,     -- "Drizzle" | "Heavy" | "Fog" (clima de la noche; el cliente lo usa para la lluvia y la niebla)
+}
+
+-- Aviso de clima al empezar la noche
+local WEATHER_TEXT = {
+	Drizzle = "A light drizzle tonight.",
+	Heavy = "The rain is coming down hard.",
+	Fog = "Thick fog is rolling in.",
 }
 
 local nightRunning = false
@@ -68,6 +82,10 @@ local lichaDone = false
 local debugStartNight = nil
 local debugForceLicha = false
 local debugMode = nil
+local debugSeed = nil
+local matchPlan = nil           -- el plan de la partida en curso (ver RunPlan)
+local usedThisNight = {}        -- anomalias que ya salieron esta noche
+local usedLastNight = {}        -- y las de la noche anterior (no se repiten seguidas)
 
 local function stillRunning(id)
 	return nightRunning and id == nightId
@@ -150,10 +168,10 @@ local function formatClock(elapsed)
 end
 
 ---------------------------------------------------------------------
--- Mr. Bag
+-- The Hollow Man
 ---------------------------------------------------------------------
 local function monsterName(kind)
-	return if kind == "Smiler" then "The Smiler" else "Mr. Bag"
+	return if kind == "Smiler" then "The Smiler" else "The Hollow Man"
 end
 
 local function monsterCatch(kind)
@@ -206,7 +224,7 @@ local function startChase(reason, duration, speed, forced)
 			if doneKind == "Smiler" then
 				setMessage(if result == "restored" then "The power is back. The Smiler is gone." else "The Smiler left... for now.")
 			else
-				setMessage("Mr. Bag left... for now.")
+				setMessage("The Hollow Man left... for now.")
 			end
 		end
 	end)
@@ -283,7 +301,7 @@ DecisionEvent.OnServerEvent:Connect(function(player, action)
 	end
 
 	if action == "Sell" then
-		-- Con Mr. Bag adentro nadie atiende la ventanilla (si no, un Copycat saldria gratis)
+		-- Con The Hollow Man adentro nadie atiende la ventanilla (si no, un Copycat saldria gratis)
 		if chaseActive then
 			notify(player, "Not now! " .. monsterName(state.Monster) .. " is inside the store.")
 			return
@@ -317,11 +335,11 @@ DecisionEvent.OnServerEvent:Connect(function(player, action)
 		visit.Decided = true
 		refreshOrder()
 		if visit.IsCopycat then
-			CustomerService.Say(visit, "Thank youuuu...")
+			CustomerService.Say(visit, CustomerService.ThanksLine(visit))
 			startChase("That was not " .. visit.Neighbor.Name .. "! Something got in...")
 		else
 			addCoins(Config.Rewards.GoodSale + (if #visit.Items > 1 then Config.Rewards.DoubleSaleBonus else 0))
-			CustomerService.Say(visit, "Thanks, see you tomorrow!")
+			CustomerService.Say(visit, CustomerService.ThanksLine(visit))
 			setMessage("Sold to " .. visit.Neighbor.Name .. ".")
 		end
 	elseif action == "Shutter" then
@@ -426,7 +444,7 @@ end)
 local function customerLoop(id)
 	while stillRunning(id) do
 		local gap = params.CustomerGap or {Config.GapMin, Config.GapMax}
-		task.wait(math.random(gap[1], gap[2]))
+		task.wait(R.Number(gap[1], gap[2]))
 		while chaseActive and stillRunning(id) do
 			task.wait(0.5)
 		end
@@ -436,15 +454,16 @@ local function customerLoop(id)
 
 		local visit
 		local progress = (os.clock() - nightStart) / Config.NightLength
-		if debugForceLicha or (params.Licha and not lichaDone and progress >= Config.LichaAt) then
+		local ending = matchPlan and matchPlan.Ending
+		if debugForceLicha or (params.Licha and not lichaDone and progress >= (ending and ending.At or Config.LichaAt)) then
 			lichaDone = true
 			debugForceLicha = false
-			visit = CustomerService.NewLichaVisit()
+			visit = CustomerService.NewLichaVisit(ending)
 		else
 			visit = CustomerService.NewVisit(params)
 		end
 
-		if visit.IsCopycat and not visit.IsLicha and not barked and math.random() < 0.8 then
+		if visit.IsCopycat and not visit.IsLicha and not barked and R.Chance(0.8) then
 			barked = true
 			task.delay(1, StoreService.CaneloBark)
 		end
@@ -471,11 +490,13 @@ local function customerLoop(id)
 		refreshOrder()
 		broadcast()
 
-		-- La paciencia no corre mientras Mr. Bag esta adentro
+		-- La paciencia no corre mientras The Hollow Man esta adentro
 		local totalTime = visit.DecisionTime or Config.DecisionTime
 		local remaining = totalTime
 		local complained = false
-		local last = os.clock()
+		local clued = false
+		local arrivedAt = os.clock()
+		local last = arrivedAt
 		while stillRunning(id) and not visit.Decided and remaining > 0 do
 			task.wait(0.2)
 			local now = os.clock()
@@ -484,6 +505,13 @@ local function customerLoop(id)
 			end
 			last = now
 			local customer = state.Customer
+			-- La falsa Ms. Alice se delata unos segundos despues de llegar (la pista cambia segun el final)
+			if customer and visit.IsLicha and visit.Clue and not clued and now - arrivedAt >= 9 and not complained then
+				clued = true
+				CustomerService.Say(visit, visit.Clue)
+				customer.Aside = visit.Clue
+				broadcast()
+			end
 			if customer then
 				customer.Patience = math.clamp(remaining / totalTime, 0, 1)
 				if not complained and customer.Patience <= Config.ImpatientAt then
@@ -524,23 +552,39 @@ local function customerLoop(id)
 	end
 end
 
--- Elige una anomalia que no este activa, que no sea de las ultimas dos y, si se puede, en otra zona de la tienda
+-- Elige una anomalia al azar entre las mejores opciones. De mejor a peor:
+--   1. que no haya salido esta noche ni la anterior y que sea de otra zona de la tienda que la ultima
+--   2. igual, sin importar la zona
+--   3. que no haya salido esta noche
+--   4. cualquiera
+-- Nunca elige una activa ni una de las dos ultimas.
 local function chooseAnomaly()
 	local lastArea = recentAnomalies[1] and Config.AnomalyAreas[recentAnomalies[1]]
-	local fresh, fallback = {}, {}
+	local tiers = {{}, {}, {}, {}}
 	for _, a in ipairs(Config.Anomalies) do
-		if not AnomalyService.IsActive(a.Id) and a.Id ~= recentAnomalies[1] and a.Id ~= recentAnomalies[2] then
-			table.insert(fallback, a.Id)
-			if Config.AnomalyAreas[a.Id] ~= lastArea then
-				table.insert(fresh, a.Id)
+		local id = a.Id
+		if not AnomalyService.IsActive(id) and id ~= recentAnomalies[1] and id ~= recentAnomalies[2] then
+			local newTonight = not usedThisNight[id]
+			local notLastNight = not usedLastNight[id]
+			local tier
+			if newTonight and notLastNight and Config.AnomalyAreas[id] ~= lastArea then
+				tier = 1
+			elseif newTonight and notLastNight then
+				tier = 2
+			elseif newTonight then
+				tier = 3
+			else
+				tier = 4
 			end
+			table.insert(tiers[tier], id)
 		end
 	end
-	local pool = if #fresh > 0 then fresh else fallback
-	if #pool == 0 then
-		return nil
+	for _, list in ipairs(tiers) do
+		if #list > 0 then
+			return R.Pick(list)
+		end
 	end
-	return pool[math.random(1, #pool)]
+	return nil
 end
 
 local function spawnAnomaly()
@@ -552,13 +596,14 @@ local function spawnAnomaly()
 	if got then
 		table.insert(recentAnomalies, 1, got)
 		recentAnomalies[3] = nil
+		usedThisNight[got] = true
 	end
 	return got
 end
 
 local function anomalyLoop(id)
 	while stillRunning(id) do
-		task.wait(math.random(params.AnomalyGap[1], params.AnomalyGap[2]))
+		task.wait(R.Number(params.AnomalyGap[1], params.AnomalyGap[2]))
 		while chaseActive and stillRunning(id) do
 			task.wait(0.5)
 		end
@@ -567,8 +612,8 @@ local function anomalyLoop(id)
 		end
 		spawnAnomaly()
 		-- Con 3 o 4 jugadores a veces aparecen dos juntas
-		if math.random() < (params.DoubleAnomalyChance or 0) then
-			task.wait(math.random(2, 5))
+		if R.Chance(params.DoubleAnomalyChance or 0) then
+			task.wait(R.Number(2, 5))
 			if stillRunning(id) and not chaseActive then
 				spawnAnomaly()
 			end
@@ -580,18 +625,29 @@ local function anomalyLoop(id)
 	end
 end
 
-local function firstScare(id)
-	task.wait(params.FirstScare)
+-- El susto de arranque de la noche: la variante y el momento salen del plan de la partida (ver RunPlan y FirstScare)
+local function firstScare(id, n)
+	local plan = matchPlan and matchPlan.FirstScare[n]
+	local kind = plan and plan.Kind or "Gate"
+	task.wait(plan and plan.Delay or params.FirstScare)
 	if not stillRunning(id) or chaseActive then
 		return
 	end
-	StoreService.LightsOut(4)
-	StoreService.Knock(6)
-	setMessage("The lights went out... someone is banging on the gate.")
+	setMessage(FirstScare.Message(kind))
+	FirstScare.Run(kind, function()
+		return stillRunning(id) and not chaseActive
+	end)
 end
 
 local function runNight(n)
 	params = Config.Difficulty(currentMode, n)
+	-- Cada noche viene mas o menos cargada de Copycats segun el plan (en promedio queda igual)
+	local plan = matchPlan
+	if plan and plan.CopycatMult[n] then
+		params.CopycatChance = math.min(0.62, params.CopycatChance * plan.CopycatMult[n])
+	end
+	usedLastNight, usedThisNight = usedThisNight, {}
+	state.Weather = plan and plan.Weather[n] or nil
 	state.Night = n
 	state.Phase = "Night"
 	state.Customer = nil
@@ -610,14 +666,14 @@ local function runNight(n)
 	nightId = nightId + 1
 	nightRunning = true
 	local coinsAtStart = state.Coins
-	setMessage("Night " .. n .. ". " .. (NIGHT_INTROS[n] or ""))
+	setMessage("Night " .. n .. ". " .. (NIGHT_INTROS[n] or "") .. (if state.Weather and WEATHER_TEXT[state.Weather] then " " .. WEATHER_TEXT[state.Weather] else ""))
 
 	nightStart = os.clock()
 	local thisNight = nightId
 	task.spawn(customerLoop, thisNight)
 	task.spawn(anomalyLoop, thisNight)
-	task.spawn(firstScare, thisNight)
-	-- Apariciones de lejos: Mr. Bag todas las noches, The Smiler de la 3 a la 5
+	task.spawn(firstScare, thisNight, n)
+	-- Apariciones de lejos: The Hollow Man todas las noches, The Smiler de la 3 a la 5
 	MonsterDirector.Ambient(n, function()
 		return stillRunning(thisNight)
 	end, function()
@@ -691,7 +747,7 @@ if RunService:IsStudio() then
 	debugFn.Name = "DebugGame"
 	debugFn.OnInvoke = function(cmd, arg)
 		if cmd == "chase" then
-			return if startChase("Debug: Mr. Bag", arg, nil, "MrBag") then "chase (Mr. Bag)" else "no night running or Mr. Bag already inside"
+			return if startChase("Debug: The Hollow Man", arg, nil, "MrBag") then "chase (The Hollow Man)" else "no night running or The Hollow Man already inside"
 		elseif cmd == "smiler" then
 			return if startChase("Debug: The Smiler", nil, nil, "Smiler") then "The Smiler is in (fuse box: Restore power)" else "no night running or The Smiler already inside"
 		elseif cmd == "monster" then
@@ -723,9 +779,28 @@ if RunService:IsStudio() then
 				return "none"
 			end
 			return currentVisit.Neighbor.Name .. " | " .. (if currentVisit.IsCopycat then "COPYCAT" else "real") .. " | order: " .. currentVisit.OrderName
+		elseif cmd == "seed" then
+			-- Con un numero: la proxima partida usa esa semilla (para repetir una). Sin argumento: plan de la partida actual.
+			if tonumber(arg) then
+				debugSeed = tonumber(arg)
+				return "next match uses seed " .. debugSeed
+			end
+			return RunPlan.Describe(matchPlan, state.Night) .. string.format("\nneighbors left in the bag: %d, weather now: %s",
+				CustomerService.BagLeft(), tostring(state.Weather))
+		elseif cmd == "scare" then
+			-- DebugGame:Invoke("scare", "Gate" | "Phone" | "Radio" | "Roof")
+			local kind = if table.find(Config.FirstScareKinds, arg) then arg else R.Pick(Config.FirstScareKinds)
+			task.spawn(function()
+				setMessage(FirstScare.Message(kind))
+				local id = nightId
+				FirstScare.Run(kind, function()
+					return stillRunning(id)
+				end)
+			end)
+			return "scare: " .. kind
 		elseif cmd == "state" then
-			return string.format("phase=%s mode=%d night=%d clock=%s coins=%d chase=%s anomalies=%d alive=%d doubleChance=%.2f",
-				state.Phase, state.Mode, state.Night, state.Clock, state.Coins, tostring(state.Chase), AnomalyService.CountActive(), #PlayerService.Alive(), params.DoubleOrderChance or 0)
+			return string.format("phase=%s mode=%d night=%d clock=%s coins=%d chase=%s anomalies=%d alive=%d doubleChance=%.2f weather=%s",
+				state.Phase, state.Mode, state.Night, state.Clock, state.Coins, tostring(state.Chase), AnomalyService.CountActive(), #PlayerService.Alive(), params.DoubleOrderChance or 0, tostring(state.Weather))
 		end
 		return "unknown"
 	end
@@ -755,7 +830,13 @@ local function runMatch(mode)
 	state.Clock = ""
 	state.Coins = 0
 	recentAnomalies = {}
+	usedThisNight, usedLastNight = {}, {}
+	-- Semilla nueva y plan nuevo: clima, sustos, finales y orden de todo cambian en cada partida
+	matchPlan = RunPlan.New(mode, debugSeed)
+	debugSeed = nil
+	state.Weather = nil
 	CustomerService.ResetRun()
+	print("[GameManager] partida nueva, semilla " .. matchPlan.Seed .. ", final " .. (matchPlan.Ending and matchPlan.Ending.Id or "?"))
 
 	-- Antes de la primera noche: tiempo para leer la carta y el cuaderno
 	state.Phase = "Briefing"
@@ -798,10 +879,26 @@ local function runMatch(mode)
 	end
 
 	state.Phase = finalResult
+	state.Weather = nil
 	if finalResult == "Won" then
 		setMessage("You made it through all 5 nights! Coins: " .. state.Coins)
+		-- Ms. Alice deja una ultima nota en el mostrador; cual depende del final de esta partida
+		local ending = matchPlan and matchPlan.Ending
+		if ending and ending.EndNote then
+			local index = Config.TotalNights + 1
+			Config.Notes[index] = ending.EndNote
+			StoreService.ShowNote(index)
+			task.delay(3, function()
+				if state.Phase ~= "Won" then
+					return
+				end
+				for _, player in ipairs(PlayerService.MatchPlayers()) do
+					NoteEvent:FireClient(player, ending.EndNote.Title, ending.EndNote.Text)
+				end
+			end)
+		end
 	else
-		setMessage("Mr. Bag took over the store. Try again.")
+		setMessage("The Hollow Man took over the store. Try again.")
 	end
 	task.wait(10)
 end
@@ -859,6 +956,7 @@ else
 		state.Clock = ""
 		state.Coins = 0
 		state.Message = "Pick a pad with your group to start the night shift."
+		state.Weather = nil
 		StoreService.ShowNote(nil)
 		broadcast()
 		-- Quien quedo en la tienda (por ejemplo, entro antes de que la sala existiera) pasa a la sala

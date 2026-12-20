@@ -1,42 +1,86 @@
 -- Intro (ModuleScript)
 -- Lugar en Studio: StarterPlayer > StarterPlayerScripts > UI > Intro
--- Cinematica de introduccion (unos 28 s): la camara recorre la tienda de noche mientras unos textos cortos cuentan la historia.
+-- Cinematica de introduccion (unos 33 s). La camara llega por la calle bajo la lluvia, se acerca al letrero de neon,
+-- entra a la tienda y termina en la calle con una silueta alta al fondo. Los textos cuentan la historia.
+-- Efectos propios que se quitan al terminar: lluvia fuerte (solo en las tomas de afuera), relampagos, correccion de color,
+-- profundidad de campo, vineta y franjas negras de cine.
 -- Se puede saltar (boton SKIP, Space, Enter o tocar la pantalla). Cada jugador ve la suya.
--- Las posiciones de camara son relativas a partes del mapa que se buscan por nombre (el mapa puede cambiar de tamano).
+--
+-- Las tomas se escriben con coordenadas del mapa de la tienda (interior x -25..25, z -7.5..26.5; la fachada mira hacia -Z)
+-- y se anclan a una pieza que se busca por nombre: si el mapa se corre, las tomas se corren con la pieza. Las posiciones
+-- de camara ya estan revisadas para no cruzar paredes, gondolas ni muebles.
 
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 local TweenService = game:GetService("TweenService")
 local UserInputService = game:GetService("UserInputService")
+local Lighting = game:GetService("Lighting")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Common = require(script.Parent:WaitForChild("Common"))
 local make, label = Common.make, Common.label
 
+local okBag, MrBagModel = pcall(function()
+	return require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("MrBagModel"))
+end)
+if not okBag then
+	MrBagModel = nil
+end
+
+-- Voz del narrador (opcional: si falla, la cinematica sigue sin voz)
+local Voice = nil
+pcall(function()
+	Voice = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Voice"))
+end)
+
 local Intro = {}
 Intro.__index = Intro
 
-local SHOT_TIME = 3.2
-local FADE = 0.5
+local FADE = 0.35
 
--- Cada plano: partes ancla (rutas dentro de Workspace.Store, la primera que exista), camara y mirada de inicio y fin
--- (desplazamientos en "pasos" respecto al ancla, se multiplican por la escala de la tienda) y el texto.
+-- Cada plano:
+--   Anchor = {ruta dentro de Workspace.Store, posicion que tiene esa pieza en el mapa actual}
+--   Time = duracion; CamA/CamB y LookA/LookB = camara y mirada al empezar y al terminar; FovA/FovB
+--   Rain = lluvia fuerte local; Flash = segundos (desde el inicio del plano) en que cae un relampago
+--   Bolsa = silueta del monstruo en la calle (aparece con el relampago y prende el ojo)
 local SHOTS = {
-	{Anchor = {"Sign", "Counter"}, CamA = Vector3.new(-24, -8, -36), CamB = Vector3.new(-13, -7, -23), LookA = Vector3.new(0, -5, 0), LookB = Vector3.new(0, -4, 0),
+	-- 1. Travelling por la calle hacia el letrero de neon
+	{Anchor = {"Sign", Vector3.new(0, 10.55, -9)}, Time = 4.2, Rain = true, Flash = {1.2},
+		CamA = Vector3.new(-4, 3.4, -46), CamB = Vector3.new(-1.2, 5.6, -26.5), LookA = Vector3.new(0, 7.6, -8.5), LookB = Vector3.new(0, 9.8, -8.5), FovA = 56, FovB = 44,
 		Text = "Ms. Alice owns the corner store at the end of the street."},
-	{Anchor = {"Counter"}, CamA = Vector3.new(6, 5, 6), CamB = Vector3.new(2, 4.2, 3.5), LookA = Vector3.new(0, 2.5, -3), LookB = Vector3.new(0, 3, -4),
+	-- 2. La fachada de cerca: toldo, luces de Navidad medio fundidas, neon
+	{Anchor = {"Sign", Vector3.new(0, 10.55, -9)}, Time = 3.6, Rain = true,
+		CamA = Vector3.new(13, 4.4, -21.5), CamB = Vector3.new(6.8, 5.8, -14.6), LookA = Vector3.new(-1.5, 8.6, -8.7), LookB = Vector3.new(-3.5, 9.4, -8.7), FovA = 48, FovB = 42,
 		Text = "She never comes to the store at night. Tonight you cover her shift, from 10 PM to 5 AM."},
-	{Anchor = {"WindowGlass", "Counter"}, CamA = Vector3.new(6, -2, -17), CamB = Vector3.new(2, -2.4, -10), LookA = Vector3.new(0, 0, 0), LookB = Vector3.new(0, 0.5, 0),
+	-- 3. La ventanilla desde la banqueta
+	{Anchor = {"Sign", Vector3.new(0, 10.55, -9)}, Time = 3.0, Rain = true,
+		CamA = Vector3.new(9.2, 2.8, -18), CamB = Vector3.new(4.4, 3.4, -12.6), LookA = Vector3.new(0.3, 4.4, -8.6), LookB = Vector3.new(0.3, 4.6, -8.6), FovA = 50, FovB = 44,
 		Text = "The neighbors come to the window to buy their things."},
-	{Anchor = {"Markers.CustomerSpot", "WindowGlass"}, CamA = Vector3.new(-15, 3.5, -4), CamB = Vector3.new(-9, 3.2, -1), LookA = Vector3.new(0, 3.5, 0), LookB = Vector3.new(0, 4, 0),
+	-- 4. Adentro: el mostrador y el cuaderno
+	{Anchor = {"Counter", Vector3.new(0, 1.1, -6.5)}, Time = 3.0,
+		CamA = Vector3.new(-6.5, 4.4, -3.2), CamB = Vector3.new(-3.6, 3.9, -3.6), LookA = Vector3.new(1.5, 2.8, -6.6), LookB = Vector3.new(2.4, 2.7, -6.5), FovA = 52, FovB = 46,
 		Text = "But some of them are not who they say they are."},
-	{Anchor = {"Products.Bread", "Counter"}, CamA = Vector3.new(-13, 4, -10), CamB = Vector3.new(13, 4, -10), LookA = Vector3.new(-2, 2, 0), LookB = Vector3.new(2, 2, 0),
+	-- 5. Por un pasillo de gondolas hacia el fondo
+	{Anchor = {"Markers.FloorSpot2", Vector3.new(4.75, 0, 7)}, Time = 3.2,
+		CamA = Vector3.new(4.75, 3.7, 0.4), CamB = Vector3.new(4.75, 3.9, 11.2), LookA = Vector3.new(4.4, 3.2, 23), LookB = Vector3.new(3.4, 3.3, 24.5), FovA = 64, FovB = 58,
 		Text = "Keep an eye on the store, too. Things change when you are not looking."},
-	{Anchor = {"Rooms.Cooler.Floor", "Rooms.Cooler"}, CamA = Vector3.new(-15, 6, -6), CamB = Vector3.new(-10, 5.5, -3), LookA = Vector3.new(3, 3, 0), LookB = Vector3.new(4, 3, 0),
+	-- 6. La puerta del cuarto frio
+	{Anchor = {"Rooms.Cooler.DoorPoint", Vector3.new(25.5, 0.5, 14.75)}, Time = 2.8,
+		CamA = Vector3.new(6, 4.4, 11.4), CamB = Vector3.new(11, 4.1, 12.6), LookA = Vector3.new(25.5, 4.3, 14.75), LookB = Vector3.new(25.5, 4.3, 14.75), FovA = 54, FovB = 48,
 		Text = "If the lights go out, hide in the cooler and close the door."},
-	{Anchor = {"Rooms.Bodega.Floor", "Rooms.Bodega"}, CamA = Vector3.new(14, 6, -6), CamB = Vector3.new(10, 5.5, -3), LookA = Vector3.new(-3, 3, 2), LookB = Vector3.new(-4, 3, 2),
+	-- 7. La puerta de la bodega
+	{Anchor = {"Rooms.Bodega.DoorPoint", Vector3.new(-25.5, 0.5, 11.75)}, Time = 2.8,
+		CamA = Vector3.new(-7, 4.3, 12.8), CamB = Vector3.new(-12.5, 4.0, 12.4), LookA = Vector3.new(-25.5, 4.4, 11.75), LookB = Vector3.new(-25.5, 4.4, 11.75), FovA = 54, FovB = 48,
 		Text = "Or in the storeroom. Shut the door behind you."},
-	{Anchor = {"Entries.SideWindow", "Entries.BackDoor"}, CamA = Vector3.new(9, 2, -4), CamB = Vector3.new(6.5, 1.5, -2), LookA = Vector3.new(0, 0.5, 0), LookB = Vector3.new(0, 0.8, 0),
-		Text = "Because something made of plastic bags walks this store at night.", Thunder = true},
+	-- 8. La ventana lateral con el relampago
+	{Anchor = {"Entries.SideWindow.Outside", Vector3.new(-29, 0.5, 1)}, Time = 3.0, Flash = {1.0}, Thunder = true,
+		CamA = Vector3.new(-12, 4.3, -4.3), CamB = Vector3.new(-17, 4.6, -3.3), LookA = Vector3.new(-25.5, 5.7, 0.9), LookB = Vector3.new(-25.5, 5.7, 0.9), FovA = 50, FovB = 44,
+		Text = "Because something pale and hollow walks this store at night."},
+	-- 9. Al final, en la calle: una silueta alta al fondo, bajo el poste que parpadea
+	{Anchor = {"Sign", Vector3.new(0, 10.55, -9)}, Time = 4.6, Rain = true, Flash = {1.4}, Roll = 2,
+		Bolsa = {Pos = Vector3.new(-35, 0, -21), AppearAt = 1.4, EyeAt = 2.9},
+		CamA = Vector3.new(14, 3.4, -12.6), CamB = Vector3.new(10, 3.7, -12.9), LookA = Vector3.new(-34, 5.0, -21), LookB = Vector3.new(-35, 5.0, -21), FovA = 38, FovB = 32,
+		Text = "The Hollow Man is already outside."},
 }
 
 local function findPath(root, path)
@@ -50,67 +94,70 @@ local function findPath(root, path)
 	return node
 end
 
--- Posicion central de una parte, modelo o carpeta
+-- Posicion central de una parte o modelo
 local function positionOf(inst)
 	if inst:IsA("BasePart") then
 		return inst.Position
 	elseif inst:IsA("Model") then
 		return inst:GetPivot().Position
 	end
-	local sum, n = Vector3.zero, 0
-	for _, d in ipairs(inst:GetDescendants()) do
-		if d:IsA("BasePart") then
-			sum += d.Position
-			n += 1
-			if n >= 40 then
-				break
-			end
-		end
-	end
-	return if n > 0 then sum / n else nil
+	return nil
 end
 
--- Escala de la tienda: la ventanilla o el mostrador median 10 pasos de ancho
-local function storeScale(store)
-	for _, name in ipairs({"WindowGlass", "Counter"}) do
-		local p = store:FindFirstChild(name)
-		if p and p:IsA("BasePart") then
-			return math.clamp(math.max(p.Size.X, p.Size.Z) / 10, 1, 2.6)
-		end
-	end
-	return 1
-end
-
--- Lista de planos que se pudieron armar con el mapa actual
+-- Lista de planos que se pudieron armar con el mapa actual (el plano se corre lo que se haya corrido su pieza ancla)
 local function resolveShots()
 	local store = workspace:FindFirstChild("Store")
 	local list = {}
 	if not store then
 		return list
 	end
-	local u = storeScale(store)
 	for _, def in ipairs(SHOTS) do
-		local anchor = nil
-		for _, path in ipairs(def.Anchor) do
-			local inst = findPath(store, path)
-			local pos = inst and positionOf(inst)
-			if pos then
-				anchor = pos
-				break
+		local inst = findPath(store, def.Anchor[1])
+		local pos = inst and positionOf(inst)
+		if pos then
+			local d = pos - def.Anchor[2]
+			if d.Magnitude > 60 then
+				d = Vector3.zero -- una pieza que cambio de lugar por completo no sirve de ancla
 			end
-		end
-		if anchor then
-			table.insert(list, {
-				CamA = anchor + def.CamA * u,
-				CamB = anchor + def.CamB * u,
-				LookA = anchor + def.LookA * u,
-				LookB = anchor + def.LookB * u,
-				Text = def.Text,
-				Thunder = def.Thunder,
-			})
+			local shot = {}
+			for k, v in pairs(def) do
+				shot[k] = v
+			end
+			shot.CamA, shot.CamB = def.CamA + d, def.CamB + d
+			shot.LookA, shot.LookB = def.LookA + d, def.LookB + d
+			if def.Bolsa then
+				shot.Bolsa = {Pos = def.Bolsa.Pos + d, AppearAt = def.Bolsa.AppearAt, EyeAt = def.Bolsa.EyeAt}
+			end
+			table.insert(list, shot)
 		end
 	end
 	return list
+end
+
+local function trySet(inst, prop, value)
+	pcall(function()
+		inst[prop] = value
+	end)
+end
+
+-- Franja que se oscurece hacia un borde (viñeta). rotation: direccion del degradado.
+local function vignetteEdge(parent, position, size, rotation)
+	local f = make("Frame", {
+		Position = position,
+		Size = size,
+		BackgroundColor3 = Color3.new(0, 0, 0),
+		BorderSizePixel = 0,
+		ZIndex = 2,
+	}, parent)
+	make("UIGradient", {
+		Rotation = rotation,
+		Transparency = NumberSequence.new({
+			NumberSequenceKeypoint.new(0, 0.2),
+			NumberSequenceKeypoint.new(0.45, 0.78),
+			NumberSequenceKeypoint.new(1, 1),
+		}),
+	}, f)
+	return f
 end
 
 -- deps: {Sounds}
@@ -142,14 +189,32 @@ function Intro.new(deps)
 		self:Skip()
 	end)
 
+	-- Relampago: un blanco que se apaga rapido (detras de las franjas y del negro de los fundidos)
+	self.Flash = make("Frame", {
+		Size = UDim2.new(1, 0, 1, 0),
+		BackgroundColor3 = Color3.fromRGB(215, 225, 255),
+		BackgroundTransparency = 1,
+		BorderSizePixel = 0,
+		Active = false,
+		ZIndex = 2,
+	}, sg)
+
+	-- Vineta: los cuatro bordes se oscurecen
+	vignetteEdge(sg, UDim2.new(0, 0, 0, 0), UDim2.new(0.22, 0, 1, 0), 0)
+	vignetteEdge(sg, UDim2.new(0.78, 0, 0, 0), UDim2.new(0.22, 0, 1, 0), 180)
+	vignetteEdge(sg, UDim2.new(0, 0, 0, 0), UDim2.new(1, 0, 0.3, 0), 90)
+	vignetteEdge(sg, UDim2.new(0, 0, 0.7, 0), UDim2.new(1, 0, 0.3, 0), 270)
+
+	-- Franjas negras de cine (entran al empezar)
+	self.Bars = {}
 	for _, top in ipairs({true, false}) do
-		make("Frame", {
+		table.insert(self.Bars, make("Frame", {
 			Size = UDim2.new(1, 0, 0.11, 0),
 			Position = if top then UDim2.new(0, 0, 0, 0) else UDim2.new(0, 0, 0.89, 0),
 			BackgroundColor3 = Color3.new(0, 0, 0),
 			BorderSizePixel = 0,
 			ZIndex = 3,
-		}, sg)
+		}, sg))
 	end
 
 	self.Caption = label(sg, {
@@ -259,6 +324,175 @@ function Intro:_wait(token, seconds)
 	return self.Token == token and self.Playing
 end
 
+-- Narracion: lee el texto de la toma con voz grave. Devuelve el handle de la voz o nil.
+function Intro:_say(text)
+	if not Voice then
+		return nil
+	end
+	local ok, handle = pcall(Voice.Say, text, "Narrator", {Channel = "Narration", Interrupt = true, Priority = 2})
+	return if ok then handle else nil
+end
+
+-- Espera a que termine la narracion (maximo maxExtra segundos). Devuelve false si se cancelo la cinematica.
+function Intro:_waitVoice(token, handle, maxExtra)
+	if not handle then
+		return true
+	end
+	local untilTime = os.clock() + (maxExtra or 8)
+	while not handle.Done and os.clock() < untilTime do
+		if self.Token ~= token or not self.Playing then
+			return false
+		end
+		task.wait(0.05)
+	end
+	return self.Token == token and self.Playing
+end
+
+---------------------------------------------------------------------
+-- Efectos de la cinematica (se crean al empezar y se quitan al terminar)
+---------------------------------------------------------------------
+function Intro:_makeEffects()
+	self.Grade = make("ColorCorrectionEffect", {
+		Name = "DTN_IntroGrade",
+		Brightness = -0.02,
+		Contrast = 0.16,
+		Saturation = -0.14,
+		TintColor = Color3.fromRGB(205, 218, 255),
+	}, Lighting)
+	self.GradeBrightness = -0.02
+	self.DoF = make("DepthOfFieldEffect", {
+		Name = "DTN_IntroDoF",
+		FarIntensity = 0.45,
+		NearIntensity = 0.12,
+		FocusDistance = 30,
+		InFocusRadius = 14,
+	}, Lighting)
+
+	-- Lluvia fuerte: una pieza invisible sobre la camara que la sigue (todo es local, nadie mas la ve)
+	local rainPart = make("Part", {
+		Name = "DTN_IntroRain",
+		Anchored = true,
+		CanCollide = false,
+		CanQuery = false,
+		CanTouch = false,
+		CastShadow = false,
+		Transparency = 1,
+		Size = Vector3.new(90, 1, 90),
+	}, workspace)
+	local rain = make("ParticleEmitter", {
+		Name = "Rain",
+		Rate = 0,
+		Lifetime = NumberRange.new(0.8, 1.0),
+		Speed = NumberRange.new(62, 72),
+		EmissionDirection = Enum.NormalId.Bottom,
+		SpreadAngle = Vector2.new(3, 3),
+		Size = NumberSequence.new(0.1),
+		Transparency = NumberSequence.new({NumberSequenceKeypoint.new(0, 0.45), NumberSequenceKeypoint.new(1, 0.7)}),
+		Color = ColorSequence.new(Color3.fromRGB(195, 210, 235)),
+		LightEmission = 0.3,
+		LightInfluence = 0.5,
+		Acceleration = Vector3.new(4, 0, 0),
+	}, rainPart)
+	trySet(rain, "Squash", NumberSequence.new(5))
+	trySet(rain, "Orientation", Enum.ParticleOrientation.VelocityParallel)
+	self.RainPart, self.Rain = rainPart, rain
+end
+
+function Intro:_removeEffects()
+	for _, name in ipairs({"Grade", "DoF", "RainPart"}) do
+		local inst = self[name]
+		if inst then
+			pcall(function()
+				inst:Destroy()
+			end)
+			self[name] = nil
+		end
+	end
+	self.Rain = nil
+	if self.Bolsa then
+		pcall(function()
+			self.Bolsa.Model:Destroy()
+		end)
+		self.Bolsa = nil
+	end
+	-- El poste de la calle vuelve a su luz normal
+	if self.Lamp and self.Lamp.Light then
+		pcall(function()
+			self.Lamp.Light.Enabled = self.Lamp.WasOn
+		end)
+	end
+	self.Lamp = nil
+end
+
+function Intro:_setRain(on)
+	if self.Rain then
+		self.Rain.Rate = if on then 1400 else 0
+	end
+end
+
+-- Relampago: destello blanco, el color sube un instante y suena el trueno poco despues
+function Intro:_lightning(token, withThunder)
+	if self.Token ~= token or not self.Playing then
+		return
+	end
+	self.Flash.BackgroundTransparency = 0.35
+	self:_tween(self.Flash, {BackgroundTransparency = 1}, 0.5)
+	if self.Grade then
+		self.Grade.Brightness = 0.32
+		self:_tween(self.Grade, {Brightness = self.GradeBrightness}, 0.55)
+	end
+	self.Shake = os.clock()
+	if withThunder ~= false then
+		task.delay(0.35, function()
+			if self.Token == token and self.Playing then
+				pcall(self.Deps.Sounds.Play, "Thunder")
+			end
+		end)
+	end
+	-- Segundo destello corto, como un relampago de verdad
+	task.delay(0.22, function()
+		if self.Token == token and self.Playing then
+			self.Flash.BackgroundTransparency = 0.6
+			self:_tween(self.Flash, {BackgroundTransparency = 1}, 0.35)
+		end
+	end)
+end
+
+-- Que el jugador no estorbe a la camara cuando esta cerca del mostrador
+function Intro:_hideCharacter(hide)
+	local char = Players.LocalPlayer.Character
+	if not char then
+		return
+	end
+	for _, d in ipairs(char:GetDescendants()) do
+		if d:IsA("BasePart") then
+			pcall(function()
+				d.LocalTransparencyModifier = if hide then 1 else 0
+			end)
+		end
+	end
+end
+
+-- La silueta del monstruo (solo se crea en el plano final, si el modelo existe)
+function Intro:_makeBolsa(spec)
+	if not MrBagModel then
+		return
+	end
+	local ok, model, rig = pcall(MrBagModel.Build)
+	if not ok or not model then
+		return
+	end
+	model.Name = "DTN_IntroBolsa"
+	pcall(function()
+		MrBagModel.SetFade(rig, 1)
+		MrBagModel.SetEyeGlow(rig, false)
+	end)
+	model.Parent = workspace
+	local face = CFrame.lookAt(spec.Pos, Vector3.new(spec.Pos.X + 40, 0, spec.Pos.Z + 9))
+	self.Bolsa = {Model = model, Rig = rig, Root = face, Shown = false}
+	pcall(MrBagModel.Pose, rig, face, {Time = os.clock(), Agitation = 0})
+end
+
 -- onDone(skipped): se llama una sola vez al terminar, saltar o cortarse
 function Intro:Play(onDone)
 	if self.Playing then
@@ -276,26 +510,71 @@ function Intro:Play(onDone)
 	self.Title.TextTransparency = 1
 	self.Sub.TextTransparency = 1
 	self.Gui.Enabled = true
+	for _, bar in ipairs(self.Bars) do
+		bar.Size = UDim2.new(1, 0, 0, 0)
+		self:_tween(bar, {Size = UDim2.new(1, 0, 0.11, 0)}, 1.2)
+	end
+	self.Bars[2].Position = UDim2.new(0, 0, 1, 0)
+	self.Bars[2].AnchorPoint = Vector2.new(0, 1)
+	self:_tween(self.Bars[2], {Position = UDim2.new(0, 0, 1, 0)}, 0.01)
 
 	local cam = workspace.CurrentCamera
 	local shots = resolveShots()
+	-- Carga la narracion mientras empieza la cinematica
+	if Voice then
+		for _, shot in ipairs(if #shots >= 2 then shots else SHOTS) do
+			pcall(Voice.Preload, shot.Text, "Narrator", {Priority = 2})
+		end
+	end
 	self.Saved = cam and {FieldOfView = cam.FieldOfView} or nil
 	local current = nil
 	if cam and #shots >= 2 then
+		self:_makeEffects()
+		self:_hideCharacter(true)
 		cam.CameraType = Enum.CameraType.Scriptable
-		cam.FieldOfView = 58
+		cam.FieldOfView = 56
 		RunService:BindToRenderStep("DTN_Intro", Enum.RenderPriority.Camera.Value + 2, function()
 			local s = current
 			if not s or not cam then
 				return
 			end
-			local a = math.clamp((os.clock() - s.Start) / (SHOT_TIME + FADE), 0, 1)
-			a = a * a * (3 - 2 * a)
 			local t = os.clock()
-			local sway = Vector3.new(math.sin(t * 0.9) * 0.06, math.cos(t * 0.7) * 0.05, 0)
-			local pos = s.CamA:Lerp(s.CamB, a) + sway
-			local look = s.LookA:Lerp(s.LookB, a)
-			cam.CFrame = CFrame.lookAt(pos, look)
+			local a = math.clamp((t - s.Start) / s.Time, 0, 1)
+			local ease = a * a * (3 - 2 * a)
+			-- Pulso de camara de mano: muy suave; el trueno la sacude un instante
+			local sway = Vector3.new(math.sin(t * 0.9) * 0.05, math.cos(t * 0.7) * 0.04, math.sin(t * 0.6) * 0.03)
+			local bump = 0
+			if self.Shake then
+				bump = math.max(0, 1 - (t - self.Shake) / 0.5)
+			end
+			sway += Vector3.new(math.sin(t * 61) * 0.06 * bump, math.cos(t * 53) * 0.05 * bump, 0)
+			local pos = s.CamA:Lerp(s.CamB, ease) + sway
+			local look = s.LookA:Lerp(s.LookB, ease)
+			local roll = math.rad((s.Roll or 0) * a)
+			cam.CFrame = CFrame.lookAt(pos, look) * CFrame.Angles(0, 0, roll)
+			cam.FieldOfView = s.FovA + (s.FovB - s.FovA) * ease
+			if self.DoF then
+				local dist = (look - pos).Magnitude
+				self.DoF.FocusDistance = dist
+				self.DoF.InFocusRadius = math.max(10, dist * 0.45)
+			end
+			if self.RainPart then
+				self.RainPart.CFrame = CFrame.new(pos.X, pos.Y + 30, pos.Z)
+			end
+			-- La silueta: aparece con el relampago y mira hacia la camara
+			local b = self.Bolsa
+			if b and s.Bolsa then
+				local since = t - s.Start
+				if since >= s.Bolsa.AppearAt and not b.Shown then
+					b.Shown = true
+					pcall(MrBagModel.SetFade, b.Rig, 0)
+				end
+				if since >= s.Bolsa.EyeAt and not b.Eye then
+					b.Eye = true
+					pcall(MrBagModel.SetEyeGlow, b.Rig, true)
+				end
+				pcall(MrBagModel.Pose, b.Rig, b.Root, {Time = t, Agitation = 0.1, Tilt = 0.15})
+			end
 		end)
 		self.Bound = true
 	end
@@ -303,39 +582,82 @@ function Intro:Play(onDone)
 	task.spawn(function()
 		local ok = true
 		-- Planos
-		for _, shot in ipairs(shots) do
+		for i, shot in ipairs(shots) do
 			if not (self.Bound or false) then
 				break
 			end
 			shot.Start = os.clock()
 			current = shot
 			self.Caption.Text = shot.Text
-			if shot.Thunder then
-				pcall(self.Deps.Sounds.Play, "Thunder")
+			self:_setRain(shot.Rain == true)
+			if self.Rain and shot.Rain and i == 1 then
+				self.Rain.Rate = 1400
+			end
+			self:_hideCharacter(true)
+			if shot.Bolsa and not self.Bolsa then
+				self:_makeBolsa(shot.Bolsa)
+			end
+			if shot.Bolsa and not self.Lamp then
+				-- El poste de la calle parpadea un momento y se apaga cuando aparece la silueta
+				local street = workspace:FindFirstChild("Street")
+				local head = street and street:FindFirstChild("LampHead")
+				local light = head and head:FindFirstChildWhichIsA("Light")
+				if light then
+					self.Lamp = {Light = light, WasOn = light.Enabled}
+					task.spawn(function()
+						local untilT = os.clock() + shot.Time
+						while os.clock() < untilT and self.Token == token and self.Playing do
+							light.Enabled = math.random() > 0.4
+							task.wait(0.08 + math.random() * 0.25)
+						end
+						light.Enabled = self.Lamp and self.Lamp.WasOn or true
+					end)
+				end
+			end
+			for _, ft in ipairs(shot.Flash or {}) do
+				task.delay(ft, function()
+					self:_lightning(token, true)
+				end)
 			end
 			self:_tween(self.Fade, {BackgroundTransparency = 1}, FADE)
 			if not self:_wait(token, 0.5) then
 				ok = false
 				break
 			end
-			self:_tween(self.Caption, {TextTransparency = 0}, 0.5)
-			if not self:_wait(token, SHOT_TIME - 1.4) then
+			self:_tween(self.Caption, {TextTransparency = 0}, 0.4)
+			local voiceHandle = self:_say(shot.Text)
+			if not self:_wait(token, shot.Time - 1.2) then
 				ok = false
 				break
 			end
-			self:_tween(self.Caption, {TextTransparency = 1}, 0.4)
-			self:_tween(self.Fade, {BackgroundTransparency = 0}, FADE)
-			if not self:_wait(token, 0.9) then
+			-- La toma dura al menos lo que dura la narracion
+			if not self:_waitVoice(token, voiceHandle, 8) then
+				ok = false
+				break
+			end
+			self:_tween(self.Caption, {TextTransparency = 1}, 0.3)
+			if not self:_wait(token, 0.3) then
+				ok = false
+				break
+			end
+			self:_tween(self.Fade, {BackgroundTransparency = 0}, 0.4)
+			if not self:_wait(token, 0.4) then
 				ok = false
 				break
 			end
 		end
+		self:_setRain(false)
 		-- Sin mapa: solo los textos sobre negro
 		if ok and not self.Bound then
 			for _, def in ipairs(SHOTS) do
 				self.Caption.Text = def.Text
 				self:_tween(self.Caption, {TextTransparency = 0}, 0.5)
+				local voiceHandle = self:_say(def.Text)
 				if not self:_wait(token, 2.6) then
+					ok = false
+					break
+				end
+				if not self:_waitVoice(token, voiceHandle, 8) then
 					ok = false
 					break
 				end
@@ -348,10 +670,11 @@ function Intro:Play(onDone)
 		end
 		-- Tarjeta final
 		if ok then
+			self:_removeEffects()
 			self:_tween(self.Title, {TextTransparency = 0}, 0.8)
 			if self:_wait(token, 0.9) then
 				self:_tween(self.Sub, {TextTransparency = 0}, 0.6)
-				ok = self:_wait(token, 2.6)
+				ok = self:_wait(token, 2.0)
 			else
 				ok = false
 			end
@@ -381,12 +704,17 @@ function Intro:_finish(skipped)
 	end
 	self.Playing = false
 	self.Token += 1
+	if Voice then
+		pcall(Voice.Cancel, "Narration")
+	end
 	if self.Bound then
 		pcall(function()
 			RunService:UnbindFromRenderStep("DTN_Intro")
 		end)
 		self.Bound = false
 	end
+	self:_removeEffects()
+	self:_hideCharacter(false)
 	local cam = workspace.CurrentCamera
 	if cam then
 		cam.CameraType = Enum.CameraType.Custom
@@ -401,6 +729,7 @@ function Intro:_finish(skipped)
 	end
 	-- Cierra con un fundido corto desde negro
 	self.Fade.BackgroundTransparency = 0
+	self.Flash.BackgroundTransparency = 1
 	self.Caption.TextTransparency = 1
 	self.Title.TextTransparency = 1
 	self.Sub.TextTransparency = 1

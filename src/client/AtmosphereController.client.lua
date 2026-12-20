@@ -1,7 +1,7 @@
 -- AtmosphereController (LocalScript)
 -- Lugar en Studio: StarterPlayer > StarterPlayerScripts > AtmosphereController
 -- Tension del lado del cliente: sonidos de ambiente, viñeta, colores que se apagan, latidos y temblor
--- de camara cuando Mr. Bag anda cerca, respiracion de la camara en reposo, luces de la calle y de la
+-- de camara cuando The Hollow Man anda cerca, respiracion de la camara en reposo, luces de la calle y de la
 -- tienda que fallan, la tele sin señal y relampagos con trueno.
 
 local Players = game:GetService("Players")
@@ -17,7 +17,7 @@ local player = Players.LocalPlayer
 ---------------------------------------------------------------------
 -- Sonidos de ambiente
 ---------------------------------------------------------------------
-Sounds.Loop("Rain")
+local rainSound = Sounds.Loop("Rain")
 Sounds.Loop("Wind")
 Sounds.Loop("AmbientDrone")
 
@@ -90,9 +90,39 @@ local function setLobbyLook(on)
 	end
 end
 
+-- Clima de la noche (state.Weather lo manda el servidor, distinto en cada partida): cambia el volumen de la lluvia
+-- y que tan espesa esta la niebla. Sin clima (sala, antes de empezar) todo queda como siempre.
+local WEATHER_LOOK = {
+	Drizzle = {Rain = 0.8, Density = 1, Haze = 1},
+	Heavy = {Rain = 1.7, Density = 1.15, Haze = 1.1},
+	Fog = {Rain = 0.35, Density = 1.9, Haze = 1.6},
+}
+local weather = nil
+local weatherNow = {Rain = 1, Density = 1, Haze = 1}
+
 Remotes.State.OnClientEvent:Connect(function(state)
 	inNight = state.Phase == "Night"
 	chasing = inNight and state.Chase == true
+	weather = state.Weather
+end)
+
+task.spawn(function()
+	while true do
+		local goal = WEATHER_LOOK[weather] or {Rain = 1, Density = 1, Haze = 1}
+		for key, value in pairs(goal) do
+			weatherNow[key] = weatherNow[key] + (value - weatherNow[key]) * 0.15
+		end
+		pcall(function()
+			if rainSound then
+				rainSound.Volume = 0.35 * weatherNow.Rain
+			end
+			if nightAtmo and not inLobbyLook and storeLook.Density and storeLook.Haze then
+				nightAtmo.Density = math.clamp(storeLook.Density * weatherNow.Density, 0, 1)
+				nightAtmo.Haze = math.clamp(storeLook.Haze * weatherNow.Haze, 0, 10)
+			end
+		end)
+		task.wait(0.5)
+	end
 end)
 
 -- El lobby se detecta por posicion (el estado puede llegar antes que el cliente)
@@ -107,7 +137,7 @@ task.spawn(function()
 end)
 
 ---------------------------------------------------------------------
--- Tension: sube durante la persecucion y mientras mas cerca esta Mr. Bag
+-- Tension: sube durante la persecucion y mientras mas cerca esta The Hollow Man
 ---------------------------------------------------------------------
 local tension = 0
 local heartbeat = nil
@@ -159,7 +189,7 @@ RunService.RenderStepped:Connect(function(dt)
 	end
 end)
 
--- Camara: respiracion suave cuando el jugador esta quieto y temblor cuando Mr. Bag anda cerca.
+-- Camara: respiracion suave cuando el jugador esta quieto y temblor cuando The Hollow Man anda cerca.
 -- La camara de Roblox lee su propia rotacion cada cuadro, asi que solo se aplica la diferencia con el
 -- cuadro anterior (si no, los giros se irian sumando y la vista se torceria).
 local shakeTime = 0
@@ -199,7 +229,7 @@ end)
 
 ---------------------------------------------------------------------
 -- Luces de adentro que fallan solo en este cliente. Solo cambian brillo y color, nunca Enabled ni
--- Material, para no pelear con el servidor (apagones, penumbra, luces que Mr. Bag hace parpadear).
+-- Material, para no pelear con el servidor (apagones, penumbra, luces que The Hollow Man hace parpadear).
 ---------------------------------------------------------------------
 local function localDimmer(light)
 	local base = light.Brightness

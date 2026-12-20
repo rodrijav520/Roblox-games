@@ -642,6 +642,20 @@ function Book:Select(i)
 			stroke.Transparency = if j == i then 0 else 0.4
 		end
 	end
+	-- Con 20 vecinos la grilla hace scroll: lleva la pagina elegida a la vista
+	pcall(function()
+		local c = self.Cards[i]
+		local grid = self.NeighborGrid
+		if c and grid and c.Card.Visible then
+			local top = c.Card.AbsolutePosition.Y - grid.AbsolutePosition.Y + grid.CanvasPosition.Y
+			local height = c.Card.AbsoluteSize.Y
+			if top < grid.CanvasPosition.Y then
+				grid.CanvasPosition = Vector2.new(0, math.max(0, top - 6))
+			elseif top + height > grid.CanvasPosition.Y + grid.AbsoluteSize.Y then
+				grid.CanvasPosition = Vector2.new(0, top + height - grid.AbsoluteSize.Y + 6)
+			end
+		end
+	end)
 	Common.clearModels(self.BigPhoto)
 	local model, kind = self:Portrait(n)
 	model.Parent = self.BigPhoto

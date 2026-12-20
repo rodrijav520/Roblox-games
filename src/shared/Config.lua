@@ -42,7 +42,7 @@ Config.GapMax = 10
 Config.MaxHeld = 2              -- productos que un jugador puede llevar a la vez
 Config.DoubleOrderExtraTime = 30 -- segundos extra de paciencia en un pedido doble (2 productos)
 
--- Anomalias: si se juntan estas sin reportar, entra Mr. Bag
+-- Anomalias: si se juntan estas sin reportar, entra The Hollow Man
 Config.MaxActiveAnomalies = 3
 
 -- Dificultad base por noche (para 1 jugador). Config.Difficulty la ajusta segun el modo.
@@ -50,9 +50,9 @@ Config.MaxActiveAnomalies = 3
 -- DoubleOrder: probabilidad de que un vecino pida 2 productos (solo noches 4 y 5; con mas jugadores sube un poco)
 --
 -- Resumen de como escala (ver Config.Difficulty):
---   por noche   : mas Copycats, mas cambios sutiles, anomalias mas seguidas, Mr. Bag mas rapido, clientes un poco mas seguidos
+--   por noche   : mas Copycats, mas cambios sutiles, anomalias mas seguidas, The Hollow Man mas rapido, clientes un poco mas seguidos
 --   por jugador : cada jugador extra suma +3% Copycats, +4% cambios sutiles, anomalias 7% mas seguidas,
---                 clientes 6% mas seguidos, Mr. Bag +0.3 de velocidad y +1 s de persecucion.
+--                 clientes 6% mas seguidos, The Hollow Man +0.3 de velocidad y +1 s de persecucion.
 --                 Con 3 o 4 jugadores: cabe 1 anomalia activa mas y a veces salen dos juntas (10% y 20%).
 Config.Nights = {
 	{CopycatChance = 0.30, Changes = {1, 1}, SubtleChance = 0.00, AnomalyGap = {33, 45}, ChaseTime = 13, BagSpeed = 8, FirstScare = 40, DoubleOrder = 0},
@@ -63,7 +63,7 @@ Config.Nights = {
 }
 Config.LichaAt = 0.8            -- en la noche 5, a que parte de la noche llega la falsa "Ms. Alice"
 
--- Mr. Bag
+-- The Hollow Man
 Config.MrBag = {
 	CatchDistance = 3.4,
 	WindowTime = 1.6,           -- segundos que se asoma en la ventanilla antes de entrar
@@ -120,7 +120,7 @@ Config.DailyRewards = {
 	{Type = "Tips", Amount = 1, Label = "+10% tips", Desc = "One night. 10% more coins at the end of the shift."},
 	{Type = "Coins", Amount = 200, Label = "200 Coins"},
 	{Type = "Battery", Amount = 1, Label = "Extra battery", Desc = "One night. +25% flashlight battery."},
-	{Type = "ExtraLife", Amount = 1, Label = "Extra Life", Desc = "Come back once after Mr. Bag gets you."},
+	{Type = "ExtraLife", Amount = 1, Label = "Extra Life", Desc = "Come back once after The Hollow Man gets you."},
 	{Type = "Coins", Amount = 500, Label = "500 Coins + Extra Life", Extra = "ExtraLife"},
 }
 
@@ -155,7 +155,7 @@ Config.Shop = {
 		{Key = "VIP", Kind = "Pass", Name = "VIP", Desc = "2x coins forever, a VIP tag and a golden flashlight.", Price = 399},
 		{Key = "GuardDog", Kind = "Pass", Name = "Guard Dog", Desc = "A dog follows you and growls once a night when something in the store has changed.", Price = 249},
 		{Key = "ProFlashlight", Kind = "Pass", Name = "Pro Flashlight", Desc = "+50% battery and a wider beam.", Price = 149},
-		{Key = "ExtraLife", Kind = "Product", Name = "Extra Life", Desc = "Come back right away when Mr. Bag gets you. One per night.", Price = 39},
+		{Key = "ExtraLife", Kind = "Product", Name = "Extra Life", Desc = "Come back right away when The Hollow Man gets you. One per night.", Price = 39},
 		{Key = "ReviveFriend", Kind = "Product", Name = "Revive a Friend", Desc = "Bring back a teammate who was caught.", Price = 49},
 		{Key = "Boost2x", Kind = "Product", Name = "2x Coins (30 min)", Desc = "Double coins for 30 minutes.", Price = 49},
 		{Key = "Coins500", Kind = "Product", Name = "500 Coins", Desc = "A small pile of coins.", Price = 49, Coins = 500},
@@ -203,10 +203,16 @@ Config.Products = {
 	{Id = "Coffee", Name = "Morning Coffee", Location = "Storeroom"},
 	{Id = "Milk", Name = "Milk", Location = "Cooler"},
 	{Id = "Soup", Name = "Tomato Soup", Location = "Storeroom"},
+	-- Ronda 7 (Price = precio de etiqueta en dolares, solo informativo)
+	{Id = "OrangeJuice", Name = "Orange Juice", Location = "Cooler", Price = 3.25},
+	{Id = "FrozenPizza", Name = "Frozen Pizza", Location = "Cooler", Price = 6.99},
+	{Id = "ToiletPaper", Name = "Toilet Paper", Location = "Storeroom", Price = 4.50},
+	{Id = "PeanutButter", Name = "Peanut Butter", Location = "Shelf", Price = 3.75},
 }
 
 -- Cosas que la tienda NO vende (solo las pide un Copycat)
-Config.FakeProducts = {"Blue Moon Juice", "Glow Gum", "Square Eggs", "Invisible Bread", "A Bag of Bags"}
+Config.FakeProducts = {"Blue Moon Juice", "Glow Gum", "Square Eggs", "Invisible Bread", "A Bag of Bags",
+	"Moon Cheese", "Left-Handed Spoons", "Whispering Water", "Bottled Fog"}
 
 -- Vecinos (las paginas del cuaderno)
 Config.Neighbors = {
@@ -234,6 +240,23 @@ Config.Neighbors = {
 		Shirt = "Blue", Pants = "Gray", Glasses = true, Hat = false, Pet = "None", Order = "Bread", Owes = 0},
 	{Id = "GrandpaGus", Name = "Grandpa Gus", Skin = Color3.fromRGB(175, 120, 85),
 		Shirt = "Yellow", Pants = "Brown", Glasses = true, Hat = true, Pet = "Dog", Order = "Donuts", Owes = 50},
+	-- Ronda 7: ocho vecinos mas (el aspecto de cada uno esta en NeighborRig.STYLES)
+	{Id = "MsDiana", Name = "Ms. Diana", Skin = Color3.fromRGB(118, 78, 56),
+		Shirt = "Red", Pants = "Gray", Glasses = true, Hat = false, Pet = "Dog", Order = "OrangeJuice", Owes = 15},
+	{Id = "MrHank", Name = "Mr. Hank", Skin = Color3.fromRGB(96, 62, 44),
+		Shirt = "Green", Pants = "Navy", Glasses = false, Hat = true, Pet = "None", Order = "PeanutButter", Owes = 45},
+	{Id = "Lily", Name = "Lily", Skin = Color3.fromRGB(240, 205, 175),
+		Shirt = "White", Pants = "Black", Glasses = false, Hat = true, Pet = "Cat", Order = "OrangeJuice", Owes = 5},
+	{Id = "Sam", Name = "Sam", Skin = Color3.fromRGB(222, 168, 128),
+		Shirt = "Purple", Pants = "Gray", Glasses = true, Hat = false, Pet = "Dog", Order = "FrozenPizza", Owes = 10},
+	{Id = "MrsChen", Name = "Mrs. Chen", Skin = Color3.fromRGB(232, 196, 150),
+		Shirt = "Orange", Pants = "Brown", Glasses = true, Hat = false, Pet = "Bird", Order = "ToiletPaper", Owes = 0},
+	{Id = "DrPatel", Name = "Dr. Patel", Skin = Color3.fromRGB(150, 104, 72),
+		Shirt = "Blue", Pants = "Black", Glasses = true, Hat = false, Pet = "None", Order = "PeanutButter", Owes = 0},
+	{Id = "MrOmar", Name = "Mr. Omar", Skin = Color3.fromRGB(176, 122, 86),
+		Shirt = "Red", Pants = "Navy", Glasses = false, Hat = true, Pet = "Bird", Order = "FrozenPizza", Owes = 35},
+	{Id = "GrannyMae", Name = "Granny Mae", Skin = Color3.fromRGB(238, 205, 178),
+		Shirt = "Pink", Pants = "Gray", Glasses = true, Hat = true, Pet = "Cat", Order = "ToiletPaper", Owes = 20},
 }
 
 -- La visita final de la noche 5. No tiene pagina: Ms. Alice nunca viene de noche.
@@ -242,6 +265,34 @@ Config.Licha = {
 	Shirt = "Brown", Pants = "Black", Glasses = false, Hat = false, Pet = "None",
 	Line = "Hi sweetie, it's me, Ms. Alice. I forgot my keys. Could you open the gate for me?",
 }
+
+-- Finales posibles de la noche 5 (uno al azar por partida). At = a que parte de la noche llega la falsa Ms. Alice.
+-- Line: lo que pide. Impatient: lo que dice al perder la paciencia. Clue: la pista que la delata, unos segundos despues.
+-- EndNote: la nota de Ms. Alice que queda en el mostrador si se gana la partida.
+Config.LichaVariants = {
+	{Id = "Keys", At = 0.80,
+		Line = "Hi sweetie, it's me, Ms. Alice. I forgot my keys. Could you open the gate for me?",
+		Impatient = "Sweetie, it's freezing. Please open the gate.",
+		Clue = "Don't bother with the tab book, sweetie. Just open the gate.",
+		EndNote = {Title = "Note on the counter",
+			Text = "You made it to morning. I knew you would.\n\nThe real keys were under the register all along. Lock up when you leave, and never open the gate for anyone who says they're me.\n\n- Alice"}},
+	{Id = "Lost", At = 0.66,
+		Line = "Sweetie, it's Ms. Alice. My car broke down and my phone is dead. Could you let me in to call someone?",
+		Impatient = "Please, sweetie. It's so cold out here.",
+		Clue = "And could you turn that flashlight off? It hurts my eyes.",
+		EndNote = {Title = "Torn page",
+			Text = "If you shut the gate on her, good. She sounds just like me, doesn't she?\n\nKeep the flashlight close. You may need it again.\n\n- Alice"}},
+	{Id = "Count", At = 0.90,
+		Line = "Hello, dear. Ms. Alice here. I came to check the register. Open up, would you?",
+		Impatient = "Don't make an old woman wait outside, dear.",
+		Clue = "I only want to count the bags. All of them.",
+		EndNote = {Title = "Last page",
+			Text = "Dawn already? I lost count of the nights.\n\nThe bags behind the cooler are gone now. I don't know where they went, and I'd rather not ask.\n\nThank you for staying.\n\n- Alice"}},
+}
+
+-- Clima de cada noche (al azar por partida) y sustos de arranque posibles (ver RunPlan y FirstScare)
+Config.Weathers = {"Drizzle", "Heavy", "Fog"}
+Config.FirstScareKinds = {"Gate", "Phone", "Radio", "Roof"}
 
 -- Zona de la tienda donde pasa cada anomalia (para no juntar dos seguidas en el mismo lugar)
 Config.AnomalyAreas = {
@@ -318,7 +369,7 @@ function Config.GetNight(n)
 end
 
 -- Parametros de una noche segun el modo (1 a 4 jugadores). Con mas jugadores salen un poco mas de anomalias
--- y de clientes; Mr. Bag es apenas mas rapido. Cada noche sube un poco. Solo, sigue siendo jugable.
+-- y de clientes; The Hollow Man es apenas mas rapido. Cada noche sube un poco. Solo, sigue siendo jugable.
 function Config.Difficulty(mode, night)
 	mode = math.clamp(math.floor(tonumber(mode) or 1), 1, Config.MaxPlayers)
 	night = math.clamp(math.floor(tonumber(night) or 1), 1, #Config.Nights)

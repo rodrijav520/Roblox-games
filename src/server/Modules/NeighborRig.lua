@@ -62,6 +62,16 @@ local STYLES = {
 	ProfRay = {Body = "Man", Face = "Man", Hair = HAIR.Pal, Glasses = GLASSES.Vintage, Hat = HATS.Beanie, Beard = BEARD.Full, Sleeves = "Long"},
 	-- Grandpa Gus: mas bajo, de pelo gris
 	GrandpaGus = {Body = "Man", Face = "Man", Hair = HAIR.Brown, HairTint = GRAY_HAIR, Glasses = GLASSES.Vintage, Hat = HATS.Cap, Sleeves = "Long", Scale = 0.95},
+	-- Ronda 7: ocho vecinos mas. Mismos ids de catalogo, combinados distinto y con HairTint para cambiar el color de pelo.
+	-- Bald = sin pelo (solo barba o gorra).
+	MsDiana = {Body = "Woman", Face = "Woman", Hair = HAIR.Beautiful, HairTint = Color3.fromRGB(42, 30, 24), Glasses = GLASSES.ThinRound, Hat = HATS.WhiteTrendy, Sleeves = "Short"},
+	MrHank = {Body = "Man", Face = "Man", Bald = true, Glasses = GLASSES.Reading, Hat = HATS.Cap, Beard = BEARD.Full, Sleeves = "Long", Scale = 1.06},
+	Lily = {Body = "CityWoman", Face = "Woman", Hair = HAIR.DownToEarth, HairTint = Color3.fromRGB(214, 170, 96), Glasses = GLASSES.Nerd, Hat = HATS.Beanie, Sleeves = "Short", Scale = 0.96},
+	Sam = {Body = "Man", Face = "Man", Hair = HAIR.Blonde, HairTint = Color3.fromRGB(172, 88, 46), Glasses = GLASSES.Nerd, Hat = HATS.Cap, Sleeves = "Short", Scale = 0.88},
+	MrsChen = {Body = "Woman", Face = "Woman", Hair = HAIR.LongRed, HairTint = Color3.fromRGB(22, 20, 22), Glasses = GLASSES.Vintage, Hat = HATS.Beanie, Sleeves = "Long", Scale = 0.97},
+	DrPatel = {Body = "Man", Face = "Man", Hair = HAIR.Charmer, HairTint = Color3.fromRGB(28, 24, 22), Glasses = GLASSES.Reading, Hat = HATS.BlackTrendy, Sleeves = "Long", Scale = 1.02},
+	MrOmar = {Body = "Man", Face = "Man", Hair = HAIR.Pal, HairTint = Color3.fromRGB(34, 28, 24), Glasses = GLASSES.ThinRound, Hat = HATS.BlackTrendy, Beard = BEARD.Stubble, Sleeves = "Short"},
+	GrannyMae = {Body = "Woman", Face = "Woman", Hair = HAIR.DownToEarth, HairTint = Color3.fromRGB(228, 228, 228), Glasses = GLASSES.Vintage, Hat = HATS.Beanie, Sleeves = "Long", Scale = 0.92},
 	-- Ms. Alice (la visita final de la noche 5): chal, falda larga y moño gris
 	Licha = {Body = "Woman", Face = "Woman", Hair = HAIR.Beautiful, HairTint = GRAY_HAIR, Glasses = GLASSES.Reading, Hat = HATS.Beanie, Sleeves = "Long", Scale = 0.96, IsAlice = true},
 }
@@ -328,7 +338,7 @@ local function buildTemplate(style, withGlasses, withHat, skin)
 	desc.WidthScale = scale
 	desc.DepthScale = scale
 	desc.HeadScale = 1
-	desc.HairAccessory = ids(style.Hair)
+	desc.HairAccessory = ids(if style.Bald then nil else style.Hair)
 	desc.HatAccessory = ids(if withHat then style.Hat else nil)
 	desc.FaceAccessory = ids(if withGlasses then style.Glasses else nil, style.Beard)
 	local c = skin or Color3.fromRGB(200, 150, 110)
@@ -411,9 +421,9 @@ local function buildTemplate(style, withGlasses, withHat, skin)
 			end
 		end
 	end
-	local expectedTotal = 1 + (if withHat then 1 else 0) + (if withGlasses then 1 else 0) + (if style.Beard then 1 else 0)
+	local expectedTotal = (if style.Bald then 0 else 1) + (if withHat then 1 else 0) + (if withGlasses then 1 else 0) + (if style.Beard then 1 else 0)
 	if count.Total < expectedTotal then
-		if count.Hair == 0 then
+		if count.Hair == 0 and not style.Bald then
 			addPartHair(model, head, style.HairTint or SUB_HAIR)
 		end
 		if withHat and count.Hat == 0 then

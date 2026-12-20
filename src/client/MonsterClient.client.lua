@@ -2,10 +2,13 @@
 -- Lugar en Studio: StarterPlayer > StarterPlayerScripts > MonsterClient
 -- Le dice al servidor, cada 0.2 s, si mi camara esta viendo a The Smiler (esta en el workspace con la etiqueta "Smiler").
 -- El servidor no se lo cree sin mas: vuelve a comprobarlo con un rayo desde la cabeza del jugador.
+-- Ademas, cuando lo tienes cerca la imagen se apaga de a poco (menos color) y la camara tiembla apenas.
 
 local Players = game:GetService("Players")
 local CollectionService = game:GetService("CollectionService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local Lighting = game:GetService("Lighting")
+local RunService = game:GetService("RunService")
 
 local TAG = "Smiler"
 local INTERVAL = 0.2
@@ -76,6 +79,32 @@ local function sees(model, camera)
 	return false
 end
 
+-- Tension: cuanto mas cerca y a la vista, menos color y mas temblor de camara (barato: un efecto y una rotacion minima)
+local tension, tensionGoal = 0, 0
+local grade = Instance.new("ColorCorrectionEffect")
+grade.Name = "SmilerTension"
+grade.Enabled = false
+grade.Parent = Lighting
+RunService:BindToRenderStep("SmilerTension", Enum.RenderPriority.Camera.Value + 1, function(dt)
+	tension = tension + (tensionGoal - tension) * (1 - math.exp(-dt * 3))
+	if tension < 0.01 and tensionGoal == 0 then
+		if grade.Enabled then
+			grade.Enabled = false
+			grade.Saturation = 0
+			grade.Contrast = 0
+		end
+		return
+	end
+	grade.Enabled = true
+	grade.Saturation = -0.5 * tension
+	grade.Contrast = 0.12 * tension
+	local camera = workspace.CurrentCamera
+	if camera then
+		local amp = 0.006 * tension
+		camera.CFrame = camera.CFrame * CFrame.Angles((math.random() - 0.5) * amp, (math.random() - 0.5) * amp, (math.random() - 0.5) * amp * 2)
+	end
+end)
+
 local sentSomething = false
 while true do
 	task.wait(INTERVAL)
@@ -83,15 +112,22 @@ while true do
 	local models = CollectionService:GetTagged(TAG)
 	if camera and #models > 0 then
 		local visible = false
+		local nearest = math.huge
 		for _, model in ipairs(models) do
-			if model:IsDescendantOf(workspace) and sees(model, camera) then
-				visible = true
-				break
+			if model:IsDescendantOf(workspace) then
+				local d = (model:GetPivot().Position - camera.CFrame.Position).Magnitude
+				nearest = math.min(nearest, d)
+				if sees(model, camera) then
+					visible = true
+				end
 			end
 		end
+		local closeness = math.clamp(1 - (nearest - 8) / 32, 0, 1)
+		tensionGoal = if visible then closeness else closeness * 0.25
 		lookEvent:FireServer(visible, camera.CFrame.LookVector)
 		sentSomething = true
 	elseif sentSomething then
+		tensionGoal = 0
 		-- Ya no esta: un ultimo "no lo veo" y se calla hasta la proxima vez
 		sentSomething = false
 		lookEvent:FireServer(false, camera and camera.CFrame.LookVector or Vector3.zAxis)

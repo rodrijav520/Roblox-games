@@ -18,6 +18,8 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared:WaitForChild("Config"))
 local Sounds = require(Shared:WaitForChild("Sounds"))
 local StoreService = require(script.Parent:WaitForChild("StoreService"))
+-- Todo el azar de las anomalias (y de sus variantes) sale del Random de la partida, no del math.random global
+local math = require(script.Parent:WaitForChild("GameRandom")).Math
 
 local AnomalyService = {}
 
@@ -418,7 +420,7 @@ d.Calendar = function()
 			return Vector3.new(s.Z * 0.95, s.Y * 0.8, 0.02), facing(pos, Vector3.new(-1, 0, 0))
 		end,
 		function()
-			local pos = Vector3.new(math.random(-12, 6), 9.4, 20.43)
+			local pos = Vector3.new(math.random(-12, 6), 9.4, 26.43)
 			return Vector3.new(6, 2.6, 0.02), facing(pos, Vector3.new(0, 0, -1))
 		end,
 	}
@@ -974,11 +976,11 @@ d.Footprints = function()
 	local doorPos = StoreService.DoorPoint(if toBodega then "Bodega" else "Cooler")
 	local path
 	if toBodega then
-		local door = doorPos or Vector3.new(-20.5, 0, 11.75)
-		path = {Vector3.new(-6, 0, -4), Vector3.new(-15, 0, -2), Vector3.new(-15, 0, door.Z), Vector3.new(door.X, 0, door.Z), Vector3.new(door.X - 4, 0, door.Z)}
+		local door = doorPos or Vector3.new(-25.5, 0, 11.75)
+		path = {Vector3.new(-6, 0, -4), Vector3.new(-13.75, 0, -2), Vector3.new(-13.75, 0, door.Z), Vector3.new(door.X, 0, door.Z), Vector3.new(door.X - 4, 0, door.Z)}
 	else
-		local door = doorPos or Vector3.new(20.5, 0, 14.75)
-		path = {Vector3.new(6, 0, -4), Vector3.new(15, 0, -2), Vector3.new(15, 0, 9), Vector3.new(15, 0, door.Z), Vector3.new(door.X, 0, door.Z), Vector3.new(door.X + 4, 0, door.Z)}
+		local door = doorPos or Vector3.new(25.5, 0, 14.75)
+		path = {Vector3.new(6, 0, -4), Vector3.new(11, 0, -1), Vector3.new(13.5, 0, 2), Vector3.new(13.5, 0, door.Z), Vector3.new(door.X, 0, door.Z), Vector3.new(door.X + 4, 0, door.Z)}
 	end
 	local prints = {}
 	local stepCount = 0
@@ -1179,8 +1181,8 @@ d.Poster = function()
 	local text = pick({"HE'S INSIDE", "DON'T TRUST THEM", "BEHIND YOU", "HE SEES YOU"})
 	local places = {
 		{Vector3.new(0, 9.9, -7.47), INSIDE, Vector3.new(10, 2.1, 0.02)},
-		{Vector3.new(-4.75, 9.4, 20.43), Vector3.new(0, 0, -1), Vector3.new(12, 2.2, 0.02)},
-		{Vector3.new(-19.93, 10.2, 1.0), Vector3.new(1, 0, 0), Vector3.new(7, 2, 0.02)},
+		{Vector3.new(-4.75, 9.4, 26.43), Vector3.new(0, 0, -1), Vector3.new(12, 2.2, 0.02)},
+		{Vector3.new(-24.93, 10.2, 1.0), Vector3.new(1, 0, 0), Vector3.new(7, 2, 0.02)},
 	}
 	local where = pick(places)
 	local p, gui = panel("Writing", where[3], facing(where[1], where[2]))

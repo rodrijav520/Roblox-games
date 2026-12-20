@@ -212,7 +212,7 @@ local offerPanel = make("Frame", {
 corner(offerPanel, 12)
 stroke(offerPanel, Color3.fromRGB(150, 28, 24), 2, 0.1)
 make("UISizeConstraint", {MaxSize = Vector2.new(420, 170)}, offerPanel)
-label(offerPanel, {Size = UDim2.new(1, -20, 0, 28), Position = UDim2.new(0, 10, 0, 8), Text = "Mr. Bag got you!", Font = Common.UI_BOLD, TextSize = 22, ZIndex = 31})
+label(offerPanel, {Size = UDim2.new(1, -20, 0, 28), Position = UDim2.new(0, 10, 0, 8), Text = "The Hollow Man got you!", Font = Common.UI_BOLD, TextSize = 22, ZIndex = 31})
 local offerText = label(offerPanel, {Size = UDim2.new(1, -20, 0, 22), Position = UDim2.new(0, 10, 0, 38), Text = "Come back now with an Extra Life.", TextSize = 16, TextColor3 = Color3.fromRGB(200, 200, 208), ZIndex = 31})
 local timerBack = make("Frame", {Size = UDim2.new(1, -24, 0, 6), Position = UDim2.new(0, 12, 0, 66), BackgroundColor3 = Color3.fromRGB(50, 50, 58), BorderSizePixel = 0, ZIndex = 31}, offerPanel)
 corner(timerBack, 3)

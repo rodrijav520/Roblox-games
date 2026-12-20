@@ -2,11 +2,12 @@
 -- Lugar en Studio: ServerScriptService > Modules > MonsterDirector
 -- Decide que monstruo viene cuando hay un castigo (vender a un Copycat o juntar anomalias) y lleva la cuenta de
 -- cuales estan en la tienda:
---   noches 1 y 2: Mr. Bag
+--   noches 1 y 2: The Hollow Man
 --   noches 3 y 4: The Smiler
 --   noche 5: cualquiera de los dos. Con 2 o mas jugadores, un segundo castigo mientras hay uno adentro trae al otro
 --            (pueden coincidir). Con 1 jugador nunca estan los dos a la vez.
--- Las apariciones de lejos: Mr. Bag todas las noches, The Smiler en las noches 3 a 5.
+-- Las apariciones de lejos: The Hollow Man todas las noches, The Smiler en las noches 3 a 5.
+-- El Smiler entra con una escena al azar (ver SmilerService); opts.SmilerScene fuerza una ("lights", "vent", "door", "window", "corridor").
 
 local ServerScriptService = game:GetService("ServerScriptService")
 
@@ -110,6 +111,7 @@ function MonsterDirector.Start(kind, opts, onDone)
 			ok, result = pcall(SmilerService.Run, {
 				Speed = SmilerService.SpeedFor(opts.Night, opts.Mode),
 				Duration = opts.SmilerDuration,
+				Scene = opts.SmilerScene,
 				OnCatch = opts.OnCatch,
 				ShouldStop = shouldStop,
 			})

@@ -228,8 +228,8 @@ function Tutorial:Render(state)
 	elseif step == 7 then
 		local secs = config.Flashlight and config.Flashlight.Battery or 14
 		text = Common.Pick(
-			string.format("Flashlight (F): shine it at Mr. Bag to push him back. The battery drains while it is on (%d seconds per night) and refills every night. Press F to try it.", secs),
-			string.format("Flashlight: shine it at Mr. Bag to push him back. The battery drains while it is on (%d seconds per night) and refills every night. Tap the LIGHT button to try it.", secs))
+			string.format("Flashlight (F): shine it at The Hollow Man to push him back. The battery drains while it is on (%d seconds per night) and refills every night. Press F to try it.", secs),
+			string.format("Flashlight: shine it at The Hollow Man to push him back. The battery drains while it is on (%d seconds per night) and refills every night. Tap the LIGHT button to try it.", secs))
 		marks = {"Light"}
 	elseif step == 8 then
 		text = "That is everything you need. Good luck out there!"
