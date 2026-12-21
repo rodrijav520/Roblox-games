@@ -57,3 +57,10 @@ NAR_6
 NAR_7
 NAR_8
 NAR_9
+CP1
+CP2
+SP
+CV
+CP3
+FIN
+Door

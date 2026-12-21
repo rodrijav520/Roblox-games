@@ -356,11 +356,11 @@ DecisionEvent.OnServerEvent:Connect(function(player, action)
 		StoreService.ShutterDown()
 		if visit.IsCopycat then
 			addCoins(Config.Rewards.CaughtCopycat)
-			CustomerService.Say(visit, "...")
+			CustomerService.Say(visit, CustomerService.RefuseLine(visit))
 			setMessage("Good call. That was a Copycat.")
 		else
 			addCoins(Config.Rewards.WrongShutter)
-			CustomerService.Say(visit, "Hey! It's really me...")
+			CustomerService.Say(visit, CustomerService.RefuseLine(visit))
 			setMessage("Oops. That was the real " .. visit.Neighbor.Name .. ".")
 		end
 	end

@@ -15,7 +15,7 @@ const fs = require("fs");
 const path = require("path");
 const { execFileSync } = require("child_process");
 
-const ROOT = process.env.VOICE_DIR || path.join(__dirname, "voice");
+const ROOT = path.resolve(process.env.VOICE_DIR || path.join(__dirname, "voice"));
 const RAW = path.join(ROOT, "raw");
 const CLIPS = path.join(ROOT, "clips");
 const SPRITES = path.join(ROOT, "sprites");

@@ -642,12 +642,50 @@ local ES = {
 	["HAPPY HOLIDAYS"] = "FELICES FIESTAS",
 	["DELIVERIES AT THE BACK"] = "ENTREGAS POR ATRÁS",
 	["SKIP"] = "SALTAR",
+	-- Ronda 8
+	["PASTA & CANNED"] = "PASTAS Y ENLATADOS",
+	["SNACKS & JUICE"] = "BOTANAS Y JUGOS",
+	["Serve here"] = "Entrega aquí",
+	["Restore the power! Go to the fuse box in the office."] = "¡Devuelve la luz! Ve a la caja de fusibles de la oficina.",
+	["Hold the button for 3 seconds. Keep your eyes on The Smiler!"] = "Mantén el botón 3 segundos. ¡No le quites los ojos a The Smiler!",
+	["Hold E for 3 seconds. Keep your eyes on The Smiler!"] = "Mantén E 3 segundos. ¡No le quites los ojos a The Smiler!",
+	["Follow the glowing line on the floor."] = "Sigue la línea brillante del piso.",
+	["Cancel (R)"] = "Cancelar (R)",
+	["Close (Q)"] = "Cerrar (Q)",
+	["Wait near the counter. A neighbor will come to the window."] = "Espera cerca del mostrador. Un vecino llegará a la ventanilla.",
+	["Everything matches? Sell. Something is different? Close the shutter. A Copycat changes 1 or 2 details."] = "¿Todo coincide? Vende. ¿Algo es distinto? Baja la cortina. Un Copycat cambia 1 o 2 detalles.",
+	["Did something in the store change? Press R, then click it. A wrong report costs coins."] = "¿Cambió algo en la tienda? Presiona R y haz clic en eso. Un reporte equivocado cuesta monedas.",
+	["Did something in the store change? Tap REPORT, then tap it. A wrong report costs coins."] = "¿Cambió algo en la tienda? Toca REPORTAR y luego tócalo. Un reporte equivocado cuesta monedas.",
+	["v Order"] = "v Pedido",
+	["^ Order"] = "^ Pedido",
+	["You were caught. Take a breath. The night will end soon."] = "Te atraparon. Respira. La noche termina pronto.",
+	["Owes nothing"] = "No debe nada",
+	["Shutter"] = "Cortina",
+	["The lights flickered... someone is knocking on the gate."] = "Las luces parpadearon... alguien toca la reja.",
+	["CHECKPOINT"] = "PUNTO DE CONTROL",
+	["FINISH"] = "META",
+	["PARKOUR"] = "PARKOUR",
+	["Reach the top!"] = "¡Llega a la cima!",
+	["PARKOUR COMPLETE! Nice run!"] = "¡PARKOUR COMPLETADO! ¡Buen recorrido!",
+	["Checkpoint saved!"] = "¡Punto de control guardado!",
+	["Something feels off..."] = "Algo no se siente bien...",
 }
 
 ---------------------------------------------------------------------
 -- Reglas con patrones (textos con numeros, nombres o productos)
 ---------------------------------------------------------------------
 local RULES = {
+	-- Ronda 8
+	{"^The Smiler got you%. Watching (.+)$", "The Smiler te atrapó. Viendo a %1"},
+	{"^The Smiler got you%. Waiting for the night to end%.%.%.$", "The Smiler te atrapó. Esperando a que termine la noche..."},
+	{"^Owes: %$(%d+)$", "Debe: $%1"},
+	{"^PARKOUR COMPLETE! %+(%d+) coins$", "¡PARKOUR COMPLETADO! +%1 monedas"},
+	{"^Find (.+) in the book%. Compare shirt, pants, glasses, hat, pet, order and debt%. Press Next%.$", "Busca a %1 en el cuaderno. Compara camisa, pantalón, lentes, sombrero, mascota, pedido y deuda. Presiona Siguiente."},
+	{"^Grab their order%. Find it: (.+)%. Press E near it%.$", "Toma su pedido. Búscalo: %t1. Presiona E cerca."},
+	{"^Grab their order%. Find it: (.+)%. Tap the grab button near it%.$", "Toma su pedido. Búscalo: %t1. Toca el botón de agarrar cerca."},
+	{"^Press F: the flashlight pushes The Hollow Man back%. The battery lasts (%d+) seconds each night%.$", "Presiona F: la linterna hace retroceder a The Hollow Man. La batería dura %1 segundos cada noche."},
+	{"^Tap LIGHT: the flashlight pushes The Hollow Man back%. The battery lasts (%d+) seconds each night%.$", "Toca LUZ: la linterna hace retroceder a The Hollow Man. La batería dura %1 segundos cada noche."},
+	{"^It reaches about (%d+) steps in front of you%.$", "Alcanza unos %1 pasos frente a ti."},
 	-- Hora y numeros que no cambian
 	{"^(%d+:%d+ [AP]M)$", "%1"},
 	{"^(R%$ ?[%d,%.]+)$", "%1"},
