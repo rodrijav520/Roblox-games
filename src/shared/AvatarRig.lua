@@ -14,14 +14,24 @@
 
 local AvatarRig = {}
 
+-- Animaciones de Roblox (paquete Zombie: caminar arrastrado y brazos caidos). Si alguna no carga se usa la de siempre.
 local ANIM = {
+	Walk = "rbxassetid://616168032",
+	Run = "rbxassetid://616163682",
+	Idle = "rbxassetid://616158929",
+	Air = "rbxassetid://616157476",   -- caida del paquete Zombie (para el salto por la ventana y la caida del ducto)
+}
+local ANIM_FALLBACK = {
 	Walk = "rbxassetid://507777826",
 	Run = "rbxassetid://507767714",
 	Idle = "rbxassetid://507766666",
+	Air = "rbxassetid://507767968",
 }
--- Velocidades (studs por segundo SIN escalar el modelo) a las que cada ciclo se ve sin patinar. Se afinan en Studio.
-local WALK_NOMINAL = 5.5
-local RUN_NOMINAL = 11
+local LOAD_WAIT = 3        -- segundos que se espera a que una animacion cargue antes de cambiarla por la de siempre
+-- Velocidades (studs por segundo SIN escalar el modelo) a las que cada ciclo se ve sin patinar. Se pueden ajustar sin tocar
+-- el codigo con los atributos WalkNominal y RunNominal del modelo guardado en Assets.
+local WALK_NOMINAL = 8.5
+local RUN_NOMINAL = 14
 local RUN_FROM = 6.5   -- desde aqui empieza a mezclar el correr
 local RUN_FULL = 8.5   -- desde aqui es todo correr
 local FADE = 0.25      -- fundido entre animaciones (0.2 a 0.3 s)
@@ -43,6 +53,10 @@ function AvatarRig.Build(asset, opts)
 	hum.HealthDisplayType = Enum.HumanoidHealthDisplayType.AlwaysOff
 	hum.RequiresNeck = false
 	hum.BreakJointsOnDeath = false
+	-- Los monstruos nunca trepan (ni estantes ni nada)
+	pcall(function()
+		hum:SetStateEnabled(Enum.HumanoidStateType.Climbing, false)
+	end)
 
 	local height = opts.Height or 8.6
 	local _, size = model:GetBoundingBox()
@@ -95,6 +109,9 @@ function AvatarRig.Build(asset, opts)
 		CalmColor = opts.CalmColor or Color3.fromRGB(255, 225, 200),
 		TW = {},
 		TS = {},
+		WalkNominal = tonumber(asset:GetAttribute("WalkNominal")) or opts.WalkNominal or WALK_NOMINAL,
+		RunNominal = tonumber(asset:GetAttribute("RunNominal")) or opts.RunNominal or RUN_NOMINAL,
+		IdleSpeed = opts.IdleSpeed or 0.4,
 		Yaw = 0,
 		Pitch = 0,
 		Roll = 0,
@@ -169,6 +186,7 @@ local function setupPhysics(rig)
 		rig.AlignPos, rig.AlignOri = ap, ao
 		-- Que el Humanoid no intente caminar ni mantenerse parado: lo mueve el servidor
 		rig.Humanoid.PlatformStand = true
+		rig.Humanoid:SetStateEnabled(Enum.HumanoidStateType.Climbing, false)
 		pcall(function()
 			rig.Humanoid:ChangeState(Enum.HumanoidStateType.Physics)
 		end)
@@ -192,7 +210,7 @@ local function setupPhysics(rig)
 	return ok
 end
 
-local function placeRoot(rig, goal)
+local function placeRoot(rig, goal, frozen)
 	local root = rig.Root
 	if rig.Smooth == nil then
 		-- Primera vez en el workspace: se coloca anclado y recien despues se suelta
@@ -209,6 +227,29 @@ local function placeRoot(rig, goal)
 		root.AssemblyLinearVelocity = Vector3.zero
 		root.AssemblyAngularVelocity = Vector3.zero
 	end
+	if frozen then
+		-- Congelado de verdad: se queda exactamente donde esta (sin deslizar ni temblar) hasta que lo suelten.
+		-- Si lo piden en otro lugar (cambio de escena) se coloca ahi.
+		local held = rig.FrozenPos
+		if held and (goal.Position - held).Magnitude > 1 then
+			held = nil
+		end
+		if not held then
+			if (goal.Position - root.Position).Magnitude > 1 then
+				root.CFrame = goal
+				held = goal.Position
+			else
+				held = root.Position
+			end
+			rig.FrozenPos = held
+			root.AssemblyLinearVelocity = Vector3.zero
+			root.AssemblyAngularVelocity = Vector3.zero
+		end
+		rig.AlignPos.Position = held
+		rig.AlignOri.CFrame = goal.Rotation
+		return
+	end
+	rig.FrozenPos = nil
 	rig.AlignPos.Position = goal.Position
 	rig.AlignOri.CFrame = goal.Rotation
 end
@@ -216,6 +257,24 @@ end
 ---------------------------------------------------------------------
 -- Animaciones R15 sincronizadas con la velocidad
 ---------------------------------------------------------------------
+local function loadTrack(rig, name, id)
+	local animator = rig.Animator
+	local anim = Instance.new("Animation")
+	anim.AnimationId = id
+	local ok, track = pcall(function()
+		return animator:LoadAnimation(anim)
+	end)
+	if ok and track then
+		track.Looped = true
+		track.Priority = Enum.AnimationPriority.Movement
+		track:Play(FADE, 0.01, 1)
+		rig.Tracks[name] = track
+		rig.TW[name], rig.TS[name] = nil, nil
+		return track
+	end
+	return nil
+end
+
 local function ensureTracks(rig)
 	if rig.Tracks then
 		return rig.Tracks
@@ -230,16 +289,23 @@ local function ensureTracks(rig)
 		animator = Instance.new("Animator")
 		animator.Parent = hum
 	end
+	rig.Animator = animator
 	for name, id in pairs(ANIM) do
-		local anim = Instance.new("Animation")
-		anim.AnimationId = id
-		local ok, track = pcall(function()
-			return animator:LoadAnimation(anim)
-		end)
-		if ok and track then
-			track.Looped = true
-			track:Play(FADE, 0.01, 1)
-			rig.Tracks[name] = track
+		local track = loadTrack(rig, name, id)
+		if track then
+			-- Si no carga (id malo o sin permiso) se cambia por la animacion de siempre en cuanto se nota
+			task.delay(LOAD_WAIT, function()
+				if rig.Tracks and rig.Tracks[name] == track and track.Length <= 0 and ANIM_FALLBACK[name] and rig.Model.Parent then
+					pcall(function()
+						track:Stop(0)
+						track:Destroy()
+					end)
+					rig.Tracks[name] = nil
+					loadTrack(rig, name, ANIM_FALLBACK[name])
+				end
+			end)
+		elseif ANIM_FALLBACK[name] then
+			loadTrack(rig, name, ANIM_FALLBACK[name])
 		end
 	end
 	return rig.Tracks
@@ -271,13 +337,16 @@ local function driveAnimations(rig, state)
 	end
 	local sign = if speed < 0 then -1 else 1
 	local n = math.abs(speed) / rig.Scale -- velocidad sin escalar
-	local moving = math.clamp(n / 1.5, 0, 1)
+	local frozen = state.Frozen == true
+	-- En el aire (salto por la ventana, caida del ducto) solo cuenta la animacion de caida
+	local air = math.clamp(state.Air or 0, 0, 1)
+	local moving = math.clamp(n / 1.5, 0, 1) * (1 - air)
 	local runW = moving * math.clamp((n - RUN_FROM) / (RUN_FULL - RUN_FROM), 0, 1)
 	local walkW = moving - runW
-	local frozen = state.Frozen == true
-	setTrack(rig, "Walk", math.max(0.01, walkW), if frozen then 0 else sign * math.clamp(n / WALK_NOMINAL, 0.35, 1.8))
-	setTrack(rig, "Run", math.max(0.01, runW), if frozen then 0 else sign * math.clamp(n / RUN_NOMINAL, 0.5, 1.6))
-	setTrack(rig, "Idle", math.max(0.01, 1 - moving), if frozen then 0 else 0.4 + ag * 0.8)
+	setTrack(rig, "Walk", math.max(0.01, walkW), if frozen then 0 else sign * math.clamp(n / rig.WalkNominal, 0.35, 1.8))
+	setTrack(rig, "Run", math.max(0.01, runW), if frozen then 0 else sign * math.clamp(n / rig.RunNominal, 0.5, 1.6))
+	setTrack(rig, "Idle", math.max(0.01, (1 - moving) * (1 - air)), if frozen then 0 else rig.IdleSpeed + ag * 0.8)
+	setTrack(rig, "Air", math.max(0.01, air), if frozen then 0 else 1)
 end
 
 ---------------------------------------------------------------------
@@ -339,7 +408,7 @@ function AvatarRig.Pose(rig, root, state)
 	end
 
 	if workspace and rig.Model:IsDescendantOf(workspace) then
-		placeRoot(rig, target * rig.FeetToRoot)
+		placeRoot(rig, target * rig.FeetToRoot, frozen)
 		driveAnimations(rig, state)
 	else
 		rig.Model:PivotTo(target * rig.FeetToPivot)

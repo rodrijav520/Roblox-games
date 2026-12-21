@@ -1,0 +1,907 @@
+{
+ "voices": {
+  "Narrator": {
+   "desc": "Male, 40s-50s, deep warm storyteller, calm and slow, a little ominous like a campfire story. Kid-safe creepy, never shouting.",
+   "en_voice": "Brian",
+   "pitch": 1.0
+  },
+  "Alice": {
+   "desc": "Female, 60s, warm tired shop owner, soft and kind, gentle worry in her voice. Motherly, slightly raspy.",
+   "en_voice": "Matilda",
+   "pitch": 0.97
+  },
+  "Smiler": {
+   "desc": "Androgynous whisper, slow and breathy, playful but creepy, like a smile you can hear. Never aggressive, kid-safe.",
+   "en_voice": "Callum",
+   "pitch": 0.95
+  },
+  "MrTony": {
+   "desc": "Male, 50s, upbeat chatty Italian-American shopkeeper type, big warm energy, loves to talk.",
+   "en_voice": "Roger",
+   "pitch": 1.0
+  },
+  "MrsMartha": {
+   "desc": "Female, 60s, sweet motherly neighbor, soft and caring, always worried you are cold.",
+   "en_voice": "Lily",
+   "pitch": 0.98
+  },
+  "Louie": {
+   "desc": "Male, early 20s, energetic and cheeky, fast talker, slightly out of breath, friendly.",
+   "en_voice": "Liam",
+   "pitch": 1.04
+  },
+  "MrsRose": {
+   "desc": "Female, 60s, dramatic neighborhood gossip, expressive, gasps and whispers secrets.",
+   "en_voice": "Aria",
+   "pitch": 0.98
+  },
+  "MrJoe": {
+   "desc": "Male, 40s, gruff and sleepy, deadpan, low energy, works long hours.",
+   "en_voice": "Chris",
+   "pitch": 0.95
+  },
+  "MissJune": {
+   "desc": "Female, 30s, bright cheerful schoolteacher, clear and encouraging, smiling voice.",
+   "en_voice": "Jessica",
+   "pitch": 1.0
+  },
+  "Ned": {
+   "desc": "Male, 20s, nervous nerdy, a bit shy and stuttery, fun-fact lover, sweet.",
+   "en_voice": "Will",
+   "pitch": 1.02
+  },
+  "MrsTheresa": {
+   "desc": "Female, 60s, stern but kind, matter-of-fact, bossy grandma energy.",
+   "en_voice": "Alice",
+   "pitch": 0.97
+  },
+  "MrBob": {
+   "desc": "Male, 40s, deadpan forgetful, flat dry humor, slightly absent-minded.",
+   "en_voice": "Charlie",
+   "pitch": 0.97
+  },
+  "Penny": {
+   "desc": "Female, teenager, playful and bubbly, high energy, giggly.",
+   "en_voice": "Laura",
+   "pitch": 1.08
+  },
+  "ProfRay": {
+   "desc": "Male, 50s, pompous over-explaining professor, precise diction, loves long words.",
+   "en_voice": "Daniel",
+   "pitch": 1.0
+  },
+  "GrandpaGus": {
+   "desc": "Male, 70s, grumpy lovable grandpa, creaky voice, complains about his knees.",
+   "en_voice": "Bill",
+   "pitch": 0.95
+  },
+  "MsDiana": {
+   "desc": "Female, 40s, cool smooth confident, jazzy and relaxed, dry wit.",
+   "en_voice": "Charlotte",
+   "pitch": 1.0
+  },
+  "MrHank": {
+   "desc": "Male, 40s, big friendly dad energy, tells bad jokes and laughs at them.",
+   "en_voice": "Eric",
+   "pitch": 0.97
+  },
+  "Lily": {
+   "desc": "Female, early 20s, shy and soft-spoken, apologetic, very quiet and sweet.",
+   "en_voice": "Sarah",
+   "pitch": 1.02
+  },
+  "Sam": {
+   "desc": "Neutral or young male, 20s, super laid back, chill, slow relaxed delivery.",
+   "en_voice": "River",
+   "pitch": 1.0
+  },
+  "MrsChen": {
+   "desc": "Female, 60s, practical and dry-humored, brisk, no nonsense but fond of you.",
+   "en_voice": "Laura",
+   "pitch": 0.9
+  },
+  "DrPatel": {
+   "desc": "Male, 40s, calm gentle doctor, reassuring bedside manner, soft Indian-English lilt.",
+   "en_voice": "George",
+   "pitch": 1.0
+  },
+  "MrOmar": {
+   "desc": "Male, 50s, warm hospitable storyteller, generous and friendly, gentle humor.",
+   "en_voice": "Roger",
+   "pitch": 0.93
+  },
+  "GrannyMae": {
+   "desc": "Female, 80s, sweet forgetful granny, shaky and slow, adorable.",
+   "en_voice": "Aria",
+   "pitch": 0.88
+  }
+ },
+ "lines": [
+  {
+   "id": "NAR_1",
+   "speaker": "Narrator",
+   "en": "Ms. Alice runs the little corner store at the end of the street.",
+   "es": "La señora Alice atiende la tiendita de la esquina, al final de la calle."
+  },
+  {
+   "id": "NAR_2",
+   "speaker": "Narrator",
+   "en": "But she never comes in at night. Tonight, you cover her shift, from 10 PM to 5 AM.",
+   "es": "Pero ella nunca viene de noche. Esta noche tú cubres su turno, de 10 PM a 5 AM."
+  },
+  {
+   "id": "NAR_3",
+   "speaker": "Narrator",
+   "en": "The neighbors stop by the window to buy their stuff.",
+   "es": "Los vecinos pasan por la ventanilla a comprar sus cosas."
+  },
+  {
+   "id": "NAR_4",
+   "speaker": "Narrator",
+   "en": "But some of them... aren't who they say they are.",
+   "es": "Pero algunos... no son quienes dicen ser."
+  },
+  {
+   "id": "NAR_5",
+   "speaker": "Narrator",
+   "en": "Keep an eye on the store, too. Things change when you're not looking.",
+   "es": "Échale un ojo también a la tienda. Las cosas cambian cuando no estás mirando."
+  },
+  {
+   "id": "NAR_6",
+   "speaker": "Narrator",
+   "en": "If the lights go out, hide in the cooler and shut the door.",
+   "es": "Si se va la luz, escóndete en el cuarto frío y cierra la puerta."
+  },
+  {
+   "id": "NAR_7",
+   "speaker": "Narrator",
+   "en": "Or in the storeroom. Close the door behind you.",
+   "es": "O en la bodega. Cierra la puerta detrás de ti."
+  },
+  {
+   "id": "NAR_8",
+   "speaker": "Narrator",
+   "en": "Because something pale and hollow walks this store at night.",
+   "es": "Porque algo pálido y hueco camina por esta tienda de noche."
+  },
+  {
+   "id": "NAR_9",
+   "speaker": "Narrator",
+   "en": "The Hollow Man is already outside.",
+   "es": "The Hollow Man ya está afuera."
+  },
+  {
+   "id": "N_MrTony_1",
+   "speaker": "MrTony",
+   "en": "Mr. Tony here! Hope your night's going better than my parking.",
+   "es": "¡Aquí el señor Tony! Ojalá tu noche vaya mejor que mi estacionamiento."
+  },
+  {
+   "id": "N_MrTony_2",
+   "speaker": "MrTony",
+   "en": "Evening! It's Tony. Yes, again. You're welcome.",
+   "es": "¡Buenas noches! Soy Tony. Sí, otra vez. De nada."
+  },
+  {
+   "id": "N_MrTony_3",
+   "speaker": "MrTony",
+   "en": "Tony at the window! Quick, nobody tell my wife I'm out.",
+   "es": "¡Tony en la ventanilla! Que nadie le diga a mi esposa que salí."
+  },
+  {
+   "id": "N_MrTony_T",
+   "speaker": "MrTony",
+   "en": "Thanks, you're a lifesaver! Goodnight, kid.",
+   "es": "¡Gracias, me salvaste! Buenas noches, jovencito."
+  },
+  {
+   "id": "N_MrTony_H",
+   "speaker": "MrTony",
+   "en": "Hey, hey! It's Tony! Why the shutter?!",
+   "es": "¡Oye, oye! ¡Soy Tony! ¿Por qué la cortina?"
+  },
+  {
+   "id": "N_MrsMartha_1",
+   "speaker": "MrsMartha",
+   "en": "Hello, sweetheart! Martha here. Isn't it freezing?",
+   "es": "¡Hola, mi cielo! Soy Martha. ¿No hace un frío espantoso?"
+  },
+  {
+   "id": "N_MrsMartha_2",
+   "speaker": "MrsMartha",
+   "en": "Oh good, you're still awake. Don't work too hard, dear.",
+   "es": "Qué bueno que sigues despierto. No trabajes demasiado, querido."
+  },
+  {
+   "id": "N_MrsMartha_3",
+   "speaker": "MrsMartha",
+   "en": "Evening, dear. My knitting club says hi.",
+   "es": "Buenas noches, querido. Te manda saludos mi club de tejido."
+  },
+  {
+   "id": "N_MrsMartha_T",
+   "speaker": "MrsMartha",
+   "en": "Thank you, dear. You're an angel!",
+   "es": "Gracias, querido. ¡Eres un ángel!"
+  },
+  {
+   "id": "N_MrsMartha_H",
+   "speaker": "MrsMartha",
+   "en": "Dear? It's me, Martha! Did I do something?",
+   "es": "¿Querido? ¡Soy yo, Martha! ¿Hice algo?"
+  },
+  {
+   "id": "N_Louie_1",
+   "speaker": "Louie",
+   "en": "Yo! Louie here. Please say you're open.",
+   "es": "¡Qué onda! Soy Louie. Dime que sí estás abierto."
+  },
+  {
+   "id": "N_Louie_2",
+   "speaker": "Louie",
+   "en": "Hey, it's Louie. Quick question: are you a robot?",
+   "es": "Ey, soy Louie. Pregunta rápida: ¿eres un robot?"
+  },
+  {
+   "id": "N_Louie_3",
+   "speaker": "Louie",
+   "en": "Louie here! I ran all the way. Well, walked. Fast.",
+   "es": "¡Aquí Louie! Vine corriendo. Bueno, caminando. Rápido."
+  },
+  {
+   "id": "N_Louie_T",
+   "speaker": "Louie",
+   "en": "Awesome, thanks! You're the coolest!",
+   "es": "¡Genial, gracias! ¡Eres lo máximo!"
+  },
+  {
+   "id": "N_Louie_H",
+   "speaker": "Louie",
+   "en": "Whoa, whoa! It's me, Louie! Not cool, man!",
+   "es": "¡Epa, epa! ¡Soy yo, Louie! ¡Eso no se hace, amigo!"
+  },
+  {
+   "id": "N_MrsRose_1",
+   "speaker": "MrsRose",
+   "en": "Rose here, darling. Guess what I just heard?",
+   "es": "Habla Rose, cariño. ¿A que no sabes lo que oí?"
+  },
+  {
+   "id": "N_MrsRose_2",
+   "speaker": "MrsRose",
+   "en": "Good evening! The whole street is buzzing tonight.",
+   "es": "¡Buenas noches! Toda la calle anda de chismes esta noche."
+  },
+  {
+   "id": "N_MrsRose_3",
+   "speaker": "MrsRose",
+   "en": "Rose again! Did you miss me? Be honest.",
+   "es": "¡Rose otra vez! ¿Me extrañaste? Sé sincero."
+  },
+  {
+   "id": "N_MrsRose_T",
+   "speaker": "MrsRose",
+   "en": "Lovely, darling. I'll tell everyone how nice you are.",
+   "es": "Divino, cariño. Le diré a todos lo amable que eres."
+  },
+  {
+   "id": "N_MrsRose_H",
+   "speaker": "MrsRose",
+   "en": "Excuse me?! It's Rose! I'm shocked, simply shocked!",
+   "es": "¡¿Perdón?! ¡Soy Rose! ¡Estoy escandalizada!"
+  },
+  {
+   "id": "N_MrJoe_1",
+   "speaker": "MrJoe",
+   "en": "Joe. Long day. Longer night.",
+   "es": "Soy Joe. Día largo. Noche más larga."
+  },
+  {
+   "id": "N_MrJoe_2",
+   "speaker": "MrJoe",
+   "en": "Evening. If I yawn, it's nothing personal.",
+   "es": "Buenas noches. Si bostezo, no es nada personal."
+  },
+  {
+   "id": "N_MrJoe_3",
+   "speaker": "MrJoe",
+   "en": "Joe here. I'd say hi twice, but I'm saving energy.",
+   "es": "Aquí Joe. Saludaría dos veces, pero ahorro energía."
+  },
+  {
+   "id": "N_MrJoe_T",
+   "speaker": "MrJoe",
+   "en": "Thanks. Now I'm going home to nap for a year.",
+   "es": "Gracias. Ahora me voy a dormir un año."
+  },
+  {
+   "id": "N_MrJoe_H",
+   "speaker": "MrJoe",
+   "en": "Huh? It's Joe. Too tired to argue.",
+   "es": "¿Eh? Soy Joe. Estoy muy cansado para discutir."
+  },
+  {
+   "id": "N_MissJune_1",
+   "speaker": "MissJune",
+   "en": "Good evening! June here. No homework tonight, I promise.",
+   "es": "¡Buenas noches! Soy June. Hoy no hay tarea, lo prometo."
+  },
+  {
+   "id": "N_MissJune_2",
+   "speaker": "MissJune",
+   "en": "Hi! Miss June. Did everybody do their reading?",
+   "es": "¡Hola! Soy la señorita June. ¿Todos hicieron su lectura?"
+  },
+  {
+   "id": "N_MissJune_3",
+   "speaker": "MissJune",
+   "en": "Hello, hello! Miss June is here for a gold star.",
+   "es": "¡Hola, hola! La señorita June viene por su estrellita."
+  },
+  {
+   "id": "N_MissJune_T",
+   "speaker": "MissJune",
+   "en": "A gold star for you! Goodnight!",
+   "es": "¡Una estrellita para ti! ¡Buenas noches!"
+  },
+  {
+   "id": "N_MissJune_H",
+   "speaker": "MissJune",
+   "en": "Oh no! It's Miss June! Are we in trouble?",
+   "es": "¡Ay, no! ¡Soy la señorita June! ¿Estamos en problemas?"
+  },
+  {
+   "id": "N_Ned_1",
+   "speaker": "Ned",
+   "en": "Hi, Ned here. Um, hello. Is it okay to talk?",
+   "es": "Hola, soy Ned. Eh... hola. ¿Puedo hablar?"
+  },
+  {
+   "id": "N_Ned_2",
+   "speaker": "Ned",
+   "en": "Ned! I counted forty-two steps to get here. Weird, right?",
+   "es": "¡Ned! Conté cuarenta y dos pasos hasta aquí. Raro, ¿no?"
+  },
+  {
+   "id": "N_Ned_3",
+   "speaker": "Ned",
+   "en": "Hey, it's Ned. Fun fact: owls can't move their eyes.",
+   "es": "Hola, soy Ned. Dato curioso: los búhos no mueven los ojos."
+  },
+  {
+   "id": "N_Ned_T",
+   "speaker": "Ned",
+   "en": "Whoa, thanks! That went better than I planned.",
+   "es": "¡Uf, gracias! Salió mejor de lo que planeé."
+  },
+  {
+   "id": "N_Ned_H",
+   "speaker": "Ned",
+   "en": "Wait, what? It's me, Ned! Did I say something weird?",
+   "es": "¿Qué? ¡Soy yo, Ned! ¿Dije algo raro?"
+  },
+  {
+   "id": "N_MrsTheresa_1",
+   "speaker": "MrsTheresa",
+   "en": "Theresa here. Don't dawdle, dear. I'm not getting any younger.",
+   "es": "Soy Theresa. No te tardes, querido, que no me hago más joven."
+  },
+  {
+   "id": "N_MrsTheresa_2",
+   "speaker": "MrsTheresa",
+   "en": "Good evening. You look tired. Drink some water.",
+   "es": "Buenas noches. Te ves cansado. Toma agüita."
+  },
+  {
+   "id": "N_MrsTheresa_3",
+   "speaker": "MrsTheresa",
+   "en": "Theresa, dear. In my day, stores closed at nine.",
+   "es": "Theresa, mi vida. En mis tiempos las tiendas cerraban a las nueve."
+  },
+  {
+   "id": "N_MrsTheresa_T",
+   "speaker": "MrsTheresa",
+   "en": "Thank you. Now sit up straight, sweetheart.",
+   "es": "Gracias. Y ahora siéntate derechito, mi vida."
+  },
+  {
+   "id": "N_MrsTheresa_H",
+   "speaker": "MrsTheresa",
+   "en": "Excuse me, young man! It's Theresa! Lift that shutter!",
+   "es": "¡Perdona, jovencito! ¡Soy Theresa! ¡Sube esa cortina!"
+  },
+  {
+   "id": "N_MrBob_1",
+   "speaker": "MrBob",
+   "en": "Bob. Just Bob. Not Rob. Not Bobby.",
+   "es": "Bob. Solo Bob. No Rob. No Bobby."
+  },
+  {
+   "id": "N_MrBob_2",
+   "speaker": "MrBob",
+   "en": "Evening. I forgot why I came. Give me a second.",
+   "es": "Buenas noches. Se me olvidó a qué vine. Dame un segundo."
+  },
+  {
+   "id": "N_MrBob_3",
+   "speaker": "MrBob",
+   "en": "Hey, it's Bob. I lost my wallet. Found it. Hi.",
+   "es": "Hola, soy Bob. Perdí mi cartera. La encontré. Hola."
+  },
+  {
+   "id": "N_MrBob_T",
+   "speaker": "MrBob",
+   "en": "Thanks. I'll remember this. Probably.",
+   "es": "Gracias. Me voy a acordar de esto. Probablemente."
+  },
+  {
+   "id": "N_MrBob_H",
+   "speaker": "MrBob",
+   "en": "Hm? It's Bob. Did I forget something again?",
+   "es": "¿Mm? Soy Bob. ¿Se me olvidó algo otra vez?"
+  },
+  {
+   "id": "N_Penny_1",
+   "speaker": "Penny",
+   "en": "Hi, it's Penny! I'm allowed out. Mostly.",
+   "es": "¡Hola, soy Penny! Tengo permiso. Casi."
+  },
+  {
+   "id": "N_Penny_2",
+   "speaker": "Penny",
+   "en": "Penny here! I can whistle. Listen... nope, it's gone.",
+   "es": "¡Aquí Penny! Sé silbar. Escucha... no, ya se me fue."
+  },
+  {
+   "id": "N_Penny_3",
+   "speaker": "Penny",
+   "en": "Hello! It's Penny! I made you a song. It has two words.",
+   "es": "¡Hola! ¡Soy Penny! Te inventé una canción. Tiene dos palabras."
+  },
+  {
+   "id": "N_Penny_T",
+   "speaker": "Penny",
+   "en": "Yay, thank you! You're my favorite grown-up!",
+   "es": "¡Yupi, gracias! ¡Eres mi adulto favorito!"
+  },
+  {
+   "id": "N_Penny_H",
+   "speaker": "Penny",
+   "en": "Hey! It's Penny! I'm not a monster, promise!",
+   "es": "¡Oye! ¡Soy Penny! ¡No soy un monstruo, lo prometo!"
+  },
+  {
+   "id": "N_ProfRay_1",
+   "speaker": "ProfRay",
+   "en": "Professor Ray here. Fun fact: night happens because Earth spins.",
+   "es": "Aquí el profesor Ray. Dato curioso: la noche existe porque la Tierra gira."
+  },
+  {
+   "id": "N_ProfRay_2",
+   "speaker": "ProfRay",
+   "en": "Good evening! Allow me to explain why I'm here. Never mind.",
+   "es": "¡Buenas noches! Permíteme explicar por qué vine. Mejor no."
+  },
+  {
+   "id": "N_ProfRay_3",
+   "speaker": "ProfRay",
+   "en": "Ray here! That's R-A-Y, like a ray of sunshine. Or the fish.",
+   "es": "¡Soy Ray! R-A-Y, como un rayo de sol. O como la raya, el pez."
+  },
+  {
+   "id": "N_ProfRay_T",
+   "speaker": "ProfRay",
+   "en": "Excellent! Let me explain why that was excellent.",
+   "es": "¡Excelente! Déjame explicarte por qué fue excelente."
+  },
+  {
+   "id": "N_ProfRay_H",
+   "speaker": "ProfRay",
+   "en": "Preposterous! I'm Professor Ray! I can prove it!",
+   "es": "¡Absurdo! ¡Soy el profesor Ray! ¡Puedo demostrarlo!"
+  },
+  {
+   "id": "N_GrandpaGus_1",
+   "speaker": "GrandpaGus",
+   "en": "Gus here. My knees say hello. Loudly.",
+   "es": "Aquí Gus. Mis rodillas te saludan. Muy fuerte."
+  },
+  {
+   "id": "N_GrandpaGus_2",
+   "speaker": "GrandpaGus",
+   "en": "Ohh, my knees. Hi, hi. It's Gus.",
+   "es": "Ay, mis rodillas. Hola, hola. Soy Gus."
+  },
+  {
+   "id": "N_GrandpaGus_3",
+   "speaker": "GrandpaGus",
+   "en": "Back in my day, we walked uphill both ways. Evening!",
+   "es": "En mis tiempos caminábamos cuesta arriba, ida y vuelta. ¡Buenas noches!"
+  },
+  {
+   "id": "N_GrandpaGus_T",
+   "speaker": "GrandpaGus",
+   "en": "Thanks, son. Now I have to walk home. Ow.",
+   "es": "Gracias, hijo. Ahora tengo que caminar a casa. Ay."
+  },
+  {
+   "id": "N_GrandpaGus_H",
+   "speaker": "GrandpaGus",
+   "en": "Hey! It's Gus! My knees came all this way!",
+   "es": "¡Oye! ¡Soy Gus! ¡Mis rodillas vinieron hasta aquí!"
+  },
+  {
+   "id": "N_MsDiana_1",
+   "speaker": "MsDiana",
+   "en": "Diana here. Make it quick, I have a date with my couch.",
+   "es": "Soy Diana. Que sea rápido, tengo una cita con mi sofá."
+  },
+  {
+   "id": "N_MsDiana_2",
+   "speaker": "MsDiana",
+   "en": "Evening, darling. You look sharp. For a night shift.",
+   "es": "Buenas noches, querido. Te ves bien. Para ser turno de noche."
+  },
+  {
+   "id": "N_MsDiana_3",
+   "speaker": "MsDiana",
+   "en": "Diana. Yes, the one with the great laugh. Hello!",
+   "es": "Soy Diana. Sí, la de la risa contagiosa. ¡Hola!"
+  },
+  {
+   "id": "N_MsDiana_T",
+   "speaker": "MsDiana",
+   "en": "Smooth service. Five stars, darling.",
+   "es": "Atención de primera. Cinco estrellas, querido."
+  },
+  {
+   "id": "N_MsDiana_H",
+   "speaker": "MsDiana",
+   "en": "Excuse me? It's Diana! Do I look suspicious?",
+   "es": "¿Disculpa? ¡Soy Diana! ¿Acaso parezco sospechosa?"
+  },
+  {
+   "id": "N_MrHank_1",
+   "speaker": "MrHank",
+   "en": "Hank here! Why did the chicken cross the road? Ask me later.",
+   "es": "¡Aquí Hank! ¿Por qué cruzó la gallina la calle? Te cuento luego."
+  },
+  {
+   "id": "N_MrHank_2",
+   "speaker": "MrHank",
+   "en": "Evening! Knock knock. Just kidding, there's a window.",
+   "es": "¡Buenas noches! Toc, toc. Es broma, aquí hay ventana."
+  },
+  {
+   "id": "N_MrHank_3",
+   "speaker": "MrHank",
+   "en": "It's Hank! I'd shake your hand, but there's glass in the way.",
+   "es": "¡Soy Hank! Te daría la mano, pero hay un vidrio de por medio."
+  },
+  {
+   "id": "N_MrHank_T",
+   "speaker": "MrHank",
+   "en": "Thanks, pal! I'll be back. That's a promise, not a threat.",
+   "es": "¡Gracias, amigo! Vuelvo pronto. Es una promesa, no una amenaza."
+  },
+  {
+   "id": "N_MrHank_H",
+   "speaker": "MrHank",
+   "en": "Hey! It's Hank! Is this a joke? I love jokes!",
+   "es": "¡Oye! ¡Soy Hank! ¿Es una broma? ¡Me encantan las bromas!"
+  },
+  {
+   "id": "N_Lily_1",
+   "speaker": "Lily",
+   "en": "Hi... it's Lily. Sorry. I'm always sorry. Sorry.",
+   "es": "Hola... soy Lily. Perdón. Siempre pido perdón. Perdón."
+  },
+  {
+   "id": "N_Lily_2",
+   "speaker": "Lily",
+   "en": "Oh, hi. Lily. I'll be really quiet. Like a mouse.",
+   "es": "Ah, hola. Soy Lily. Voy a estar muy callada. Como un ratoncito."
+  },
+  {
+   "id": "N_Lily_3",
+   "speaker": "Lily",
+   "en": "Hello. It's Lily. Um... nice night. If you like dark.",
+   "es": "Hola. Soy Lily. Eh... linda noche. Si te gusta lo oscuro."
+  },
+  {
+   "id": "N_Lily_T",
+   "speaker": "Lily",
+   "en": "Thank you so much! I'll tell my friends. Both of them.",
+   "es": "¡Muchas gracias! Se lo diré a mis amigos. A los dos."
+  },
+  {
+   "id": "N_Lily_H",
+   "speaker": "Lily",
+   "en": "Oh no! It's me, Lily! Did I do something?",
+   "es": "¡Ay, no! ¡Soy yo, Lily! ¿Hice algo?"
+  },
+  {
+   "id": "N_Sam_1",
+   "speaker": "Sam",
+   "en": "Sam here. Chill night, huh? Super chill.",
+   "es": "Soy Sam. Noche tranquila, ¿no? Bien tranqui."
+  },
+  {
+   "id": "N_Sam_2",
+   "speaker": "Sam",
+   "en": "Hey. Sam. I'd say something clever, but it's late.",
+   "es": "Hola. Sam. Diría algo ingenioso, pero ya es tarde."
+  },
+  {
+   "id": "N_Sam_3",
+   "speaker": "Sam",
+   "en": "Sam! No rush. Okay, a little rush. It's cold out.",
+   "es": "¡Sam! Sin prisa. Bueno, un poquito. Hace frío."
+  },
+  {
+   "id": "N_Sam_T",
+   "speaker": "Sam",
+   "en": "Cool, thanks. You're a legend.",
+   "es": "Va, gracias. Eres una leyenda."
+  },
+  {
+   "id": "N_Sam_H",
+   "speaker": "Sam",
+   "en": "Whoa, hold on. It's Sam. We're cool, right?",
+   "es": "¡Epa, espera! Soy Sam. Estamos bien, ¿cierto?"
+  },
+  {
+   "id": "N_MrsChen_1",
+   "speaker": "MrsChen",
+   "en": "Mrs. Chen. Please be quick. My show is on.",
+   "es": "La señora Chen. Rápido, por favor. Ya empieza mi programa."
+  },
+  {
+   "id": "N_MrsChen_2",
+   "speaker": "MrsChen",
+   "en": "Good evening. You look like you need a nap.",
+   "es": "Buenas noches. Tienes cara de necesitar una siesta."
+  },
+  {
+   "id": "N_MrsChen_3",
+   "speaker": "MrsChen",
+   "en": "Chen here. I never forget a face. Or a price.",
+   "es": "Habla Chen. Nunca olvido una cara. Ni un precio."
+  },
+  {
+   "id": "N_MrsChen_T",
+   "speaker": "MrsChen",
+   "en": "Thank you. Good service. Don't let it go to your head.",
+   "es": "Gracias. Buen servicio. Que no se te suba a la cabeza."
+  },
+  {
+   "id": "N_MrsChen_H",
+   "speaker": "MrsChen",
+   "en": "Hmph! I'm Mrs. Chen! Raise that shutter, please!",
+   "es": "¡Mmm! ¡Soy la señora Chen! ¡Sube esa cortina, por favor!"
+  },
+  {
+   "id": "N_DrPatel_1",
+   "speaker": "DrPatel",
+   "en": "Dr. Patel here. Quick checkup: you're awake. Good.",
+   "es": "Soy el doctor Patel. Revisión rápida: estás despierto. Bien."
+  },
+  {
+   "id": "N_DrPatel_2",
+   "speaker": "DrPatel",
+   "en": "Good evening. Doctor's orders: drink water and smile.",
+   "es": "Buenas noches. Receta del doctor: toma agua y sonríe."
+  },
+  {
+   "id": "N_DrPatel_3",
+   "speaker": "DrPatel",
+   "en": "Evening! I'm off duty, so no medical advice. Okay, one: sleep.",
+   "es": "¡Buenas noches! Estoy fuera de turno, nada de consejos. Bueno, uno: duerme."
+  },
+  {
+   "id": "N_DrPatel_T",
+   "speaker": "DrPatel",
+   "en": "Thank you. Doctor approved! Take care now.",
+   "es": "Gracias. ¡Aprobado por el doctor! Cuídate."
+  },
+  {
+   "id": "N_DrPatel_H",
+   "speaker": "DrPatel",
+   "en": "Oh? I'm Dr. Patel! This is quite alarming.",
+   "es": "¿Cómo? ¡Soy el doctor Patel! Esto es muy alarmante."
+  },
+  {
+   "id": "N_MrOmar_1",
+   "speaker": "MrOmar",
+   "en": "Omar here, my friend! Beautiful night for a walk.",
+   "es": "¡Aquí Omar, amigo mío! Qué linda noche para caminar."
+  },
+  {
+   "id": "N_MrOmar_2",
+   "speaker": "MrOmar",
+   "en": "Good evening! My grandmother always said: be kind to shopkeepers.",
+   "es": "¡Buenas noches! Mi abuela decía: sé amable con los tenderos."
+  },
+  {
+   "id": "N_MrOmar_3",
+   "speaker": "MrOmar",
+   "en": "Hello, hello! It's Omar. I told three people about this store.",
+   "es": "¡Hola, hola! Soy Omar. Le conté a tres personas de esta tienda."
+  },
+  {
+   "id": "N_MrOmar_T",
+   "speaker": "MrOmar",
+   "en": "Thank you, my friend! May your night be quiet.",
+   "es": "¡Gracias, amigo mío! Que tu noche sea tranquila."
+  },
+  {
+   "id": "N_MrOmar_H",
+   "speaker": "MrOmar",
+   "en": "My friend! It's Omar! There must be a mistake!",
+   "es": "¡Amigo mío! ¡Soy Omar! ¡Debe haber un error!"
+  },
+  {
+   "id": "N_GrannyMae_1",
+   "speaker": "GrannyMae",
+   "en": "Hello, sweetie. It's Granny Mae. Have we met? Kidding.",
+   "es": "Hola, mi cielo. Soy la abuela Mae. ¿Nos conocemos? Es broma."
+  },
+  {
+   "id": "N_GrannyMae_2",
+   "speaker": "GrannyMae",
+   "en": "Granny Mae! Come closer, dear. My ears are on vacation.",
+   "es": "¡La abuela Mae! Acércate, querido. Mis oídos están de vacaciones."
+  },
+  {
+   "id": "N_GrannyMae_3",
+   "speaker": "GrannyMae",
+   "en": "Evening, sweetie. I napped in the park. Don't tell.",
+   "es": "Buenas noches, mi cielo. Me eché una siesta en el parque. Shh."
+  },
+  {
+   "id": "N_GrannyMae_T",
+   "speaker": "GrannyMae",
+   "en": "Bless your heart, sweetie. You remind me of my grandson.",
+   "es": "Qué Dios te bendiga, mi cielo. Me recuerdas a mi nieto."
+  },
+  {
+   "id": "N_GrannyMae_H",
+   "speaker": "GrannyMae",
+   "en": "Oh my! It's me, Granny Mae! Are you teasing me?",
+   "es": "¡Ay, por Dios! ¡Soy la abuela Mae! ¿Me estás tomando el pelo?"
+  },
+  {
+   "id": "A_Note1",
+   "speaker": "Alice",
+   "en": "Welcome to the night shift. Stay calm and follow the rules.\n\n1. Check the tab book before you sell. Clothes, glasses, hat, pet, order, debt. All of it.\n2. If anything is wrong, pull the shutter down. Don't argue with it.\n3. Never open the gate after midnight.\n4. If something in the store changes, press R and click on it. Don't let changes pile up.\n5. If the lights die, hide in the storeroom or the cooler and shut the door. He won't open it.\n6. The flashlight keeps him back. The battery doesn't last.\n7. Ms. Alice never comes at night.\n\nYour shift ends at 5 AM.",
+   "es": "Bienvenido al turno de noche. Mantén la calma y sigue las reglas.\n\n1. Revisa el cuaderno antes de vender. Ropa, lentes, sombrero, mascota, pedido, deuda. Todo.\n2. Si algo no cuadra, baja la cortina. No discutas con eso.\n3. Nunca abras la reja después de la medianoche.\n4. Si algo de la tienda cambia, presiona R y haz clic en eso. No dejes que los cambios se acumulen.\n5. Si se va la luz, escóndete en la bodega o en el cuarto frío y cierra la puerta. Él no la abre.\n6. La linterna lo mantiene lejos. La batería no dura.\n7. La señora Alice nunca viene de noche.\n\nTu turno termina a las 5 AM."
+  },
+  {
+   "id": "A_Note2",
+   "speaker": "Alice",
+   "en": "Tuesday. Mrs. Martha came to the window twice tonight. The second one smiled too wide and asked for square eggs. I shut the gate and the dog barked at the street for an hour.\n\nKeep the flashlight close. It doesn't like the light.",
+   "es": "Martes. La señora Martha vino dos veces a la ventanilla esta noche. La segunda sonreía demasiado y pidió huevos cuadrados. Cerré la reja y el perro le ladró a la calle durante una hora.\n\nTen la linterna a la mano. No le gusta la luz."
+  },
+  {
+   "id": "A_Note3",
+   "speaker": "Alice",
+   "en": "If the store starts changing, write it in the book right away. The calendar, the clock, my photo. Anything.\n\nWhen too many things change, HE gets in. If that happens, hide in the storeroom or the cooler and close the door. He won't open it.",
+   "es": "Si la tienda empieza a cambiar, anótalo en el cuaderno enseguida. El calendario, el reloj, mi foto. Lo que sea.\n\nCuando cambian demasiadas cosas, ÉL entra. Si pasa, escóndete en la bodega o en el cuarto frío y cierra la puerta. Él no la abre."
+  },
+  {
+   "id": "A_Note4",
+   "speaker": "Alice",
+   "en": "I found plastic bags behind the cooler today. Dozens of them, all tied in knots. They were still warm.\n\nI'm leaving the store to you for a few nights. Don't wait up for me.",
+   "es": "Hoy encontré bolsas de plástico detrás del cuarto frío. Docenas, todas amarradas con nudos. Todavía estaban tibias.\n\nTe dejo la tienda por unas noches. No me esperes despierto."
+  },
+  {
+   "id": "A_Note5",
+   "speaker": "Alice",
+   "en": "Listen to me. I never come to the store at night. Never.\n\nIf someone at the gate says they're me, don't open it. Not even if they know your name.\n\n- Alice",
+   "es": "Escúchame. Yo nunca vengo a la tienda de noche. Nunca.\n\nSi alguien en la reja dice que soy yo, no abras. Ni aunque sepa tu nombre.\n\n- Alice"
+  },
+  {
+   "id": "A_Keys_Line",
+   "speaker": "Alice",
+   "en": "Hi sweetie, it's me, Ms. Alice. I forgot my keys. Could you open the gate for me?",
+   "es": "Hola, mi cielo, soy yo, la señora Alice. Olvidé mis llaves. ¿Me abres la reja?"
+  },
+  {
+   "id": "A_Keys_Impatient",
+   "speaker": "Alice",
+   "en": "Sweetie, it's freezing. Please open the gate.",
+   "es": "Mi cielo, me estoy congelando. Por favor, abre la reja."
+  },
+  {
+   "id": "A_Keys_Clue",
+   "speaker": "Alice",
+   "en": "Don't bother with the tab book, sweetie. Just open the gate.",
+   "es": "No te molestes con el cuaderno, mi cielo. Solo abre la reja."
+  },
+  {
+   "id": "A_Lost_Line",
+   "speaker": "Alice",
+   "en": "Sweetie, it's Ms. Alice. My car broke down and my phone is dead. Could you let me in to call someone?",
+   "es": "Mi cielo, soy la señora Alice. Se me descompuso el carro y mi teléfono no prende. ¿Me dejas entrar para llamar a alguien?"
+  },
+  {
+   "id": "A_Lost_Impatient",
+   "speaker": "Alice",
+   "en": "Please, sweetie. It's so cold out here.",
+   "es": "Por favor, mi cielo. Hace muchísimo frío aquí afuera."
+  },
+  {
+   "id": "A_Lost_Clue",
+   "speaker": "Alice",
+   "en": "And could you turn that flashlight off? It hurts my eyes.",
+   "es": "¿Y podrías apagar esa linterna? Me lastima los ojos."
+  },
+  {
+   "id": "A_Count_Line",
+   "speaker": "Alice",
+   "en": "Hello, dear. Ms. Alice here. I came to check the register. Open up, would you?",
+   "es": "Hola, querido. Habla la señora Alice. Vine a revisar la caja. ¿Me abres?"
+  },
+  {
+   "id": "A_Count_Impatient",
+   "speaker": "Alice",
+   "en": "Don't make an old woman wait outside, dear.",
+   "es": "No hagas esperar afuera a una viejita, querido."
+  },
+  {
+   "id": "A_Count_Clue",
+   "speaker": "Alice",
+   "en": "I only want to count the bags. All of them.",
+   "es": "Solo quiero contar las bolsas. Todas."
+  },
+  {
+   "id": "A_Fake_Thanks",
+   "speaker": "Alice",
+   "en": "Thank you, sweetie...",
+   "es": "Gracias, mi cielo..."
+  },
+  {
+   "id": "A_Fake_Wait",
+   "speaker": "Alice",
+   "en": "Sweetie? ...Fine. I'll wait.",
+   "es": "¿Mi cielo? ...Bueno. Esperaré."
+  },
+  {
+   "id": "A_Keys_End",
+   "speaker": "Alice",
+   "en": "You made it to morning. I knew you would.\n\nThe real keys were under the register all along. Lock up when you leave, and never open the gate for anyone who says they're me.\n\n- Alice",
+   "es": "Llegaste a la mañana. Sabía que lo lograrías.\n\nLas llaves de verdad estuvieron bajo la caja todo el tiempo. Cierra cuando te vayas y nunca le abras la reja a nadie que diga ser yo.\n\n- Alice"
+  },
+  {
+   "id": "A_Lost_End",
+   "speaker": "Alice",
+   "en": "If you shut the gate on her, good. She sounds just like me, doesn't she?\n\nKeep the flashlight close. You may need it again.\n\n- Alice",
+   "es": "Si le cerraste la reja, qué bueno. Suena igualita a mí, ¿verdad?\n\nTen la linterna a la mano. Quizá la necesites otra vez.\n\n- Alice"
+  },
+  {
+   "id": "A_Count_End",
+   "speaker": "Alice",
+   "en": "Dawn already? I lost count of the nights.\n\nThe bags behind the cooler are gone now. I don't know where they went, and I'd rather not ask.\n\nThank you for staying.\n\n- Alice",
+   "es": "¿Ya amaneció? Perdí la cuenta de las noches.\n\nLas bolsas detrás del cuarto frío ya no están. No sé adónde se fueron y prefiero no preguntar.\n\nGracias por quedarte.\n\n- Alice"
+  },
+  {
+   "id": "S_1",
+   "speaker": "Smiler",
+   "en": "I see you...",
+   "es": "Te veo..."
+  },
+  {
+   "id": "S_2",
+   "speaker": "Smiler",
+   "en": "Smile for me...",
+   "es": "Sonríeme..."
+  },
+  {
+   "id": "S_3",
+   "speaker": "Smiler",
+   "en": "Found you...",
+   "es": "Te encontré..."
+  }
+ ]
+}

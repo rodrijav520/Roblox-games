@@ -158,6 +158,7 @@ function Book.new(gui, deps)
 		TextSize = Common.TEXT.Large,
 		ZIndex = 12,
 	})
+	self.CloseButton = close
 	close.Activated:Connect(function()
 		if deps.OnClose then
 			deps.OnClose()
@@ -214,7 +215,7 @@ function Book.new(gui, deps)
 		ScrollingDirection = Enum.ScrollingDirection.Y,
 		ZIndex = 13,
 	}, self.Left)
-	make("UIGridLayout", {
+	self.NeighborGridLayout = make("UIGridLayout", {
 		CellSize = UDim2.new(1 / 3, -8, 0, 112),
 		CellPadding = UDim2.new(0, 6, 0, 8),
 		SortOrder = Enum.SortOrder.LayoutOrder,
@@ -256,6 +257,11 @@ function Book.new(gui, deps)
 	})
 	Common.tape(bigCard, UDim2.new(0.5, 0, 0, 0), 3, 17)
 	self.BigPhoto, self.BigCam = bigPhoto, bigCam
+	bigPhoto:GetPropertyChangedSignal("AbsoluteSize"):Connect(function()
+		if self.BigRefit then
+			self.BigRefit()
+		end
+	end)
 	self.BigCaption = bigCard.Caption
 	Common.fit(self.BigCaption, 11, 20)
 	self.Seen = label(detail, {
@@ -330,7 +336,7 @@ function Book.new(gui, deps)
 		ZIndex = 15,
 	}, root)
 	Common.agePaper(anomalyArea, 23)
-	make("UIGridLayout", {
+	self.AnomalyGridLayout = make("UIGridLayout", {
 		CellSize = UDim2.new(0.2, -10, 0, 104),
 		CellPadding = UDim2.new(0, 8, 0, 8),
 		SortOrder = Enum.SortOrder.LayoutOrder,
@@ -494,7 +500,91 @@ function Book.new(gui, deps)
 	end)
 
 	self:SetTab("Neighbors")
+	Common.OnLayout(function(Z)
+		self:Layout(Z)
+	end)
 	return self
+end
+
+-- Acomodo segun la pantalla. Celular: el cuaderno ocupa casi toda la pantalla (encabezado y pie bajos, paginas altas)
+-- y la letra es mas chica pero legible; PC: como siempre.
+function Book:Layout(Z)
+	local c = Z.Compact
+	local head = if c then 34 else 50
+	local foot = if c then 40 else 54
+	local root = self.Root
+	if c then
+		root.Position = UDim2.new(0.5, 0, 0, 4)
+		root.Size = UDim2.new(1, -16, 1, -8)
+	else
+		root.Position = UDim2.new(0.5, 0, 0, 56)
+		root.Size = UDim2.new(0.97, 0, 1, -64)
+	end
+	-- Encabezado
+	local tabW, tabH, tabY = if c then 92 else 124, if c then 26 else 36, if c then 4 else 6
+	local gap = tabW + (if c then 6 else 6)
+	for i, b in ipairs({self.TabNeighbors, self.TabAnomalies, self.TabRules}) do
+		b.Size = UDim2.new(0, tabW, 0, tabH)
+		b.Position = UDim2.new(0, 8 + (i - 1) * gap, 0, tabY)
+		local k = b:FindFirstChildOfClass("UITextSizeConstraint")
+		if k then
+			k.MaxTextSize = if c then 14 else 17
+		end
+	end
+	local used = 8 + 3 * gap + 6
+	self.Counters.Size = UDim2.new(1, -(used + (if c then 56 else 66)), 0, tabH)
+	self.Counters.Position = UDim2.new(0, used, 0, tabY)
+	self.CloseButton.Size = UDim2.new(0, if c then 44 else 52, 0, tabH)
+	self.CloseButton.Position = UDim2.new(1, -(if c then 50 else 60), 0, tabY)
+	self.CloseButton.TextSize = if c then 16 else Common.TEXT.Large
+	-- Paginas
+	if c then
+		self.Left.Position, self.Left.Size = UDim2.new(0.012, 0, 0, head), UDim2.new(0.37, 0, 1, -(head + foot))
+		self.Right.Position, self.Right.Size = UDim2.new(0.39, 0, 0, head), UDim2.new(0.598, 0, 1, -(head + foot))
+	else
+		self.Left.Position, self.Left.Size = UDim2.new(0.015, 0, 0, head), UDim2.new(0.40, 0, 1, -(head + foot))
+		self.Right.Position, self.Right.Size = UDim2.new(0.425, 0, 0, head), UDim2.new(0.56, 0, 1, -(head + foot))
+	end
+	for _, area in ipairs({self.AnomalyArea, self.RulesArea}) do
+		area.Position = UDim2.new(0.015, 0, 0, head)
+		area.Size = UDim2.new(0.97, 0, 1, -(head + foot))
+	end
+	-- Busqueda y cuadricula de vecinos
+	local sh = if c then 26 else 34
+	self.SearchBox.Size = UDim2.new(1, -16, 0, sh)
+	self.SearchBox.Position = UDim2.new(0, 8, 0, 6)
+	self.SearchBox.TextSize = if c then 14 else Common.TEXT.Body
+	self.NeighborGrid.Position = UDim2.new(0, 4, 0, sh + 12)
+	self.NeighborGrid.Size = UDim2.new(1, -8, 1, -(sh + 16))
+	self.NoResults.Position = UDim2.new(0, 10, 0, sh + 18)
+	self.NoResults.TextSize = if c then 14 else Common.TEXT.Body
+	if c then
+		self.NeighborGridLayout.CellSize = UDim2.new(1 / 3, -5, 0, 90)
+		self.NeighborGridLayout.CellPadding = UDim2.new(0, 4, 0, 5)
+		self.AnomalyGridLayout.CellSize = UDim2.new(0.25, -8, 0, 84)
+		self.AnomalyGridLayout.CellPadding = UDim2.new(0, 6, 0, 6)
+		self.RulesBody.TextSize = 15
+	else
+		self.NeighborGridLayout.CellSize = UDim2.new(1 / 3, -8, 0, 112)
+		self.NeighborGridLayout.CellPadding = UDim2.new(0, 6, 0, 8)
+		self.AnomalyGridLayout.CellSize = UDim2.new(0.2, -10, 0, 104)
+		self.AnomalyGridLayout.CellPadding = UDim2.new(0, 8, 0, 8)
+		self.RulesBody.TextSize = Common.TEXT.Body
+	end
+	-- Pie: aviso del tutorial y flechas
+	local fh = if c then 32 else 40
+	self.Coach.Position = UDim2.new(0.012, 0, 1, -(fh + 6))
+	self.Coach.Size = UDim2.new(0.5, 0, 0, fh + 2)
+	self.CoachNext.Size = UDim2.new(0, if c then 84 else 106, 0, fh - 6)
+	self.CoachNext.Position = UDim2.new(1, -(if c then 90 else 112), 0.5, -(fh - 6) // 2)
+	self.CoachText.Size = UDim2.new(1, -(if c then 104 else 124), 1, -6)
+	local arrowW = if c then 48 else 60
+	self.Prev.Size = UDim2.new(0, arrowW, 0, fh)
+	self.Prev.Position = UDim2.new(if c then 0.39 else 0.425, 0, 1, -(fh + 6))
+	self.Next.Size = UDim2.new(0, arrowW, 0, fh)
+	self.Next.Position = UDim2.new(0.988, -arrowW, 1, -(fh + 6))
+	self.PageLabel.Size = UDim2.new(if c then 0.598 else 0.56, -(arrowW * 2 + 10), 0, fh)
+	self.PageLabel.Position = UDim2.new(if c then 0.39 else 0.425, arrowW + 5, 1, -(fh + 6))
 end
 
 -- Modelo para el retrato: PortraitSource si existe, si no el CharacterBuilder de siempre
@@ -518,8 +608,49 @@ function Book:Portrait(n)
 	return deps.CharacterBuilder.Build(n, false), "builder"
 end
 
--- Encuadra la camara del visor segun el origen del modelo
-local function frame(cam, model, kind, big)
+-- Cabeza del modelo (el encuadre sale de ahi y no de la caja de todo el modelo: sombreros, mascotas y piezas sueltas la corren)
+local function findHead(model)
+	local h = model:FindFirstChild("Head")
+	if not (h and h:IsA("BasePart")) then
+		h = model:FindFirstChild("Head", true)
+	end
+	if h and h:IsA("BasePart") then
+		return h
+	end
+	return nil
+end
+
+-- Encuadre de busto centrado en la cabeza: cubre desde un poco arriba de la cabeza hasta el pecho y se ajusta a la
+-- forma del recuadro (alto y ancho), asi la cara queda siempre en el centro de la foto
+local function frameHead(cam, photo, model, kind, big)
+	local head = findHead(model)
+	if not head then
+		return false
+	end
+	local hs = math.max(head.Size.Y, 0.8)
+	local look = Vector3.new(0, 0, -1)
+	if kind == "source" then
+		local root = model:FindFirstChild("HumanoidRootPart") or (model:IsA("Model") and model.PrimaryPart) or head
+		look = root.CFrame.LookVector
+		look = Vector3.new(look.X, 0, look.Z)
+		look = if look.Magnitude > 0.05 then look.Unit else Vector3.new(0, 0, -1)
+	end
+	local above, below = hs * 0.78, hs * (if big then 2.2 else 1.95)
+	local regionH = above + below
+	local regionW = hs * (if big then 3.1 else 2.8)
+	local focus = Vector3.new(head.Position.X, head.Position.Y + (above - below) / 2, head.Position.Z)
+	local fov = 30
+	local tanHalf = math.tan(math.rad(fov / 2))
+	local size = photo.AbsoluteSize
+	local aspect = if size.X > 4 and size.Y > 4 then size.X / size.Y else 0.85
+	local dist = math.max((regionH / 2) / tanHalf, (regionW / 2) / (tanHalf * aspect)) + hs * 0.4
+	cam.FieldOfView = fov
+	cam.CFrame = CFrame.lookAt(focus + look * dist, focus)
+	return true
+end
+
+-- Plan B si el modelo no tiene cabeza: la caja del modelo, pero sin contar piezas sueltas lejos del cuerpo
+local function frameBox(cam, model, kind, big)
 	if kind == "builder" then
 		cam.FieldOfView = 34
 		if big then
@@ -546,6 +677,20 @@ local function frame(cam, model, kind, big)
 	end
 end
 
+-- Encuadra el visor; devuelve la funcion que lo vuelve a hacer (cuando el recuadro cambia de forma)
+local function frame(cam, photo, model, kind, big)
+	local function refit()
+		if not model.Parent then
+			return
+		end
+		if not frameHead(cam, photo, model, kind, big) then
+			frameBox(cam, model, kind, big)
+		end
+	end
+	refit()
+	return refit
+end
+
 function Book:BuildPortraits()
 	if self.Built then
 		return
@@ -568,7 +713,8 @@ function Book:BuildPortraits()
 		Common.fit(card.Caption, 9, 15)
 		local model, kind = self:Portrait(n)
 		model.Parent = photo
-		frame(cam, model, kind, false)
+		local refit = frame(cam, photo, model, kind, false)
+		photo:GetPropertyChangedSignal("AbsoluteSize"):Connect(refit)
 		local hit = make("TextButton", {
 			Size = UDim2.new(1, 0, 1, 0),
 			BackgroundTransparency = 1,
@@ -659,7 +805,7 @@ function Book:Select(i)
 	Common.clearModels(self.BigPhoto)
 	local model, kind = self:Portrait(n)
 	model.Parent = self.BigPhoto
-	frame(self.BigCam, model, kind, true)
+	self.BigRefit = frame(self.BigCam, self.BigPhoto, model, kind, true)
 	self.BigCaption.Text = n.Name
 
 	local product = deps.Config.GetProduct(n.Order)

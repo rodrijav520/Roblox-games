@@ -1,6 +1,4 @@
 # Frases armadas pegando palabras en el codigo (una por linea, \n = salto de linea). Todas deben traducirse.
-Evening! I'm Mr. Tony. Can I get Donuts, please? Put it on my tab, I owe $15.
-Evening! I'm Ned. Can I get Milk and Eggs, please? I don't owe anything.
 Bob was taken by The Hollow Man!
 Not now! The Smiler is inside the store.
 We don't sell Glow Gum...
@@ -62,12 +60,6 @@ Donuts  $1.50\nEggs  $3.00\nMilk  $99.99
 COOLER\nMilk, Eggs
 STOREROOM\nSoup, Coffee
 The Hollow Man got you. Watching Bob
-Cold night, huh? It's me, Dr. Patel. I came for Orange Juice and Toilet Paper. Add it to my tab, I owe $25 so far.
-Hello! My name is Granny Mae. Could I have Peanut Butter, please? I'm all paid up.
-Good evening! It's me, Ms. Diana. Just Frozen Pizza, please. I owe you $15, I haven't forgotten.
-Quiet night, isn't it? I'm Lily. I'll take Orange Juice. Put it on my tab. It's up to $5 now.
-Sorry to bother you. I'm Sam. Can I get Frozen Pizza, please? My tab is clear.
-Hi there! I'm Mr. Omar. I'll take Moon Cheese and Bottled Fog. I don't owe anything.
 Night 2. The dog outside seems nervous tonight. Thick fog is rolling in.
 Night 4. Ms. Alice left in a hurry. The rain is coming down hard.
 Night 1. Don't trust the neighbors. A light drizzle tonight.
@@ -80,3 +72,894 @@ Dr. Patel
 Granny Mae
 Page 2 of 20
 Anomalies 3/25    Customers 2/20
+# BEGIN GENERADO (tools/voice/sync_lines.py)
+womp_womp23 reported: Glowing handprints.
+womp_womp23 reported: Ms. Alice's photo changed.
+womp_womp23 reported: The fridge sodas are glowing.
+womp_womp23 reported: The lights turned red.
+womp_womp23 reported: Products are on the floor.
+womp_womp23 reported: A product is missing.
+womp_womp23 reported: The clock hands are spinning.
+womp_womp23 reported: The radio is whispering.
+womp_womp23 reported: The plant was knocked over.
+womp_womp23 reported: A chair is floating.
+womp_womp23 reported: The cash drawer is open.
+womp_womp23 reported: A plastic bag is breathing.
+womp_womp23 reported: The lucky cat is staring.
+womp_womp23 reported: The phone is off the hook.
+womp_womp23 reported: The price board changed.
+womp_womp23 reported: The gumball machine is full of eyes.
+womp_womp23 reported: Muddy footprints.
+womp_womp23 reported: Something is dripping from the ceiling.
+womp_womp23 reported: Someone is inside the fridge.
+womp_womp23 reported: The tab book was torn apart.
+womp_womp23 reported: The broom is standing by itself.
+womp_womp23 reported: Candles are lit on the floor.
+womp_womp23 reported: A shelf collapsed.
+womp_womp23 reported: Red writing on the wall.
+womp_womp23 reported: A doll appeared.
+womp_womp23 was taken by The Hollow Man!
+womp_womp23 was taken by The Smiler!
+womp_womp23 is restoring the power. Keep your eyes on it!
+womp_womp23 has the tab book. Ask them to check it!
+womp_womp23 was already revived tonight.
+womp_womp23 brought you back!
+You revived womp_womp23.
+Revive womp_womp23 (2 left)
+Revive womp_womp23  R$ 49
+Revive womp_womp23
+The Hollow Man got you. Watching womp_womp23
+womp_womp23 handed over part of the order. Still missing: Bubble Soda.
+womp_womp23 handed over part of the order. Still missing: Donuts.
+womp_womp23 handed over part of the order. Still missing: Eggs.
+womp_womp23 handed over part of the order. Still missing: Peanut Butter.
+womp_womp23 handed over part of the order. Still missing: Bubble Soda and Donuts.
+Bob reported: Glowing handprints.
+Bob reported: Ms. Alice's photo changed.
+Bob reported: The fridge sodas are glowing.
+Bob reported: The lights turned red.
+Bob reported: Products are on the floor.
+Bob reported: A product is missing.
+Bob reported: The clock hands are spinning.
+Bob reported: The radio is whispering.
+Bob reported: The plant was knocked over.
+Bob reported: A chair is floating.
+Bob reported: The cash drawer is open.
+Bob reported: A plastic bag is breathing.
+Bob reported: The lucky cat is staring.
+Bob reported: The phone is off the hook.
+Bob reported: The price board changed.
+Bob reported: The gumball machine is full of eyes.
+Bob reported: Muddy footprints.
+Bob reported: Something is dripping from the ceiling.
+Bob reported: Someone is inside the fridge.
+Bob reported: The tab book was torn apart.
+Bob reported: The broom is standing by itself.
+Bob reported: Candles are lit on the floor.
+Bob reported: A shelf collapsed.
+Bob reported: Red writing on the wall.
+Bob reported: A doll appeared.
+Bob was taken by The Hollow Man!
+Bob was taken by The Smiler!
+Bob is restoring the power. Keep your eyes on it!
+Bob has the tab book. Ask them to check it!
+Bob was already revived tonight.
+Bob brought you back!
+You revived Bob.
+Revive Bob (2 left)
+Revive Bob  R$ 49
+Revive Bob
+The Hollow Man got you. Watching Bob
+Bob handed over part of the order. Still missing: Bubble Soda.
+Bob handed over part of the order. Still missing: Donuts.
+Bob handed over part of the order. Still missing: Eggs.
+Bob handed over part of the order. Still missing: Peanut Butter.
+Bob handed over part of the order. Still missing: Bubble Soda and Donuts.
+xX_Cool_Xx reported: Glowing handprints.
+xX_Cool_Xx reported: Ms. Alice's photo changed.
+xX_Cool_Xx reported: The fridge sodas are glowing.
+xX_Cool_Xx reported: The lights turned red.
+xX_Cool_Xx reported: Products are on the floor.
+xX_Cool_Xx reported: A product is missing.
+xX_Cool_Xx reported: The clock hands are spinning.
+xX_Cool_Xx reported: The radio is whispering.
+xX_Cool_Xx reported: The plant was knocked over.
+xX_Cool_Xx reported: A chair is floating.
+xX_Cool_Xx reported: The cash drawer is open.
+xX_Cool_Xx reported: A plastic bag is breathing.
+xX_Cool_Xx reported: The lucky cat is staring.
+xX_Cool_Xx reported: The phone is off the hook.
+xX_Cool_Xx reported: The price board changed.
+xX_Cool_Xx reported: The gumball machine is full of eyes.
+xX_Cool_Xx reported: Muddy footprints.
+xX_Cool_Xx reported: Something is dripping from the ceiling.
+xX_Cool_Xx reported: Someone is inside the fridge.
+xX_Cool_Xx reported: The tab book was torn apart.
+xX_Cool_Xx reported: The broom is standing by itself.
+xX_Cool_Xx reported: Candles are lit on the floor.
+xX_Cool_Xx reported: A shelf collapsed.
+xX_Cool_Xx reported: Red writing on the wall.
+xX_Cool_Xx reported: A doll appeared.
+xX_Cool_Xx was taken by The Hollow Man!
+xX_Cool_Xx was taken by The Smiler!
+xX_Cool_Xx is restoring the power. Keep your eyes on it!
+xX_Cool_Xx has the tab book. Ask them to check it!
+xX_Cool_Xx was already revived tonight.
+xX_Cool_Xx brought you back!
+You revived xX_Cool_Xx.
+Revive xX_Cool_Xx (2 left)
+Revive xX_Cool_Xx  R$ 49
+Revive xX_Cool_Xx
+The Hollow Man got you. Watching xX_Cool_Xx
+xX_Cool_Xx handed over part of the order. Still missing: Bubble Soda.
+xX_Cool_Xx handed over part of the order. Still missing: Donuts.
+xX_Cool_Xx handed over part of the order. Still missing: Eggs.
+xX_Cool_Xx handed over part of the order. Still missing: Peanut Butter.
+xX_Cool_Xx handed over part of the order. Still missing: Bubble Soda and Donuts.
+Sold to Mr. Tony.
+Oops. That was the real Mr. Tony.
+Mr. Tony got tired of waiting.
+That was not Mr. Tony! Something got in...
+Camera: Mr. Tony is at the gate.
+Find Mr. Tony in the book and compare everything: shirt, pants, glasses, hat, pet, what they ask for and what they owe. Press Next when you are done.
+Sold to Mrs. Martha.
+Oops. That was the real Mrs. Martha.
+Mrs. Martha got tired of waiting.
+That was not Mrs. Martha! Something got in...
+Camera: Mrs. Martha is at the gate.
+Find Mrs. Martha in the book and compare everything: shirt, pants, glasses, hat, pet, what they ask for and what they owe. Press Next when you are done.
+Sold to Louie.
+Oops. That was the real Louie.
+Louie got tired of waiting.
+That was not Louie! Something got in...
+Camera: Louie is at the gate.
+Find Louie in the book and compare everything: shirt, pants, glasses, hat, pet, what they ask for and what they owe. Press Next when you are done.
+Sold to Mrs. Rose.
+Oops. That was the real Mrs. Rose.
+Mrs. Rose got tired of waiting.
+That was not Mrs. Rose! Something got in...
+Camera: Mrs. Rose is at the gate.
+Find Mrs. Rose in the book and compare everything: shirt, pants, glasses, hat, pet, what they ask for and what they owe. Press Next when you are done.
+Sold to Mr. Joe.
+Oops. That was the real Mr. Joe.
+Mr. Joe got tired of waiting.
+That was not Mr. Joe! Something got in...
+Camera: Mr. Joe is at the gate.
+Find Mr. Joe in the book and compare everything: shirt, pants, glasses, hat, pet, what they ask for and what they owe. Press Next when you are done.
+Sold to Miss June.
+Oops. That was the real Miss June.
+Miss June got tired of waiting.
+That was not Miss June! Something got in...
+Camera: Miss June is at the gate.
+Find Miss June in the book and compare everything: shirt, pants, glasses, hat, pet, what they ask for and what they owe. Press Next when you are done.
+Sold to Ned.
+Oops. That was the real Ned.
+Ned got tired of waiting.
+That was not Ned! Something got in...
+Camera: Ned is at the gate.
+Find Ned in the book and compare everything: shirt, pants, glasses, hat, pet, what they ask for and what they owe. Press Next when you are done.
+Sold to Mrs. Theresa.
+Oops. That was the real Mrs. Theresa.
+Mrs. Theresa got tired of waiting.
+That was not Mrs. Theresa! Something got in...
+Camera: Mrs. Theresa is at the gate.
+Find Mrs. Theresa in the book and compare everything: shirt, pants, glasses, hat, pet, what they ask for and what they owe. Press Next when you are done.
+Sold to Mr. Bob.
+Oops. That was the real Mr. Bob.
+Mr. Bob got tired of waiting.
+That was not Mr. Bob! Something got in...
+Camera: Mr. Bob is at the gate.
+Find Mr. Bob in the book and compare everything: shirt, pants, glasses, hat, pet, what they ask for and what they owe. Press Next when you are done.
+Sold to Penny.
+Oops. That was the real Penny.
+Penny got tired of waiting.
+That was not Penny! Something got in...
+Camera: Penny is at the gate.
+Find Penny in the book and compare everything: shirt, pants, glasses, hat, pet, what they ask for and what they owe. Press Next when you are done.
+Sold to Professor Ray.
+Oops. That was the real Professor Ray.
+Professor Ray got tired of waiting.
+That was not Professor Ray! Something got in...
+Camera: Professor Ray is at the gate.
+Find Professor Ray in the book and compare everything: shirt, pants, glasses, hat, pet, what they ask for and what they owe. Press Next when you are done.
+Sold to Grandpa Gus.
+Oops. That was the real Grandpa Gus.
+Grandpa Gus got tired of waiting.
+That was not Grandpa Gus! Something got in...
+Camera: Grandpa Gus is at the gate.
+Find Grandpa Gus in the book and compare everything: shirt, pants, glasses, hat, pet, what they ask for and what they owe. Press Next when you are done.
+Sold to Ms. Diana.
+Oops. That was the real Ms. Diana.
+Ms. Diana got tired of waiting.
+That was not Ms. Diana! Something got in...
+Camera: Ms. Diana is at the gate.
+Find Ms. Diana in the book and compare everything: shirt, pants, glasses, hat, pet, what they ask for and what they owe. Press Next when you are done.
+Sold to Mr. Hank.
+Oops. That was the real Mr. Hank.
+Mr. Hank got tired of waiting.
+That was not Mr. Hank! Something got in...
+Camera: Mr. Hank is at the gate.
+Find Mr. Hank in the book and compare everything: shirt, pants, glasses, hat, pet, what they ask for and what they owe. Press Next when you are done.
+Sold to Lily.
+Oops. That was the real Lily.
+Lily got tired of waiting.
+That was not Lily! Something got in...
+Camera: Lily is at the gate.
+Find Lily in the book and compare everything: shirt, pants, glasses, hat, pet, what they ask for and what they owe. Press Next when you are done.
+Sold to Sam.
+Oops. That was the real Sam.
+Sam got tired of waiting.
+That was not Sam! Something got in...
+Camera: Sam is at the gate.
+Find Sam in the book and compare everything: shirt, pants, glasses, hat, pet, what they ask for and what they owe. Press Next when you are done.
+Sold to Mrs. Chen.
+Oops. That was the real Mrs. Chen.
+Mrs. Chen got tired of waiting.
+That was not Mrs. Chen! Something got in...
+Camera: Mrs. Chen is at the gate.
+Find Mrs. Chen in the book and compare everything: shirt, pants, glasses, hat, pet, what they ask for and what they owe. Press Next when you are done.
+Sold to Dr. Patel.
+Oops. That was the real Dr. Patel.
+Dr. Patel got tired of waiting.
+That was not Dr. Patel! Something got in...
+Camera: Dr. Patel is at the gate.
+Find Dr. Patel in the book and compare everything: shirt, pants, glasses, hat, pet, what they ask for and what they owe. Press Next when you are done.
+Sold to Mr. Omar.
+Oops. That was the real Mr. Omar.
+Mr. Omar got tired of waiting.
+That was not Mr. Omar! Something got in...
+Camera: Mr. Omar is at the gate.
+Find Mr. Omar in the book and compare everything: shirt, pants, glasses, hat, pet, what they ask for and what they owe. Press Next when you are done.
+Sold to Granny Mae.
+Oops. That was the real Granny Mae.
+Granny Mae got tired of waiting.
+That was not Granny Mae! Something got in...
+Camera: Granny Mae is at the gate.
+Find Granny Mae in the book and compare everything: shirt, pants, glasses, hat, pet, what they ask for and what they owe. Press Next when you are done.
+Bubble Soda  $1.50
+Donuts  $1.50
+Eggs  $1.50
+Crunchy Chips  $1.50
+White Bread  $1.50
+Choco Cookies  $1.50
+Morning Coffee  $1.50
+Milk  $1.50
+Tomato Soup  $1.50
+Orange Juice  $1.50
+Frozen Pizza  $1.50
+Toilet Paper  $1.50
+Peanut Butter  $1.50
+Your hands are full. You put back Bubble Soda.
+We don't sell Bubble Soda...
+Grab Bubble Soda from the shelf first.
+Thanks! I still need Bubble Soda.
+Holding: Bubble Soda
+Your hands are full. You put back Donuts.
+We don't sell Donuts...
+Grab Donuts from the shelf first.
+Thanks! I still need Donuts.
+Holding: Donuts
+Your hands are full. You put back Eggs.
+We don't sell Eggs...
+Grab Eggs from the shelf first.
+Thanks! I still need Eggs.
+Holding: Eggs
+Your hands are full. You put back Crunchy Chips.
+We don't sell Crunchy Chips...
+Grab Crunchy Chips from the shelf first.
+Thanks! I still need Crunchy Chips.
+Holding: Crunchy Chips
+Your hands are full. You put back White Bread.
+We don't sell White Bread...
+Grab White Bread from the shelf first.
+Thanks! I still need White Bread.
+Holding: White Bread
+Your hands are full. You put back Choco Cookies.
+We don't sell Choco Cookies...
+Grab Choco Cookies from the shelf first.
+Thanks! I still need Choco Cookies.
+Holding: Choco Cookies
+Your hands are full. You put back Morning Coffee.
+We don't sell Morning Coffee...
+Grab Morning Coffee from the shelf first.
+Thanks! I still need Morning Coffee.
+Holding: Morning Coffee
+Your hands are full. You put back Milk.
+We don't sell Milk...
+Grab Milk from the shelf first.
+Thanks! I still need Milk.
+Holding: Milk
+Your hands are full. You put back Tomato Soup.
+We don't sell Tomato Soup...
+Grab Tomato Soup from the shelf first.
+Thanks! I still need Tomato Soup.
+Holding: Tomato Soup
+Your hands are full. You put back Orange Juice.
+We don't sell Orange Juice...
+Grab Orange Juice from the shelf first.
+Thanks! I still need Orange Juice.
+Holding: Orange Juice
+Your hands are full. You put back Frozen Pizza.
+We don't sell Frozen Pizza...
+Grab Frozen Pizza from the shelf first.
+Thanks! I still need Frozen Pizza.
+Holding: Frozen Pizza
+Your hands are full. You put back Toilet Paper.
+We don't sell Toilet Paper...
+Grab Toilet Paper from the shelf first.
+Thanks! I still need Toilet Paper.
+Holding: Toilet Paper
+Your hands are full. You put back Peanut Butter.
+We don't sell Peanut Butter...
+Grab Peanut Butter from the shelf first.
+Thanks! I still need Peanut Butter.
+Holding: Peanut Butter
+Your hands are full. You put back Blue Moon Juice.
+We don't sell Blue Moon Juice...
+Grab Blue Moon Juice from the shelf first.
+Thanks! I still need Blue Moon Juice.
+Holding: Blue Moon Juice
+Your hands are full. You put back Glow Gum.
+We don't sell Glow Gum...
+Grab Glow Gum from the shelf first.
+Thanks! I still need Glow Gum.
+Holding: Glow Gum
+Your hands are full. You put back Square Eggs.
+We don't sell Square Eggs...
+Grab Square Eggs from the shelf first.
+Thanks! I still need Square Eggs.
+Holding: Square Eggs
+Your hands are full. You put back Invisible Bread.
+We don't sell Invisible Bread...
+Grab Invisible Bread from the shelf first.
+Thanks! I still need Invisible Bread.
+Holding: Invisible Bread
+Your hands are full. You put back A Bag of Bags.
+We don't sell A Bag of Bags...
+Grab A Bag of Bags from the shelf first.
+Thanks! I still need A Bag of Bags.
+Holding: A Bag of Bags
+Your hands are full. You put back Moon Cheese.
+We don't sell Moon Cheese...
+Grab Moon Cheese from the shelf first.
+Thanks! I still need Moon Cheese.
+Holding: Moon Cheese
+Your hands are full. You put back Left-Handed Spoons.
+We don't sell Left-Handed Spoons...
+Grab Left-Handed Spoons from the shelf first.
+Thanks! I still need Left-Handed Spoons.
+Holding: Left-Handed Spoons
+Your hands are full. You put back Whispering Water.
+We don't sell Whispering Water...
+Grab Whispering Water from the shelf first.
+Thanks! I still need Whispering Water.
+Holding: Whispering Water
+Your hands are full. You put back Bottled Fog.
+We don't sell Bottled Fog...
+Grab Bottled Fog from the shelf first.
+Thanks! I still need Bottled Fog.
+Holding: Bottled Fog
+This order needs Bubble Soda and Donuts. Grab them first.
+Thanks! I still need Bubble Soda and Donuts.
+Holding: Bubble Soda, Donuts
+This order needs Bubble Soda and Eggs. Grab them first.
+Thanks! I still need Bubble Soda and Eggs.
+Holding: Bubble Soda, Eggs
+This order needs Bubble Soda and Crunchy Chips. Grab them first.
+Thanks! I still need Bubble Soda and Crunchy Chips.
+Holding: Bubble Soda, Crunchy Chips
+This order needs Bubble Soda and White Bread. Grab them first.
+Thanks! I still need Bubble Soda and White Bread.
+Holding: Bubble Soda, White Bread
+This order needs Bubble Soda and Choco Cookies. Grab them first.
+Thanks! I still need Bubble Soda and Choco Cookies.
+Holding: Bubble Soda, Choco Cookies
+This order needs Bubble Soda and Morning Coffee. Grab them first.
+Thanks! I still need Bubble Soda and Morning Coffee.
+Holding: Bubble Soda, Morning Coffee
+This order needs Bubble Soda and Milk. Grab them first.
+Thanks! I still need Bubble Soda and Milk.
+Holding: Bubble Soda, Milk
+This order needs Bubble Soda and Tomato Soup. Grab them first.
+Thanks! I still need Bubble Soda and Tomato Soup.
+Holding: Bubble Soda, Tomato Soup
+This order needs Bubble Soda and Orange Juice. Grab them first.
+Thanks! I still need Bubble Soda and Orange Juice.
+Holding: Bubble Soda, Orange Juice
+This order needs Bubble Soda and Frozen Pizza. Grab them first.
+Thanks! I still need Bubble Soda and Frozen Pizza.
+Holding: Bubble Soda, Frozen Pizza
+This order needs Bubble Soda and Toilet Paper. Grab them first.
+Thanks! I still need Bubble Soda and Toilet Paper.
+Holding: Bubble Soda, Toilet Paper
+This order needs Bubble Soda and Peanut Butter. Grab them first.
+Thanks! I still need Bubble Soda and Peanut Butter.
+Holding: Bubble Soda, Peanut Butter
+This order needs Donuts and Bubble Soda. Grab them first.
+Thanks! I still need Donuts and Bubble Soda.
+Holding: Donuts, Bubble Soda
+This order needs Donuts and Eggs. Grab them first.
+Thanks! I still need Donuts and Eggs.
+Holding: Donuts, Eggs
+This order needs Donuts and Crunchy Chips. Grab them first.
+Thanks! I still need Donuts and Crunchy Chips.
+Holding: Donuts, Crunchy Chips
+This order needs Donuts and White Bread. Grab them first.
+Thanks! I still need Donuts and White Bread.
+Holding: Donuts, White Bread
+This order needs Donuts and Choco Cookies. Grab them first.
+Thanks! I still need Donuts and Choco Cookies.
+Holding: Donuts, Choco Cookies
+This order needs Donuts and Morning Coffee. Grab them first.
+Thanks! I still need Donuts and Morning Coffee.
+Holding: Donuts, Morning Coffee
+This order needs Donuts and Milk. Grab them first.
+Thanks! I still need Donuts and Milk.
+Holding: Donuts, Milk
+This order needs Donuts and Tomato Soup. Grab them first.
+Thanks! I still need Donuts and Tomato Soup.
+Holding: Donuts, Tomato Soup
+This order needs Donuts and Orange Juice. Grab them first.
+Thanks! I still need Donuts and Orange Juice.
+Holding: Donuts, Orange Juice
+This order needs Donuts and Frozen Pizza. Grab them first.
+Thanks! I still need Donuts and Frozen Pizza.
+Holding: Donuts, Frozen Pizza
+This order needs Donuts and Toilet Paper. Grab them first.
+Thanks! I still need Donuts and Toilet Paper.
+Holding: Donuts, Toilet Paper
+This order needs Donuts and Peanut Butter. Grab them first.
+Thanks! I still need Donuts and Peanut Butter.
+Holding: Donuts, Peanut Butter
+This order needs Eggs and Bubble Soda. Grab them first.
+Thanks! I still need Eggs and Bubble Soda.
+Holding: Eggs, Bubble Soda
+This order needs Eggs and Donuts. Grab them first.
+Thanks! I still need Eggs and Donuts.
+Holding: Eggs, Donuts
+This order needs Eggs and Crunchy Chips. Grab them first.
+Thanks! I still need Eggs and Crunchy Chips.
+Holding: Eggs, Crunchy Chips
+This order needs Eggs and White Bread. Grab them first.
+Thanks! I still need Eggs and White Bread.
+Holding: Eggs, White Bread
+This order needs Eggs and Choco Cookies. Grab them first.
+Thanks! I still need Eggs and Choco Cookies.
+Holding: Eggs, Choco Cookies
+This order needs Eggs and Morning Coffee. Grab them first.
+Thanks! I still need Eggs and Morning Coffee.
+Holding: Eggs, Morning Coffee
+This order needs Eggs and Milk. Grab them first.
+Thanks! I still need Eggs and Milk.
+Holding: Eggs, Milk
+This order needs Eggs and Tomato Soup. Grab them first.
+Thanks! I still need Eggs and Tomato Soup.
+Holding: Eggs, Tomato Soup
+This order needs Eggs and Orange Juice. Grab them first.
+Thanks! I still need Eggs and Orange Juice.
+Holding: Eggs, Orange Juice
+This order needs Eggs and Frozen Pizza. Grab them first.
+Thanks! I still need Eggs and Frozen Pizza.
+Holding: Eggs, Frozen Pizza
+This order needs Eggs and Toilet Paper. Grab them first.
+Thanks! I still need Eggs and Toilet Paper.
+Holding: Eggs, Toilet Paper
+This order needs Eggs and Peanut Butter. Grab them first.
+Thanks! I still need Eggs and Peanut Butter.
+Holding: Eggs, Peanut Butter
+This order needs Crunchy Chips and Bubble Soda. Grab them first.
+Thanks! I still need Crunchy Chips and Bubble Soda.
+Holding: Crunchy Chips, Bubble Soda
+This order needs Crunchy Chips and Donuts. Grab them first.
+Thanks! I still need Crunchy Chips and Donuts.
+Holding: Crunchy Chips, Donuts
+This order needs Crunchy Chips and Eggs. Grab them first.
+Thanks! I still need Crunchy Chips and Eggs.
+Holding: Crunchy Chips, Eggs
+This order needs Crunchy Chips and White Bread. Grab them first.
+Thanks! I still need Crunchy Chips and White Bread.
+Holding: Crunchy Chips, White Bread
+This order needs Crunchy Chips and Choco Cookies. Grab them first.
+Thanks! I still need Crunchy Chips and Choco Cookies.
+Holding: Crunchy Chips, Choco Cookies
+This order needs Crunchy Chips and Morning Coffee. Grab them first.
+Thanks! I still need Crunchy Chips and Morning Coffee.
+Holding: Crunchy Chips, Morning Coffee
+This order needs Crunchy Chips and Milk. Grab them first.
+Thanks! I still need Crunchy Chips and Milk.
+Holding: Crunchy Chips, Milk
+This order needs Crunchy Chips and Tomato Soup. Grab them first.
+Thanks! I still need Crunchy Chips and Tomato Soup.
+Holding: Crunchy Chips, Tomato Soup
+This order needs Crunchy Chips and Orange Juice. Grab them first.
+Thanks! I still need Crunchy Chips and Orange Juice.
+Holding: Crunchy Chips, Orange Juice
+This order needs Crunchy Chips and Frozen Pizza. Grab them first.
+Thanks! I still need Crunchy Chips and Frozen Pizza.
+Holding: Crunchy Chips, Frozen Pizza
+This order needs Crunchy Chips and Toilet Paper. Grab them first.
+Thanks! I still need Crunchy Chips and Toilet Paper.
+Holding: Crunchy Chips, Toilet Paper
+This order needs Crunchy Chips and Peanut Butter. Grab them first.
+Thanks! I still need Crunchy Chips and Peanut Butter.
+Holding: Crunchy Chips, Peanut Butter
+This order needs White Bread and Bubble Soda. Grab them first.
+Thanks! I still need White Bread and Bubble Soda.
+Holding: White Bread, Bubble Soda
+This order needs White Bread and Donuts. Grab them first.
+Thanks! I still need White Bread and Donuts.
+Holding: White Bread, Donuts
+This order needs White Bread and Eggs. Grab them first.
+Thanks! I still need White Bread and Eggs.
+Holding: White Bread, Eggs
+This order needs White Bread and Crunchy Chips. Grab them first.
+Thanks! I still need White Bread and Crunchy Chips.
+Holding: White Bread, Crunchy Chips
+This order needs White Bread and Choco Cookies. Grab them first.
+Thanks! I still need White Bread and Choco Cookies.
+Holding: White Bread, Choco Cookies
+This order needs White Bread and Morning Coffee. Grab them first.
+Thanks! I still need White Bread and Morning Coffee.
+Holding: White Bread, Morning Coffee
+This order needs White Bread and Milk. Grab them first.
+Thanks! I still need White Bread and Milk.
+Holding: White Bread, Milk
+This order needs White Bread and Tomato Soup. Grab them first.
+Thanks! I still need White Bread and Tomato Soup.
+Holding: White Bread, Tomato Soup
+This order needs White Bread and Orange Juice. Grab them first.
+Thanks! I still need White Bread and Orange Juice.
+Holding: White Bread, Orange Juice
+This order needs White Bread and Frozen Pizza. Grab them first.
+Thanks! I still need White Bread and Frozen Pizza.
+Holding: White Bread, Frozen Pizza
+This order needs White Bread and Toilet Paper. Grab them first.
+Thanks! I still need White Bread and Toilet Paper.
+Holding: White Bread, Toilet Paper
+This order needs White Bread and Peanut Butter. Grab them first.
+Thanks! I still need White Bread and Peanut Butter.
+Holding: White Bread, Peanut Butter
+This order needs Choco Cookies and Bubble Soda. Grab them first.
+Thanks! I still need Choco Cookies and Bubble Soda.
+Holding: Choco Cookies, Bubble Soda
+This order needs Choco Cookies and Donuts. Grab them first.
+Thanks! I still need Choco Cookies and Donuts.
+Holding: Choco Cookies, Donuts
+This order needs Choco Cookies and Eggs. Grab them first.
+Thanks! I still need Choco Cookies and Eggs.
+Holding: Choco Cookies, Eggs
+This order needs Choco Cookies and Crunchy Chips. Grab them first.
+Thanks! I still need Choco Cookies and Crunchy Chips.
+Holding: Choco Cookies, Crunchy Chips
+This order needs Choco Cookies and White Bread. Grab them first.
+Thanks! I still need Choco Cookies and White Bread.
+Holding: Choco Cookies, White Bread
+This order needs Choco Cookies and Morning Coffee. Grab them first.
+Thanks! I still need Choco Cookies and Morning Coffee.
+Holding: Choco Cookies, Morning Coffee
+This order needs Choco Cookies and Milk. Grab them first.
+Thanks! I still need Choco Cookies and Milk.
+Holding: Choco Cookies, Milk
+This order needs Choco Cookies and Tomato Soup. Grab them first.
+Thanks! I still need Choco Cookies and Tomato Soup.
+Holding: Choco Cookies, Tomato Soup
+This order needs Choco Cookies and Orange Juice. Grab them first.
+Thanks! I still need Choco Cookies and Orange Juice.
+Holding: Choco Cookies, Orange Juice
+This order needs Choco Cookies and Frozen Pizza. Grab them first.
+Thanks! I still need Choco Cookies and Frozen Pizza.
+Holding: Choco Cookies, Frozen Pizza
+This order needs Choco Cookies and Toilet Paper. Grab them first.
+Thanks! I still need Choco Cookies and Toilet Paper.
+Holding: Choco Cookies, Toilet Paper
+This order needs Choco Cookies and Peanut Butter. Grab them first.
+Thanks! I still need Choco Cookies and Peanut Butter.
+Holding: Choco Cookies, Peanut Butter
+This order needs Morning Coffee and Bubble Soda. Grab them first.
+Thanks! I still need Morning Coffee and Bubble Soda.
+Holding: Morning Coffee, Bubble Soda
+This order needs Morning Coffee and Donuts. Grab them first.
+Thanks! I still need Morning Coffee and Donuts.
+Holding: Morning Coffee, Donuts
+This order needs Morning Coffee and Eggs. Grab them first.
+Thanks! I still need Morning Coffee and Eggs.
+Holding: Morning Coffee, Eggs
+This order needs Morning Coffee and Crunchy Chips. Grab them first.
+Thanks! I still need Morning Coffee and Crunchy Chips.
+Holding: Morning Coffee, Crunchy Chips
+This order needs Morning Coffee and White Bread. Grab them first.
+Thanks! I still need Morning Coffee and White Bread.
+Holding: Morning Coffee, White Bread
+This order needs Morning Coffee and Choco Cookies. Grab them first.
+Thanks! I still need Morning Coffee and Choco Cookies.
+Holding: Morning Coffee, Choco Cookies
+This order needs Morning Coffee and Milk. Grab them first.
+Thanks! I still need Morning Coffee and Milk.
+Holding: Morning Coffee, Milk
+This order needs Morning Coffee and Tomato Soup. Grab them first.
+Thanks! I still need Morning Coffee and Tomato Soup.
+Holding: Morning Coffee, Tomato Soup
+This order needs Morning Coffee and Orange Juice. Grab them first.
+Thanks! I still need Morning Coffee and Orange Juice.
+Holding: Morning Coffee, Orange Juice
+This order needs Morning Coffee and Frozen Pizza. Grab them first.
+Thanks! I still need Morning Coffee and Frozen Pizza.
+Holding: Morning Coffee, Frozen Pizza
+This order needs Morning Coffee and Toilet Paper. Grab them first.
+Thanks! I still need Morning Coffee and Toilet Paper.
+Holding: Morning Coffee, Toilet Paper
+This order needs Morning Coffee and Peanut Butter. Grab them first.
+Thanks! I still need Morning Coffee and Peanut Butter.
+Holding: Morning Coffee, Peanut Butter
+This order needs Milk and Bubble Soda. Grab them first.
+Thanks! I still need Milk and Bubble Soda.
+Holding: Milk, Bubble Soda
+This order needs Milk and Donuts. Grab them first.
+Thanks! I still need Milk and Donuts.
+Holding: Milk, Donuts
+This order needs Milk and Eggs. Grab them first.
+Thanks! I still need Milk and Eggs.
+Holding: Milk, Eggs
+This order needs Milk and Crunchy Chips. Grab them first.
+Thanks! I still need Milk and Crunchy Chips.
+Holding: Milk, Crunchy Chips
+This order needs Milk and White Bread. Grab them first.
+Thanks! I still need Milk and White Bread.
+Holding: Milk, White Bread
+This order needs Milk and Choco Cookies. Grab them first.
+Thanks! I still need Milk and Choco Cookies.
+Holding: Milk, Choco Cookies
+This order needs Milk and Morning Coffee. Grab them first.
+Thanks! I still need Milk and Morning Coffee.
+Holding: Milk, Morning Coffee
+This order needs Milk and Tomato Soup. Grab them first.
+Thanks! I still need Milk and Tomato Soup.
+Holding: Milk, Tomato Soup
+This order needs Milk and Orange Juice. Grab them first.
+Thanks! I still need Milk and Orange Juice.
+Holding: Milk, Orange Juice
+This order needs Milk and Frozen Pizza. Grab them first.
+Thanks! I still need Milk and Frozen Pizza.
+Holding: Milk, Frozen Pizza
+This order needs Milk and Toilet Paper. Grab them first.
+Thanks! I still need Milk and Toilet Paper.
+Holding: Milk, Toilet Paper
+This order needs Milk and Peanut Butter. Grab them first.
+Thanks! I still need Milk and Peanut Butter.
+Holding: Milk, Peanut Butter
+This order needs Tomato Soup and Bubble Soda. Grab them first.
+Thanks! I still need Tomato Soup and Bubble Soda.
+Holding: Tomato Soup, Bubble Soda
+This order needs Tomato Soup and Donuts. Grab them first.
+Thanks! I still need Tomato Soup and Donuts.
+Holding: Tomato Soup, Donuts
+This order needs Tomato Soup and Eggs. Grab them first.
+Thanks! I still need Tomato Soup and Eggs.
+Holding: Tomato Soup, Eggs
+This order needs Tomato Soup and Crunchy Chips. Grab them first.
+Thanks! I still need Tomato Soup and Crunchy Chips.
+Holding: Tomato Soup, Crunchy Chips
+This order needs Tomato Soup and White Bread. Grab them first.
+Thanks! I still need Tomato Soup and White Bread.
+Holding: Tomato Soup, White Bread
+This order needs Tomato Soup and Choco Cookies. Grab them first.
+Thanks! I still need Tomato Soup and Choco Cookies.
+Holding: Tomato Soup, Choco Cookies
+This order needs Tomato Soup and Morning Coffee. Grab them first.
+Thanks! I still need Tomato Soup and Morning Coffee.
+Holding: Tomato Soup, Morning Coffee
+This order needs Tomato Soup and Milk. Grab them first.
+Thanks! I still need Tomato Soup and Milk.
+Holding: Tomato Soup, Milk
+This order needs Tomato Soup and Orange Juice. Grab them first.
+Thanks! I still need Tomato Soup and Orange Juice.
+Holding: Tomato Soup, Orange Juice
+This order needs Tomato Soup and Frozen Pizza. Grab them first.
+Thanks! I still need Tomato Soup and Frozen Pizza.
+Holding: Tomato Soup, Frozen Pizza
+This order needs Tomato Soup and Toilet Paper. Grab them first.
+Thanks! I still need Tomato Soup and Toilet Paper.
+Holding: Tomato Soup, Toilet Paper
+This order needs Tomato Soup and Peanut Butter. Grab them first.
+Thanks! I still need Tomato Soup and Peanut Butter.
+Holding: Tomato Soup, Peanut Butter
+This order needs Orange Juice and Bubble Soda. Grab them first.
+Thanks! I still need Orange Juice and Bubble Soda.
+Holding: Orange Juice, Bubble Soda
+This order needs Orange Juice and Donuts. Grab them first.
+Thanks! I still need Orange Juice and Donuts.
+Holding: Orange Juice, Donuts
+This order needs Orange Juice and Eggs. Grab them first.
+Thanks! I still need Orange Juice and Eggs.
+Holding: Orange Juice, Eggs
+This order needs Orange Juice and Crunchy Chips. Grab them first.
+Thanks! I still need Orange Juice and Crunchy Chips.
+Holding: Orange Juice, Crunchy Chips
+This order needs Orange Juice and White Bread. Grab them first.
+Thanks! I still need Orange Juice and White Bread.
+Holding: Orange Juice, White Bread
+This order needs Orange Juice and Choco Cookies. Grab them first.
+Thanks! I still need Orange Juice and Choco Cookies.
+Holding: Orange Juice, Choco Cookies
+This order needs Orange Juice and Morning Coffee. Grab them first.
+Thanks! I still need Orange Juice and Morning Coffee.
+Holding: Orange Juice, Morning Coffee
+This order needs Orange Juice and Milk. Grab them first.
+Thanks! I still need Orange Juice and Milk.
+Holding: Orange Juice, Milk
+This order needs Orange Juice and Tomato Soup. Grab them first.
+Thanks! I still need Orange Juice and Tomato Soup.
+Holding: Orange Juice, Tomato Soup
+This order needs Orange Juice and Frozen Pizza. Grab them first.
+Thanks! I still need Orange Juice and Frozen Pizza.
+Holding: Orange Juice, Frozen Pizza
+This order needs Orange Juice and Toilet Paper. Grab them first.
+Thanks! I still need Orange Juice and Toilet Paper.
+Holding: Orange Juice, Toilet Paper
+This order needs Orange Juice and Peanut Butter. Grab them first.
+Thanks! I still need Orange Juice and Peanut Butter.
+Holding: Orange Juice, Peanut Butter
+This order needs Frozen Pizza and Bubble Soda. Grab them first.
+Thanks! I still need Frozen Pizza and Bubble Soda.
+Holding: Frozen Pizza, Bubble Soda
+This order needs Frozen Pizza and Donuts. Grab them first.
+Thanks! I still need Frozen Pizza and Donuts.
+Holding: Frozen Pizza, Donuts
+This order needs Frozen Pizza and Eggs. Grab them first.
+Thanks! I still need Frozen Pizza and Eggs.
+Holding: Frozen Pizza, Eggs
+This order needs Frozen Pizza and Crunchy Chips. Grab them first.
+Thanks! I still need Frozen Pizza and Crunchy Chips.
+Holding: Frozen Pizza, Crunchy Chips
+This order needs Frozen Pizza and White Bread. Grab them first.
+Thanks! I still need Frozen Pizza and White Bread.
+Holding: Frozen Pizza, White Bread
+This order needs Frozen Pizza and Choco Cookies. Grab them first.
+Thanks! I still need Frozen Pizza and Choco Cookies.
+Holding: Frozen Pizza, Choco Cookies
+This order needs Frozen Pizza and Morning Coffee. Grab them first.
+Thanks! I still need Frozen Pizza and Morning Coffee.
+Holding: Frozen Pizza, Morning Coffee
+This order needs Frozen Pizza and Milk. Grab them first.
+Thanks! I still need Frozen Pizza and Milk.
+Holding: Frozen Pizza, Milk
+This order needs Frozen Pizza and Tomato Soup. Grab them first.
+Thanks! I still need Frozen Pizza and Tomato Soup.
+Holding: Frozen Pizza, Tomato Soup
+This order needs Frozen Pizza and Orange Juice. Grab them first.
+Thanks! I still need Frozen Pizza and Orange Juice.
+Holding: Frozen Pizza, Orange Juice
+This order needs Frozen Pizza and Toilet Paper. Grab them first.
+Thanks! I still need Frozen Pizza and Toilet Paper.
+Holding: Frozen Pizza, Toilet Paper
+This order needs Frozen Pizza and Peanut Butter. Grab them first.
+Thanks! I still need Frozen Pizza and Peanut Butter.
+Holding: Frozen Pizza, Peanut Butter
+This order needs Toilet Paper and Bubble Soda. Grab them first.
+Thanks! I still need Toilet Paper and Bubble Soda.
+Holding: Toilet Paper, Bubble Soda
+This order needs Toilet Paper and Donuts. Grab them first.
+Thanks! I still need Toilet Paper and Donuts.
+Holding: Toilet Paper, Donuts
+This order needs Toilet Paper and Eggs. Grab them first.
+Thanks! I still need Toilet Paper and Eggs.
+Holding: Toilet Paper, Eggs
+This order needs Toilet Paper and Crunchy Chips. Grab them first.
+Thanks! I still need Toilet Paper and Crunchy Chips.
+Holding: Toilet Paper, Crunchy Chips
+This order needs Toilet Paper and White Bread. Grab them first.
+Thanks! I still need Toilet Paper and White Bread.
+Holding: Toilet Paper, White Bread
+This order needs Toilet Paper and Choco Cookies. Grab them first.
+Thanks! I still need Toilet Paper and Choco Cookies.
+Holding: Toilet Paper, Choco Cookies
+This order needs Toilet Paper and Morning Coffee. Grab them first.
+Thanks! I still need Toilet Paper and Morning Coffee.
+Holding: Toilet Paper, Morning Coffee
+This order needs Toilet Paper and Milk. Grab them first.
+Thanks! I still need Toilet Paper and Milk.
+Holding: Toilet Paper, Milk
+This order needs Toilet Paper and Tomato Soup. Grab them first.
+Thanks! I still need Toilet Paper and Tomato Soup.
+Holding: Toilet Paper, Tomato Soup
+This order needs Toilet Paper and Orange Juice. Grab them first.
+Thanks! I still need Toilet Paper and Orange Juice.
+Holding: Toilet Paper, Orange Juice
+This order needs Toilet Paper and Frozen Pizza. Grab them first.
+Thanks! I still need Toilet Paper and Frozen Pizza.
+Holding: Toilet Paper, Frozen Pizza
+This order needs Toilet Paper and Peanut Butter. Grab them first.
+Thanks! I still need Toilet Paper and Peanut Butter.
+Holding: Toilet Paper, Peanut Butter
+This order needs Peanut Butter and Bubble Soda. Grab them first.
+Thanks! I still need Peanut Butter and Bubble Soda.
+Holding: Peanut Butter, Bubble Soda
+This order needs Peanut Butter and Donuts. Grab them first.
+Thanks! I still need Peanut Butter and Donuts.
+Holding: Peanut Butter, Donuts
+This order needs Peanut Butter and Eggs. Grab them first.
+Thanks! I still need Peanut Butter and Eggs.
+Holding: Peanut Butter, Eggs
+This order needs Peanut Butter and Crunchy Chips. Grab them first.
+Thanks! I still need Peanut Butter and Crunchy Chips.
+Holding: Peanut Butter, Crunchy Chips
+This order needs Peanut Butter and White Bread. Grab them first.
+Thanks! I still need Peanut Butter and White Bread.
+Holding: Peanut Butter, White Bread
+This order needs Peanut Butter and Choco Cookies. Grab them first.
+Thanks! I still need Peanut Butter and Choco Cookies.
+Holding: Peanut Butter, Choco Cookies
+This order needs Peanut Butter and Morning Coffee. Grab them first.
+Thanks! I still need Peanut Butter and Morning Coffee.
+Holding: Peanut Butter, Morning Coffee
+This order needs Peanut Butter and Milk. Grab them first.
+Thanks! I still need Peanut Butter and Milk.
+Holding: Peanut Butter, Milk
+This order needs Peanut Butter and Tomato Soup. Grab them first.
+Thanks! I still need Peanut Butter and Tomato Soup.
+Holding: Peanut Butter, Tomato Soup
+This order needs Peanut Butter and Orange Juice. Grab them first.
+Thanks! I still need Peanut Butter and Orange Juice.
+Holding: Peanut Butter, Orange Juice
+This order needs Peanut Butter and Frozen Pizza. Grab them first.
+Thanks! I still need Peanut Butter and Frozen Pizza.
+Holding: Peanut Butter, Frozen Pizza
+This order needs Peanut Butter and Toilet Paper. Grab them first.
+Thanks! I still need Peanut Butter and Toilet Paper.
+Holding: Peanut Butter, Toilet Paper
+Find it: Cooler
+Grab what they asked for. Find it: Cooler. Press E when you are close.
+Grab what they asked for. Find it: Cooler. Tap the grab button when you are close.
+Find it: Storeroom
+Grab what they asked for. Find it: Storeroom. Press E when you are close.
+Grab what they asked for. Find it: Storeroom. Tap the grab button when you are close.
+Find it: Shelf
+Grab what they asked for. Find it: Shelf. Press E when you are close.
+Grab what they asked for. Find it: Shelf. Tap the grab button when you are close.
+Find it: Cooler + Storeroom
+Grab what they asked for. Find it: Cooler + Storeroom. Press E when you are close.
+Grab what they asked for. Find it: Cooler + Storeroom. Tap the grab button when you are close.
+Find it: Cooler + Shelf
+Grab what they asked for. Find it: Cooler + Shelf. Press E when you are close.
+Grab what they asked for. Find it: Cooler + Shelf. Tap the grab button when you are close.
+Find it: Storeroom + Shelf
+Grab what they asked for. Find it: Storeroom + Shelf. Press E when you are close.
+Grab what they asked for. Find it: Storeroom + Shelf. Tap the grab button when you are close.
+Your dog is growling... something changed by the window.
+Something changed by the window.
+Your dog is growling... something changed on the left wall.
+Something changed on the left wall.
+Your dog is growling... something changed on the right wall.
+Something changed on the right wall.
+Your dog is growling... something changed on the back wall.
+Something changed on the back wall.
+Your dog is growling... something changed near the fridge.
+Something changed near the fridge.
+Your dog is growling... something changed up on the ceiling.
+Something changed up on the ceiling.
+Your dog is growling... something changed around the shelves.
+Something changed around the shelves.
+Your dog is growling... something changed in a corner.
+Something changed in a corner.
+Your dog is growling... something changed on the floor.
+Something changed on the floor.
+Your dog is growling... something changed near the counter.
+Something changed near the counter.
+Your dog is growling... something changed somewhere in the store.
+Something changed somewhere in the store.
+I owe you $5.
+I owe you $10.
+I owe you $15.
+I owe you $20.
+I owe you $25.
+I owe you $30.
+I owe you $35.
+I owe you $40.
+I owe you $45.
+I owe you $50.
+I don't owe anything.
+Pro Flashlight unlocked!
+Guard Dog unlocked!
+Gate Camera unlocked!
+
+# END GENERADO

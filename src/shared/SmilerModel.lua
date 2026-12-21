@@ -5,6 +5,8 @@
 -- Si existe ReplicatedStorage.Assets.Smiler (un avatar R15 con Humanoid y HumanoidRootPart) se usa ese, con las
 -- mismas animaciones y el mismo movimiento suave que The Hollow Man (ver AvatarRig), pero deformado: piel pálida casi gris,
 -- brazos y manos más largos, cuello estirado, hombros caídos, ojos que brillan y tics de la cabeza.
+-- Camina con las animaciones reales de AvatarRig (paquete Zombie, con la de siempre como respaldo) y se congela de verdad
+-- cuando lo miran: ni desliza ni tiembla ni hace tics.
 -- Si no, se arma con piezas (cilindros y elipsoides, no cajas).
 -- El pivote queda en los pies (y = 0) y mira hacia -Z.
 --
@@ -131,18 +133,21 @@ local function headExtras(rig, root, headY, state)
 	if stare then
 		wantRoll = h.Sign * (0.5 + math.abs(wantYaw) * 0.12) - h.RestSign * TILT_REST
 	end
-	-- Se clava de golpe (casi un salto); suelta despacio
-	local k = if stare then 1 - math.exp(-dt * 30) else 1 - math.exp(-dt * 5)
+	-- Se clava rapido pero sin saltos (un cuarto de segundo); suelta mas despacio
+	local k = if stare then 1 - math.exp(-dt * 9) else 1 - math.exp(-dt * 4)
 	h.Yaw = h.Yaw + (wantYaw - h.Yaw) * k
 	h.Roll = h.Roll + ((wantRoll or 0) - h.Roll) * k
 
-	-- Tics: un tiron corto de la cabeza cada tanto (menos seguido cuando esta congelado)
-	if now >= h.NextTic then
-		h.TicUntil = now + 0.06 + math.random() * 0.09
-		h.TicYaw = (math.random() - 0.5) * (if frozen then 0.5 else 1.0)
-		h.TicPitch = (math.random() - 0.5) * 0.45
-		h.TicRoll = (math.random() - 0.5) * 0.9
-		h.NextTic = now + (if frozen then 2.2 + math.random() * 3 elseif moving then 0.45 + math.random() * 1.1 else 1.1 + math.random() * 2.2)
+	-- Tics: un tiron corto de la cabeza cada tanto. Congelado (cuando lo miran) no hay ninguno: quieto del todo.
+	if frozen then
+		h.TicUntil = 0
+		h.NextTic = math.max(h.NextTic, now + 1.2)
+	elseif now >= h.NextTic then
+		h.TicUntil = now + 0.1 + math.random() * 0.12
+		h.TicYaw = (math.random() - 0.5) * 0.8
+		h.TicPitch = (math.random() - 0.5) * 0.35
+		h.TicRoll = (math.random() - 0.5) * 0.7
+		h.NextTic = now + (if moving then 0.7 + math.random() * 1.4 else 1.4 + math.random() * 2.4)
 	end
 	local tic = now < h.TicUntil
 	local yaw = h.Yaw + (if tic then h.TicYaw else 0)
@@ -560,6 +565,7 @@ function SmilerModel.Pose(rig, root, state)
 		st.Walk = state.Walk
 		st.Speed = state.Speed
 		st.Frozen = state.Frozen
+		st.Air = state.Air
 		st.LookAt = state.LookAt
 		st.Nod = state.Nod
 		st.Lit = state.Lit

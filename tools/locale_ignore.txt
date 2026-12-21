@@ -47,3 +47,13 @@ next customer orders 2 products
 Reveal (V) x
 FLASHLIGHT\nMilk Shine it at Mr. Bag to push him back. It reaches about 5 steps in front of you.\nThe battery lasts 5 seconds of light. It only drains while the light is on, and it refills every night.\nSave it for when he is chasing you.
 5:5 Milk
+Narrator
+NAR_1
+NAR_2
+NAR_3
+NAR_4
+NAR_5
+NAR_6
+NAR_7
+NAR_8
+NAR_9

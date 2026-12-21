@@ -48,6 +48,94 @@ function Common.Pick(pcText, touchText)
 	return if Common.IsTouchUI() then touchText else pcText
 end
 
+---------------------------------------------------------------------
+-- Zonas de pantalla (un solo sistema para todas las interfaces)
+-- Modo compacto = celular (tactil) o pantalla baja. Todas las medidas estan en puntos de diseno: ya dividas entre la escala.
+-- Zonas (en orden, nada se encima):
+--   HUD arriba al centro (una linea) -> aviso/modo reporte justo debajo (un solo hueco, uno a la vez)
+--   columna de botones a la derecha (Libro, Reportar, Linterna + bateria) con la pila lateral (ventajas, revivir) a su izquierda
+--   pedido abajo al centro; espectador y ofrecimiento de vida extra usan ese mismo hueco (nunca coinciden con el pedido)
+--   tutorial a la izquierda, debajo del hueco de avisos; el centro-izquierda de abajo queda libre para el joystick
+---------------------------------------------------------------------
+function Common.IsCompact(vp)
+	return Common.IsTouchUI() or vp.Y < 520
+end
+
+function Common.ComputeScale(vp, compact)
+	if compact then
+		return math.clamp(math.min(vp.X / 800, vp.Y / 370), 0.8, 1.15)
+	end
+	return math.clamp(math.min(vp.X / 1280, vp.Y / 720), 0.9, 1.2)
+end
+
+function Common.Zones(vp)
+	local compact = Common.IsCompact(vp)
+	local s = Common.ComputeScale(vp, compact)
+	local w, h = vp.X / s, vp.Y / s
+	local Z = {Compact = compact, Scale = s, W = w, H = h}
+	if compact then
+		Z.Margin = 8
+		Z.HudY, Z.HudH = 4, 24
+		Z.HudW = math.min(300, w * 0.42)
+		Z.ColW, Z.BtnH, Z.BtnGap, Z.BatH = 64, 36, 5, 14
+		Z.ColTop = 8
+		Z.SideW, Z.SideBtnH = 112, 30
+		Z.FontHud, Z.FontNotice, Z.FontRow, Z.FontSmall, Z.FontButton, Z.FontBody = 14, 14, 13, 12, 15, 14
+		Z.OrderW = math.clamp(w * 0.55, 340, 480)
+		Z.OrderRow, Z.OrderBtnW, Z.OrderBtnH = 20, 76, 40
+		Z.SpecW, Z.SpecH = math.clamp(w * 0.46, 300, 420), 40
+		Z.TutorialW = math.clamp(w * 0.29, 190, 250)
+		Z.Bottom = 6
+		Z.SlotLine = 17
+		Z.SlotMaxW = math.min(440, w - 2 * (Z.ColW + Z.SideW + Z.Margin * 3))
+	else
+		Z.Margin = 12
+		Z.HudY, Z.HudH = 6, 32
+		Z.HudW = 380
+		Z.ColW, Z.BtnH, Z.BtnGap, Z.BatH = 140, 40, 8, 22
+		Z.ColTop = math.min(210, math.floor(h * 0.28)) -- bajo la lista de jugadores de Roblox
+		Z.SideW, Z.SideBtnH = 190, 38
+		Z.FontHud, Z.FontNotice, Z.FontRow, Z.FontSmall, Z.FontButton, Z.FontBody = 18, 17, 16, 14, 18, 17
+		Z.OrderW = math.clamp(w * 0.36, 440, 560)
+		Z.OrderRow, Z.OrderBtnW, Z.OrderBtnH = 28, 120, 52
+		Z.SpecW, Z.SpecH = 460, 56
+		Z.TutorialW = 340
+		Z.Bottom = 12
+		Z.SlotLine = 22
+		Z.SlotMaxW = math.min(560, w - 2 * (Z.ColW + Z.SideW + Z.Margin * 3))
+	end
+	Z.SlotMaxW = math.max(Z.SlotMaxW, 240)
+	Z.SlotY = Z.HudY + Z.HudH + 4
+	-- Hueco de arriba donde empieza el tutorial (debajo de un aviso de dos lineas)
+	Z.TutorialY = Z.SlotY + Z.SlotLine * 2 + 14
+	return Z
+end
+
+local layoutListeners = {}
+Common.Z = Common.Zones(Vector2.new(1280, 720))
+
+-- Quien arma la pantalla (UIController, ShopController) publica aqui las zonas; los modulos se acomodan solos
+function Common.SetZones(Z)
+	Common.Z = Z
+	for _, fn in ipairs(layoutListeners) do
+		task.spawn(fn, Z)
+	end
+end
+
+-- fn(Z) se llama ahora y cada vez que cambia la pantalla
+function Common.OnLayout(fn)
+	table.insert(layoutListeners, fn)
+	task.spawn(fn, Common.Z)
+end
+
+-- Que la pantalla respete las zonas de Roblox (barra de arriba, muescas): CoreUISafeInsets
+function Common.SafeGui(screenGui)
+	screenGui.IgnoreGuiInset = false
+	pcall(function()
+		screenGui.ScreenInsets = Enum.ScreenInsets.CoreUISafeInsets
+	end)
+end
+
 -- Marca guardada del jugador (flag replicado como atributo); nil si no existe
 function Common.Flag(player, key)
 	local ok, v = pcall(function()
@@ -61,6 +149,18 @@ function Common.fit(textObject, minSize, maxSize)
 	textObject.TextScaled = true
 	Common.make("UITextSizeConstraint", {MinTextSize = minSize or 12, MaxTextSize = maxSize or 24}, textObject)
 	return textObject
+end
+
+-- Medida de un texto (ancho y alto) dentro de un ancho maximo
+local TextService = game:GetService("TextService")
+function Common.measure(text, size, font, maxWidth)
+	local ok, v = pcall(function()
+		return TextService:GetTextSize(text, size, font, Vector2.new(maxWidth, 10000))
+	end)
+	if ok and v then
+		return v
+	end
+	return Vector2.new(maxWidth, size * 1.25)
 end
 
 function Common.make(className, props, parent)

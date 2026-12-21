@@ -47,31 +47,31 @@ local SHOTS = {
 	-- 1. Travelling por la calle hacia el letrero de neon
 	{Anchor = {"Sign", Vector3.new(0, 10.55, -9)}, Time = 4.2, Rain = true, Flash = {1.2},
 		CamA = Vector3.new(-4, 3.4, -46), CamB = Vector3.new(-1.2, 5.6, -26.5), LookA = Vector3.new(0, 7.6, -8.5), LookB = Vector3.new(0, 9.8, -8.5), FovA = 56, FovB = 44,
-		Text = "Ms. Alice owns the corner store at the end of the street."},
+		Text = "Ms. Alice runs the little corner store at the end of the street."},
 	-- 2. La fachada de cerca: toldo, luces de Navidad medio fundidas, neon
 	{Anchor = {"Sign", Vector3.new(0, 10.55, -9)}, Time = 3.6, Rain = true,
 		CamA = Vector3.new(13, 4.4, -21.5), CamB = Vector3.new(6.8, 5.8, -14.6), LookA = Vector3.new(-1.5, 8.6, -8.7), LookB = Vector3.new(-3.5, 9.4, -8.7), FovA = 48, FovB = 42,
-		Text = "She never comes to the store at night. Tonight you cover her shift, from 10 PM to 5 AM."},
+		Text = "But she never comes in at night. Tonight, you cover her shift, from 10 PM to 5 AM."},
 	-- 3. La ventanilla desde la banqueta
 	{Anchor = {"Sign", Vector3.new(0, 10.55, -9)}, Time = 3.0, Rain = true,
 		CamA = Vector3.new(9.2, 2.8, -18), CamB = Vector3.new(4.4, 3.4, -12.6), LookA = Vector3.new(0.3, 4.4, -8.6), LookB = Vector3.new(0.3, 4.6, -8.6), FovA = 50, FovB = 44,
-		Text = "The neighbors come to the window to buy their things."},
+		Text = "The neighbors stop by the window to buy their stuff."},
 	-- 4. Adentro: el mostrador y el cuaderno
 	{Anchor = {"Counter", Vector3.new(0, 1.1, -6.5)}, Time = 3.0,
 		CamA = Vector3.new(-6.5, 4.4, -3.2), CamB = Vector3.new(-3.6, 3.9, -3.6), LookA = Vector3.new(1.5, 2.8, -6.6), LookB = Vector3.new(2.4, 2.7, -6.5), FovA = 52, FovB = 46,
-		Text = "But some of them are not who they say they are."},
+		Text = "But some of them... aren't who they say they are."},
 	-- 5. Por un pasillo de gondolas hacia el fondo
 	{Anchor = {"Markers.FloorSpot2", Vector3.new(4.75, 0, 7)}, Time = 3.2,
 		CamA = Vector3.new(4.75, 3.7, 0.4), CamB = Vector3.new(4.75, 3.9, 11.2), LookA = Vector3.new(4.4, 3.2, 23), LookB = Vector3.new(3.4, 3.3, 24.5), FovA = 64, FovB = 58,
-		Text = "Keep an eye on the store, too. Things change when you are not looking."},
+		Text = "Keep an eye on the store, too. Things change when you're not looking."},
 	-- 6. La puerta del cuarto frio
 	{Anchor = {"Rooms.Cooler.DoorPoint", Vector3.new(25.5, 0.5, 14.75)}, Time = 2.8,
 		CamA = Vector3.new(6, 4.4, 11.4), CamB = Vector3.new(11, 4.1, 12.6), LookA = Vector3.new(25.5, 4.3, 14.75), LookB = Vector3.new(25.5, 4.3, 14.75), FovA = 54, FovB = 48,
-		Text = "If the lights go out, hide in the cooler and close the door."},
+		Text = "If the lights go out, hide in the cooler and shut the door."},
 	-- 7. La puerta de la bodega
 	{Anchor = {"Rooms.Bodega.DoorPoint", Vector3.new(-25.5, 0.5, 11.75)}, Time = 2.8,
 		CamA = Vector3.new(-7, 4.3, 12.8), CamB = Vector3.new(-12.5, 4.0, 12.4), LookA = Vector3.new(-25.5, 4.4, 11.75), LookB = Vector3.new(-25.5, 4.4, 11.75), FovA = 54, FovB = 48,
-		Text = "Or in the storeroom. Shut the door behind you."},
+		Text = "Or in the storeroom. Close the door behind you."},
 	-- 8. La ventana lateral con el relampago
 	{Anchor = {"Entries.SideWindow.Outside", Vector3.new(-29, 0.5, 1)}, Time = 3.0, Flash = {1.0}, Thunder = true,
 		CamA = Vector3.new(-12, 4.3, -4.3), CamB = Vector3.new(-17, 4.6, -3.3), LookA = Vector3.new(-25.5, 5.7, 0.9), LookB = Vector3.new(-25.5, 5.7, 0.9), FovA = 50, FovB = 44,
@@ -217,6 +217,7 @@ function Intro.new(deps)
 		}, sg))
 	end
 
+	-- Subtitulos: una franja abajo (sobre la barra negra) con ancho maximo; el boton SKIP va arriba a la derecha, fuera de la franja
 	self.Caption = label(sg, {
 		AnchorPoint = Vector2.new(0.5, 1),
 		Size = UDim2.new(0.8, 0, 0, 90),
@@ -229,7 +230,8 @@ function Intro.new(deps)
 		TextTransparency = 1,
 		ZIndex = 5,
 	})
-	Common.fit(self.Caption, 18, 32)
+	Common.fit(self.Caption, 14, 32)
+	make("UISizeConstraint", {MaxSize = Vector2.new(980, 200)}, self.Caption)
 
 	self.Title = label(sg, {
 		AnchorPoint = Vector2.new(0.5, 0.5),
@@ -268,11 +270,11 @@ function Intro.new(deps)
 	}, sg)
 
 	local skip = Common.button(sg, "SKIP", Color3.fromRGB(30, 30, 34), {
-		AnchorPoint = Vector2.new(1, 1),
-		Size = UDim2.new(0, 190, 0, 60),
-		Position = UDim2.new(1, -24, 1, -22),
+		AnchorPoint = Vector2.new(1, 0),
+		Size = UDim2.new(0, 130, 0, 40),
+		Position = UDim2.new(1, -14, 0, 10),
 		Font = Common.UI_BOLD,
-		TextSize = Common.TEXT.Large,
+		TextSize = Common.TEXT.Body,
 		ZIndex = 10,
 	})
 	Common.stroke(skip, Color3.fromRGB(235, 225, 200), 2, 0.2)
@@ -280,16 +282,20 @@ function Intro.new(deps)
 	skip.Activated:Connect(function()
 		self:Skip()
 	end)
+	-- La pista va a la izquierda del boton, en la misma fila de arriba (en celular se quita)
 	self.SkipHint = label(sg, {
-		AnchorPoint = Vector2.new(1, 1),
+		AnchorPoint = Vector2.new(1, 0.5),
 		Size = UDim2.new(0, 260, 0, 22),
-		Position = UDim2.new(1, -24, 1, -84),
+		Position = UDim2.new(1, -158, 0, 30),
 		TextSize = Common.TEXT.Small,
 		TextColor3 = Color3.fromRGB(200, 195, 180),
 		TextXAlignment = Enum.TextXAlignment.Right,
 		TextTransparency = 0.2,
 		ZIndex = 10,
 	})
+	Common.OnLayout(function(Z)
+		self:Layout(Z)
+	end)
 
 	UserInputService.InputBegan:Connect(function(input)
 		if not self.Playing then
@@ -300,6 +306,23 @@ function Intro.new(deps)
 		end
 	end)
 	return self
+end
+
+-- Acomodo segun la pantalla: en celular todo mas chico y sin la pista de saltar
+function Intro:Layout(Z)
+	local c = Z.Compact
+	self.SkipButton.Size = UDim2.new(0, if c then 92 else 130, 0, if c then 30 else 40)
+	self.SkipButton.Position = UDim2.new(1, -(if c then 10 else 14), 0, if c then 6 else 10)
+	self.SkipButton.TextSize = if c then 15 else Common.TEXT.Body
+	self.SkipHint.Visible = not c
+	self.SkipHint.Position = UDim2.new(1, -(if c then 112 else 158), 0, if c then 21 else 30)
+	-- Franja de subtitulos: mas ancha y baja en celular, con letra mas chica
+	self.Caption.Size = UDim2.new(if c then 0.86 else 0.7, 0, 0, if c then 70 else 96)
+	self.Caption.Position = UDim2.new(0.5, 0, 0.89, if c then -8 else -18)
+	local k = self.Caption:FindFirstChildOfClass("UITextSizeConstraint")
+	if k then
+		k.MaxTextSize = if c then 22 else 32
+	end
 end
 
 function Intro:IsPlaying()

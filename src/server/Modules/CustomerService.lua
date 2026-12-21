@@ -77,6 +77,8 @@ local shuffled = R.Shuffle
 
 -- Lo que cambio el ultimo Copycat: el siguiente prefiere otros detalles, para que no se repita el patron
 local lastChanges = {}
+-- Ultimo saludo que dijo cada vecino ([id] = numero), para que no repita el mismo dos veces seguidas
+local lastGreet = {}
 
 -- Baraja y manda al final lo que se uso en el Copycat anterior
 local function rankedPool(list)
@@ -147,6 +149,7 @@ function CustomerService.ResetRun()
 	bag = {}
 	lastNeighbor = nil
 	lastChanges = {}
+	lastGreet = {}
 	copycatStreak, realStreak = 0, 0
 	realStreakMax = R.Int(4, 5)
 end
@@ -156,28 +159,39 @@ function CustomerService.BagLeft()
 	return #bag
 end
 
+-- Globo de dialogo: chico y de tamano fijo en pixeles (no tapa la interfaz en el celular), pegado a la cabeza,
+-- solo lo ve quien esta a menos de 45 studs y desaparece solo a los ~7 s. Debajo va una etiqueta chica con la deuda.
+local BUBBLE_W, BUBBLE_H, CHIP_W, CHIP_H, CHIP_GAP = 220, 56, 132, 20, 4
+local SPEECH_SECONDS = 7
+
 local function buildSpeech(head)
 	local gui = Instance.new("BillboardGui")
 	gui.Name = "Speech"
-	gui.Size = UDim2.new(0, 280, 0, 90)
-	gui.StudsOffset = Vector3.new(0, 2.2, 0)
-	gui.MaxDistance = 40
-	gui.AlwaysOnTop = true
+	gui.Size = UDim2.fromOffset(BUBBLE_W, BUBBLE_H + CHIP_GAP + CHIP_H)
+	gui.StudsOffset = Vector3.new(0, 2.5, 0)
+	gui.MaxDistance = 45
+	gui.AlwaysOnTop = false
+	gui.LightInfluence = 0
 	gui.Adornee = head
 	gui.Parent = head
 
 	local label = Instance.new("TextLabel")
 	label.Name = "Text"
-	label.Size = UDim2.new(1, 0, 1, 0)
+	label.Size = UDim2.new(1, 0, 0, BUBBLE_H)
 	label.BackgroundColor3 = Color3.fromRGB(250, 250, 245)
 	label.BackgroundTransparency = 0.1
 	label.TextColor3 = Color3.fromRGB(25, 25, 25)
-	label.Font = Enum.Font.Gotham
-	label.TextScaled = true
+	label.Font = Enum.Font.GothamMedium
+	label.TextScaled = true -- se achica solo si la frase es larga, sin pasar de 3 renglones
 	label.TextWrapped = true
 	label.Text = ""
 	label.Visible = false
 	label.Parent = gui
+
+	local limit = Instance.new("UITextSizeConstraint")
+	limit.MinTextSize = 11
+	limit.MaxTextSize = 16
+	limit.Parent = label
 
 	local corner = Instance.new("UICorner")
 	corner.CornerRadius = UDim.new(0, 10)
@@ -186,25 +200,42 @@ local function buildSpeech(head)
 	local pad = Instance.new("UIPadding")
 	pad.PaddingLeft = UDim.new(0, 8)
 	pad.PaddingRight = UDim.new(0, 8)
-	pad.PaddingTop = UDim.new(0, 6)
-	pad.PaddingBottom = UDim.new(0, 6)
+	pad.PaddingTop = UDim.new(0, 4)
+	pad.PaddingBottom = UDim.new(0, 4)
 	pad.Parent = label
 
-	return label
+	-- Deuda del vecino ("I owe you $5."): se queda mientras esta en la ventanilla; el globo se apaga solo
+	local chip = Instance.new("TextLabel")
+	chip.Name = "Debt"
+	chip.AnchorPoint = Vector2.new(0.5, 0)
+	chip.Position = UDim2.new(0.5, 0, 0, BUBBLE_H + CHIP_GAP)
+	chip.Size = UDim2.fromOffset(CHIP_W, CHIP_H)
+	chip.BackgroundColor3 = Color3.fromRGB(40, 36, 30)
+	chip.BackgroundTransparency = 0.15
+	chip.TextColor3 = Color3.fromRGB(245, 235, 205)
+	chip.Font = Enum.Font.GothamMedium
+	chip.TextSize = 12
+	chip.TextWrapped = true
+	chip.Text = ""
+	chip.Visible = false
+	chip.Parent = gui
+	local chipCorner = Instance.new("UICorner")
+	chipCorner.CornerRadius = UDim.new(0, 8)
+	chipCorner.Parent = chip
+
+	return label, chip
 end
 
--- Datos para la voz (la reproduce el cliente, ver Shared/Voice.lua): quien habla y que frases se vienen, para precargarlas
+-- Datos para la voz (la reproduce el cliente, ver Shared/Voice.lua y VoiceController): quien habla y si es Copycat.
+-- La frase concreta va en el atributo VoiceLine del globo cada vez que se llama a Say (con VoiceSeq que cambia siempre).
 local function tagSpeech(visit)
 	pcall(function()
 		local gui = visit.Speech.Parent
-		gui:SetAttribute("VoiceId", visit.Neighbor.Id)
+		gui:SetAttribute("VoiceSpeaker", if visit.IsLicha then "Alice" else visit.Neighbor.Id)
 		gui:SetAttribute("VoiceCopy", visit.IsCopycat == true)
 		gui:SetAttribute("VoiceFake", visit.IsLicha == true)
-		gui:SetAttribute("Preload", visit.Line)
-		if visit.IsLicha then
-			gui:SetAttribute("PreloadClue", visit.Clue)
-			gui:SetAttribute("PreloadImpatient", visit.ImpatientLine)
-		end
+		gui:SetAttribute("VoiceLine", "")
+		gui:SetAttribute("VoiceSeq", 0)
 	end)
 end
 
@@ -239,35 +270,150 @@ local function moveTo(visit, targetCFrame, seconds, walking)
 	rig:SetMoving(false)
 end
 
--- Frases del vecino: se arma una al azar de cada grupo (saludo, quien es, que pide, como menciona la deuda).
--- Cada pieza es una oracion sola y tiene su traduccion en Locale.lua.
-local GREETINGS = {"Evening!", "Good evening!", "Hi there!", "Cold night, huh?", "Sorry to bother you.", "Quiet night, isn't it?", "Hello!"}
-local INTROS = {"I'm %s.", "It's me, %s.", "My name is %s."}
-local ASKS = {"Can I get %s, please?", "Could I have %s, please?", "I'll take %s.", "I came for %s.", "Just %s, please."}
-local DEBT_LINES = {"Put it on my tab, I owe $%d.", "Add it to my tab, I owe $%d so far.", "I owe you $%d, I haven't forgotten.", "Put it on my tab. It's up to $%d now."}
-local CLEAR_LINES = {"I don't owe anything.", "My tab is clear.", "I'm all paid up."}
+-- Frases de cada vecino: 3 saludos cortos (uno al azar, sin repetir el anterior), un "gracias" y un "eh?!" cuando le
+-- bajan la cortina. Salen de tools/voice/lines.json y cada una tiene su voz (ids N_<Id>_1..3, N_<Id>_T, N_<Id>_H) y su
+-- traduccion exacta en Locale.lua. Aqui NO se arman oraciones pegando pedazos: el pedido va al panel y la deuda a su etiqueta.
+-- BEGIN NEIGHBOR LINES (generado por tools/voice/sync_lines.py, no editar a mano)
+local NEIGHBOR_LINES = {
+	MrTony = {
+		Greet = {"Mr. Tony here! Hope your night's going better than my parking.", "Evening! It's Tony. Yes, again. You're welcome.", "Tony at the window! Quick, nobody tell my wife I'm out."},
+		Thanks = "Thanks, you're a lifesaver! Goodnight, kid.",
+		Huh = "Hey, hey! It's Tony! Why the shutter?!",
+	},
+	MrsMartha = {
+		Greet = {"Hello, sweetheart! Martha here. Isn't it freezing?", "Oh good, you're still awake. Don't work too hard, dear.", "Evening, dear. My knitting club says hi."},
+		Thanks = "Thank you, dear. You're an angel!",
+		Huh = "Dear? It's me, Martha! Did I do something?",
+	},
+	Louie = {
+		Greet = {"Yo! Louie here. Please say you're open.", "Hey, it's Louie. Quick question: are you a robot?", "Louie here! I ran all the way. Well, walked. Fast."},
+		Thanks = "Awesome, thanks! You're the coolest!",
+		Huh = "Whoa, whoa! It's me, Louie! Not cool, man!",
+	},
+	MrsRose = {
+		Greet = {"Rose here, darling. Guess what I just heard?", "Good evening! The whole street is buzzing tonight.", "Rose again! Did you miss me? Be honest."},
+		Thanks = "Lovely, darling. I'll tell everyone how nice you are.",
+		Huh = "Excuse me?! It's Rose! I'm shocked, simply shocked!",
+	},
+	MrJoe = {
+		Greet = {"Joe. Long day. Longer night.", "Evening. If I yawn, it's nothing personal.", "Joe here. I'd say hi twice, but I'm saving energy."},
+		Thanks = "Thanks. Now I'm going home to nap for a year.",
+		Huh = "Huh? It's Joe. Too tired to argue.",
+	},
+	MissJune = {
+		Greet = {"Good evening! June here. No homework tonight, I promise.", "Hi! Miss June. Did everybody do their reading?", "Hello, hello! Miss June is here for a gold star."},
+		Thanks = "A gold star for you! Goodnight!",
+		Huh = "Oh no! It's Miss June! Are we in trouble?",
+	},
+	Ned = {
+		Greet = {"Hi, Ned here. Um, hello. Is it okay to talk?", "Ned! I counted forty-two steps to get here. Weird, right?", "Hey, it's Ned. Fun fact: owls can't move their eyes."},
+		Thanks = "Whoa, thanks! That went better than I planned.",
+		Huh = "Wait, what? It's me, Ned! Did I say something weird?",
+	},
+	MrsTheresa = {
+		Greet = {"Theresa here. Don't dawdle, dear. I'm not getting any younger.", "Good evening. You look tired. Drink some water.", "Theresa, dear. In my day, stores closed at nine."},
+		Thanks = "Thank you. Now sit up straight, sweetheart.",
+		Huh = "Excuse me, young man! It's Theresa! Lift that shutter!",
+	},
+	MrBob = {
+		Greet = {"Bob. Just Bob. Not Rob. Not Bobby.", "Evening. I forgot why I came. Give me a second.", "Hey, it's Bob. I lost my wallet. Found it. Hi."},
+		Thanks = "Thanks. I'll remember this. Probably.",
+		Huh = "Hm? It's Bob. Did I forget something again?",
+	},
+	Penny = {
+		Greet = {"Hi, it's Penny! I'm allowed out. Mostly.", "Penny here! I can whistle. Listen... nope, it's gone.", "Hello! It's Penny! I made you a song. It has two words."},
+		Thanks = "Yay, thank you! You're my favorite grown-up!",
+		Huh = "Hey! It's Penny! I'm not a monster, promise!",
+	},
+	ProfRay = {
+		Greet = {"Professor Ray here. Fun fact: night happens because Earth spins.", "Good evening! Allow me to explain why I'm here. Never mind.", "Ray here! That's R-A-Y, like a ray of sunshine. Or the fish."},
+		Thanks = "Excellent! Let me explain why that was excellent.",
+		Huh = "Preposterous! I'm Professor Ray! I can prove it!",
+	},
+	GrandpaGus = {
+		Greet = {"Gus here. My knees say hello. Loudly.", "Ohh, my knees. Hi, hi. It's Gus.", "Back in my day, we walked uphill both ways. Evening!"},
+		Thanks = "Thanks, son. Now I have to walk home. Ow.",
+		Huh = "Hey! It's Gus! My knees came all this way!",
+	},
+	MsDiana = {
+		Greet = {"Diana here. Make it quick, I have a date with my couch.", "Evening, darling. You look sharp. For a night shift.", "Diana. Yes, the one with the great laugh. Hello!"},
+		Thanks = "Smooth service. Five stars, darling.",
+		Huh = "Excuse me? It's Diana! Do I look suspicious?",
+	},
+	MrHank = {
+		Greet = {"Hank here! Why did the chicken cross the road? Ask me later.", "Evening! Knock knock. Just kidding, there's a window.", "It's Hank! I'd shake your hand, but there's glass in the way."},
+		Thanks = "Thanks, pal! I'll be back. That's a promise, not a threat.",
+		Huh = "Hey! It's Hank! Is this a joke? I love jokes!",
+	},
+	Lily = {
+		Greet = {"Hi... it's Lily. Sorry. I'm always sorry. Sorry.", "Oh, hi. Lily. I'll be really quiet. Like a mouse.", "Hello. It's Lily. Um... nice night. If you like dark."},
+		Thanks = "Thank you so much! I'll tell my friends. Both of them.",
+		Huh = "Oh no! It's me, Lily! Did I do something?",
+	},
+	Sam = {
+		Greet = {"Sam here. Chill night, huh? Super chill.", "Hey. Sam. I'd say something clever, but it's late.", "Sam! No rush. Okay, a little rush. It's cold out."},
+		Thanks = "Cool, thanks. You're a legend.",
+		Huh = "Whoa, hold on. It's Sam. We're cool, right?",
+	},
+	MrsChen = {
+		Greet = {"Mrs. Chen. Please be quick. My show is on.", "Good evening. You look like you need a nap.", "Chen here. I never forget a face. Or a price."},
+		Thanks = "Thank you. Good service. Don't let it go to your head.",
+		Huh = "Hmph! I'm Mrs. Chen! Raise that shutter, please!",
+	},
+	DrPatel = {
+		Greet = {"Dr. Patel here. Quick checkup: you're awake. Good.", "Good evening. Doctor's orders: drink water and smile.", "Evening! I'm off duty, so no medical advice. Okay, one: sleep."},
+		Thanks = "Thank you. Doctor approved! Take care now.",
+		Huh = "Oh? I'm Dr. Patel! This is quite alarming.",
+	},
+	MrOmar = {
+		Greet = {"Omar here, my friend! Beautiful night for a walk.", "Good evening! My grandmother always said: be kind to shopkeepers.", "Hello, hello! It's Omar. I told three people about this store."},
+		Thanks = "Thank you, my friend! May your night be quiet.",
+		Huh = "My friend! It's Omar! There must be a mistake!",
+	},
+	GrannyMae = {
+		Greet = {"Hello, sweetie. It's Granny Mae. Have we met? Kidding.", "Granny Mae! Come closer, dear. My ears are on vacation.", "Evening, sweetie. I napped in the park. Don't tell."},
+		Thanks = "Bless your heart, sweetie. You remind me of my grandson.",
+		Huh = "Oh my! It's me, Granny Mae! Are you teasing me?",
+	},
+}
+-- END NEIGHBOR LINES
 
-local function orderLine(name, orderName, owes)
-	local parts = {}
-	if R.Chance(0.9) then
-		table.insert(parts, R.Pick(GREETINGS))
-	end
-	table.insert(parts, string.format(R.Pick(INTROS), name))
-	table.insert(parts, string.format(R.Pick(ASKS), orderName))
-	if owes > 0 then
-		table.insert(parts, string.format(R.Pick(DEBT_LINES), owes))
-	else
-		table.insert(parts, R.Pick(CLEAR_LINES))
-	end
-	return table.concat(parts, " ")
+-- Si alguien agrega un vecino a Config sin guion de voz, dice esto (sin voz)
+local GENERIC_LINES = {Greet = {"Good evening!"}, Thanks = "Thank you!", Huh = "Hey! It's me!"}
+
+local DEBT_LINE = "I owe you $%d."
+local NO_DEBT_LINE = "I don't owe anything."
+
+local function linesFor(neighbor)
+	return NEIGHBOR_LINES[neighbor.Id] or GENERIC_LINES, NEIGHBOR_LINES[neighbor.Id] ~= nil
 end
 
-local THANKS_REAL = {"Thanks, see you tomorrow!", "Thank you! Stay warm.", "Appreciate it. Goodnight!", "Perfect, thanks. Lock up tonight!"}
-local THANKS_COPY = {"Thank youuuu...", "Thanks. Thanks. Thanks.", "Much obliged... much obliged..."}
+local function pickGreeting(neighbor)
+	local set, hasVoice = linesFor(neighbor)
+	local options = {}
+	for i = 1, #set.Greet do
+		if i ~= lastGreet[neighbor.Id] or #set.Greet == 1 then
+			table.insert(options, i)
+		end
+	end
+	local i = R.Pick(options)
+	lastGreet[neighbor.Id] = i
+	return set.Greet[i], if hasVoice then string.format("N_%s_%d", neighbor.Id, i) else nil
+end
 
--- Lo que dice al recibir su pedido
+-- Lo que dice al recibir su pedido (con su voz si llama a Say con este texto)
 function CustomerService.ThanksLine(visit)
-	return R.Pick(if visit and visit.IsCopycat then THANKS_COPY else THANKS_REAL)
+	local set = linesFor(visit.Neighbor)
+	return set.Thanks
+end
+
+-- Lo que dice cuando le bajan la cortina (para llamar Say(visit, RefuseLine(visit))). La falsa Ms. Alice no dice nada.
+function CustomerService.RefuseLine(visit)
+	if visit.IsLicha then
+		return "..."
+	end
+	local set = linesFor(visit.Neighbor)
+	return set.Huh
 end
 
 -- Segundo producto de un pedido doble: uno comun, de preferencia de otro lugar de la tienda
@@ -288,6 +434,7 @@ local function pickSecondItem(firstId, avoidId)
 end
 
 local function newVisitRecord(neighbor, look, isCopycat, rig)
+	local speech, debtLabel = buildSpeech(rig.Head)
 	local visit = {
 		Neighbor = neighbor,
 		Look = look,
@@ -295,7 +442,9 @@ local function newVisitRecord(neighbor, look, isCopycat, rig)
 		Rig = rig,
 		Model = rig.Model,
 		Root = rig.Model.PrimaryPart.CFrame,
-		Speech = buildSpeech(rig.Head),
+		Speech = speech,
+		DebtLabel = debtLabel,
+		Voices = {}, -- texto en ingles -> id de la frase con voz (Say lo usa para avisarle al cliente que voz tocar)
 		Decided = false,
 	}
 	return visit
@@ -368,7 +517,19 @@ function CustomerService.NewVisit(nightParams)
 	visit.OrderId = items[1].Id          -- compatibilidad: primer producto (nil si es un pedido raro)
 	visit.OrderName = orderName
 	visit.DecisionTime = Config.DecisionTime + (if #items > 1 then Config.DoubleOrderExtraTime else 0)
-	visit.Line = orderLine(neighbor.Name, orderName, look.Owes)
+	-- Lo que dice: un saludo corto con su voz. El pedido va al panel (OrderPayload) y la deuda a la etiqueta del globo
+	local greeting, greetingId = pickGreeting(neighbor)
+	visit.Line = greeting
+	visit.Voices[greeting] = greetingId
+	local set, hasVoice = linesFor(neighbor)
+	if hasVoice then
+		visit.Voices[set.Thanks] = "N_" .. neighbor.Id .. "_T"
+		visit.Voices[set.Huh] = "N_" .. neighbor.Id .. "_H"
+	end
+	visit.HuhText = set.Huh
+	visit.HuhId = if hasVoice then "N_" .. neighbor.Id .. "_H" else nil
+	visit.DebtText = if (look.Owes or 0) > 0 then string.format(DEBT_LINE, look.Owes) else NO_DEBT_LINE
+	visit.DebtLabel.Text = visit.DebtText
 	tagSpeech(visit)
 	return visit
 end
@@ -391,7 +552,8 @@ function CustomerService.OrderPayload(visit)
 		end
 	end
 	return {Items = items, Names = names, Delivered = delivered, Locations = locations,
-		Double = #items > 1, Fake = visit.HasFake == true, Time = visit.DecisionTime}
+		Double = #items > 1, Fake = visit.HasFake == true, Time = visit.DecisionTime,
+		Owes = visit.Look and visit.Look.Owes or 0}
 end
 
 -- Nombres de lo que todavia falta entregar
@@ -465,6 +627,18 @@ function CustomerService.NewLichaVisit(variant)
 	visit.Clue = variant and variant.Clue
 	visit.Variant = variant and variant.Id
 	visit.SellText = "Open the gate"
+	-- Voz de Ms. Alice (ids A_<Variante>_Line / _Impatient / _Clue, ver tools/voice/lines.json)
+	local vid = (variant and variant.Id) or "Keys"
+	visit.Voices[visit.Line] = "A_" .. vid .. "_Line"
+	if visit.ImpatientLine then
+		visit.Voices[visit.ImpatientLine] = "A_" .. vid .. "_Impatient"
+	end
+	if visit.Clue then
+		visit.Voices[visit.Clue] = "A_" .. vid .. "_Clue"
+	end
+	visit.Voices["Thank you, sweetie..."] = "A_Fake_Thanks"
+	visit.Voices["Sweetie? ...Fine. I'll wait."] = "A_Fake_Wait"
+	visit.DebtLabel.Visible = false
 	tagSpeech(visit)
 	return visit
 end
@@ -486,10 +660,57 @@ function CustomerService.WalkIn(visit)
 	CustomerService.Say(visit, visit.Line)
 end
 
+-- Apaga el globo poco a poco
+local function fadeOut(visit)
+	local label = visit.Speech
+	if not label or not label.Parent then
+		return
+	end
+	local tween = TweenService:Create(label, TweenInfo.new(0.6), {BackgroundTransparency = 1, TextTransparency = 1})
+	visit.FadeTween = tween
+	tween.Completed:Connect(function(state)
+		if state == Enum.PlaybackState.Completed and visit.FadeTween == tween and label.Parent then
+			label.Visible = false
+		end
+	end)
+	tween:Play()
+end
+
+-- Muestra una frase en el globo y avisa al cliente que voz tocar (atributos VoiceLine y VoiceSeq del globo).
+-- text: la frase en ingles (cada cliente la traduce). Frases con voz: el saludo, ThanksLine, RefuseLine, las de la
+-- falsa Ms. Alice. "Hey! It's really me..." (lo que dice GameManager al bajarle la cortina a un vecino real) se cambia
+-- por el "eh?!" propio de ese vecino. Lo demas ("...", quejas, "Thanks! I still need X.") se muestra sin voz.
 function CustomerService.Say(visit, text)
-	if visit and visit.Speech and visit.Speech.Parent then
-		visit.Speech.Text = text
-		visit.Speech.Visible = text ~= ""
+	if not (visit and visit.Speech and visit.Speech.Parent) then
+		return
+	end
+	local id = visit.Voices[text]
+	if text == "Hey! It's really me..." and visit.HuhText and not visit.IsLicha then
+		text, id = visit.HuhText, visit.HuhId
+	end
+	local label = visit.Speech
+	if visit.FadeTween then
+		visit.FadeTween:Cancel()
+		visit.FadeTween = nil
+	end
+	visit.SaySeq = (visit.SaySeq or 0) + 1
+	local mine = visit.SaySeq
+	label.BackgroundTransparency = 0.1
+	label.TextTransparency = 0
+	label.Text = text
+	label.Visible = text ~= ""
+	if visit.DebtLabel and not visit.IsLicha then
+		visit.DebtLabel.Visible = text ~= ""
+	end
+	local gui = label.Parent
+	gui:SetAttribute("VoiceLine", if text ~= "" and id then id else "")
+	gui:SetAttribute("VoiceSeq", mine)
+	if text ~= "" then
+		task.delay(SPEECH_SECONDS, function()
+			if visit.SaySeq == mine then
+				fadeOut(visit)
+			end
+		end)
 	end
 end
 

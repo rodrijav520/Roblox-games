@@ -29,8 +29,8 @@ function Tutorial.new(gui, deps)
 
 	local panel = make("Frame", {
 		Name = "TutorialPanel",
-		Position = UDim2.new(0, 12, 0, 60),
-		Size = UDim2.new(0, 340, 0, 0),
+		Position = UDim2.new(0, 8, 0, 84),
+		Size = UDim2.new(0, 240, 0, 0),
 		AutomaticSize = Enum.AutomaticSize.Y,
 		BackgroundColor3 = Color3.fromRGB(24, 22, 18),
 		BackgroundTransparency = 0.08,
@@ -39,11 +39,11 @@ function Tutorial.new(gui, deps)
 	}, gui)
 	Common.corner(panel, 10)
 	Common.stroke(panel, GOLD, 2, 0.2)
-	make("UIPadding", {
+	local padding = make("UIPadding", {
 		PaddingTop = UDim.new(0, 8), PaddingBottom = UDim.new(0, 10),
 		PaddingLeft = UDim.new(0, 12), PaddingRight = UDim.new(0, 12),
 	}, panel)
-	make("UIListLayout", {SortOrder = Enum.SortOrder.LayoutOrder, Padding = UDim.new(0, 6)}, panel)
+	local listLayout = make("UIListLayout", {SortOrder = Enum.SortOrder.LayoutOrder, Padding = UDim.new(0, 6)}, panel)
 	self.Panel = panel
 
 	self.Header = label(panel, {
@@ -71,6 +71,9 @@ function Tutorial.new(gui, deps)
 		LayoutOrder = 3,
 		ZIndex = 46,
 	}, panel)
+	self.Row = row
+	self.Pad = padding
+	self.List = listLayout
 	self.NextButton = button(row, "Next", Color3.fromRGB(58, 84, 52), {
 		Size = UDim2.new(0.4, -4, 1, 0),
 		TextSize = Common.TEXT.Small,
@@ -88,7 +91,31 @@ function Tutorial.new(gui, deps)
 	self.SkipButton.Activated:Connect(function()
 		self:Finish(false)
 	end)
+	Common.OnLayout(function(Z)
+		self:Layout(Z)
+	end)
 	return self
+end
+
+-- Lugar y tamano segun la zona: a la izquierda, debajo del hueco de avisos (chico en celular)
+function Tutorial:Layout(Z)
+	local c = Z.Compact
+	self.Panel.Position = UDim2.new(0, Z.Margin, 0, Z.TutorialY)
+	self.Panel.Size = UDim2.new(0, Z.TutorialW, 0, 0)
+	self.Pad.PaddingTop = UDim.new(0, if c then 5 else 8)
+	self.Pad.PaddingBottom = UDim.new(0, if c then 6 else 10)
+	self.Pad.PaddingLeft = UDim.new(0, if c then 8 else 12)
+	self.Pad.PaddingRight = UDim.new(0, if c then 8 else 12)
+	self.List.Padding = UDim.new(0, if c then 4 else 6)
+	self.Header.Size = UDim2.new(1, 0, 0, if c then 14 else 20)
+	self.Header.TextSize = if c then 12 else Common.TEXT.Small
+	self.Body.TextSize = if c then 13 else Common.TEXT.Body
+	self.Row.Size = UDim2.new(1, 0, 0, if c then 28 else 40)
+	self.NextButton.TextSize = if c then 13 else Common.TEXT.Small
+	self.SkipButton.TextSize = if c then 13 else Common.TEXT.Small
+	if self.State then
+		self:Render(self.State)
+	end
 end
 
 function Tutorial:IsFinished()
@@ -196,8 +223,11 @@ function Tutorial:Render(state)
 	local customer = state.Customer
 	local text, marks, world = "", {}, nil
 
+	-- En celular los textos son mas cortos (el panel es chico y no debe tapar la tienda)
+	local short = Common.Z.Compact
 	if step == 1 then
-		text = "Neighbors will come to the window to buy things. Stay near the counter and wait for the first one."
+		text = if short then "Wait near the counter. A neighbor will come to the window."
+			else "Neighbors will come to the window to buy things. Stay near the counter and wait for the first one."
 	elseif step == 2 then
 		text = Common.Pick(
 			"A neighbor is at the window. Press Q to open the tab book.",
@@ -205,31 +235,51 @@ function Tutorial:Render(state)
 		marks = {"Book"}
 	elseif step == 3 then
 		local who = customer and customer.Name or "the neighbor"
-		text = string.format("Find %s in the book and compare everything: shirt, pants, glasses, hat, pet, what they ask for and what they owe. Press Next when you are done.", who)
+		text = if short then string.format("Find %s in the book. Compare shirt, pants, glasses, hat, pet, order and debt. Press Next.", who)
+			else string.format("Find %s in the book and compare everything: shirt, pants, glasses, hat, pet, what they ask for and what they owe. Press Next when you are done.", who)
 	elseif step == 4 then
 		local loc = customer and customer.Location
 		if loc then
-			text = Common.Pick(
-				string.format("Grab what they asked for. Find it: %s. Press E when you are close.", tostring(loc)),
-				string.format("Grab what they asked for. Find it: %s. Tap the grab button when you are close.", tostring(loc)))
+			if short then
+				text = Common.Pick(
+					string.format("Grab their order. Find it: %s. Press E near it.", tostring(loc)),
+					string.format("Grab their order. Find it: %s. Tap the grab button near it.", tostring(loc)))
+			else
+				text = Common.Pick(
+					string.format("Grab what they asked for. Find it: %s. Press E when you are close.", tostring(loc)),
+					string.format("Grab what they asked for. Find it: %s. Tap the grab button when you are close.", tostring(loc)))
+			end
 		else
 			text = "They asked for something the store does not sell. That is a bad sign."
 		end
 		local part = self:NextProduct(state)
 		world = part
 	elseif step == 5 then
-		text = "If everything matches, press Sell. If anything is different, close the shutter. A Copycat always has one or two details changed."
+		text = if short then "Everything matches? Sell. Something is different? Close the shutter. A Copycat changes 1 or 2 details."
+			else "If everything matches, press Sell. If anything is different, close the shutter. A Copycat always has one or two details changed."
 		marks = {"Sell", "Shutter"}
 	elseif step == 6 then
-		text = Common.Pick(
-			"Sometimes something in the store changes on its own. Press R, then click on the thing that looks different. A wrong report costs coins.",
-			"Sometimes something in the store changes on its own. Tap REPORT, then tap the thing that looks different. A wrong report costs coins.")
+		if short then
+			text = Common.Pick(
+				"Did something in the store change? Press R, then click it. A wrong report costs coins.",
+				"Did something in the store change? Tap REPORT, then tap it. A wrong report costs coins.")
+		else
+			text = Common.Pick(
+				"Sometimes something in the store changes on its own. Press R, then click on the thing that looks different. A wrong report costs coins.",
+				"Sometimes something in the store changes on its own. Tap REPORT, then tap the thing that looks different. A wrong report costs coins.")
+		end
 		marks = {"Report"}
 	elseif step == 7 then
 		local secs = config.Flashlight and config.Flashlight.Battery or 14
-		text = Common.Pick(
-			string.format("Flashlight (F): shine it at The Hollow Man to push him back. The battery drains while it is on (%d seconds per night) and refills every night. Press F to try it.", secs),
-			string.format("Flashlight: shine it at The Hollow Man to push him back. The battery drains while it is on (%d seconds per night) and refills every night. Tap the LIGHT button to try it.", secs))
+		if short then
+			text = Common.Pick(
+				string.format("Press F: the flashlight pushes The Hollow Man back. The battery lasts %d seconds each night.", secs),
+				string.format("Tap LIGHT: the flashlight pushes The Hollow Man back. The battery lasts %d seconds each night.", secs))
+		else
+			text = Common.Pick(
+				string.format("Flashlight (F): shine it at The Hollow Man to push him back. The battery drains while it is on (%d seconds per night) and refills every night. Press F to try it.", secs),
+				string.format("Flashlight: shine it at The Hollow Man to push him back. The battery drains while it is on (%d seconds per night) and refills every night. Tap the LIGHT button to try it.", secs))
+		end
 		marks = {"Light"}
 	elseif step == 8 then
 		text = "That is everything you need. Good luck out there!"

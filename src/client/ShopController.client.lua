@@ -27,12 +27,16 @@ local DARK = Color3.fromRGB(24, 26, 34)
 local BTN = Color3.fromRGB(78, 84, 100)
 local BTN_ROBUX = Color3.fromRGB(46, 112, 72)
 
-local gui = Instance.new("ScreenGui")
-gui.Name = "ShopUI"
-gui.ResetOnSpawn = false
-gui.DisplayOrder = 10
-gui.IgnoreGuiInset = false
-gui.Parent = playerGui
+local screen = Instance.new("ScreenGui")
+screen.Name = "ShopUI"
+screen.ResetOnSpawn = false
+screen.DisplayOrder = 10
+Common.SafeGui(screen) -- respeta la barra de Roblox y las muescas
+screen.Parent = playerGui
+
+-- Todo vive en "gui", un marco con la escala de la pantalla (igual que GameUI: mismas zonas de Common.Zones)
+local gui = make("Frame", {Name = "Root", BackgroundTransparency = 1, Size = UDim2.new(1, 0, 1, 0)}, screen)
+local uiScale = make("UIScale", {Scale = 1}, gui)
 
 local ShopAction = Remotes:WaitForChild("ShopAction")
 local function send(action, a, b)
@@ -89,18 +93,20 @@ local menu = make("Frame", {
 	Position = UDim2.new(0, 10, 0.5, -95),
 	BackgroundTransparency = 1,
 }, gui)
-make("UIListLayout", {Padding = UDim.new(0, 8), SortOrder = Enum.SortOrder.LayoutOrder, HorizontalAlignment = Enum.HorizontalAlignment.Left}, menu)
+local menuList = make("UIListLayout", {Padding = UDim.new(0, 8), SortOrder = Enum.SortOrder.LayoutOrder, HorizontalAlignment = Enum.HorizontalAlignment.Left}, menu)
 
 local function menuButton(text, order)
 	local b = Common.button(menu, text, DARK, {Size = UDim2.new(0, 64, 0, 58), TextSize = 14, LayoutOrder = order})
 	b.BackgroundTransparency = 0.1
 	stroke(b, Color3.fromRGB(110, 96, 70), 2, 0.2)
+	Common.fit(b, 9, 16)
 	return b
 end
 
 local shopButton = menuButton("SHOP", 1)
 local dailyButton = menuButton("DAILY", 2)
 local boostButton = Common.button(menu, "Get 2x Coins", Color3.fromRGB(150, 112, 30), {Size = UDim2.new(0, 124, 0, 46), TextSize = 16, LayoutOrder = 3})
+Common.fit(boostButton, 9, 16)
 stroke(boostButton, GOLD, 2, 0.1)
 
 local dot = make("Frame", {
@@ -212,14 +218,18 @@ local offerPanel = make("Frame", {
 corner(offerPanel, 12)
 stroke(offerPanel, Color3.fromRGB(150, 28, 24), 2, 0.1)
 make("UISizeConstraint", {MaxSize = Vector2.new(420, 170)}, offerPanel)
-label(offerPanel, {Size = UDim2.new(1, -20, 0, 28), Position = UDim2.new(0, 10, 0, 8), Text = "The Hollow Man got you!", Font = Common.UI_BOLD, TextSize = 22, ZIndex = 31})
-local offerText = label(offerPanel, {Size = UDim2.new(1, -20, 0, 22), Position = UDim2.new(0, 10, 0, 38), Text = "Come back now with an Extra Life.", TextSize = 16, TextColor3 = Color3.fromRGB(200, 200, 208), ZIndex = 31})
+local offerTitle = label(offerPanel, {Size = UDim2.new(1, -20, 0, 28), Position = UDim2.new(0, 10, 0, 8), Text = "The Hollow Man got you!", Font = Common.UI_BOLD, TextSize = 22, TextWrapped = false, ZIndex = 31})
+Common.fit(offerTitle, 11, 22)
+local offerText = label(offerPanel, {Size = UDim2.new(1, -20, 0, 22), Position = UDim2.new(0, 10, 0, 38), Text = "Come back now with an Extra Life.", TextSize = 16, TextColor3 = Color3.fromRGB(200, 200, 208), TextWrapped = false, ZIndex = 31})
+Common.fit(offerText, 9, 16)
 local timerBack = make("Frame", {Size = UDim2.new(1, -24, 0, 6), Position = UDim2.new(0, 12, 0, 66), BackgroundColor3 = Color3.fromRGB(50, 50, 58), BorderSizePixel = 0, ZIndex = 31}, offerPanel)
 corner(timerBack, 3)
 local timerFill = make("Frame", {Size = UDim2.new(1, 0, 1, 0), BackgroundColor3 = Color3.fromRGB(200, 60, 50), BorderSizePixel = 0, ZIndex = 32}, timerBack)
 corner(timerFill, 3)
 local reviveButton = Common.button(offerPanel, "Revive now", BTN_ROBUX, {Size = UDim2.new(0.6, -16, 0, 44), Position = UDim2.new(0, 12, 1, -56), TextSize = 17, ZIndex = 31})
 local declineButton = Common.button(offerPanel, "No thanks", BTN, {Size = UDim2.new(0.4, -16, 0, 44), Position = UDim2.new(0.6, 4, 1, -56), TextSize = 16, ZIndex = 31})
+Common.fit(reviveButton, 9, 17)
+Common.fit(declineButton, 9, 16)
 
 -- Cuando ya paso el ofrecimiento queda un boton chico mientras sigas atrapado
 local chip = Common.button(gui, "Extra Life", BTN_ROBUX, {
@@ -230,6 +240,7 @@ local chip = Common.button(gui, "Extra Life", BTN_ROBUX, {
 	Visible = false,
 	ZIndex = 30,
 })
+Common.fit(chip, 9, 16)
 
 -- Vidas extra guardadas: el dato mas nuevo es ShopData; Offer trae el de cuando te atraparon
 local function credits()
@@ -284,16 +295,26 @@ end)
 ---------------------------------------------------------------------
 -- "Revive a Friend": un boton por companero atrapado
 ---------------------------------------------------------------------
-local friendBox = make("Frame", {
-	Name = "FriendRevive",
+-- Pila lateral (a la izquierda de la columna de botones del juego): ventajas arriba, revivir amigos abajo
+local sideStack = make("Frame", {
+	Name = "SideStack",
 	AnchorPoint = Vector2.new(1, 0),
-	Position = UDim2.new(1, -10, 0, 120),
-	Size = UDim2.new(0, 210, 0, 0),
+	Position = UDim2.new(1, -90, 0, 8),
+	Size = UDim2.new(0, 112, 0, 0),
 	AutomaticSize = Enum.AutomaticSize.Y,
 	BackgroundTransparency = 1,
-	Visible = false,
 }, gui)
-make("UIListLayout", {Padding = UDim.new(0, 6), SortOrder = Enum.SortOrder.LayoutOrder}, friendBox)
+make("UIListLayout", {Padding = UDim.new(0, 6), SortOrder = Enum.SortOrder.LayoutOrder, HorizontalAlignment = Enum.HorizontalAlignment.Right}, sideStack)
+
+local friendBox = make("Frame", {
+	Name = "FriendRevive",
+	Size = UDim2.new(1, 0, 0, 0),
+	AutomaticSize = Enum.AutomaticSize.Y,
+	BackgroundTransparency = 1,
+	LayoutOrder = 2,
+	Visible = false,
+}, sideStack)
+make("UIListLayout", {Padding = UDim.new(0, 4), SortOrder = Enum.SortOrder.LayoutOrder}, friendBox)
 local friendButtons = {}
 
 local function refreshFriends()
@@ -315,7 +336,8 @@ local function refreshFriends()
 	for idStr, target in pairs(wanted) do
 		local b = friendButtons[idStr]
 		if not b then
-			b = Common.button(friendBox, "", Color3.fromRGB(110, 54, 48), {Size = UDim2.new(1, 0, 0, 42), TextSize = 14, ZIndex = 20})
+			b = Common.button(friendBox, "", Color3.fromRGB(110, 54, 48), {Size = UDim2.new(1, 0, 0, Common.Z.SideBtnH + 4), TextSize = 14, ZIndex = 20})
+			Common.fit(b, 9, 15)
 			b.MouseButton1Click:Connect(function()
 				send("ReviveFriend", target.UserId)
 			end)
@@ -333,16 +355,17 @@ end
 ---------------------------------------------------------------------
 perks = make("Frame", {
 	Name = "Perks",
-	AnchorPoint = Vector2.new(0, 1),
-	Position = UDim2.new(0, 10, 1, -150),
-	Size = UDim2.new(0, 150, 0, 0),
+	Size = UDim2.new(1, 0, 0, 0),
 	AutomaticSize = Enum.AutomaticSize.Y,
 	BackgroundTransparency = 1,
+	LayoutOrder = 1,
 	Visible = false,
-}, gui)
-make("UIListLayout", {Padding = UDim.new(0, 6), SortOrder = Enum.SortOrder.LayoutOrder, VerticalAlignment = Enum.VerticalAlignment.Bottom}, perks)
-local revealButton = Common.button(perks, "Reveal (V)", Color3.fromRGB(70, 60, 100), {Size = UDim2.new(1, 0, 0, 40), TextSize = 15, LayoutOrder = 1})
-local cameraButton = Common.button(perks, "Gate Camera (C)", Color3.fromRGB(50, 80, 100), {Size = UDim2.new(1, 0, 0, 40), TextSize = 15, LayoutOrder = 2})
+}, sideStack)
+make("UIListLayout", {Padding = UDim.new(0, 4), SortOrder = Enum.SortOrder.LayoutOrder}, perks)
+local revealButton = Common.button(perks, "Reveal (V)", Color3.fromRGB(70, 60, 100), {Size = UDim2.new(1, 0, 0, 36), TextSize = 15, LayoutOrder = 1})
+local cameraButton = Common.button(perks, "Gate Camera (C)", Color3.fromRGB(50, 80, 100), {Size = UDim2.new(1, 0, 0, 36), TextSize = 15, LayoutOrder = 2})
+Common.fit(revealButton, 9, 15)
+Common.fit(cameraButton, 9, 15)
 revealButton.MouseButton1Click:Connect(function()
 	send("Reveal")
 end)
@@ -423,4 +446,84 @@ player.CharacterAdded:Connect(function()
 	task.wait(1)
 	refreshMenu()
 end)
+
+---------------------------------------------------------------------
+-- Acomodo segun la pantalla (mismas zonas que GameUI)
+--   menu: PC a la izquierda al medio; celular arriba a la izquierda (el joystick queda libre)
+--   pila lateral: a la izquierda de la columna de botones del juego
+--   oferta de vida extra y boton "Extra Life": abajo al centro, justo encima de la barra de espectador
+---------------------------------------------------------------------
+local function layout()
+	local vp = screen.AbsoluteSize
+	if vp.X < 10 or vp.Y < 10 then
+		return
+	end
+	local Z = Common.Zones(vp)
+	uiScale.Scale = Z.Scale
+	gui.Size = UDim2.new(1 / Z.Scale, 0, 1 / Z.Scale, 0)
+	Common.SetZones(Z)
+	local c = Z.Compact
+
+	-- Menu del lobby
+	if c then
+		menu.Position = UDim2.new(0, Z.Margin, 0, Z.Margin)
+		menu.Size = UDim2.new(0, 104, 0, 112)
+		menuList.Padding = UDim.new(0, 5)
+		shopButton.Size = UDim2.new(0, 104, 0, 34)
+		dailyButton.Size = UDim2.new(0, 104, 0, 34)
+		boostButton.Size = UDim2.new(0, 104, 0, 34)
+	else
+		menu.Position = UDim2.new(0, 10, 0.5, -95)
+		menu.Size = UDim2.new(0, 124, 0, 190)
+		menuList.Padding = UDim.new(0, 8)
+		shopButton.Size = UDim2.new(0, 64, 0, 58)
+		dailyButton.Size = UDim2.new(0, 64, 0, 58)
+		boostButton.Size = UDim2.new(0, 124, 0, 46)
+	end
+	boostButton.TextSize = if c then 13 else 16
+
+	-- Pila lateral
+	sideStack.Position = UDim2.new(1, -(Z.Margin + Z.ColW + 8), 0, Z.ColTop)
+	sideStack.Size = UDim2.new(0, Z.SideW, 0, 0)
+	revealButton.Size = UDim2.new(1, 0, 0, Z.SideBtnH)
+	cameraButton.Size = UDim2.new(1, 0, 0, Z.SideBtnH)
+	for _, b in pairs(friendButtons) do
+		b.Size = UDim2.new(1, 0, 0, Z.SideBtnH + 4)
+	end
+
+	-- Oferta de vida extra (encima de la barra de espectador)
+	local above = Z.Bottom + Z.SpecH + 8
+	offerPanel.Position = UDim2.new(0.5, 0, 1, -above)
+	chip.Position = UDim2.new(0.5, 0, 1, -above)
+	if c then
+		offerPanel.Size = UDim2.new(0, math.min(360, Z.W - 2 * (Z.ColW + 24)), 0, 98)
+		offerTitle.Position, offerTitle.Size = UDim2.new(0, 10, 0, 5), UDim2.new(1, -20, 0, 22)
+		offerText.Position, offerText.Size = UDim2.new(0, 10, 0, 28), UDim2.new(1, -20, 0, 16)
+		timerBack.Position = UDim2.new(0, 12, 0, 47)
+		reviveButton.Size = UDim2.new(0.6, -16, 0, 34)
+		reviveButton.Position = UDim2.new(0, 12, 1, -42)
+		declineButton.Size = UDim2.new(0.4, -16, 0, 34)
+		declineButton.Position = UDim2.new(0.6, 4, 1, -42)
+		chip.Size = UDim2.new(0, 190, 0, 30)
+	else
+		offerPanel.Size = UDim2.new(0, 380, 0, 150)
+		offerTitle.Position, offerTitle.Size = UDim2.new(0, 10, 0, 8), UDim2.new(1, -20, 0, 28)
+		offerText.Position, offerText.Size = UDim2.new(0, 10, 0, 38), UDim2.new(1, -20, 0, 22)
+		timerBack.Position = UDim2.new(0, 12, 0, 66)
+		reviveButton.Size = UDim2.new(0.6, -16, 0, 44)
+		reviveButton.Position = UDim2.new(0, 12, 1, -56)
+		declineButton.Size = UDim2.new(0.4, -16, 0, 44)
+		declineButton.Position = UDim2.new(0.6, 4, 1, -56)
+		chip.Size = UDim2.new(0, 220, 0, 40)
+	end
+end
+
+screen:GetPropertyChangedSignal("AbsoluteSize"):Connect(layout)
+UserInputService:GetPropertyChangedSignal("KeyboardEnabled"):Connect(layout)
+UserInputService.LastInputTypeChanged:Connect(function(t)
+	if t == Enum.UserInputType.Touch or t == Enum.UserInputType.Keyboard then
+		layout()
+	end
+end)
+layout()
 refreshMenu()

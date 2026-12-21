@@ -3,6 +3,9 @@
 -- The Hollow Man irrumpe en la tienda por una entrada al azar (rompe la ventana lateral, revienta la puerta trasera,
 -- cae del ducto del techo o arranca la cortina), persigue al jugador mas cercano, retrocede con la linterna
 -- y no entra a un cuarto si tiene la puerta cerrada. Durante la noche tambien acecha y desaparece.
+-- Camina con animaciones reales (ver AvatarRig) y se guia con MonsterNav (Pathfinding + deteccion de atascos):
+-- las entradas lo dejan en un punto libre del piso (nunca en una esquina) y de ahi sigue el camino.
+-- Nada va en coordenadas fijas: las posiciones salen de las partes del mapa (Store.Markers, Zones, Rooms, Entries).
 
 local RunService = game:GetService("RunService")
 local TweenService = game:GetService("TweenService")
@@ -17,6 +20,7 @@ local Modules = ServerScriptService:WaitForChild("Modules")
 local StoreService = require(Modules:WaitForChild("StoreService"))
 local PlayerService = require(Modules:WaitForChild("PlayerService"))
 local GameRandom = require(Modules:WaitForChild("GameRandom"))
+local MonsterNav = require(Modules:WaitForChild("MonsterNav"))
 -- Todo el azar de The Hollow Man sale del Random de la partida (semilla nueva en cada partida), no del math.random global
 local math = GameRandom.Math
 
@@ -48,9 +52,20 @@ local function flat(v)
 	return Vector3.new(v.X, 0, v.Z)
 end
 
-local function build()
+-- Los modelos de las apariciones de lejos se anotan aqui para borrarlos si algo falla a medias
+local batch = nil
+
+local function build(track)
 	local model, rig = MrBagModel.Build(math.random(1, 1000000))
+	if track and batch then
+		table.insert(batch, model)
+	end
 	return model, rig
+end
+
+-- Una aparicion de lejos: lo que construya con build(true) se borra al terminar, falle o no
+local function buildGlimpse()
+	return build(true)
 end
 
 -- Una pieza del cuerpo para colgarle sonidos 3D
@@ -190,6 +205,8 @@ end
 
 -- Mueve el modelo de a hasta b (con y) mirando hacia donde va. arc = cuanto sube a la mitad del camino.
 -- opts.Ease: "smooth" (arranca y frena suave), "in" (acelera como cayendo) o nada (velocidad constante).
+-- opts.Air: true = todo el recorrido en el aire (animacion de caida); opts.AirFrom/AirTo (0 a 1) = solo esa parte del recorrido
+-- (el salto por la ventana): entra y sale suave.
 -- Devuelve la velocidad y la direccion con que termino, para que la persecucion siga sin tirones.
 local function travel(rig, a, b, seconds, opts)
 	opts = opts or {}
@@ -212,11 +229,19 @@ local function travel(rig, a, b, seconds, opts)
 		heading = turnToward(heading, face, TURN_RATE_FAST * dt)
 		-- Si no avanza por el piso (cae del ducto) la velocidad no cuenta para las piernas
 		local legSpeed = if (opts.Walk or 1) <= 0 then 0 else speed
+		local air = 0
+		if opts.Air then
+			air = 1
+		elseif opts.AirFrom then
+			local w = math.clamp((t - opts.AirFrom) / 0.12, 0, 1) * math.clamp((opts.AirTo - t) / 0.12, 0, 1)
+			air = w * w * (3 - 2 * w)
+		end
 		MrBagModel.Pose(rig, CFrame.lookAt(p, p + heading), {
 			Time = now,
 			Agitation = opts.Agitation or 0.7,
 			Walk = opts.Walk or 1,
 			Speed = legSpeed,
+			Air = air,
 			Lean = (opts.Lean or 0) * math.sin(t * math.pi),
 			Tilt = opts.Tilt or 0,
 			LookAt = nearestHead(p),
@@ -227,6 +252,36 @@ local function travel(rig, a, b, seconds, opts)
 		RunService.Heartbeat:Wait()
 	end
 	return speed, heading
+end
+
+---------------------------------------------------------------------
+-- Mapa: todo se lee de las partes con nombre de Workspace.Store (nada en coordenadas fijas)
+---------------------------------------------------------------------
+local function shopZone()
+	local store = workspace:FindFirstChild("Store")
+	local zones = store and store:FindFirstChild("Zones")
+	return zones and zones:FindFirstChild("Shop")
+end
+
+-- Hacia donde queda la calle (desde el centro de la tienda hasta la ventanilla) y la ventanilla misma
+local function streetFrame()
+	local spot = StoreService.Marker("CustomerSpot")
+	local zone = shopZone()
+	if not spot then
+		return nil
+	end
+	local origin = flat(spot.Position)
+	local out = if zone then flat(spot.Position - zone.Position) else Vector3.new(0, 0, -1)
+	out = if out.Magnitude > 0.5 then out.Unit else Vector3.new(0, 0, -1)
+	return {Spot = origin, Out = out, Side = Vector3.new(-out.Z, 0, out.X)}
+end
+
+-- El punto libre del piso mas cercano a p: ahi aterrizan las entradas (nunca en una esquina ni dentro de un estante)
+local function landingSpot(p)
+	local zone = shopZone()
+	return MonsterNav.OpenFloor(flat(p), MrBagService.CanStand, {
+		Radius = 14, Body = 1.6, Toward = if zone then flat(zone.Position) else nil,
+	})
 end
 
 ---------------------------------------------------------------------
@@ -391,9 +446,12 @@ local function windowBars()
 end
 
 -- La secuencia de irrupcion. Deja a The Hollow Man parado en entry.Inside. Devuelve la lista de cosas a restaurar.
-local function breakIn(entry, rig, shouldStop)
-	local restore = {Parts = {}, Debris = {}}
-	local inside = flat(entry.Inside)
+local function breakIn(entry, rig, shouldStop, restore)
+	-- restore viene de Run: si algo falla a medias igual se puede reponer la entrada
+	restore = restore or {Parts = {}, Debris = {}}
+	-- Donde cae adentro: el punto libre mas cercano al marcador Inside (si esta en una esquina o junto a un estante, se corre)
+	local inside = landingSpot(entry.Inside)
+	restore.Landing = inside
 	local outside = entry.Outside
 	local inward = flat(entry.Inside - entry.Outside)
 	inward = if inward.Magnitude > 0.05 then inward.Unit else Vector3.new(0, 0, 1)
@@ -428,7 +486,7 @@ local function breakIn(entry, rig, shouldStop)
 		StoreService.Flicker(6)
 		-- Trepa por el hueco: sube un poco, se inclina y cae adentro
 		-- (se agacha, se apoya en el marco y se deja caer: el arco y la inclinacion van suaves de punta a punta)
-		restore.EndSpeed, restore.EndFace = travel(rig, outsideFeet, inside, 1.6, {Arc = 1.4, Lean = 0.8, Walk = 0.6, Ease = "smooth", ShouldStop = shouldStop})
+		restore.EndSpeed, restore.EndFace = travel(rig, outsideFeet, inside, 1.7, {Arc = 1.4, Lean = 0.8, Walk = 0.6, Ease = "smooth", AirFrom = 0.28, AirTo = 0.78, ShouldStop = shouldStop})
 	elseif entry.Name == "BackDoor" then
 		local door = entry.Model:FindFirstChild("Door", true)
 		MrBagModel.Pose(rig, CFrame.lookAt(outsideFeet, outsideFeet + inward), {Time = os.clock(), Agitation = 0.9})
@@ -467,16 +525,27 @@ local function breakIn(entry, rig, shouldStop)
 			Sounds.Play("VentRattle", soundAnchor(rig))
 		end
 		StoreService.Flicker(6)
-		-- Cae del techo con los pies por delante, despacio al principio
-		local top = Vector3.new(inside.X, math.max(outside.Y, 10), inside.Z)
+		-- Cae del techo con los pies por delante, despacio al principio. Cae justo bajo el ducto; si ahi hay un mueble,
+		-- cae en el punto libre de siempre.
+		local drop = flat(entry.Inside)
+		if not MonsterNav.IsFree(drop, 1.2) then
+			drop = inside
+		end
+		local top = Vector3.new(drop.X, math.max(outside.Y, 10), drop.Z)
 		MrBagModel.Pose(rig, CFrame.lookAt(top, top + inward), {Time = os.clock(), Agitation = 1})
 		rig.Model.Parent = workspace
 		appear(rig, 0.35)
 		-- Primero se asoma y se deja colgar, luego cae acelerando (como cayendo de verdad)
-		travel(rig, top, top - Vector3.new(0, 0.8, 0), 0.5, {Walk = 0, Agitation = 1, Face = inward, Lean = 0.3, Ease = "smooth", ShouldStop = shouldStop})
-		restore.EndSpeed, restore.EndFace = travel(rig, top - Vector3.new(0, 0.8, 0), inside, 0.9, {Walk = 0, Agitation = 1, Face = inward, Ease = "in", ShouldStop = shouldStop})
-		Sounds.Play("Footstep", soundAnchor(rig), {Volume = 0.8, PlaybackSpeed = 0.5})
-		restore.EndSpeed = 0
+		travel(rig, top, top - Vector3.new(0, 0.8, 0), 0.5, {Walk = 0, Air = true, Agitation = 1, Face = inward, Lean = 0.3, Ease = "smooth", ShouldStop = shouldStop})
+		travel(rig, top - Vector3.new(0, 0.8, 0), drop, 0.9, {Walk = 0, Air = true, Agitation = 1, Face = inward, Ease = "in", ShouldStop = shouldStop})
+		Sounds.Play("Footstep", soundAnchor(rig), {Volume = 0.6, PlaybackSpeed = 0.5})
+		-- Se endereza y camina hasta el punto libre (si cayo justo ahi, no se mueve)
+		local settle = (inside - drop).Magnitude
+		if settle > 0.8 then
+			restore.EndSpeed, restore.EndFace = travel(rig, drop, inside, math.max(0.8, settle / 4), {Walk = 1, Agitation = 0.8, Ease = "smooth", ShouldStop = shouldStop})
+		else
+			restore.EndSpeed, restore.EndFace = 0, inward
+		end
 	else
 		-- FrontShutter: si la cortina esta abajo la arranca; si no, dobla los barrotes y se mete por encima del mostrador
 		local shutter = workspace.Store:FindFirstChild("Shutter")
@@ -503,7 +572,7 @@ local function breakIn(entry, rig, shouldStop)
 		end
 		task.wait(0.6)
 		StoreService.Flicker(6)
-		restore.EndSpeed, restore.EndFace = travel(rig, outsideFeet, inside, 1.8, {Arc = 2.3, Lean = 0.9, Walk = 0.5, Ease = "smooth", ShouldStop = shouldStop})
+		restore.EndSpeed, restore.EndFace = travel(rig, outsideFeet, inside, 1.9, {Arc = 2.3, Lean = 0.9, Walk = 0.5, Ease = "smooth", AirFrom = 0.3, AirTo = 0.78, ShouldStop = shouldStop})
 	end
 	return restore
 end
@@ -550,12 +619,15 @@ local function chase(opts, rig, startPos, startFace, startSpeed)
 	local vel = facing * (startSpeed or 0) -- velocidad real sobre el piso (sube y baja sin saltos)
 	local stepDist = 0
 
+	-- Guia: Pathfinding + esquivar paredes + detector de atasco
+	local nav = MonsterNav.new(MrBagService.CanStand, {Ignore = {rig.Model}})
 	local moving = true
 	local phaseEnds = os.clock() + 1.2
 	local tilt, tiltGoal, nod = 0, 0.25, 0
 	local nextRustle = os.clock() + 1.5
 	local seenTarget = false
 	local stareUntil = 0
+	local noPlayersFor = 0
 	local breath = Sounds.Loop("BagBreath", soundAnchor(rig), {Volume = 0.5, PlaybackSpeed = 0.7})
 
 	local started = os.clock()
@@ -573,12 +645,11 @@ local function chase(opts, rig, startPos, startFace, startSpeed)
 				tiltGoal = (math.random() - 0.5) * 0.4
 			else
 				phaseEnds = now + 0.25 + math.random() * 0.3
-				-- Tic: la cabeza se ladea de golpe
+				-- Tic: la cabeza se ladea (rapido pero no de golpe)
 				tiltGoal = (if math.random() < 0.5 then -1 else 1) * (0.35 + math.random() * 0.35)
-				tilt = tiltGoal
 			end
 		end
-		tilt = tilt + (tiltGoal - tilt) * math.min(1, dt * 6)
+		tilt = tilt + (tiltGoal - tilt) * math.min(1, dt * 7)
 
 		-- Linterna: si alguien lo alumbra, retrocede
 		local push = Vector3.zero
@@ -598,16 +669,29 @@ local function chase(opts, rig, startPos, startFace, startSpeed)
 		local lit = push.Magnitude > 0
 		local lookAt = nil
 		local agitation = if moving then 0.5 else 0.2
+		local alive = PlayerService.Alive()
+		if #alive == 0 then
+			-- Nadie vivo en la tienda: no se queda para siempre
+			noPlayersFor = noPlayersFor + dt
+			if noPlayersFor > 4 then
+				break
+			end
+		else
+			noPlayersFor = 0
+		end
 		if lit then
-			step = push.Unit * opts.Speed * 1.1 * dt
+			-- Retrocede por donde haya piso libre: si la pared le cierra el paso se desliza a lo largo de ella
+			local away = nav:Free(pos, push.Unit, 3)
+			step = away * opts.Speed * 1.1 * dt
 			nod = -0.25
-			tilt = tilt + math.sin(now * 40) * 0.05
+			tilt = tilt + math.sin(now * 40) * 0.04
 			agitation = 1
+			nav:Idle(pos) -- no cuenta como atasco mientras lo empujan
 		else
 			nod = nod * 0.9
 			-- Busca al jugador visible mas cercano
 			local best, bestDist = nil, math.huge
-			for _, entry in ipairs(PlayerService.Alive()) do
+			for _, entry in ipairs(alive) do
 				local p = flat(entry.Root.Position)
 				if not StoreService.IsHidden(entry.Root.Position, pos) then
 					local dist = (p - pos).Magnitude
@@ -624,35 +708,37 @@ local function chase(opts, rig, startPos, startFace, startSpeed)
 					stareUntil = now + 0.9
 					tilt = (if math.random() < 0.5 then -1 else 1) * 0.6
 					tiltGoal = tilt
-					Sounds.Play("BagBreath", soundAnchor(rig), {Volume = 0.9, PlaybackSpeed = 0.55})
+					Sounds.Play("BagBreath", soundAnchor(rig), {Volume = 0.8, PlaybackSpeed = 0.55})
 				end
 				local targetPos = flat(best.Root.Position)
 				local myRegion = StoreService.RegionOf(pos) or "Door"
 				local targetRegion = StoreService.RegionOf(targetPos)
-				local goal = targetPos
+				-- Respaldo si Pathfinding no encuentra camino: pasar por la puerta del cuarto (el del jugador o el suyo)
+				local via = nil
 				if targetRegion and myRegion ~= "Door" and targetRegion ~= myRegion then
-					-- Pasar por la puerta del cuarto (el del jugador o el suyo)
 					local room = if targetRegion ~= "Shop" then targetRegion else myRegion
 					local doorPos = StoreService.DoorPoint(room)
 					if doorPos then
-						goal = flat(doorPos)
+						via = flat(doorPos)
 					end
 				end
-				local toGoal = goal - pos
-				if toGoal.Magnitude > 0.05 then
-					facing = toGoal.Unit
-					if now < stareUntil then
-						agitation = 0.8
-					else
-						-- En los ultimos metros se abalanza
-						local lunge = bestDist < 6
-						if moving or lunge then
-							local speed = opts.Speed * (if lunge then 1.6 else 1.15)
-							step = facing * math.min(speed * dt, toGoal.Magnitude)
-						end
-						if lunge then
-							agitation = 1
-						end
+				local lunge = bestDist < 6
+				local walking = now >= stareUntil and (moving or lunge)
+				local dir = nav:Steer(pos, targetPos, dt, {Moving = walking, Via = via, Repath = if lunge then 0.5 else 1})
+				if dir.Magnitude > 0.05 then
+					facing = dir
+				end
+				if now < stareUntil then
+					agitation = 0.8
+				elseif walking and dir.Magnitude > 0.05 then
+					-- Va mas despacio cuando tiene que girar mucho (curvas abiertas, no giros en seco sobre los pies)
+					local align = heading:Dot(facing)
+					local turnFactor = math.clamp((if lunge then 0.6 else 0.3) + align * (if lunge then 0.4 else 0.7), 0.25, 1)
+					local speed = opts.Speed * (if lunge then 1.6 else 1.15) * turnFactor
+					local toTarget = (targetPos - pos).Magnitude
+					step = facing * math.min(speed * dt, toTarget)
+					if lunge then
+						agitation = 1
 					end
 				end
 				if bestDist < Config.MrBag.CatchDistance then
@@ -660,6 +746,7 @@ local function chase(opts, rig, startPos, startFace, startSpeed)
 				end
 			else
 				lookAt = nearestHead(pos)
+				nav:Idle(pos)
 			end
 		end
 
@@ -668,12 +755,16 @@ local function chase(opts, rig, startPos, startFace, startSpeed)
 		vel = vel:Lerp(wantVel, 1 - math.exp(-dt * ACCEL))
 		step = vel * dt
 
-		-- No atraviesa paredes ni puertas cerradas; si choca, se desliza por la pared
+		-- No atraviesa paredes, muebles ni puertas cerradas; si choca, se desliza por la pared
 		local before = pos
-		for _, try in ipairs({step, Vector3.new(step.X, 0, 0), Vector3.new(0, 0, step.Z)}) do
-			if try.Magnitude > 0 and MrBagService.CanStand(pos + try, pos) then
-				pos = pos + try
-				break
+		if step.Magnitude > 0.0005 then
+			local blocked = nav:Blocked(pos, step.Unit, step.Magnitude + 1.4)
+			for _, try in ipairs({step, Vector3.new(step.X, 0, 0), Vector3.new(0, 0, step.Z)}) do
+				if try.Magnitude > 0.0005 and MrBagService.CanStand(pos + try, pos)
+					and (not blocked or not nav:Blocked(pos, try.Unit, try.Magnitude + 1.4)) then
+					pos = pos + try
+					break
+				end
 			end
 		end
 		vel = (pos - before) / math.max(dt, 1 / 240)
@@ -694,19 +785,19 @@ local function chase(opts, rig, startPos, startFace, startSpeed)
 
 		if now >= nextRustle then
 			nextRustle = now + 1.4 + math.random() * 1.8
-			Sounds.Play("BagRustle", soundAnchor(rig), {PlaybackSpeed = 0.85 + math.random() * 0.3, Volume = if moving then 0.7 else 0.4})
+			Sounds.Play("BagRustle", soundAnchor(rig), {PlaybackSpeed = 0.85 + math.random() * 0.3, Volume = if moving then 0.6 else 0.35})
 		end
-		-- La respiracion suena mas fuerte y rapida cuanto mas cerca esta alguien
+		-- La respiracion suena mas fuerte y rapida cuanto mas cerca esta alguien (sin pasar de un volumen moderado)
 		if breath then
 			local _, d = nearestHead(pos)
 			local near = math.clamp(1 - (d - 3) / 25, 0, 1)
-			breath.Volume = 0.25 + near * 0.6
+			breath.Volume = 0.25 + near * 0.45
 			breath.PlaybackSpeed = 0.65 + near * 0.3
 		end
 
 		-- El cuerpo gira de a poco hacia donde quiere mirar; con la linterna encima se queda mirando la luz
 		local look = if lit then -push.Unit else facing
-		local lunging = agitation >= 1
+		local lunging = agitation >= 1 and not lit
 		heading = turnToward(heading, look, (if lunging or lit then TURN_RATE_FAST else TURN_RATE) * dt)
 		-- Camina de espaldas (velocidad negativa) cuando retrocede con la linterna encima
 		local signedSpeed = if vel:Dot(heading) < 0 then -speedNow else speedNow
@@ -721,6 +812,7 @@ local function chase(opts, rig, startPos, startFace, startSpeed)
 			Lit = lit,
 		})
 	end
+	nav:Destroy()
 	if breath then
 		breath:Destroy()
 	end
@@ -734,12 +826,13 @@ function MrBagService.Run(opts)
 	end
 	local entry = pickEntry()
 	local model, rig = build()
-	local restore = nil
+	model:SetAttribute("MonsterRun", true) -- MonsterDirector.Sweep lo borra si algo falla y queda perdido
+	local restore = {Parts = {}, Debris = {}}
 	local ok, err = pcall(function()
 		if entry then
-			restore = breakIn(entry, rig, shouldStop)
+			breakIn(entry, rig, shouldStop, restore)
 		else
-			local fallback = StoreService.Marker("BagEntry").Position
+			local fallback = landingSpot(StoreService.Marker("BagEntry").Position)
 			MrBagModel.Pose(rig, CFrame.new(flat(fallback)), {Time = os.clock()})
 			model.Parent = workspace
 		end
@@ -747,8 +840,8 @@ function MrBagService.Run(opts)
 			return
 		end
 		Sounds.Play("BagRustle", soundAnchor(rig))
-		chase(opts, rig, if entry then entry.Inside else StoreService.Marker("BagEntry").Position,
-			restore and restore.EndFace, restore and restore.EndSpeed)
+		chase(opts, rig, if entry then (restore.Landing or entry.Inside) else landingSpot(StoreService.Marker("BagEntry").Position),
+			restore.EndFace, restore.EndSpeed)
 	end)
 
 	-- Se va: se desvanece, las luces vuelven y la entrada queda como estaba
@@ -790,9 +883,15 @@ end
 
 -- Parado lejos, al otro lado de la calle, mirando la tienda
 local function glimpseStreet(keep)
-	local model, rig = build()
-	local spot = Vector3.new(math.random(-16, 16), 0, -38 - math.random() * 6)
-	local root = CFrame.lookAt(spot, Vector3.new(0, 0, -8))
+	local frame = streetFrame()
+	if not frame then
+		glimpseKnock()
+		return
+	end
+	local model, rig = buildGlimpse()
+	-- Al otro lado de la calle, frente a la ventanilla (la calle queda del lado de afuera del mapa)
+	local spot = frame.Spot + frame.Out * (26 + math.random() * 6) + frame.Side * (math.random() * 28 - 14)
+	local root = CFrame.lookAt(spot, frame.Spot)
 	MrBagModel.Pose(rig, root, {Time = os.clock()})
 	model.Parent = workspace
 	local lampHead, lampLight = streetLamp()
@@ -817,11 +916,28 @@ end
 
 -- Una silueta pasa por la banqueta, detras de la ventanilla
 local function glimpseWindowPass(keep)
-	local model, rig = build()
+	local frame = streetFrame()
+	if not frame then
+		glimpseKnock()
+		return
+	end
+	local model, rig = buildGlimpse()
 	MrBagModel.SetEyeGlow(rig, false)
 	local dirSign = if math.random() < 0.5 then 1 else -1
-	local from = Vector3.new(-12 * dirSign, 0, -13)
-	local to = Vector3.new(12 * dirSign, 0, -13)
+	-- Camina por la banqueta (la linea de CustomerSpawn a CustomerExit), frente a la ventanilla
+	local lane = frame.Side
+	local origin = frame.Spot + frame.Out * 3
+	local spawn, exit = StoreService.Marker("CustomerSpawn"), StoreService.Marker("CustomerExit")
+	if spawn and exit then
+		local laneDir = flat(exit.Position - spawn.Position)
+		if laneDir.Magnitude > 1 then
+			lane = laneDir.Unit
+			local t = (frame.Spot - flat(spawn.Position)):Dot(lane)
+			origin = flat(spawn.Position) + lane * t
+		end
+	end
+	local from = origin - lane * 12 * dirSign
+	local to = origin + lane * 12 * dirSign
 	local duration = 3.4
 	local started = os.clock()
 	model.Parent = workspace
@@ -848,7 +964,7 @@ local function glimpseSideWindow(keep)
 	local inward = flat(e.Inside - e.Outside)
 	inward = if inward.Magnitude > 0.05 then inward.Unit else Vector3.new(1, 0, 0)
 	local feet = Vector3.new(e.Outside.X, 0, e.Outside.Z) - inward * 0.6
-	local model, rig = build()
+	local model, rig = buildGlimpse()
 	local root = CFrame.lookAt(feet, feet + inward)
 	MrBagModel.Pose(rig, root, {Time = os.clock()})
 	model.Parent = workspace
@@ -908,10 +1024,22 @@ end
 -- Su cara en el fondo de la bodega o del cuarto frio, vista por la puerta abierta
 local function glimpseRoom(keep)
 	local options = {}
-	local spots = {
-		Bodega = Vector3.new(-36.5, 0, 14.25),
-		Cooler = Vector3.new(36.5, 0, 14.75),
-	}
+	-- El fondo de cada cuarto: desde la puerta hacia adentro, casi hasta la pared de atras
+	local spots = {}
+	local roomsFolder = workspace:FindFirstChild("Store") and workspace.Store:FindFirstChild("Rooms")
+	for _, name in ipairs({"Bodega", "Cooler"}) do
+		local roomModel = roomsFolder and roomsFolder:FindFirstChild(name)
+		local zone = roomModel and roomModel:FindFirstChild("Zone")
+		local doorPos = StoreService.DoorPoint(name)
+		if zone and doorPos then
+			local inward = flat(zone.Position - doorPos)
+			if inward.Magnitude > 1 then
+				inward = inward.Unit
+				local half = if math.abs(inward.X) >= math.abs(inward.Z) then zone.Size.X / 2 else zone.Size.Z / 2
+				spots[name] = flat(zone.Position) + inward * math.max(0, half - 2)
+			end
+		end
+	end
 	for room, spot in pairs(spots) do
 		if StoreService.IsDoorOpen(room) then
 			local someoneInside = false
@@ -930,7 +1058,7 @@ local function glimpseRoom(keep)
 		return
 	end
 	local pick = options[math.random(1, #options)]
-	local model, rig = build()
+	local model, rig = buildGlimpse()
 	local door = StoreService.DoorPoint(pick.Room)
 	local root = CFrame.lookAt(pick.Spot, Vector3.new(door.X, 0, door.Z))
 	MrBagModel.Pose(rig, root, {Time = os.clock()})
@@ -1025,9 +1153,18 @@ function MrBagService.Ambient(nightNumber, isRunning, isChasing)
 			break
 		end
 		if not isChasing() then
+			batch = {}
+			local mine = batch
 			local ok, err = pcall(pickGlimpse(nightNumber), keep)
+			batch = nil
 			if not ok then
 				warn("The Hollow Man glimpse failed: " .. tostring(err))
+			end
+			-- Si algo fallo a medias, no queda ningun monstruo parado en la tienda
+			for _, m in ipairs(mine) do
+				if m.Parent then
+					m:Destroy()
+				end
 			end
 		end
 		local base = math.max(8, 32 - nightNumber * 5)

@@ -8,6 +8,8 @@
 --            (pueden coincidir). Con 1 jugador nunca estan los dos a la vez.
 -- Las apariciones de lejos: The Hollow Man todas las noches, The Smiler en las noches 3 a 5.
 -- El Smiler entra con una escena al azar (ver SmilerService); opts.SmilerScene fuerza una ("lights", "vent", "door", "window", "corridor").
+-- Los dos caminan guiados por MonsterNav (Pathfinding + deteccion de atascos) y se van solos si termina la noche
+-- (ShouldStop) o si no queda nadie vivo; Sweep() borra cualquier modelo de monstruo que haya quedado perdido.
 
 local ServerScriptService = game:GetService("ServerScriptService")
 
@@ -27,12 +29,32 @@ local order = {}    -- kinds activos, el ultimo en llegar va al final
 local stopFlags = {} -- [kind] = true para que se vaya
 local lastKind = nil
 
+-- Borra los modelos de persecucion que hayan quedado en el workspace cuando no hay ningun monstruo activo
+-- (los dos servicios ya limpian al irse; esto es un seguro por si algo fallo a medias)
+local function sweep()
+	if next(active) ~= nil then
+		return 0
+	end
+	local n = 0
+	for _, d in ipairs(workspace:GetChildren()) do
+		if d:IsA("Model") and d:GetAttribute("MonsterRun") == true then
+			d:Destroy()
+			n += 1
+		end
+	end
+	return n
+end
+
 local function other(kind)
 	return if kind == "MrBag" then "Smiler" else "MrBag"
 end
 
 function MonsterDirector.IsActive(kind)
 	return active[kind] == true
+end
+
+function MonsterDirector.Sweep()
+	return sweep()
 end
 
 function MonsterDirector.Any()
@@ -68,7 +90,7 @@ function MonsterDirector.Pick(night, playerCount, forced)
 	if MonsterDirector.Any() then
 		-- Ya hay uno adentro: solo se suma el otro, en la noche 5 y con 2 o mas jugadores
 		if night >= 5 and playerCount >= 2 then
-			kind = other(next(active))
+			kind = other((next(active)))
 			if active[kind] then
 				return nil
 			end
@@ -133,6 +155,7 @@ function MonsterDirector.Start(kind, opts, onDone)
 		if not ok then
 			warn(kind .. " failed: " .. tostring(result))
 		end
+		sweep()
 		if onDone then
 			onDone(kind, ok, result)
 		end

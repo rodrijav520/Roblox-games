@@ -5,6 +5,8 @@
 -- las rodillas, una bolsa amarrada en la cabeza donde se marca la cara (frente, nariz, boca abierta) y un
 -- solo agujero roto donde brilla algo. Las asas de la bolsa le cuelgan como orejas.
 -- Si existe ReplicatedStorage.Assets.MrBag (un Model), se usa ese modelo en su lugar.
+-- Si es un avatar R15 (Humanoid + HumanoidRootPart) camina con animaciones reales (ver AvatarRig; Pose acepta Air = 0 a 1
+-- para el salto por la ventana y la caida del ducto); sin avatar usa el modelo de piezas de abajo.
 -- El pivote queda en los pies (y = 0) y mira hacia -Z.
 
 local AvatarRig = require(script.Parent:WaitForChild("AvatarRig"))

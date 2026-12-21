@@ -20,6 +20,13 @@ local make, label, button = Common.make, Common.label, Common.button
 local Letter = {}
 Letter.__index = Letter
 
+local function maxSizeOf(obj, size)
+	local k = obj:FindFirstChildOfClass("UITextSizeConstraint")
+	if k then
+		k.MaxTextSize = size
+	end
+end
+
 local FOOTER = "Don't open the gate unless you have to. Check every customer in the book first.\nYour shift runs from 10 PM to 5 AM."
 
 -- deps: {Config, CharacterBuilder, MrBagModel, Sounds, Remotes, myId}
@@ -51,7 +58,7 @@ function Letter.new(gui, deps)
 		BorderSizePixel = 0,
 		ZIndex = 31,
 	}, backdrop)
-	make("UISizeConstraint", {MaxSize = Vector2.new(1000, 760), MinSize = Vector2.new(480, 300)}, paper)
+	self.PaperSize = make("UISizeConstraint", {MaxSize = Vector2.new(1000, 760), MinSize = Vector2.new(480, 300)}, paper)
 	Common.agePaper(paper, 11)
 	Common.tape(paper, UDim2.new(0.08, 0, 0, 2), -14, 40)
 	Common.tape(paper, UDim2.new(0.93, 0, 0, 4), 11, 40)
@@ -67,7 +74,7 @@ function Letter.new(gui, deps)
 		ZIndex = 33,
 	})
 	Common.fit(self.Title, 18, 32)
-	make("Frame", {
+	self.Line = make("Frame", {
 		Size = UDim2.new(0.6, 0, 0, 2),
 		Position = UDim2.new(0.34, 0, 0, 62),
 		BackgroundColor3 = Common.INK_SOFT,
@@ -87,6 +94,7 @@ function Letter.new(gui, deps)
 		AutomaticCanvasSize = Enum.AutomaticSize.Y,
 		ZIndex = 33,
 	}, paper)
+	self.Scroll = scroll
 	self.Body = label(scroll, {
 		Size = UDim2.new(1, -10, 0, 0),
 		AutomaticSize = Enum.AutomaticSize.Y,
@@ -99,7 +107,7 @@ function Letter.new(gui, deps)
 		ZIndex = 34,
 	})
 
-	label(paper, {
+	self.Footer = label(paper, {
 		Size = UDim2.new(0.62, 0, 0, 44),
 		Position = UDim2.new(0.34, 0, 1, -130),
 		Font = Common.TYPE,
@@ -165,7 +173,71 @@ function Letter.new(gui, deps)
 		end
 	end)
 
+	Common.OnLayout(function(Z)
+		self:Layout(Z)
+	end)
 	return self
+end
+
+-- Acomodo segun la pantalla. Celular: la hoja ocupa casi toda la pantalla, letra mas chica y el texto con mas alto
+-- (arriba el titulo, en medio el texto con scroll, abajo el estado y los botones: nada se pisa).
+function Letter:Layout(Z)
+	local c = Z.Compact
+	if c then
+		self.Paper.Size = UDim2.new(0.96, 0, 0.94, 0)
+		self.Paper.Position = UDim2.new(0.5, 0, 0.5, 0)
+		self.PaperSize.MinSize = Vector2.new(320, 200)
+		self.Title.Size = UDim2.new(0.5, 0, 0, 30)
+		self.Title.Position = UDim2.new(0.34, 0, 0, 6)
+		maxSizeOf(self.Title, 22)
+		self.Line.Position = UDim2.new(0.34, 0, 0, 38)
+		self.Scroll.Position = UDim2.new(0.34, 0, 0, 44)
+		self.Scroll.Size = UDim2.new(0.62, 0, 1, -(44 + 104))
+		self.Body.TextSize = 14
+		self.Body.LineHeight = 1.08
+		self.Footer.Size = UDim2.new(0.62, 0, 0, 34)
+		self.Footer.Position = UDim2.new(0.34, 0, 1, -100)
+		self.Footer.TextSize = 12
+		self.ReadyStatus.Size = UDim2.new(0.62, 0, 0, 18)
+		self.ReadyStatus.Position = UDim2.new(0.34, 0, 1, -64)
+		self.ReadyStatus.TextSize = 13
+		self.ReadyButton.Size = UDim2.new(0, 150, 0, 34)
+		self.ReadyButton.Position = UDim2.new(0.34, 0, 1, -42)
+		self.ReadyButton.TextSize = 16
+		self.CloseButton.Size = UDim2.new(0, 100, 0, 34)
+		self.CloseButton.Position = UDim2.new(1, -112, 1, -42)
+		self.CloseButton.TextSize = 15
+		self.ListenButton.Size = UDim2.new(0, 84, 0, 26)
+		self.ListenButton.Position = UDim2.new(1, -10, 0, 6)
+		self.ListenButton.TextSize = 13
+	else
+		self.Paper.Size = UDim2.new(0.72, 0, 0.84, 0)
+		self.Paper.Position = UDim2.new(0.5, 0, 0.52, 0)
+		self.PaperSize.MinSize = Vector2.new(480, 300)
+		self.Title.Size = UDim2.new(0.5, 0, 0, 46)
+		self.Title.Position = UDim2.new(0.34, 0, 0, 14)
+		maxSizeOf(self.Title, 32)
+		self.Line.Position = UDim2.new(0.34, 0, 0, 62)
+		self.Scroll.Position = UDim2.new(0.34, 0, 0, 70)
+		self.Scroll.Size = UDim2.new(0.62, 0, 1, -214)
+		self.Body.TextSize = Common.TEXT.Body
+		self.Body.LineHeight = 1.15
+		self.Footer.Size = UDim2.new(0.62, 0, 0, 44)
+		self.Footer.Position = UDim2.new(0.34, 0, 1, -130)
+		self.Footer.TextSize = 15
+		self.ReadyStatus.Size = UDim2.new(0.62, 0, 0, 22)
+		self.ReadyStatus.Position = UDim2.new(0.34, 0, 1, -84)
+		self.ReadyStatus.TextSize = 16
+		self.ReadyButton.Size = UDim2.new(0, 190, 0, 44)
+		self.ReadyButton.Position = UDim2.new(0.34, 0, 1, -60)
+		self.ReadyButton.TextSize = 20
+		self.CloseButton.Size = UDim2.new(0, 120, 0, 44)
+		self.CloseButton.Position = UDim2.new(1, -144, 1, -60)
+		self.CloseButton.TextSize = 18
+		self.ListenButton.Size = UDim2.new(0, 104, 0, 34)
+		self.ListenButton.Position = UDim2.new(1, -18, 0, 16)
+		self.ListenButton.TextSize = 16
+	end
 end
 
 -- Las "fotos" se arman la primera vez que se abre la carta
@@ -252,8 +324,9 @@ function Letter:Open(title, text, opts)
 	local wasOpen = self.Backdrop.Visible
 	self.Backdrop.Visible = true
 	if not wasOpen then
-		self.Paper.Position = UDim2.new(0.5, 0, 0.58, 0)
-		TweenService:Create(self.Paper, TweenInfo.new(0.35, Enum.EasingStyle.Quad), {Position = UDim2.new(0.5, 0, 0.52, 0)}):Play()
+		local restY = if Common.Z.Compact then 0.5 else 0.52
+		self.Paper.Position = UDim2.new(0.5, 0, restY + 0.06, 0)
+		TweenService:Create(self.Paper, TweenInfo.new(0.35, Enum.EasingStyle.Quad), {Position = UDim2.new(0.5, 0, restY, 0)}):Play()
 		self.Deps.Sounds.Play("PaperRustle")
 		-- Primera vez que se abre la carta de reglas: se lee sola si quedan pedidos de voz de sobra
 		if self.Briefing and not autoListened and Voice and Voice.Enabled() and Voice.CanAfford(2) and Voice.CanAfford(0) then
