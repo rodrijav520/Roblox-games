@@ -1060,7 +1060,7 @@ minuteHand.CFrame = clockCF * CFrame.new(0, minuteHand.Size.Y / 2 - 0.04, -0.17)
 secondHand.CFrame = clockCF * CFrame.new(0, secondHand.Size.Y / 2 - 0.2, -0.19)
 disc("Cap", 0.05, 0.22, -0.21, Color3.fromRGB(150, 118, 58), {Material = Enum.Material.Metal})
 disc("CapPin", 0.04, 0.09, -0.235, DARK_STEEL, {Material = Enum.Material.Metal})
-disc("Glass", 0.02, 2.98, -0.25, Color3.fromRGB(220, 230, 235), {Material = Enum.Material.Glass, Transparency = 0.9})
+disc("Glass", 0.02, 2.98, -0.25, Color3.fromRGB(220, 230, 235), {Transparency = 0.93, Reflectance = 0.05}) -- sin Material Glass: tapa los SurfaceGui de atras
 piece(clock, "Crack", Vector3.new(0.02, 1.3, 0.01), clockCF * CFrame.new(0.45, 0.35, -0.265) * CFrame.Angles(0, 0, math.rad(35)), Color3.fromRGB(230, 235, 240), {Transparency = 0.45})
 piece(clock, "Crack2", Vector3.new(0.02, 0.7, 0.01), clockCF * CFrame.new(0.08, 0.8, -0.265) * CFrame.Angles(0, 0, math.rad(-20)), Color3.fromRGB(230, 235, 240), {Transparency = 0.45})
 -- Tornillos del aro
