@@ -4,10 +4,11 @@
 
 ## En qué quedamos
 
-- **Ronda 9 construida** y dentro de Studio (guardada, **sin publicar**). Los jugadores siguen viendo la versión anterior.
+- **Ronda 9 publicada** el 22 de diciembre (versión 25 del place, commit `a4ea6e8`). Para volver atrás: versión "Antes de la ronda 9" en el historial.
+- **Audiencia:** hoy solo entran el dueño, los colaboradores y los evaluadores invitados, y los evaluadores menores de 16 no tienen acceso. No está lanzado al público. Se cambia en Studio: Archivo > Administrar audiencia.
 - Probada con 1 jugador en computadora y en celular emulado (800x360): lobby, elección de modo, carta, cliente, cuaderno, los tres monstruos, recibo, noches 4 y 5 con cinemática final y 4 noches de infinito (saltando el tiempo). Sin errores de scripts. Tres revisores independientes: 14 hallazgos, 13 corregidos (falta grabar dos frases).
 - Pases y productos ya creados en Roblox, **fuera de venta**.
-- **Siguiente paso:** jugarla dos o más personas (Test > Clients and Servers o publicada), aprobar el estilo visual y publicar.
+- **Siguiente paso:** probarla publicada con 1, 2 y 3 jugadores, juntar comentarios y corregir. Después, aprobar el estilo visual.
 
 ## Ronda 9: qué se hizo
 
