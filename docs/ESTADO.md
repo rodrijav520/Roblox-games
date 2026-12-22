@@ -4,76 +4,56 @@
 
 ## En qué quedamos
 
-- El juego corre de principio a fin con 1 jugador: lobby, 5 noches, vecinos, anomalías, dos monstruos, tienda y guardado.
-- Los 45 scripts de Studio son idénticos al repo (comprobado el 22 dic sobre el commit `0718ebd`).
-- Se hizo una auditoría completa y se probó con otras personas. De ahí sale la ronda 9.
-- **Siguiente paso:** construir la ronda 9, en el orden de la lista de abajo.
+- **Ronda 9 construida** y dentro de Studio (guardada, **sin publicar**). Los jugadores siguen viendo la versión anterior.
+- Probada con 1 jugador en computadora y en celular emulado (800x360): lobby, elección de modo, carta, noche 1, cliente, cuaderno, los tres monstruos y el recibo de cierre. Sin errores de scripts.
+- Pases y productos ya creados en Roblox, **fuera de venta**.
+- **Siguiente paso:** jugarla dos o más personas (Test > Clients and Servers o publicada), aprobar el estilo visual y publicar.
 
-## Ronda 9: lo pedido el 22 de diciembre
+## Ronda 9: qué se hizo
 
-### Lobby
-- [ ] Parkour más largo, más difícil y para varios a la vez. Que un salto no permita saltarse peldaños ni niveles.
-- [ ] Quitar de la vista las cajas rojas que dicen "OFF" y conservar el límite del mapa.
-- [ ] Dos grupos de plataformas de 1, 2, 3 y 4 jugadores: uno a la izquierda y otro a la derecha.
-- [ ] Lobby un poco más grande, con mejor árbol, regalos y acabados.
+**Lobby.** 200x150. Parkour en espiral de 40 plataformas y 5 puntos de control; un validador comprueba que no haya atajos ni saltos imposibles. Dos grupos de aros (izquierda y derecha) que funcionan a la vez. Edificios propios, árbol y regalos nuevos.
 
-### Ritmo y anomalías
-- [ ] Más aleatorio: qué vecinos llegan, qué piden, qué anomalías salen y cuándo.
-- [ ] Siempre algo que hacer entre clientes (tareas, más anomalías), sin que se sienta apurado. No tocar la paciencia del cliente.
-- [ ] Con 2, 3 y 4 jugadores, claramente más intenso.
-- [ ] Nada de iluminar la anomalía ni avisarla en pantalla. En su lugar, una pista sutil.
-- [ ] Mantener las flechas hacia el producto: gustan.
-- [ ] Anomalía de la tele: se enciende sola con un programa.
-- [ ] Más vecinos y más anomalías.
-- [ ] Rayos que apagan la luz unos segundos de vez en cuando.
+**Modos.** Al llenarse un aro se vota: Rápido (5 noches, con cinemática final) o Infinito (noches sin fin, reglas al azar, dificultad cada 3 noches, noche especial cada 5, récord personal).
 
-### Modos
-- [ ] Después de elegir cuántos juegan, elegir modo:
-  - **Rápido:** 5 noches, con cinemática al inicio y al final.
-  - **Infinito:** noches sin fin, ninguna igual, dificultad por escalones, récord personal de noches.
+**Ritmo.** Las anomalías ya no van atadas a los clientes. Hay 8 tareas entre clientes, intrusiones sin motivo y rayos que apagan la luz. Un director evita que pasen más de unos 45 s sin nada. Más jugadores, más movimiento.
 
-### Monstruos
-- [ ] Un tercer monstruo, que dé más miedo.
-- [ ] Nombres nuevos para The Hollow Man y Mr. Bag.
-- [ ] Entradas y salidas animadas (ventana, puerta, techo). Nunca aparecer ni desaparecer de golpe.
-- [ ] Linterna: si se le apunta unos segundos seguidos, huye con una animación. Hoy solo se desliza hacia atrás y da risa.
-- [ ] A veces entran sin motivo aparente. Más sonido y suspenso.
+**Anomalías.** De 25 a 39. Ya no brillan ni se anuncian: se corta el zumbido de la tienda, suena algo en el lugar, parpadea la lámpara cercana, gruñe el perro o lo comenta el vecino.
 
-### Multijugador
-- [ ] El cuaderno lo pueden abrir todos a la vez.
-- [ ] La partida espera a que lleguen todos antes de empezar.
+**Monstruos.** Nombres nuevos y una historia común: fueron vecinos de la calle.
+- **Tall Tomas** (`MrBag`): se tapa la cara con la luz y huye si se la sostienen unos 3.5 s.
+- **Peekaboo Pete** (`Smiler`): solo avanza si nadie lo mira. Ya respeta la dificultad.
+- **Creaky Carla** (`Listener`, nueva): ciega, caza por el ruido. Hay que quedarse quieto.
+- Todos entran y salen con animación por ventana, puerta, ducto o debajo de una góndola.
 
-### Aspecto
-- [ ] Rediseño general más realista: piso, fachada, estantes, productos, ventanas, vecinos, monstruos.
-- [ ] Primero una muestra de varios objetos para aprobar el estilo.
-- [ ] Rehacer el cartel de Ms. Alice (letras negras sobre blanco) y el reloj de pared.
-- [ ] Tele más grande y oficina más amplia.
+**Interfaz.** Un solo mensaje a la vez; se explica la primera vez y luego se acorta. Botones con icono. Cuaderno para todos a la vez. Se quitó "Revelar (V)" (los guardados se vuelven 50 monedas). Recibo al cerrar cada noche con lo que se pasó por alto.
 
-### Ventas
-- [ ] Crear pases y productos en Roblox y poner sus ids en `Config.Monetization`. Hoy todos están en 0 y no se vende nada.
-- [ ] Antes de vender: asegurar que vidas extra e impulsos no se pierdan al pasar del lobby a la partida.
+**Vecinos.** 4 nuevos (24). Piden lo suyo el 65 % de las veces y otra cosa el resto: **pedir otro producto ya no delata a un Copycat**; solo pedir algo que la tienda no vende.
+
+**Mapa.** Luz realista, techo que no se atraviesa, oficina más amplia, reloj, cartel, tele, letreros, etiquetas y empaques nuevos. La tienda bajó de 3,824 a unas 2,340 piezas.
+
+**Guardado y seguridad.** Límites de frecuencia en los mensajes del cliente, reportes con distancia máxima, multas individuales, impulsos guardados por diferencias y guardado antes de viajar.
+
+## Pendiente
+
+- [ ] Prueba real con 2 a 4 jugadores: voto de modo, espera del grupo, cuaderno compartido, dificultad.
+- [ ] Prueba publicada: viaje a servidor privado, guardado de monedas y récord, compras.
+- [ ] Poner a la venta los pases y productos después de esa prueba.
+- [ ] Segunda parte del aspecto: vecinos, cajas de las góndolas, fachada, pisos y paredes con materiales propios.
+- [ ] Iconos de los 9 pases y productos (hoy usan el de Roblox).
+- [ ] Voces para las líneas nuevas: 2 de la cinemática inicial, 6 de la final y los 4 vecinos nuevos.
+- [ ] Jugar completas las 5 noches y varias de infinito para ajustar el ritmo.
 
 ## Errores conocidos
 
-| Error | Dónde | Cómo se comprobó |
+| Error | Dónde | Nota |
 |---|---|---|
-| La luz realista nunca se aplicó: `Technology` ya no se puede cambiar por script y un `pcall` esconde el fallo. Hay que usar `LightingStyle` | `map/BuildMap.lua:3256` | Studio y documentación |
-| The Smiler dura siempre 100 s: se lee `SmilerDuration`, que nadie manda | `MonsterDirector.lua:135` | Código |
-| La linterna empuja al monstruo a través de las paredes | `MrBagService.lua:654` | Código |
-| La partida empieza cuando el primero en cargar marca "listo", sin esperar al resto | `GameManager.server.lua:861` | Código |
-| Se puede reportar una anomalía desde cualquier distancia | `GameManager.server.lua:370` | Código |
-| Los reportes falsos de un jugador vacían las monedas del equipo | `GameManager.server.lua:125` | Código |
-| Varios mensajes del cliente no tienen límite de frecuencia (linterna, listo, cuaderno, decisión, preferencias) | `GameManager.server.lua`, `PlayerService.lua` | Auditoría |
-| Los impulsos se guardan enteros, sin bloqueo entre servidores: podrían perderse al viajar a la partida | `PlayerService.lua:189` | Código, sin reproducir |
-| El lobby arma unos 70 modelos de vecinos que no usa | `CustomerService.lua:21` | Auditoría |
-| De pie sobre un objeto alto (zona de la caja de fusibles) la cámara atraviesa el techo | Mapa | Reportado al jugar |
-| El cuaderno para un solo lector falla con 2 o 3 jugadores | `PlayerService.lua` | Reportado al jugar |
-| La bolsa de papas sale blanca: Roblox no aprueba la textura `9593827153` | `Assets.Products.CrunchyChips` | Consola de Studio |
-| `tools/studio-bridge/sync.js` busca el repo en `../roblox-games` y no funciona desde dentro del repo | `sync.js` | Código |
+| Roblox limita cuántas texturas PBR sube esta cuenta por hora (error 429) | Studio | Generar pocas piezas por sesión y revisar la consola |
+| Con la espalda pegada al mostrador, la cámara puede salirse por la ventanilla | Mapa | Menor |
+| Los letreros de los aros SOLO tapan parte de la pantalla del lobby desde ciertos ángulos | `LobbyService` | Menor |
+| Imagen `81504106` no existe | Un modelo de la Creator Store | Solo aviso en consola |
 
 ## Falta probar
 
-- Partidas reales de 2 a 4 jugadores después de la ronda 9.
 - El viaje a servidor privado y el guardado de monedas, con el juego publicado.
 - Volumen de sonidos y voces en celular.
 
@@ -89,7 +69,7 @@ Place `96932212060485`, experiencia `10791468333`, dueño `baitman0218`, Team Cr
 - `StarterPlayer.StarterPlayerScripts`: scripts del cliente y carpeta `UI`.
 - Sin scripts fuera del repo.
 
-**Solo existe en Studio** (no está en el repo): `ReplicatedStorage.Assets`, con 13 productos, 36 muebles, 9 piezas del lobby, 6 mascotas y los avatares `MrBag` y `Smiler`.
+**Solo existe en Studio** (no está en el repo): `ReplicatedStorage.Assets`, con productos, muebles, piezas del lobby (`TreeR9` y `GiftR9` son las nuevas), mascotas y los avatares `MrBag`, `Smiler` y `Listener`. En `ServerStorage.Ronda9` están las galletas generadas, guardadas para usarlas de cerca.
 
 ## Decisiones
 
@@ -102,6 +82,9 @@ Place `96932212060485`, experiencia `10791468333`, dueño `baitman0218`, Team Cr
 | 22 dic | Las anomalías ya no brillan ni se anuncian en pantalla |
 | 22 dic | Habrá modo rápido (5 noches) y modo infinito |
 | 22 dic | Los monstruos cambian de nombre y habrá tres |
+| 22 dic | Monstruos: Tall Tomas, Peekaboo Pete y Creaky Carla, antiguos vecinos |
+| 22 dic | Pedir otro producto de la tienda ya no es pista de Copycat |
+| 22 dic | En los estantes van cajas con etiqueta; los modelos muy detallados se pierden a esa distancia |
 | 22 dic | Se trabaja por turnos, nunca los dos a la vez |
 
 ## Qué gusta y qué no
@@ -118,6 +101,14 @@ Place `96932212060485`, experiencia `10791468333`, dueño `baitman0218`, Team Cr
 - Una mecánica "para que hablen entre ellos" puede estorbar en la práctica. Probar con personas antes de pulirla.
 - Los límites del mapa tienen que ser invisibles desde el primer día.
 - Los hallazgos de un agente se comprueban en el código antes de darlos por ciertos.
+
+- Las cajas rojas "OOF!" salen cuando a un modelo generado por código (`ProceduralModel`) se le quitan los scripts. No usar esos modelos.
+- Receta que funciona para objetos realistas: `generate_mesh` de una sola pieza y luego `generate_texture` en calidad alta. De uno en uno: varios a la vez fallan.
+- Los generadores fallan si se entra a Play mientras trabajan. Y con Studio minimizado las capturas salen grises.
+- En el estante importa la silueta y la etiqueta; el detalle fino, solo en lo que se ve de cerca.
+- El material Glass tapa los carteles (`SurfaceGui`) que tiene detrás.
+- Dos piezas en el mismo plano parpadean: separarlas unas centésimas.
+- Un revisor independiente encontró fallos que la prueba a mano no mostró. Vale la pena siempre.
 
 ## Historial
 

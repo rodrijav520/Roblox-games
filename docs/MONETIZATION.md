@@ -1,5 +1,23 @@
 # Monetización de Don't Trust the Neighbors
 
+## Estado: creados el 22 de diciembre de 2026, fuera de venta
+
+| Clave | Id | Precio | Tipo |
+|---|---|---|---|
+| VIP | 2130558998 | 299 | Pase |
+| GuardDog | 2128638889 | 149 | Pase |
+| ProFlashlight | 2130247115 | 149 | Pase |
+| ExtraLife | 3750064027 | 39 | Producto |
+| ReviveFriend | 3750064036 | 49 | Producto |
+| Boost2x | 3750064041 | 49 | Producto |
+| Coins500 | 3750064049 | 49 | Producto |
+| Coins1500 | 3750064054 | 129 | Producto |
+| Coins5000 | 3750064064 | 399 | Producto |
+
+Los ids ya están en `Config.Monetization`. Un **pase** se compra una vez y dura para siempre; un **producto** se puede comprar muchas veces. No se pueden borrar, solo quitar de la venta. Para venderlos: Creator Dashboard > el juego > Monetización, o pedirlo a Claude. Roblox entrega al creador cerca del 70 %.
+
+El premio diario "Reveal" ya no existe: ahora da 150 monedas.
+
 Regla de diseño: Robux solo para comodidad y apariencia. Las ventajas se notan pero no ganan la partida por ti. Todo lo que se compra con Robux también se puede conseguir jugando, salvo el perro, la etiqueta VIP y la linterna dorada.
 
 ## Catálogo
