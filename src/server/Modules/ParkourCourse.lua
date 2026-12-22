@@ -602,6 +602,11 @@ local function buildTower(m)
 	kit.disc(m, "TowerCap", 3, 0.8, CFrame.new(world(TOWER.X, top + 0.4, TOWER.Z)), SNOW, {Material = Enum.Material.Snow})
 	local star = kit.ball(m, "TowerStar", 3, CFrame.new(world(TOWER.X, top + 2.4, TOWER.Z)), GOLD, {Material = Enum.Material.Neon})
 	kit.lightAt(m, "TowerLight", star.Position, GOLD, 30, 1, false)
+	-- Luces por la espiral: sin ellas los saltos de arriba no se ven (sin sombra, pocas y de buen alcance)
+	for k = 0, 4 do
+		local ang = k * 2.4
+		kit.lightAt(m, "SpiralLight", world(TOWER.X + math.cos(ang) * 7, 8 + k * 15, TOWER.Z + math.sin(ang) * 7), Color3.fromRGB(255, 222, 176), 34, 1.6, false)
+	end
 
 	local wood = Color3.fromRGB(96, 66, 44)
 	for _, d in ipairs(PLATFORMS) do

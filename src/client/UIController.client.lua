@@ -161,6 +161,9 @@ local notice = Notice.new(gui, {
 		if vote and vote:IsA("ScreenGui") and vote.Enabled then
 			return true
 		end
+		if player:GetAttribute("OfferOpen") == true then
+			return true
+		end
 		return cinematicPlaying() or (letter ~= nil and letter:IsOpen()) or (book ~= nil and book:IsOpen())
 			or (recap ~= nil and recap:IsOpen())
 	end,
@@ -864,7 +867,7 @@ end
 
 local function updateSpectate()
 	local caught = lastState and lastState.Caught and lastState.Caught[myId]
-	spectate.Visible = caught == true
+	spectate.Visible = caught == true and player:GetAttribute("OfferOpen") ~= true
 	if not caught then
 		caughtBy = nil
 		return
@@ -874,6 +877,19 @@ local function updateSpectate()
 	local who = Config.MonsterName(caughtBy or "MrBag")
 	if #others == 0 then
 		spectateLabel.Text = who .. " got you. Waiting for the night to end..."
+		-- Sin companeros en pie: se mira al monstruo, o la caja registradora (el propio personaje esta fuera del mapa)
+		local focus = nil
+		for _, m in ipairs(workspace:GetChildren()) do
+			if m:GetAttribute("MonsterRun") == true then
+				focus = m:FindFirstChild("Head") or m.PrimaryPart
+			end
+		end
+		local store = workspace:FindFirstChild("Store")
+		local register = store and store:FindFirstChild("Register")
+		focus = focus or (register and register:FindFirstChildWhichIsA("BasePart", true))
+		if focus and cam then
+			cam.CameraSubject = focus
+		end
 		return
 	end
 	specIndex = ((specIndex - 1) % #others) + 1
@@ -884,6 +900,7 @@ local function updateSpectate()
 		cam.CameraSubject = hum
 	end
 end
+player:GetAttributeChangedSignal("OfferOpen"):Connect(updateSpectate)
 specPrev.Activated:Connect(function()
 	specIndex = specIndex - 1
 	updateSpectate()

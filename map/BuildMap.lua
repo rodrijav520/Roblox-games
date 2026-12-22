@@ -1008,7 +1008,7 @@ local function disc(name, thick, diameter, z, color, props)
 	p.Shape = Enum.PartType.Cylinder
 	return p
 end
-local rim = disc("Rim", 0.2, 3.7, 0, DARK_STEEL, {Material = Enum.Material.Metal})
+local rim = disc("Rim", 0.2, 3.7, 0.05, DARK_STEEL, {Material = Enum.Material.Metal})
 rim.CastShadow = true
 -- Bisel: aro en relieve hecho de segmentos cortos
 for i = 1, 24 do
@@ -1754,10 +1754,21 @@ local wl = Instance.new("SpotLight")
 wl.Face = Enum.NormalId.Bottom
 wl.Angle = 85
 wl.Range = 14
-wl.Brightness = 2
+wl.Brightness = 3
 wl.Color = Color3.fromRGB(255, 217, 168) -- #FFD9A8
 wl.Shadows = true
 wl.Parent = windowLight
+-- Relleno desde adentro hacia el vecino: la ropa y la cara se tienen que leer siempre (es la mecanica del juego)
+local fill = deco(lights, "WindowFill", Vector3.new(0.4, 0.2, 0.2), Vector3.new(0, 8, -8.3), Color3.fromRGB(60, 52, 44), {CastShadow = false,
+	CFrame = CFrame.lookAt(Vector3.new(0, 8, -8.3), Vector3.new(0, 3.2, -11.8))})
+local fl = Instance.new("SpotLight")
+fl.Face = Enum.NormalId.Front
+fl.Angle = 100
+fl.Range = 14
+fl.Brightness = 2.6
+fl.Color = Color3.fromRGB(255, 232, 204)
+fl.Shadows = false
+fl.Parent = fill
 -- Tira de luz fria adentro del refri, detras de los marcos
 local COLD = Color3.fromRGB(191, 227, 255) -- #BFE3FF
 for k = 0, FR_DOORS do
@@ -2366,7 +2377,7 @@ do
 	local body = propPiece(tv, "Body", Vector3.new(3.8, 2.9, 1.1), cf * CFrame.new(0, 0, 0.55), CASE, {Material = Enum.Material.Wood})
 	tv.PrimaryPart = body
 	propPiece(tv, "Tube", Vector3.new(2.9, 2.3, 0.9), cf * CFrame.new(-0.2, 0, 1.55), DARK)
-	local screen = propPiece(tv, "Screen", Vector3.new(2.66, 2.12, 0.06), cf * CFrame.new(-0.38, 0.05, -0.03), Color3.fromRGB(38, 46, 44), {Material = Enum.Material.Glass})
+	local screen = propPiece(tv, "Screen", Vector3.new(2.66, 2.12, 0.06), cf * CFrame.new(-0.38, 0.05, -0.03), Color3.fromRGB(16, 20, 20), {Reflectance = 0.06})
 	screen.Reflectance = 0.08
 	local sg = frontGui(screen, 60, 0)
 	sg.Enabled = false

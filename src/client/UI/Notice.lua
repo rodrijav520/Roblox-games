@@ -203,6 +203,10 @@ function Notice:Compose()
 	local act = self.Active
 	if danger then
 		local first, second = linesOf(danger)
+		-- "X is inside" ya lo dice el peligro: no se repite como segunda linea
+		if act and string.find(act.Text, " inside", 1, true) then
+			self.Active, act = nil, nil
+		end
 		local chip = nil
 		local usesAct = false
 		if act then
@@ -239,6 +243,9 @@ function Notice:Render(view)
 	local second = view.Line2 and translate(view.Line2) or nil
 	local w1 = Common.measure(first, size, Common.UI_BOLD, 4000).X
 	local textW, h1, h2 = 0, lineH, 0
+	if second and w1 + 6 > maxText then
+		second = nil -- lo primero no cabe en una linea: usa las dos
+	end
 	if second then
 		local w2 = Common.measure(second, size - 1, Common.UI, 4000).X
 		textW = math.min(maxText, math.ceil(math.max(w1, w2)) + 6)

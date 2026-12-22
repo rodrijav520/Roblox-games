@@ -283,6 +283,10 @@ local function pressRevive()
 	end
 end
 reviveButton.MouseButton1Click:Connect(pressRevive)
+-- Mientras se ofrece revivir no se muestra nada mas (UIController lee este atributo)
+offerPanel:GetPropertyChangedSignal("Visible"):Connect(function()
+	player:SetAttribute("OfferOpen", offerPanel.Visible)
+end)
 chip.MouseButton1Click:Connect(pressRevive)
 declineButton.MouseButton1Click:Connect(function()
 	offerPanel.Visible = false
