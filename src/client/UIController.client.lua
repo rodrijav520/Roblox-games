@@ -641,6 +641,17 @@ local function toggleReport()
 		report:Start()
 	end
 end
+-- En celular, el joystick y el salto se esconden mientras hay algo a pantalla completa (se dibujaban encima)
+local GuiService = game:GetService("GuiService")
+local touchHidden = false
+game:GetService("RunService").Heartbeat:Connect(function()
+	local hide = cinematicPlaying() or (book ~= nil and book:IsOpen()) or (letter ~= nil and letter:IsOpen()) or (recap ~= nil and recap:IsOpen())
+	hide = hide == true
+	if hide ~= touchHidden then
+		touchHidden = hide
+		GuiService.TouchControlsEnabled = not hide
+	end
+end)
 local function toggleLight()
 	if cinematicPlaying() then
 		return

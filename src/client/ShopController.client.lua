@@ -325,6 +325,11 @@ local friendBox = make("Frame", {
 make("UIListLayout", {Padding = UDim.new(0, 4), SortOrder = Enum.SortOrder.LayoutOrder, HorizontalAlignment = Enum.HorizontalAlignment.Right}, friendBox)
 local friendButtons = {}
 
+-- El cuaderno ocupa casi toda la pantalla: nada se dibuja encima
+local function bookOpen()
+	return lastState ~= nil and lastState.BookOpen ~= nil and lastState.BookOpen[myId] == true
+end
+
 local function refreshFriends()
 	local wanted = {}
 	if inNight() and lastState and lastState.Caught then
@@ -355,7 +360,7 @@ local function refreshFriends()
 		local price = data and data.Prices and data.Prices.ReviveFriend
 		b.Text = if have > 0 then ("Revive " .. target.DisplayName .. " (" .. have .. " left)") else ("Revive " .. target.DisplayName .. (price and ("  R$ " .. price) or ""))
 	end
-	friendBox.Visible = next(friendButtons) ~= nil
+	friendBox.Visible = next(friendButtons) ~= nil and not bookOpen()
 end
 
 ---------------------------------------------------------------------
@@ -383,7 +388,7 @@ end)
 
 function updatePerks()
 	local left = data and data.CameraLeft or 0
-	cameraButton.Visible = left > 0 and inNight()
+	cameraButton.Visible = left > 0 and inNight() and not bookOpen()
 end
 
 UserInputService.InputBegan:Connect(function(input, processed)

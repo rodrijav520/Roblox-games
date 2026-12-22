@@ -383,7 +383,9 @@ function MonetizationService.CanStillRevive()
 	local now = os.clock()
 	for _, player in ipairs(PlayerService.MatchPlayers()) do
 		if PlayerService.IsCaught(player) then
-			if (offers[player] and now < offers[player]) or (purchaseUntil[player] and now < purchaseUntil[player]) then
+			-- La compra abierta solo cuenta si nacio de un ofrecimiento, y con tope fijo desde que este vencio
+			local offer = offers[player]
+			if offer and (now < offer or (purchaseUntil[player] and now < math.min(purchaseUntil[player], offer + Mon.PurchaseWaitMax))) then
 				return true
 			end
 		end

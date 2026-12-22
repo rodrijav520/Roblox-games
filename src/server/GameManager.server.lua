@@ -109,6 +109,9 @@ local coinsAtStart = 0
 local fines = {}                -- [userId] = multas de la noche
 local paid = {}                 -- [userId] = lo ya repartido en noches anteriores
 local nightStats = nil          -- conteos para el resumen
+local function workedTonight()
+	return nightStats ~= nil and nightStats.Sold + nightStats.CopycatsCaught + nightStats.AnomaliesFound > 0
+end
 -- Pruebas en Studio
 local debugStartNight = nil
 local debugForceLicha = false
@@ -597,6 +600,9 @@ BookEvent.OnServerEvent:Connect(function(player, open)
 	open = open == true
 	-- Cerrar nunca se ignora (si no, se quedaria "leyendo")
 	if open and (not PlayerService.InMatch(player) or not PlayerService.Allow(player, "Book", 0.2)) then
+		return
+	end
+	if not open and not PlayerService.BookState()[tostring(player.UserId)] then
 		return
 	end
 	PlayerService.SetBook(player, open)
@@ -1144,7 +1150,10 @@ local function runNight(n)
 
 	if result == "Won" then
 		if state.GameMode == "Endless" then
-			addCoins(Config.Endless.NightBonus + Config.Endless.NightBonusPerTier * params.Tier)
+			-- Esconderse toda la noche sin atender no paga ni cuenta para el record
+			if workedTonight() then
+				addCoins(Config.Endless.NightBonus + Config.Endless.NightBonusPerTier * params.Tier)
+			end
 		else
 			addCoins(Config.Rewards.NightSurvived)
 		end
@@ -1348,7 +1357,9 @@ local function runMatch(mode, gameMode)
 		if result ~= "Won" then
 			break
 		end
-		state.NightsDone += 1
+		if workedTonight() then
+			state.NightsDone += 1
+		end
 		if endless then
 			-- Se guarda noche a noche, por si alguien se desconecta antes de perder
 			for _, player in ipairs(PlayerService.MatchPlayers()) do
