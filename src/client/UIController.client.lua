@@ -1,17 +1,17 @@
 -- UIController (LocalScript)
 -- Lugar en Studio: StarterPlayer > StarterPlayerScripts > UIController
--- Crea toda la interfaz por codigo: reloj, monedas, pedido en la ventanilla, cuaderno, reportes, linterna, avisos de monstruos,
--- cinematica de introduccion, tutorial, botones y espectador.
--- La carta, el cuaderno, el modo reporte, la cinematica, el tutorial y la columna de botones viven en la carpeta UI (ModuleScripts).
+-- Crea toda la interfaz por codigo: HUD, pedido en la ventanilla, cuaderno, reportes, linterna, monstruos, tareas,
+-- resumen de la noche, cinematicas, tutorial, botones y espectador.
+-- La carta, el cuaderno, el reporte, las cinematicas, el tutorial, los botones, las tareas y el recibo viven en la
+-- carpeta UI (ModuleScripts).
 --
--- Zonas fijas (medidas en Common.Zones, nada se encima):
---   arriba al centro: HUD de una linea (hora, noche, monedas)
---   justo debajo: UN solo hueco de avisos. Los avisos cortos van en cola (uno a la vez, se desvanecen); si no hay ninguno,
---     el hueco muestra el aviso fijo mas importante (monstruo, cuenta regresiva, quien tiene el cuaderno).
---     El modo reporte ocupa ese mismo hueco mientras dura.
---   derecha: columna de botones (Libro, Reportar, Linterna, bateria) y a su izquierda la pila de ventajas y revivir (ShopController)
+-- Zonas fijas (medidas en Common.Zones, nada se encima y el centro queda libre):
+--   arriba al centro: HUD delgado (hora, noche, monedas)
+--   justo debajo: UNA sola voz (UI/Notice): peligro > objetivo > aviso, maximo 2 lineas. Nada mas pone texto flotante.
+--   arriba a la izquierda: tareas (contador plegable)
+--   arriba a la derecha: columna de botones (Libro, Reportar, Linterna) y a su izquierda la camara y revivir
 --   abajo al centro: pedido (o espectador / vida extra cuando te atrapan)
---   izquierda: tutorial (debajo del hueco de avisos); abajo a la izquierda queda libre para el joystick
+--   abajo a la izquierda (joystick) y abajo a la derecha (salto) quedan libres
 -- Los textos se escriben siempre en ingles y se guardan en variables: LocalizeController los traduce en pantalla.
 
 local Players = game:GetService("Players")
@@ -48,6 +48,10 @@ local Report = require(UI:WaitForChild("Report"))
 local Mobile = require(UI:WaitForChild("Mobile"))
 local Intro = require(UI:WaitForChild("Intro"))
 local Tutorial = require(UI:WaitForChild("Tutorial"))
+local Notice = require(UI:WaitForChild("Notice"))
+local Chores = require(UI:WaitForChild("Chores"))
+local Recap = require(UI:WaitForChild("Recap"))
+local Ending = require(UI:WaitForChild("Ending"))
 
 local player = Players.LocalPlayer
 local playerGui = player:WaitForChild("PlayerGui")
@@ -96,27 +100,32 @@ local function setPref(key, value)
 	end
 end
 
-local report = nil -- se arma mas abajo (el hueco de avisos le cede el lugar)
+-- Se arman mas abajo (la voz unica y los botones preguntan por ellos)
+local report, book, letter, recap, intro, ending = nil, nil, nil, nil, nil, nil
+
+local function cinematicPlaying()
+	return (intro ~= nil and intro:IsPlaying()) or (ending ~= nil and ending:IsPlaying())
+end
 
 ---------------------------------------------------------------------
--- HUD de arriba: una sola linea con hora, noche y monedas
+-- HUD de arriba: una sola linea delgada con hora, noche y monedas
 ---------------------------------------------------------------------
 local top = make("Frame", {
 	Name = "Hud",
 	AnchorPoint = Vector2.new(0.5, 0),
-	Size = UDim2.new(0, 300, 0, 24),
-	Position = UDim2.new(0.5, 0, 0, 4),
+	Size = UDim2.new(0, 270, 0, 22),
+	Position = UDim2.new(0.5, 0, 0, 2),
 	BackgroundColor3 = DARK,
-	BackgroundTransparency = 0.3,
+	BackgroundTransparency = 0.35,
 	Visible = false, -- aparece con el primer estado (en el lobby tampoco se ve)
 	ZIndex = 2,
 }, gui)
-corner(top, 8)
+corner(top, 11)
 
 local function hudLabel(x, w, color, text)
 	local l = label(top, {
-		Size = UDim2.new(w, -4, 1, -4),
-		Position = UDim2.new(x, 2, 0, 2),
+		Size = UDim2.new(w, -4, 1, 0),
+		Position = UDim2.new(x, 2, 0, 0),
 		Text = text,
 		Font = Enum.Font.GothamBold,
 		TextColor3 = color,
@@ -125,190 +134,39 @@ local function hudLabel(x, w, color, text)
 		TextYAlignment = Enum.TextYAlignment.Center,
 		ZIndex = 3,
 	})
-	Common.fit(l, 9, 18)
+	Common.fit(l, 12, 18)
 	return l
 end
-local clockLabel = hudLabel(0, 0.28, WHITE, "--:--")
-local nightLabel = hudLabel(0.28, 0.42, Color3.fromRGB(170, 190, 255), "Lobby")
-local coinsLabel = hudLabel(0.7, 0.3, Color3.fromRGB(255, 215, 90), "Coins 0")
+local clockLabel = hudLabel(0.02, 0.3, WHITE, "--:--")
+local nightLabel = hudLabel(0.33, 0.39, Color3.fromRGB(170, 190, 255), "Lobby")
+local coinsLabel = hudLabel(0.79, 0.19, Color3.fromRGB(255, 215, 90), "0")
+coinsLabel.TextXAlignment = Enum.TextXAlignment.Left
+local coinIcon = Common.icon(top, "coin", 13)
+coinIcon.AnchorPoint = Vector2.new(1, 0.5)
+coinIcon.Position = UDim2.new(0.79, 0, 0.5, 0)
 
 ---------------------------------------------------------------------
--- Hueco de avisos: cola de avisos cortos (uno a la vez) y avisos fijos
+-- La voz unica: todo mensaje flotante del juego pasa por aqui
 ---------------------------------------------------------------------
-local notice = {
-	Active = nil, -- aviso corto en pantalla {Text, Until, Dur}
-	Queue = {},   -- los que esperan (maximo 2: si llegan mas, se pierde el mas viejo)
-	Persist = {} :: {[string]: any}, -- avisos fijos: Monster, Briefing, Holder (en ese orden de importancia)
-	ShownKey = nil,
-	Alpha = 0,
-	Danger = false,
-}
-
-local slot = make("Frame", {
-	Name = "NoticeSlot",
-	AnchorPoint = Vector2.new(0.5, 0),
-	Position = UDim2.new(0.5, 0, 0, 32),
-	Size = UDim2.new(0, 300, 0, 26),
-	BackgroundColor3 = DARK,
-	BackgroundTransparency = 1,
-	Visible = false,
-	ZIndex = 8,
-}, gui)
-corner(slot, 8)
-local slotStroke = Common.stroke(slot, Color3.fromRGB(220, 70, 55), 2, 1)
-local slotText = label(slot, {
-	Size = UDim2.new(1, -16, 1, -6),
-	Position = UDim2.new(0, 8, 0, 3),
-	Font = Enum.Font.GothamMedium,
-	TextXAlignment = Enum.TextXAlignment.Center,
-	TextYAlignment = Enum.TextYAlignment.Center,
-	TextTransparency = 1,
-	ZIndex = 9,
+local notice = Notice.new(gui, {
+	Seen = function(topic)
+		return flag("Seen" .. topic)
+	end,
+	MarkSeen = function(topic)
+		setPref("Seen" .. topic, true)
+	end,
+	Blocked = function()
+		-- El voto de modo del lobby (ModeSelect) ocupa el mismo lugar: mientras esta abierto, la voz espera
+		local vote = playerGui:FindFirstChild("ModeSelect")
+		if vote and vote:IsA("ScreenGui") and vote.Enabled then
+			return true
+		end
+		return cinematicPlaying() or (letter ~= nil and letter:IsOpen()) or (book ~= nil and book:IsOpen())
+			or (recap ~= nil and recap:IsOpen())
+	end,
 })
-Common.fit(slotText, 9, 17)
-local slotSub = label(slot, {
-	Size = UDim2.new(1, -16, 0, 16),
-	Position = UDim2.new(0, 8, 0, 20),
-	Font = Enum.Font.GothamMedium,
-	TextColor3 = Color3.fromRGB(235, 225, 205),
-	TextXAlignment = Enum.TextXAlignment.Center,
-	TextYAlignment = Enum.TextYAlignment.Center,
-	TextTransparency = 1,
-	Visible = false,
-	ZIndex = 9,
-})
-Common.fit(slotSub, 9, 16)
-
--- Pinta un aviso en el hueco: una linea, dos lineas (con subtexto) o un texto largo que se parte en dos
-local function renderSlot(item)
-	local Z = Common.Z
-	local size = Z.FontNotice
-	local lineH = Z.SlotLine
-	local maxW = Z.SlotMaxW
-	local inner = maxW - 20
-	maxSize(slotText, size)
-	maxSize(slotSub, size - 1)
-	slotText.Text = item.Text
-	slotText.TextColor3 = if item.Danger then Color3.fromRGB(255, 226, 130) else WHITE
-	slot.BackgroundColor3 = if item.Danger then Color3.fromRGB(34, 14, 14) else DARK
-	if item.Sub then
-		slotSub.Text = item.Sub
-		slotSub.Visible = true
-		slotText.Size = UDim2.new(1, -16, 0, lineH)
-		slotText.Position = UDim2.new(0, 8, 0, 4)
-		slotSub.Size = UDim2.new(1, -16, 0, lineH - 2)
-		slotSub.Position = UDim2.new(0, 8, 0, 4 + lineH)
-		local w1 = Common.measure(item.Text, size, slotText.Font, 2000).X
-		local w2 = Common.measure(item.Sub, size - 1, slotSub.Font, 2000).X
-		slot.Size = UDim2.new(0, math.clamp(math.max(w1, w2) + 28, 160, maxW), 0, lineH * 2 + 8)
-	else
-		slotSub.Visible = false
-		local bounds = Common.measure(item.Text, size, slotText.Font, inner)
-		local lines = math.clamp(math.floor(bounds.Y / (size * 1.15) + 0.5), 1, 2)
-		slotText.Size = UDim2.new(1, -16, 0, lines * lineH)
-		slotText.Position = UDim2.new(0, 8, 0, 4)
-		slot.Size = UDim2.new(0, math.clamp(bounds.X + 28, 150, maxW), 0, lines * lineH + 8)
-	end
-	notice.Danger = item.Danger == true
-end
-
--- Aviso corto (toast o mensaje del servidor). Un mensaje que empieza igual al que se ve lo reemplaza en su lugar
--- (por ejemplo la cuenta atras de la noche), asi la cola no se llena de repeticiones.
-local function pushNotice(text)
-	if type(text) ~= "string" or text == "" then
-		return
-	end
-	local act = notice.Active
-	if act and string.sub(act.Text, 1, 18) == string.sub(text, 1, 18) then
-		act.Text = text
-		act.Until = math.max(act.Until, os.clock() + 1.8)
-		return
-	end
-	local queue = notice.Queue
-	for _, q in ipairs(queue) do
-		if q.Text == text then
-			return
-		end
-	end
-	if #queue >= 2 then
-		table.remove(queue, 1)
-	end
-	table.insert(queue, {Text = text, Dur = math.clamp(1.8 + #text * 0.04, 2.4, 6)})
-end
-Remotes.Notify.OnClientEvent:Connect(pushNotice)
-
--- Monstruo: el aviso grande dura unos segundos y luego se alternan el consejo de la linterna y el de esconderse
-local monsterInfo = nil -- {Title, Main, Hint}
-local monsterBigUntil = 0
-local function monsterItem()
-	local info = monsterInfo
-	if not info then
-		return nil
-	end
-	local now = os.clock()
-	if now < monsterBigUntil then
-		return {Text = info.Title, Sub = info.Main, Danger = true}
-	end
-	local hint = info.Hint
-	if hint and hint ~= "" and math.floor((now - monsterBigUntil) / 4) % 2 == 1 then
-		return {Text = hint, Danger = true}
-	end
-	return {Text = info.Main, Danger = true}
-end
-
-local function persistentItem()
-	return monsterItem() or notice.Persist.Briefing or notice.Persist.Holder
-end
-
-local function itemKey(item)
-	return item.Text .. "|" .. (item.Sub or "") .. (if item.Danger then "!" else "")
-end
-
-RunService.Heartbeat:Connect(function(dt)
-	local now = os.clock()
-	local reportOn = report ~= nil and report:IsActive()
-	local act = notice.Active
-	if act then
-		if reportOn then
-			act.Until += dt -- el modo reporte tapa el hueco: el aviso espera
-		elseif now >= act.Until then
-			notice.Active = nil
-			act = nil
-		end
-	end
-	if not act and not reportOn and #notice.Queue > 0 then
-		act = table.remove(notice.Queue, 1)
-		act.Until = now + act.Dur
-		notice.Active = act
-	end
-	local item = nil
-	if not reportOn then
-		item = act or persistentItem()
-	end
-	local target = 0
-	if item then
-		target = 1
-		if act and item == act and now > act.Until - 0.3 then
-			target = 0 -- se desvanece antes de irse
-		end
-		local key = itemKey(item)
-		if key ~= notice.ShownKey then
-			notice.ShownKey = key
-			renderSlot(item)
-		end
-	end
-	local speed = 7 * dt
-	if notice.Alpha < target then
-		notice.Alpha = math.min(target, notice.Alpha + speed)
-	else
-		notice.Alpha = math.max(target, notice.Alpha - speed)
-	end
-	local a = notice.Alpha
-	slot.Visible = a > 0.01
-	slot.BackgroundTransparency = 0.2 + (1 - a) * 0.8
-	slotText.TextTransparency = 1 - a
-	slotSub.TextTransparency = 1 - a
-	slotStroke.Transparency = if notice.Danger then 0.15 + (1 - a) * 0.85 else 1
+Remotes.Notify.OnClientEvent:Connect(function(text)
+	notice:Push(text)
 end)
 
 ---------------------------------------------------------------------
@@ -331,33 +189,39 @@ make("UIListLayout", {
 	Padding = UDim.new(0, 3),
 }, orderRoot)
 
--- Pestana para plegar el pedido (queda una lengueta con la paciencia)
+-- Pestana para plegar el pedido (queda una lengueta con la paciencia). El area de toque es mas alta que el dibujo.
 local orderTab = make("TextButton", {
 	Name = "OrderTab",
-	Size = UDim2.new(0, 96, 0, 20),
-	BackgroundColor3 = DARK,
-	BackgroundTransparency = 0.2,
+	Size = UDim2.new(0, 96, 0, 30),
+	BackgroundTransparency = 1,
 	Text = "",
-	AutoButtonColor = true,
 	LayoutOrder = 1,
 }, orderRoot)
-corner(orderTab, 6)
-local orderTabText = label(orderTab, {
+local tabPill = make("Frame", {
+	AnchorPoint = Vector2.new(0, 1),
+	Position = UDim2.new(0, 0, 1, 0),
+	Size = UDim2.new(1, 0, 0, 22),
+	BackgroundColor3 = DARK,
+	BackgroundTransparency = 0.2,
+	BorderSizePixel = 0,
+}, orderTab)
+corner(tabPill, 6)
+local orderTabText = label(tabPill, {
 	Size = UDim2.new(1, -8, 1, -5),
 	Position = UDim2.new(0, 4, 0, 0),
 	Font = Enum.Font.GothamBold,
+	TextSize = 12,
 	Text = "v Order",
 	TextWrapped = false,
 	TextXAlignment = Enum.TextXAlignment.Center,
 	TextYAlignment = Enum.TextYAlignment.Center,
 })
-Common.fit(orderTabText, 8, 14)
 local tabBack = make("Frame", {
 	Size = UDim2.new(1, -12, 0, 3),
 	Position = UDim2.new(0, 6, 1, -5),
 	BackgroundColor3 = Color3.fromRGB(45, 45, 55),
 	BorderSizePixel = 0,
-}, orderTab)
+}, tabPill)
 corner(tabBack, 2)
 local tabFill = make("Frame", {Size = UDim2.new(1, 0, 1, 0), BackgroundColor3 = Color3.fromRGB(120, 210, 120), BorderSizePixel = 0}, tabBack)
 corner(tabFill, 2)
@@ -418,7 +282,7 @@ for i = 1, 3 do
 		TextXAlignment = Enum.TextXAlignment.Center,
 		TextYAlignment = Enum.TextYAlignment.Center,
 	})
-	Common.fit(mark, 6, 16)
+	Common.fit(mark, 12, 16)
 	local name = label(row, {
 		Size = UDim2.new(0.56, -26, 1, 0),
 		Position = UDim2.new(0, 24, 0, 0),
@@ -426,7 +290,8 @@ for i = 1, 3 do
 		TextXAlignment = Enum.TextXAlignment.Left,
 		TextWrapped = false,
 	})
-	Common.fit(name, 8, 16)
+	Common.fit(name, 12, 16)
+	name.TextTruncate = Enum.TextTruncate.AtEnd
 	local where = label(row, {
 		Size = UDim2.new(0.44, -8, 1, 0),
 		Position = UDim2.new(0.56, 0, 0, 0),
@@ -435,31 +300,32 @@ for i = 1, 3 do
 		TextXAlignment = Enum.TextXAlignment.Right,
 		TextWrapped = false,
 	})
-	Common.fit(where, 8, 16)
+	Common.fit(where, 12, 16)
+	where.TextTruncate = Enum.TextTruncate.AtEnd
 	orderRows[i] = {Row = row, Check = check, Mark = mark, Name = name, Where = where}
 end
 
-local holdingLabel = label(info, {
-	Size = UDim2.new(1, 0, 0, 16),
+-- Ultima linea: lo que llevas a la izquierda, lo que debe el vecino (state.Order.Owes) a la derecha
+local subRow = make("Frame", {Size = UDim2.new(1, 0, 0, 16), BackgroundTransparency = 1, LayoutOrder = 9}, info)
+local holdingLabel = label(subRow, {
+	Size = UDim2.new(0.62, -4, 1, 0),
 	TextColor3 = Color3.fromRGB(180, 200, 255),
 	TextXAlignment = Enum.TextXAlignment.Left,
 	TextWrapped = false,
 	Text = "Holding: nothing",
-	LayoutOrder = 9,
 })
-Common.fit(holdingLabel, 8, 15)
-
--- Deuda del vecino, una linea corta (el servidor la manda en state.Order.Owes)
-local owesLabel = label(info, {
-	Size = UDim2.new(1, 0, 0, 16),
+Common.fit(holdingLabel, 12, 15)
+holdingLabel.TextTruncate = Enum.TextTruncate.AtEnd
+local owesLabel = label(subRow, {
+	Size = UDim2.new(0.38, 0, 1, 0),
+	Position = UDim2.new(0.62, 0, 0, 0),
 	TextColor3 = Color3.fromRGB(255, 215, 120),
-	TextXAlignment = Enum.TextXAlignment.Left,
+	TextXAlignment = Enum.TextXAlignment.Right,
 	TextWrapped = false,
 	Text = "",
 	Visible = false,
-	LayoutOrder = 10,
 })
-Common.fit(owesLabel, 8, 15)
+Common.fit(owesLabel, 12, 15)
 
 -- Derecha: Vender y Cerrar la cortina, lado a lado
 local decisionRow = make("Frame", {
@@ -476,23 +342,8 @@ local shutterButton = button(decisionRow, "Close the shutter", Color3.fromRGB(17
 	Size = UDim2.new(0.5, -3, 1, 0),
 	Position = UDim2.new(0.5, 3, 0, 0),
 })
-Common.fit(sellButton, 10, 20)
-Common.fit(shutterButton, 10, 20)
-
--- El tutorial necesita saber cuando se decide
-local tutorial = nil
-sellButton.Activated:Connect(function()
-	Remotes.Decision:FireServer("Sell")
-	if tutorial then
-		tutorial:Event("Decision")
-	end
-end)
-shutterButton.Activated:Connect(function()
-	Remotes.Decision:FireServer("Shutter")
-	if tutorial then
-		tutorial:Event("Decision")
-	end
-end)
+Common.fit(sellButton, 12, 20)
+Common.fit(shutterButton, 12, 20)
 
 local orderCollapsed = false
 local shownRows = 0
@@ -509,20 +360,15 @@ end)
 -- Alto del panel segun cuantos productos hay (nunca pasa de lo que cabe en la zona)
 local function sizeOrderPanel()
 	local Z = Common.Z
-	local pad = if Z.Compact then 6 else 8
-	local bar = if Z.Compact then 5 else 7
+	local pad = if Z.Compact then 5 else 8
+	local bar = if Z.Compact then 4 else 7
 	local rows = shownRows * (Z.OrderRow + 2)
-	local left = bar + 2 + rows + (Z.FontSmall + 4) + (if owesLabel.Visible then Z.FontSmall + 6 else 0)
-	local h = math.max(left, Z.OrderBtnH) + pad * 2
-	panel.Size = UDim2.new(1, 0, 0, h)
-end
-
-local function iHaveBook()
-	return lastState ~= nil and lastState.BookHolder == myId
+	local left = bar + 2 + rows + (Z.FontSmall + 4)
+	panel.Size = UDim2.new(1, 0, 0, math.max(left, Z.OrderBtnH) + pad * 2)
 end
 
 ---------------------------------------------------------------------
--- Cuaderno de cuentas: un solo lector a la vez, lo decide el servidor
+-- Cuaderno de cuentas: todos pueden abrirlo a la vez (el servidor lo anota en state.BookOpen)
 ---------------------------------------------------------------------
 local RULES = (Config.Notes and Config.Notes[1]) or {Title = "NIGHT SHIFT RULES", Text = ""}
 
@@ -531,8 +377,8 @@ local function flashlightHelp()
 	local f = Config.Flashlight or {}
 	local start = Common.Pick("Press F to turn it on.", "Tap the LIGHT button to turn it on.")
 	return string.format(
-		"FLASHLIGHT\n%s Shine it at The Hollow Man to push him back. It reaches about %d steps in front of you.\nThe battery lasts %d seconds of light. It only drains while the light is on, and it refills every night.\nSave it for when he is chasing you.",
-		start, f.Range or 22, f.Battery or 14)
+		"FLASHLIGHT\n%s Hold it on %s to push him back. It reaches about %d steps in front of you.\nThe battery lasts %d seconds of light. It only drains while the light is on, and it refills every night.\nSave it for when you need it: %s hears the click.",
+		start, Config.MonsterName("MrBag"), f.Range or 22, f.Battery or 14, Config.MonsterName("Listener"))
 end
 
 local function controlsHelp()
@@ -541,47 +387,81 @@ local function controlsHelp()
 		"CONTROLS\nUse the BOOK, REPORT and LIGHT buttons on the right side of the screen. Tap the prompts on the screen to grab products and use doors.")
 end
 
-local function fullRules()
-	return RULES.Text .. "\n\n" .. flashlightHelp() .. "\n\n" .. controlsHelp()
+-- Reglas de la noche (modo infinito), arriba de las de siempre
+local function tonightRules()
+	local rules = lastState and lastState.Rules
+	if type(rules) ~= "table" or #rules == 0 then
+		return ""
+	end
+	local lines = {"TONIGHT'S RULES"}
+	for _, rule in ipairs(rules) do
+		table.insert(lines, tostring(rule.Name))
+		table.insert(lines, tostring(rule.Desc))
+	end
+	return table.concat(lines, "\n") .. "\n\n"
 end
 
-local book = Book.new(gui, {
+local function fullRules()
+	return tonightRules() .. RULES.Text .. "\n\n" .. flashlightHelp() .. "\n\n" .. controlsHelp()
+end
+
+local mobile = nil
+local mobileInfo = {Battery = 100}
+local function refreshMobile()
+	if mobile then
+		mobileInfo.ReportActive = report ~= nil and report:IsActive()
+		mobileInfo.BookOpen = book ~= nil and book:IsOpen()
+		mobile:SetState(mobileInfo)
+	end
+end
+
+local hud = {Book = false, Match = false}  -- lo que toca mostrar segun el estado del juego
+
+local function applyHud()
+	if not mobile then
+		return
+	end
+	-- La columna se esconde con el cuaderno abierto (el cuaderno ocupa casi toda la pantalla)
+	local bookOpen = book ~= nil and book:IsOpen()
+	mobile:SetVisible((hud.Book or hud.Match) and not bookOpen, {Book = hud.Book, Report = hud.Match, Light = hud.Match, Rules = hud.Book})
+end
+
+local bookClosedAt = -10 -- para que el estado viejo del servidor no lo vuelva a abrir al cerrarlo
+local function closeBook()
+	bookClosedAt = os.clock()
+	book:SetOpen(false)
+	Remotes.Book:FireServer(false)
+	refreshMobile()
+	applyHud()
+end
+
+book = Book.new(gui, {
 	Config = Config,
 	CharacterBuilder = CharacterBuilder,
 	PortraitSource = PortraitSource,
 	Sounds = Sounds,
 	myId = myId,
 	RulesText = fullRules(),
-	OnClose = function()
-		Remotes.Book:FireServer(false)
-	end,
+	OnClose = closeBook,
 })
 
--- Botones de la columna derecha
-local mobile = nil
-local mobileInfo = {Battery = 100}
-local function refreshMobile()
-	if mobile then
-		mobileInfo.ReportActive = report ~= nil and report:IsActive()
-		mobile:SetState(mobileInfo)
-	end
-end
-
 ---------------------------------------------------------------------
--- Modo reporte: R (o el boton) y luego clic o toque sobre lo que cambio. La barra ocupa el hueco de avisos.
+-- Modo reporte: R (o el boton) y luego clic o toque sobre lo que cambio. La instruccion sale por la voz unica.
 ---------------------------------------------------------------------
+local tutorial = nil
 report = Report.new(gui, {
+	Notice = notice,
 	Remotes = Remotes,
 	Sounds = Sounds,
 	OnStart = function()
-		if iHaveBook() then
-			Remotes.Book:FireServer(false)
+		if book:IsOpen() then
+			closeBook()
 		end
 		refreshMobile()
 	end,
 	OnStop = refreshMobile,
 	OnMiss = function()
-		pushNotice("Nothing there. Aim at something in the store.")
+		notice:Push("Nothing there. Aim at something in the store.")
 	end,
 	OnSubmit = function()
 		if tutorial then
@@ -590,10 +470,24 @@ report = Report.new(gui, {
 	end,
 })
 
+-- El tutorial necesita saber cuando se decide
+sellButton.Activated:Connect(function()
+	Remotes.Decision:FireServer("Sell")
+	if tutorial then
+		tutorial:Event("Decision")
+	end
+end)
+shutterButton.Activated:Connect(function()
+	Remotes.Decision:FireServer("Shutter")
+	if tutorial then
+		tutorial:Event("Decision")
+	end
+end)
+
 ---------------------------------------------------------------------
 -- Carta de Ms. Alice: reglas al empezar (con "I'm ready") y notas que se leen en el mostrador
 ---------------------------------------------------------------------
-local letter = Letter.new(gui, {
+letter = Letter.new(gui, {
 	Config = Config,
 	CharacterBuilder = CharacterBuilder,
 	MrBagModel = MrBagModel,
@@ -619,14 +513,35 @@ local function openRules()
 	end
 end
 
-Remotes.Note.OnClientEvent:Connect(function(title, text)
+local function openNote(title, text)
 	local isRules = title == RULES.Title
 	local briefing = lastState ~= nil and lastState.Phase == "Briefing" and isRules
 	letter:Open(title, text, {Briefing = briefing, Extra = if isRules then flashlightHelp() else nil})
 	if briefing and lastState then
 		letter:Update(lastState)
 	end
+end
+
+-- Una nota que llega durante una cinematica o con el recibo abierto espera a que se cierren
+local pendingNote = nil
+local function openPendingNote()
+	local note = pendingNote
+	pendingNote = nil
+	if note then
+		openNote(note.Title, note.Text)
+	end
+end
+
+Remotes.Note.OnClientEvent:Connect(function(title, text)
+	if cinematicPlaying() or (recap and recap:IsOpen()) then
+		pendingNote = {Title = title, Text = text}
+	else
+		openNote(title, text)
+	end
 end)
+
+recap = Recap.new(gui, {myId = myId, OnClose = openPendingNote})
+local chores = Chores.new(gui)
 
 ---------------------------------------------------------------------
 -- Cuenta regresiva de la lectura de reglas (aviso fijo en el hueco de avisos)
@@ -634,13 +549,14 @@ end)
 local briefingTimeText = "Shift starts in 0:00"
 
 ---------------------------------------------------------------------
--- Cinematica de introduccion y tutorial
+-- Cinematicas (introduccion y final) y tutorial
 ---------------------------------------------------------------------
-local intro = Intro.new({Sounds = Sounds})
+intro = Intro.new({Sounds = Sounds})
+ending = Ending.new({Sounds = Sounds, CharacterBuilder = CharacterBuilder, Config = Config})
 
 local function startIntro()
 	screen.Enabled = false -- sin reloj ni botones encima de la cinematica
-	intro:Play(function(skipped)
+	intro:Play(function()
 		setPref("SeenIntro", true)
 		screen.Enabled = true
 		if lastState and lastState.Phase == "Briefing" then
@@ -649,10 +565,26 @@ local function startIntro()
 	end)
 end
 
+local function startEnding(info)
+	screen.Enabled = false
+	report:Stop()
+	letter:Close()
+	recap:Hide()
+	ending:Play(info, function()
+		screen.Enabled = true
+		if lastState and lastState.Phase == "Won" then
+			recap:Show(lastState, "Won")
+		else
+			openPendingNote()
+		end
+	end)
+end
+
 -- El tutorial se crea al empezar la noche 1 (para entonces ya llego la marca TutorialDone del servidor)
 local tutorialChecked = false
 local function createTutorial()
-	tutorial = Tutorial.new(gui, {
+	tutorial = Tutorial.new({
+		Notice = notice,
 		Config = Config,
 		myId = myId,
 		Book = book,
@@ -678,21 +610,26 @@ local function bookPhase()
 	return st ~= nil and (st.Phase == "Night" or st.Phase == "Briefing") and not (st.Caught and st.Caught[myId])
 end
 local function toggleBook()
-	if intro:IsPlaying() or (not bookPhase() and not iHaveBook()) then
+	if cinematicPlaying() or (recap:IsOpen()) then
 		return
 	end
-	report:Stop()
-	if not iHaveBook() and letter:IsOpen() then
-		letter:Close()
+	if book:IsOpen() then
+		closeBook()
+	elseif bookPhase() then
+		report:Stop()
+		if letter:IsOpen() then
+			letter:Close()
+		end
+		bookClosedAt = -10
+		Remotes.Book:FireServer(true)
 	end
-	Remotes.Book:FireServer(not iHaveBook())
 end
 local function canReport()
 	local st = lastState
 	return st ~= nil and st.Phase == "Night" and not (st.Caught and st.Caught[myId])
 end
 local function toggleReport()
-	if intro:IsPlaying() then
+	if cinematicPlaying() or recap:IsOpen() then
 		return
 	end
 	if report:IsActive() then
@@ -702,7 +639,7 @@ local function toggleReport()
 	end
 end
 local function toggleLight()
-	if intro:IsPlaying() then
+	if cinematicPlaying() then
 		return
 	end
 	Remotes.Flashlight:FireServer("toggle")
@@ -739,15 +676,8 @@ RunService.Heartbeat:Connect(function(dt)
 	end
 end)
 
-local hud = {Book = false, Match = false, BookOpen = false}  -- lo que toca mostrar segun el estado del juego
-
-local function applyHud()
-	-- La columna se esconde con el cuaderno abierto (el cuaderno ocupa casi toda la pantalla)
-	mobile:SetVisible((hud.Book or hud.Match) and not hud.BookOpen, {Book = hud.Book, Report = hud.Match, Light = hud.Match, Rules = hud.Book})
-end
-
 ---------------------------------------------------------------------
--- Sustos: The Hollow Man entra (todos) o te atrapa (solo a ti). Suaves: un parpadeo oscuro y un vistazo de menos de
+-- Sustos: un monstruo entra (todos) o te atrapa (solo a ti). Suaves: un parpadeo oscuro y un vistazo de menos de
 -- 0.6 s, sin sacudida ni estatica y con el sonido bajo; despues un mensaje tranquilo. Sin sangre.
 ---------------------------------------------------------------------
 local scare = make("Frame", {
@@ -782,9 +712,9 @@ local function getScareBag()
 	return scareRig
 end
 
-local EYE = MrBagModel.EyeLocal or Vector3.new(0.08, 8.0, -1.7)  -- si The Hollow Man es un avatar, se usa rig.Eye
+local EYE = MrBagModel.EyeLocal or Vector3.new(0.08, 8.0, -1.7)  -- si Tall Tomas es un avatar, se usa rig.Eye
 
--- The Smiler: su propia cara (el modelo se arma sin deformar articulaciones: aqui no hay fisica)
+-- Peekaboo Pete: su propia cara (el modelo se arma sin deformar articulaciones: aqui no hay fisica)
 local smilerScareRig = nil
 local function getScareSmiler()
 	if not smilerScareRig then
@@ -797,7 +727,20 @@ local function getScareSmiler()
 	return smilerScareRig
 end
 
-local caughtBy = nil -- quien te atrapo ("Smiler" o el otro), para el mensaje del espectador
+-- Creaky Carla: su avatar, si el orquestador ya lo puso en Assets (si no, solo el parpadeo oscuro)
+local listenerModel = nil
+local function getScareListener()
+	if not listenerModel then
+		local assets = ReplicatedStorage:FindFirstChild("Assets")
+		local asset = assets and assets:FindFirstChild("Listener")
+		if asset and asset:IsA("Model") then
+			listenerModel = asset:Clone()
+		end
+	end
+	return listenerModel
+end
+
+local caughtBy = nil -- quien te atrapo ("MrBag" | "Smiler" | "Listener"), para el mensaje del espectador
 local scareToken = 0
 Remotes.Scare.OnClientEvent:Connect(function(kind, who)
 	scareToken = scareToken + 1
@@ -813,12 +756,24 @@ Remotes.Scare.OnClientEvent:Connect(function(kind, who)
 		if scareToken ~= myToken then
 			return
 		end
-		local smilerRig = if who == "Smiler" then getScareSmiler() else nil
-		local rig, focus, dist0, dist1, hs
-		if smilerRig then
-			if scareRig and scareRig.Model then
-				scareRig.Model.Parent = nil
+		for _, child in ipairs(scareView:GetChildren()) do
+			if child:IsA("Model") then
+				child.Parent = nil
 			end
+		end
+		local smilerRig = if who == "Smiler" then getScareSmiler() else nil
+		local rig, focus, dist0, dist1, hs, still
+		if who == "Listener" then
+			still = getScareListener()
+			local head = still and still:FindFirstChild("Head", true)
+			if head and head:IsA("BasePart") then
+				still.Parent = scareView
+				focus = head.Position
+				dist0, dist1 = 7, 5.5
+			else
+				still = nil
+			end
+		elseif smilerRig then
 			smilerRig.Model.Parent = scareView
 			local head = smilerRig.HeadPart
 			hs = if head then math.max(head.Size.Y, 1) else 1.4
@@ -827,34 +782,35 @@ Remotes.Scare.OnClientEvent:Connect(function(kind, who)
 			rig = smilerRig
 		else
 			rig = getScareBag()
-			if smilerScareRig then
-				smilerScareRig.Model.Parent = nil
-			end
 			rig.Model.Parent = scareView
 			EYE = rig.Eye or EYE
 			focus = EYE + Vector3.new(0, -0.1, 0)
 			dist0, dist1 = 8, 6.4
 		end
 		scare.BackgroundTransparency = 0.2
-		scareView.ImageTransparency = 0.2
-		scareView.Visible = true
-		local started = os.clock()
-		local conn
-		conn = RunService.RenderStepped:Connect(function()
-			local e = os.clock() - started
-			local a = math.clamp(e / 0.45, 0, 1)
-			local camPos = focus + Vector3.new(0, 0, -(dist0 + (dist1 - dist0) * a))
-			scareCam.CFrame = CFrame.lookAt(camPos, focus)
-			if smilerRig then
-				SmilerModel.Pose(smilerRig, CFrame.new(), {Time = e * 2, Frozen = true, Stare = true, LookAt = camPos + Vector3.new(0, 0, -2), Tilt = 0, Shake = 0})
-			else
-				MrBagModel.Pose(rig, CFrame.new(), {Time = e * 2, Agitation = 0.3, Tilt = 0, LookAt = camPos, Lit = false})
-			end
-		end)
-		task.wait(0.42) -- vistazo breve: en total menos de 0.6 s
-		conn:Disconnect()
+		if focus then
+			scareView.ImageTransparency = 0.2
+			scareView.Visible = true
+			local started = os.clock()
+			local conn
+			conn = RunService.RenderStepped:Connect(function()
+				local e = os.clock() - started
+				local a = math.clamp(e / 0.45, 0, 1)
+				local camPos = focus + Vector3.new(0, 0, -(dist0 + (dist1 - dist0) * a))
+				scareCam.CFrame = CFrame.lookAt(camPos, focus)
+				if smilerRig then
+					SmilerModel.Pose(smilerRig, CFrame.new(), {Time = e * 2, Frozen = true, Stare = true, LookAt = camPos + Vector3.new(0, 0, -2), Tilt = 0, Shake = 0})
+				elseif rig then
+					MrBagModel.Pose(rig, CFrame.new(), {Time = e * 2, Agitation = 0.3, Tilt = 0, LookAt = camPos, Lit = false})
+				end
+			end)
+			task.wait(0.42) -- vistazo breve: en total menos de 0.6 s
+			conn:Disconnect()
+		else
+			task.wait(0.3)
+		end
 	else
-		-- The Hollow Man entro: un parpadeo oscuro rapido y el crujido de las bolsas
+		-- Un monstruo entro: un parpadeo oscuro rapido y el crujido de las bolsas
 		scare.BackgroundColor3 = Color3.fromRGB(5, 5, 8)
 		scareView.Visible = false
 		scare.BackgroundTransparency = 0.25
@@ -871,7 +827,7 @@ Remotes.Scare.OnClientEvent:Connect(function(kind, who)
 		scare.Visible = false
 		scareView.Visible = false
 		if kind == "caught" then
-			pushNotice("You were caught. Take a breath. The night will end soon.")
+			notice:Push("You were caught. Take a breath. The night will end soon.")
 		end
 	end
 end)
@@ -890,7 +846,7 @@ local spectate = make("Frame", {
 }, gui)
 corner(spectate, 10)
 local spectateLabel = label(spectate, {Size = UDim2.new(1, -90, 1, -8), Position = UDim2.new(0, 45, 0, 4), TextXAlignment = Enum.TextXAlignment.Center, TextYAlignment = Enum.TextYAlignment.Center})
-Common.fit(spectateLabel, 9, 17)
+Common.fit(spectateLabel, 12, 17)
 local specPrev = button(spectate, "<", Color3.fromRGB(70, 80, 120), {Size = UDim2.new(0, 34, 0, 32), Position = UDim2.new(0, 5, 0.5, -16), TextSize = 18})
 local specNext = button(spectate, ">", Color3.fromRGB(70, 80, 120), {Size = UDim2.new(0, 34, 0, 32), AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -5, 0.5, -16), TextSize = 18})
 
@@ -915,7 +871,7 @@ local function updateSpectate()
 	end
 	local others = aliveOthers()
 	local cam = workspace.CurrentCamera
-	local who = if caughtBy == "Smiler" then "The Smiler" else "The Hollow Man"
+	local who = Config.MonsterName(caughtBy or "MrBag")
 	if #others == 0 then
 		spectateLabel.Text = who .. " got you. Waiting for the night to end..."
 		return
@@ -940,18 +896,23 @@ end)
 player.CharacterAdded:Connect(function(char)
 	local hum = char:WaitForChild("Humanoid")
 	local cam = workspace.CurrentCamera
-	if cam and not intro:IsPlaying() then
+	if cam and not cinematicPlaying() then
 		cam.CameraSubject = hum
 	end
 end)
 
 ---------------------------------------------------------------------
--- Monstruos: aviso al llegar y recordatorio despues (en el hueco de avisos). The Hollow Man: linterna o esconderse.
+-- Monstruos: peligro en la voz unica (la primera vez se explica; despues queda la version corta). Contra Tall Tomas,
+-- ademas, se marcan las puertas donde esconderse cuando persigue.
 ---------------------------------------------------------------------
 local doorHighlights = {}
-local monsterKey = nil
+local doorsOn = false
 
 local function setDoorHighlights(on)
+	if on == doorsOn then
+		return
+	end
+	doorsOn = on
 	for _, h in ipairs(doorHighlights) do
 		h:Destroy()
 	end
@@ -980,21 +941,27 @@ local function setDoorHighlights(on)
 	end
 end
 
-local function monsterTexts(kind, chasing, batteryLeft, serverHint)
+local function monsterItem(kind, chasing, batteryLeft, serverHint)
+	local name = Config.MonsterName(kind)
+	local data = Config.Monsters[kind]
+	local title, short
 	if kind == "Smiler" then
-		return "The Smiler is in the store!", serverHint or "Do not look away from it.", nil
-	end
-	local push
-	if batteryLeft <= 0 then
-		push = "Your battery is empty! Hide in the storeroom or the cooler."
+		title = string.format("%s is inside!", name)
+		short = string.format("%s: look at him and fix the fuse box.", name)
+	elseif kind == "Listener" then
+		title = string.format("%s is inside!", name)
+		short = string.format("%s: stand still.", name)
 	else
-		push = Common.Pick("Press F to push him back!", "Tap the flashlight button to push him back!")
+		title = if chasing then string.format("%s is after you!", name) else string.format("%s is inside!", name)
+		if batteryLeft <= 0 then
+			short = string.format("%s: no light left. Hide!", name)
+		elseif chasing then
+			short = string.format("%s is after you! Hide or use your light.", name)
+		else
+			short = string.format("%s: hide or use your light.", name)
+		end
 	end
-	local hide = serverHint or Common.Pick(
-		"You can also hide in the storeroom or the cooler. Shut the door with E.",
-		"You can also hide in the storeroom or the cooler. Shut the door behind you.")
-	local title = if chasing then "The Hollow Man is after you!" else "The Hollow Man is in the store!"
-	return title, push, hide
+	return {Priority = "danger", Topic = kind, Text = title, Sub = serverHint or (data and data.Hint), Short = short}
 end
 
 local function updateMonster(st)
@@ -1003,28 +970,36 @@ local function updateMonster(st)
 	if kind == nil and st.Chase then
 		kind = "MrBag"
 	end
-	local active = st.Phase == "Night" and kind ~= nil and not caught
-	if not active then
-		monsterInfo = nil
-		if monsterKey then
-			setDoorHighlights(false)
-		end
-		monsterKey = nil
+	if st.Phase ~= "Night" or kind == nil or caught then
+		notice:Set("Monster", nil)
+		setDoorHighlights(false)
 		return
 	end
-	local key = kind .. (if st.Chase then "!" else "")
-	if key ~= monsterKey then
-		monsterKey = key
-		monsterBigUntil = os.clock() + 6
-		setDoorHighlights(st.Chase == true and kind ~= "Smiler")
-	end
 	local battery = (st.Battery and st.Battery[myId]) or 100
-	local title, main, hint = monsterTexts(kind, st.Chase == true, battery, st.MonsterHint)
-	if kind == "Smiler" then
-		hint = nil
-	end
-	monsterInfo = {Title = title, Main = main, Hint = hint}
+	notice:Set("Monster", monsterItem(kind, st.Chase == true, battery, st.MonsterHint))
+	setDoorHighlights(st.Chase == true and kind == "MrBag")
 end
+
+---------------------------------------------------------------------
+-- Objetivo: otros scripts dejan en el jugador ObjectiveText (ingles) y ObjectiveDist (studs)
+---------------------------------------------------------------------
+local function updateObjective()
+	local text = player:GetAttribute("ObjectiveText")
+	local st = lastState
+	if type(text) ~= "string" or text == "" or not st or st.Phase ~= "Night" or (st.Caught and st.Caught[myId]) then
+		notice:Set("Objective", nil)
+		return
+	end
+	local dist = tonumber(player:GetAttribute("ObjectiveDist"))
+	notice:Set("Objective", {
+		Priority = "goal",
+		Rank = 10,
+		Text = text,
+		Chip = if dist then string.format("%d m", math.floor(dist + 0.5)) else nil,
+	})
+end
+player:GetAttributeChangedSignal("ObjectiveText"):Connect(updateObjective)
+player:GetAttributeChangedSignal("ObjectiveDist"):Connect(updateObjective)
 
 -- La barra de paciencia baja suave entre actualizaciones del servidor
 RunService.RenderStepped:Connect(function(dt)
@@ -1118,9 +1093,9 @@ task.spawn(function()
 		task.wait(0.5)
 		-- La cuenta regresiva solo se ve cuando no hay carta ni cinematica encima
 		if lastState ~= nil and lastState.Phase == "Briefing" and not letter:IsOpen() and not intro:IsPlaying() then
-			notice.Persist.Briefing = {Text = briefingTimeText, Sub = "or as soon as everyone presses I'M READY"}
+			notice:Set("Briefing", {Id = "Briefing", Priority = "goal", Rank = 20, Icon = "info", Text = briefingTimeText, Sub = "or as soon as everyone presses I'M READY"})
 		else
-			notice.Persist.Briefing = nil
+			notice:Set("Briefing", nil)
 		end
 	end
 end)
@@ -1135,32 +1110,32 @@ local function applyZones(Z)
 		maxSize(l, Z.FontHud)
 	end
 
-	slot.Position = UDim2.new(0.5, 0, 0, Z.SlotY)
-	notice.ShownKey = nil -- se vuelve a medir con el tamano nuevo
-
 	-- Pedido: ancho de la zona, filas y botones segun el modo
-	local pad = if Z.Compact then 6 else 8
+	local pad = if Z.Compact then 5 else 8
 	orderRoot.Position = UDim2.new(0.5, 0, 1, -Z.Bottom)
 	orderRoot.Size = UDim2.new(0, Z.OrderW, 0, 0)
-	orderTab.Size = UDim2.new(0, if Z.Compact then 90 else 112, 0, if Z.Compact then 20 else 24)
+	orderTab.Size = UDim2.new(0, if Z.Compact then 96 else 112, 0, if Z.Compact then 36 else 30)
 	panelPad.PaddingTop, panelPad.PaddingBottom = UDim.new(0, pad), UDim.new(0, pad)
 	panelPad.PaddingLeft, panelPad.PaddingRight = UDim.new(0, pad + 2), UDim.new(0, pad + 2)
 	local btnArea = Z.OrderBtnW * 2 + 6
 	info.Size = UDim2.new(1, -(btnArea + 8), 1, 0)
 	decisionRow.Size = UDim2.new(0, btnArea, 0, Z.OrderBtnH)
-	patienceBack.Size = UDim2.new(1, 0, 0, if Z.Compact then 5 else 7)
+	patienceBack.Size = UDim2.new(1, 0, 0, if Z.Compact then 4 else 7)
 	local check = if Z.Compact then 12 else 18
 	for _, r in ipairs(orderRows) do
 		r.Row.Size = UDim2.new(1, 0, 0, Z.OrderRow)
 		r.Check.Size = UDim2.new(0, check, 0, check)
 		r.Check.Position = UDim2.new(0, 4, 0.5, -check // 2)
+		-- En celular el lugar es una sola palabra: el nombre se lleva mas ancho
+		local split = if Z.Compact then 0.62 else 0.56
 		r.Name.Position = UDim2.new(0, check + 12, 0, 0)
-		r.Name.Size = UDim2.new(0.56, -(check + 12), 1, 0)
+		r.Name.Size = UDim2.new(split, -(check + 12), 1, 0)
+		r.Where.Position = UDim2.new(split, 0, 0, 0)
+		r.Where.Size = UDim2.new(1 - split, -6, 1, 0)
 		maxSize(r.Name, Z.FontRow)
 		maxSize(r.Where, Z.FontRow)
 	end
-	holdingLabel.Size = UDim2.new(1, 0, 0, Z.FontSmall + 4)
-	owesLabel.Size = UDim2.new(1, 0, 0, Z.FontSmall + 4)
+	subRow.Size = UDim2.new(1, 0, 0, Z.FontSmall + 4)
 	maxSize(owesLabel, Z.FontSmall + 1)
 	maxSize(holdingLabel, Z.FontSmall + 1)
 	shutterButton.Text = if Z.Compact then "Shutter" else "Close the shutter"
@@ -1171,7 +1146,7 @@ local function applyZones(Z)
 	-- Espectador (mismo lugar que el pedido, nunca coinciden)
 	spectate.Size = UDim2.new(0, Z.SpecW, 0, Z.SpecH)
 	spectate.Position = UDim2.new(0.5, 0, 1, -Z.Bottom)
-	local sb = Z.SpecH - 8
+	local sb = Z.SpecH - 2
 	specPrev.Size = UDim2.new(0, sb + 2, 0, sb)
 	specPrev.Position = UDim2.new(0, 4, 0.5, -sb // 2)
 	specNext.Size = UDim2.new(0, sb + 2, 0, sb)
@@ -1197,12 +1172,7 @@ local function layout()
 end
 
 screen:GetPropertyChangedSignal("AbsoluteSize"):Connect(layout)
-UserInputService:GetPropertyChangedSignal("KeyboardEnabled"):Connect(layout)
-UserInputService.LastInputTypeChanged:Connect(function(t)
-	if t == Enum.UserInputType.Touch or t == Enum.UserInputType.Keyboard or t == Enum.UserInputType.MouseMovement then
-		layout()
-	end
-end)
+Common.OnInputKindChanged(layout)
 layout()
 applyCollapse()
 
@@ -1210,30 +1180,70 @@ applyCollapse()
 -- Estado del juego que manda el servidor
 ---------------------------------------------------------------------
 local lastPhase = nil
+local lastNight = nil
 local shownLine = nil
 local lastMessage = nil
 
+local function nightText(state)
+	if state.Phase == "Briefing" or state.Phase == "Arriving" then
+		return "Before the shift"
+	end
+	local night = math.max(state.Night or 1, 1)
+	local total = state.TotalNights or Config.TotalNights or 5
+	if state.GameMode == "Endless" or total <= 0 then
+		return string.format("Night %d", night)
+	end
+	return string.format("Night %d/%d", night, total)
+end
+
+-- El resumen de la noche sale al cambiar de fase
+local function onPhaseChanged(state)
+	local phase = state.Phase
+	if phase == "Night" or phase == "Briefing" or phase == "Arriving" then
+		recap:Hide()
+		ending:Stop()
+	elseif phase == "Lobby" then
+		if recap.Kind == "Night" then
+			recap:Hide()
+		end
+	elseif phase == "Intermission" or phase == "Lost" then
+		task.delay(1.2, function()
+			if lastState and lastState.Phase == phase then
+				report:Stop()
+				recap:Show(lastState, if phase == "Lost" then "Lost" else "Night")
+			end
+		end)
+	elseif phase == "Won" then
+		if state.Ending == nil or state.Ending.Won ~= false then
+			startEnding(state.Ending)
+		else
+			recap:Show(state, "Won")
+		end
+	end
+end
+
 Remotes.State.OnClientEvent:Connect(function(state)
 	lastState = state
-	updateMonster(state)
+	local phaseChanged = state.Phase ~= lastPhase
+	if phaseChanged then
+		onPhaseChanged(state)
+	end
+	if state.Phase == "Intermission" or state.Phase == "Lost" or state.Phase == "Won" then
+		recap:Update(state)
+	end
+
 	clockLabel.Text = (state.Clock ~= "" and state.Clock) or "--:--"
 	-- Solo en la partida se ve el HUD (en el lobby no estorba a la recompensa diaria ni a la tienda)
 	top.Visible = state.Phase ~= "Lobby"
-	if state.Phase == "Lobby" then
-		nightLabel.Text = "Lobby"
-		local bank = state.Bank and state.Bank[myId]
-		coinsLabel.Text = bank and ("Saved " .. bank) or "Coins 0"
-	elseif state.Phase == "Briefing" then
-		nightLabel.Text = "Before the shift"
-		coinsLabel.Text = "Coins " .. (state.Coins or 0)
-	else
-		nightLabel.Text = string.format("Night %d/%d", math.max(state.Night or 1, 1), state.TotalNights or Config.TotalNights or 5)
-		coinsLabel.Text = "Coins " .. (state.Coins or 0)
-	end
-	-- El mensaje del servidor entra a la cola de avisos cuando cambia
+	nightLabel.Text = nightText(state)
+	coinsLabel.Text = tostring(state.Coins or 0)
+
+	-- El mensaje del servidor entra a la voz unica cuando cambia (entre noches lo muestra el recibo)
 	if state.Message ~= lastMessage then
 		lastMessage = state.Message
-		pushNotice(state.Message)
+		if not recap:IsOpen() then
+			notice:Push(state.Message)
+		end
 	end
 
 	-- Lectura de reglas: primero la cinematica (solo la primera vez), luego la carta; se cierra cuando empieza la noche
@@ -1261,6 +1271,15 @@ Remotes.State.OnClientEvent:Connect(function(state)
 		briefingTimeText = string.format("Shift starts in %d:%02d", left // 60, left % 60)
 	end
 
+	local arriving = state.Phase == "Arriving" and state.Arriving or nil
+	notice:Set("Arriving", arriving and {
+		Priority = "goal",
+		Rank = 20,
+		Icon = "info",
+		Text = "Waiting for your group",
+		Chip = string.format("%d/%d", arriving.Here or 0, arriving.Expected or 0),
+	} or nil)
+
 	local caught = state.Caught and state.Caught[myId] == true
 	local inNight = state.Phase == "Night" and not caught
 	local canBook = (state.Phase == "Night" or briefing) and not caught
@@ -1270,26 +1289,40 @@ Remotes.State.OnClientEvent:Connect(function(state)
 		report:Stop()
 	end
 
-	local bookWasOpen = book:IsOpen()
-	local bookOpen = state.BookHolder == myId and canBook
-	hud.BookOpen = bookOpen
-	if bookOpen ~= bookWasOpen then
+	-- Reglas de la noche (modo infinito): se anuncian una vez y quedan en la pestana de reglas del cuaderno
+	if state.Phase == "Night" and state.Night ~= lastNight then
+		lastNight = state.Night
+		book:SetRulesText(fullRules())
+		for _, rule in ipairs(state.Rules or {}) do
+			notice:Push(string.format("Tonight: %s", tostring(rule.Name)), {Sub = rule.Desc, Icon = "goal", Duration = 5})
+		end
+	elseif state.Phase ~= "Night" and state.Phase ~= "Intermission" then
+		lastNight = nil
+	end
+
+	local bookOpen = state.BookOpen ~= nil and state.BookOpen[myId] == true and canBook
+		and os.clock() - bookClosedAt > 1
+	if bookOpen ~= book:IsOpen() then
 		book:SetOpen(bookOpen)
 		if bookOpen then
 			Sounds.Play("PageFlip")
 		end
 	end
 	book:Update(state)
-	if state.BookHolderName and state.BookHolder ~= myId and canBook then
-		notice.Persist.Holder = {Text = string.format("%s has the tab book. Ask them to check it!", state.BookHolderName)}
-	else
-		notice.Persist.Holder = nil
+
+	updateMonster(state)
+	updateObjective()
+	book:SetAlert(notice:DangerText())
+
+	local choresOn = inNight and not bookOpen
+	chores:Update(state.Chores, choresOn)
+	if choresOn and state.Chores and #state.Chores > 0 then
+		notice:Push("Shop tasks", {Sub = "Walk up and hold the button. Each one pays coins.", Topic = "Chores", Short = false, Icon = "task"})
 	end
 
 	-- Bateria y linterna
-	local battery = (state.Battery and state.Battery[myId]) or 100
-	local lightOn = state.Light and state.Light[myId] == true
-	mobileInfo.LightOn, mobileInfo.Battery, mobileInfo.BookOpen = lightOn, battery, bookOpen
+	mobileInfo.LightOn = state.Light and state.Light[myId] == true
+	mobileInfo.Battery = (state.Battery and state.Battery[myId]) or 100
 	refreshMobile()
 	applyHud()
 

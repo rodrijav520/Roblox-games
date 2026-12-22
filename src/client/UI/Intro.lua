@@ -5,6 +5,8 @@
 -- Efectos propios que se quitan al terminar: lluvia fuerte (solo en las tomas de afuera), relampagos, correccion de color,
 -- profundidad de campo, vineta y franjas negras de cine.
 -- Se puede saltar (boton SKIP, Space, Enter o tocar la pantalla). Cada jugador ve la suya.
+-- El mismo reproductor de planos sirve para la cinematica final (UI/Ending): Intro.new recibe sus planos y opciones.
+-- Mientras hay una cinematica el jugador tiene el atributo local InCinematic (las demas interfaces se esconden).
 --
 -- Las tomas se escriben con coordenadas del mapa de la tienda (interior x -25..25, z -7.5..26.5; la fachada mira hacia -Z)
 -- y se anclan a una pieza que se busca por nombre: si el mapa se corre, las tomas se corren con la pieza. Las posiciones
@@ -75,12 +77,12 @@ local SHOTS = {
 	-- 8. La ventana lateral con el relampago
 	{Anchor = {"Entries.SideWindow.Outside", Vector3.new(-29, 0.5, 1)}, Time = 3.0, Flash = {1.0}, Thunder = true,
 		CamA = Vector3.new(-12, 4.3, -4.3), CamB = Vector3.new(-17, 4.6, -3.3), LookA = Vector3.new(-25.5, 5.7, 0.9), LookB = Vector3.new(-25.5, 5.7, 0.9), FovA = 50, FovB = 44,
-		Text = "Because something pale and hollow walks this store at night."},
+		Text = "Because three old neighbors still come walking at night."},
 	-- 9. Al final, en la calle: una silueta alta al fondo, bajo el poste que parpadea
 	{Anchor = {"Sign", Vector3.new(0, 10.55, -9)}, Time = 4.6, Rain = true, Flash = {1.4}, Roll = 2,
 		Bolsa = {Pos = Vector3.new(-35, 0, -21), AppearAt = 1.4, EyeAt = 2.9},
 		CamA = Vector3.new(14, 3.4, -12.6), CamB = Vector3.new(10, 3.7, -12.9), LookA = Vector3.new(-34, 5.0, -21), LookB = Vector3.new(-35, 5.0, -21), FovA = 38, FovB = 32,
-		Text = "The Hollow Man is already outside."},
+		Text = "Nobody answered them once. Now they want to come in."},
 }
 
 local function findPath(root, path)
@@ -105,13 +107,13 @@ local function positionOf(inst)
 end
 
 -- Lista de planos que se pudieron armar con el mapa actual (el plano se corre lo que se haya corrido su pieza ancla)
-local function resolveShots()
+local function resolveShots(defs)
 	local store = workspace:FindFirstChild("Store")
 	local list = {}
 	if not store then
 		return list
 	end
-	for _, def in ipairs(SHOTS) do
+	for _, def in ipairs(defs) do
 		local inst = findPath(store, def.Anchor[1])
 		local pos = inst and positionOf(inst)
 		if pos then
@@ -160,15 +162,19 @@ local function vignetteEdge(parent, position, size, rotation)
 	return f
 end
 
--- deps: {Sounds}
+-- deps: {Sounds, Name, Shots, Title, Subtitle, Dawn}
+--   Name separa dos reproductores (pantalla, paso de render y efectos). Dawn: luz de amanecer en vez de noche con lluvia.
+--   Un plano puede traer Overlay(screenGui) -> objeto que se muestra encima de la toma (foto, nota).
 function Intro.new(deps)
 	local self = setmetatable({}, Intro)
 	self.Deps = deps
+	self.Name = deps.Name or "DTN_Intro"
+	self.Shots = deps.Shots or SHOTS
 	self.Playing = false
 	self.Token = 0
 
 	local sg = make("ScreenGui", {
-		Name = "IntroGui",
+		Name = self.Name .. "Gui",
 		ResetOnSpawn = false,
 		IgnoreGuiInset = true,
 		DisplayOrder = 100,
@@ -241,7 +247,7 @@ function Intro.new(deps)
 		TextColor3 = Color3.fromRGB(225, 215, 190),
 		TextXAlignment = Enum.TextXAlignment.Center,
 		TextYAlignment = Enum.TextYAlignment.Center,
-		Text = "DON'T TRUST THE NEIGHBORS",
+		Text = deps.Title or "DON'T TRUST THE NEIGHBORS",
 		TextTransparency = 1,
 		ZIndex = 6,
 	})
@@ -253,7 +259,7 @@ function Intro.new(deps)
 		Font = Common.TYPE,
 		TextColor3 = Color3.fromRGB(200, 190, 170),
 		TextXAlignment = Enum.TextXAlignment.Center,
-		Text = "Make it to 5 AM.",
+		Text = deps.Subtitle or "Make it to 5 AM.",
 		TextTransparency = 1,
 		ZIndex = 6,
 	})
@@ -311,11 +317,11 @@ end
 -- Acomodo segun la pantalla: en celular todo mas chico y sin la pista de saltar
 function Intro:Layout(Z)
 	local c = Z.Compact
-	self.SkipButton.Size = UDim2.new(0, if c then 92 else 130, 0, if c then 30 else 40)
+	self.SkipButton.Size = UDim2.new(0, if c then 92 else 130, 0, if c then 44 else 40)
 	self.SkipButton.Position = UDim2.new(1, -(if c then 10 else 14), 0, if c then 6 else 10)
 	self.SkipButton.TextSize = if c then 15 else Common.TEXT.Body
 	self.SkipHint.Visible = not c
-	self.SkipHint.Position = UDim2.new(1, -(if c then 112 else 158), 0, if c then 21 else 30)
+	self.SkipHint.Position = UDim2.new(1, -(if c then 112 else 158), 0, if c then 28 else 30)
 	-- Franja de subtitulos: mas ancha y baja en celular, con letra mas chica
 	self.Caption.Size = UDim2.new(if c then 0.86 else 0.7, 0, 0, if c then 70 else 96)
 	self.Caption.Position = UDim2.new(0.5, 0, 0.89, if c then -8 else -18)
@@ -375,16 +381,25 @@ end
 -- Efectos de la cinematica (se crean al empezar y se quitan al terminar)
 ---------------------------------------------------------------------
 function Intro:_makeEffects()
+	local dawn = self.Deps.Dawn == true
+	self.GradeBrightness = if dawn then 0.04 else -0.02
 	self.Grade = make("ColorCorrectionEffect", {
-		Name = "DTN_IntroGrade",
-		Brightness = -0.02,
-		Contrast = 0.16,
-		Saturation = -0.14,
-		TintColor = Color3.fromRGB(205, 218, 255),
+		Name = self.Name .. "Grade",
+		Brightness = self.GradeBrightness,
+		Contrast = if dawn then 0.08 else 0.16,
+		Saturation = if dawn then 0.08 else -0.14,
+		TintColor = if dawn then Color3.fromRGB(255, 226, 190) else Color3.fromRGB(205, 218, 255),
 	}, Lighting)
-	self.GradeBrightness = -0.02
+	if dawn then
+		-- Amanece solo en este cliente; se deja como estaba al terminar
+		self.SavedLight = {ClockTime = Lighting.ClockTime, Brightness = Lighting.Brightness, OutdoorAmbient = Lighting.OutdoorAmbient}
+		Lighting.ClockTime = 5.9
+		Lighting.Brightness = 2
+		Lighting.OutdoorAmbient = Color3.fromRGB(150, 122, 108)
+		self.LightTween = self:_tween(Lighting, {ClockTime = 6.8}, 24)
+	end
 	self.DoF = make("DepthOfFieldEffect", {
-		Name = "DTN_IntroDoF",
+		Name = self.Name .. "DoF",
 		FarIntensity = 0.45,
 		NearIntensity = 0.12,
 		FocusDistance = 30,
@@ -393,7 +408,7 @@ function Intro:_makeEffects()
 
 	-- Lluvia fuerte: una pieza invisible sobre la camara que la sigue (todo es local, nadie mas la ve)
 	local rainPart = make("Part", {
-		Name = "DTN_IntroRain",
+		Name = self.Name .. "Rain",
 		Anchored = true,
 		CanCollide = false,
 		CanQuery = false,
@@ -432,6 +447,16 @@ function Intro:_removeEffects()
 		end
 	end
 	self.Rain = nil
+	if self.SavedLight then
+		if self.LightTween then
+			self.LightTween:Cancel()
+			self.LightTween = nil
+		end
+		for k, v in pairs(self.SavedLight) do
+			Lighting[k] = v
+		end
+		self.SavedLight = nil
+	end
 	if self.Bolsa then
 		pcall(function()
 			self.Bolsa.Model:Destroy()
@@ -496,6 +521,25 @@ function Intro:_hideCharacter(hide)
 	end
 end
 
+function Intro:_clearOverlay()
+	if self.Overlay then
+		self.Overlay:Destroy()
+		self.Overlay = nil
+	end
+end
+
+function Intro:_showOverlay(shot)
+	self:_clearOverlay()
+	if shot.Overlay then
+		local ok, result = pcall(shot.Overlay, self.Gui)
+		if ok then
+			self.Overlay = result
+		else
+			warn("Cinematica: no se pudo armar la imagen del plano: " .. tostring(result))
+		end
+	end
+end
+
 -- La silueta del monstruo (solo se crea en el plano final, si el modelo existe)
 function Intro:_makeBolsa(spec)
 	if not MrBagModel then
@@ -524,6 +568,7 @@ function Intro:Play(onDone)
 	self.Playing = true
 	self.Token += 1
 	local token = self.Token
+	Players.LocalPlayer:SetAttribute("InCinematic", true)
 	self.OnDone = onDone
 	self.Skipped = false
 
@@ -542,10 +587,10 @@ function Intro:Play(onDone)
 	self:_tween(self.Bars[2], {Position = UDim2.new(0, 0, 1, 0)}, 0.01)
 
 	local cam = workspace.CurrentCamera
-	local shots = resolveShots()
+	local shots = resolveShots(self.Shots)
 	-- Carga la narracion mientras empieza la cinematica
 	if Voice then
-		for _, shot in ipairs(if #shots >= 2 then shots else SHOTS) do
+		for _, shot in ipairs(if #shots >= 2 then shots else self.Shots) do
 			pcall(Voice.Preload, shot.Text, "Narrator", {Priority = 2})
 		end
 	end
@@ -556,7 +601,7 @@ function Intro:Play(onDone)
 		self:_hideCharacter(true)
 		cam.CameraType = Enum.CameraType.Scriptable
 		cam.FieldOfView = 56
-		RunService:BindToRenderStep("DTN_Intro", Enum.RenderPriority.Camera.Value + 2, function()
+		RunService:BindToRenderStep(self.Name, Enum.RenderPriority.Camera.Value + 2, function()
 			local s = current
 			if not s or not cam then
 				return
@@ -617,6 +662,7 @@ function Intro:Play(onDone)
 				self.Rain.Rate = 1400
 			end
 			self:_hideCharacter(true)
+			self:_showOverlay(shot)
 			if shot.Bolsa and not self.Bolsa then
 				self:_makeBolsa(shot.Bolsa)
 			end
@@ -626,14 +672,15 @@ function Intro:Play(onDone)
 				local head = street and street:FindFirstChild("LampHead")
 				local light = head and head:FindFirstChildWhichIsA("Light")
 				if light then
-					self.Lamp = {Light = light, WasOn = light.Enabled}
+					local wasOn = light.Enabled
+					self.Lamp = {Light = light, WasOn = wasOn}
 					task.spawn(function()
 						local untilT = os.clock() + shot.Time
 						while os.clock() < untilT and self.Token == token and self.Playing do
 							light.Enabled = math.random() > 0.4
 							task.wait(0.08 + math.random() * 0.25)
 						end
-						light.Enabled = self.Lamp and self.Lamp.WasOn or true
+						light.Enabled = wasOn
 					end)
 				end
 			end
@@ -672,7 +719,8 @@ function Intro:Play(onDone)
 		self:_setRain(false)
 		-- Sin mapa: solo los textos sobre negro
 		if ok and not self.Bound then
-			for _, def in ipairs(SHOTS) do
+			for _, def in ipairs(self.Shots) do
+				self:_showOverlay(def)
 				self.Caption.Text = def.Text
 				self:_tween(self.Caption, {TextTransparency = 0}, 0.5)
 				local voiceHandle = self:_say(def.Text)
@@ -693,6 +741,7 @@ function Intro:Play(onDone)
 		end
 		-- Tarjeta final
 		if ok then
+			self:_clearOverlay()
 			self:_removeEffects()
 			self:_tween(self.Title, {TextTransparency = 0}, 0.8)
 			if self:_wait(token, 0.9) then
@@ -732,12 +781,14 @@ function Intro:_finish(skipped)
 	end
 	if self.Bound then
 		pcall(function()
-			RunService:UnbindFromRenderStep("DTN_Intro")
+			RunService:UnbindFromRenderStep(self.Name)
 		end)
 		self.Bound = false
 	end
+	self:_clearOverlay()
 	self:_removeEffects()
 	self:_hideCharacter(false)
+	Players.LocalPlayer:SetAttribute("InCinematic", nil)
 	local cam = workspace.CurrentCamera
 	if cam then
 		cam.CameraType = Enum.CameraType.Custom

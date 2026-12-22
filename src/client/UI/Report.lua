@@ -2,13 +2,14 @@
 -- Lugar en Studio: StarterPlayer > StarterPlayerScripts > UI > Report
 -- Modo reporte: con R aparece la mira, se resalta lo que esta bajo el mouse y con un clic se reporta.
 -- El resaltado no dice si es una anomalia o no: solo marca el objeto apuntado.
+-- La instruccion sale por el hueco unico de mensajes (UI/Notice); se cancela con el mismo boton de reportar.
 
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 local UserInputService = game:GetService("UserInputService")
 
 local Common = require(script.Parent:WaitForChild("Common"))
-local make, label = Common.make, Common.label
+local make = Common.make
 
 local Report = {}
 Report.__index = Report
@@ -16,55 +17,11 @@ Report.__index = Report
 local MAX_DISTANCE = 90
 local BIG_PART = 28 -- piezas mas grandes que esto (paredes, piso) no se resaltan
 
--- deps: {Remotes, Sounds, OnStart, OnStop, OnMiss, OnSubmit(instancia)}
+-- deps: {Notice, Remotes, Sounds, OnStart, OnStop, OnMiss, OnSubmit(instancia)}
 function Report.new(gui, deps)
 	local self = setmetatable({}, Report)
 	self.Deps = deps
 	self.Active = false
-
-	-- La barra ocupa el hueco de avisos (justo debajo del HUD) mientras dura el modo reporte
-	local bar = make("Frame", {
-		Name = "ReportBar",
-		AnchorPoint = Vector2.new(0.5, 0),
-		Position = UDim2.new(0.5, 0, 0, 32),
-		Size = UDim2.new(0, 440, 0, 32),
-		BackgroundColor3 = Color3.fromRGB(18, 14, 14),
-		BackgroundTransparency = 0.1,
-		Visible = false,
-		ZIndex = 25,
-	}, gui)
-	Common.corner(bar, 10)
-	Common.stroke(bar, Color3.fromRGB(200, 60, 50), 2, 0.1)
-	self.Title = label(bar, {
-		Font = Common.UI_BOLD,
-		TextColor3 = Color3.fromRGB(255, 120, 100),
-		TextXAlignment = Enum.TextXAlignment.Left,
-		TextWrapped = false,
-		Text = "REPORT MODE",
-		ZIndex = 26,
-	})
-	Common.fit(self.Title, 10, 18)
-	self.Hint = label(bar, {
-		Font = Common.UI,
-		TextColor3 = Color3.fromRGB(235, 230, 220),
-		TextXAlignment = Enum.TextXAlignment.Left,
-		Text = "Click the thing that changed. Press R or Esc to cancel.",
-		ZIndex = 26,
-	})
-	Common.fit(self.Hint, 9, 15)
-	self.Cancel = Common.button(bar, "CANCEL", Color3.fromRGB(110, 40, 32), {
-		AnchorPoint = Vector2.new(1, 0.5),
-		ZIndex = 27,
-		TextWrapped = false,
-	})
-	Common.fit(self.Cancel, 9, 15)
-	self.Cancel.Activated:Connect(function()
-		self:Stop()
-	end)
-	self.Bar = bar
-	Common.OnLayout(function(Z)
-		self:Layout(Z)
-	end)
 
 	-- Mira al centro, para cuando el mouse esta fijo (primera persona o shift lock)
 	local cross = make("Frame", {
@@ -154,29 +111,6 @@ function Report.new(gui, deps)
 	return self
 end
 
--- Acomoda la barra segun la zona: una sola linea en celular, dos en PC
-function Report:Layout(Z)
-	local bar = self.Bar
-	bar.Position = UDim2.new(0.5, 0, 0, Z.SlotY)
-	local cancelW = if Z.Compact then 74 else 104
-	if Z.Compact then
-		bar.Size = UDim2.new(0, Z.SlotMaxW, 0, 30)
-		self.Title.Size = UDim2.new(0, 96, 1, -6)
-		self.Title.Position = UDim2.new(0, 10, 0, 3)
-		self.Hint.Size = UDim2.new(1, -(96 + cancelW + 26), 1, -6)
-		self.Hint.Position = UDim2.new(0, 108, 0, 3)
-		self.Cancel.Size = UDim2.new(0, cancelW, 0, 24)
-	else
-		bar.Size = UDim2.new(0, Z.SlotMaxW, 0, 54)
-		self.Title.Size = UDim2.new(1, -(cancelW + 28), 0, 22)
-		self.Title.Position = UDim2.new(0, 12, 0, 5)
-		self.Hint.Size = UDim2.new(1, -(cancelW + 28), 0, 20)
-		self.Hint.Position = UDim2.new(0, 12, 0, 28)
-		self.Cancel.Size = UDim2.new(0, cancelW, 0, 34)
-	end
-	self.Cancel.Position = UDim2.new(1, -8, 0.5, 0)
-end
-
 -- Dispara el reporte sobre lo que hay en ese punto de la pantalla
 function Report:Submit(screen, withInset)
 	local result = self:Cast(screen, withInset)
@@ -239,8 +173,12 @@ function Report:Start()
 		return
 	end
 	self.Active = true
-	self.Hint.Text = Common.Pick("Click the thing that changed. Press R or Esc to cancel.", "Tap the thing that changed.")
-	self.Bar.Visible = true
+	self.Deps.Notice:Set("Report", {
+		Priority = "goal",
+		Rank = 40,
+		Icon = "report",
+		Text = Common.Pick("Click the thing that changed. R to cancel.", "Tap the thing that changed."),
+	})
 	if self.Deps.OnStart then
 		self.Deps.OnStart()
 	end
@@ -252,7 +190,7 @@ function Report:Stop()
 	end
 	self.Active = false
 	self.TouchInput, self.TouchStart, self.TouchPoint = nil, nil, nil
-	self.Bar.Visible = false
+	self.Deps.Notice:Set("Report", nil)
 	self.Cross.Visible = false
 	self.Highlight.Enabled = false
 	self.Highlight.Adornee = nil

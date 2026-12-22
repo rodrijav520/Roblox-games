@@ -42,47 +42,96 @@ Config.GapMax = 10
 Config.MaxHeld = 2              -- productos que un jugador puede llevar a la vez
 Config.DoubleOrderExtraTime = 30 -- segundos extra de paciencia en un pedido doble (2 productos)
 
--- Anomalias: si se juntan estas sin reportar, entra The Hollow Man
+-- Anomalias: si se juntan estas sin reportar, entra Tall Tomas
 Config.MaxActiveAnomalies = 3
 
--- Dificultad base por noche (para 1 jugador). Config.Difficulty la ajusta segun el modo.
--- Length          : segundos que dura la noche (las noches 1 y 2 un poco mas largas, para jugar sin prisa)
--- Patience        : segundos que espera un cliente en la ventanilla (un pedido doble suma Config.DoubleOrderExtraTime)
--- CustomerGap     : segundos entre un cliente y el siguiente
--- OpeningCalm     : segundos al inicio de la noche sin cliente (para caminar y mirar la tienda)
--- AnomalyStart    : cuando sale la primera anomalia (si no hay, usa AnomalyGap); AnomalyGap: espera entre anomalias
--- SingleAnomaly   : solo puede haber 1 anomalia sin reportar; no se junta otra ni entra The Hollow Man por eso
--- EasyOnly        : solo salen las anomalias marcadas Easy en Config.Anomalies (las mas evidentes)
--- Assist          : ayudas para principiantes (Zone: avisa la zona; Shimmer: segundos para que brille sola; Path: camino en el piso)
--- FalseReport     : monedas que cuesta un reporte falso
--- SubtleChance: probabilidad de que un cambio del Copycat sea de los dificiles de ver (deuda, pantalon, pedido)
--- DoubleOrder: probabilidad de que un vecino pida 2 productos (solo noches 4 y 5; con mas jugadores sube un poco)
---
--- Resumen de como escala (ver Config.Difficulty):
---   por noche   : mas Copycats, mas cambios sutiles, anomalias mas seguidas, The Hollow Man mas rapido, clientes mas seguidos y menos paciencia
---   por jugador : cada jugador extra suma +3% Copycats, +4% cambios sutiles, anomalias 7% mas seguidas,
---                 clientes 6% mas seguidos, The Hollow Man +0.3 de velocidad y +1 s de persecucion.
---                 Con 3 o 4 jugadores (noches 3 a 5): cabe 1 anomalia activa mas y a veces salen dos juntas (10% y 20%).
+-- Dificultad base por noche (para 1 jugador). Config.Difficulty la ajusta segun jugadores y modo de juego.
+-- Length: segundos que dura la noche. Patience: segundos que espera un cliente (NO bajarla: asi gusto).
+-- CustomerGap: segundos entre clientes. OpeningCalm: segundos al inicio sin cliente.
+-- AnomalyStart / AnomalyGap: cuando sale la primera anomalia y cada cuanto las demas (rango al azar).
+-- AnomalyBurst: probabilidad de que salga una segunda casi pegada. Lull: probabilidad de que una espera sea mucho mas larga
+--   (el silencio tambien da miedo y rompe el patron "un cliente, una anomalia").
+-- MaxAnomalies: con cuantas sin reportar entra un monstruo. EasyOnly: solo las marcadas Easy.
+-- Path: flechas en el piso hasta el producto. FalseReport: monedas que cuesta un reporte falso.
+-- SubtleChance: que el cambio del Copycat sea dificil de ver. DoubleOrder: que pidan 2 productos.
+-- Chores: tareas de la tienda que salen en la noche {min, max}. Intrusion: probabilidad de que un monstruo entre sin motivo.
+-- Blackout: probabilidad de un rayo que apaga la luz unos segundos.
 Config.Nights = {
-	{Length = 270, Patience = 120, CustomerGap = {14, 20}, OpeningCalm = 35, AnomalyStart = {60, 72}, AnomalyGap = {60, 80},
-		SingleAnomaly = true, EasyOnly = true, Assist = {Zone = "exact", Shimmer = 25, Path = true}, FalseReport = -1,
+	{Length = 260, Patience = 120, CustomerGap = {9, 15}, OpeningCalm = 28, AnomalyStart = {42, 60}, AnomalyGap = {34, 56},
+		AnomalyBurst = 0, Lull = 0.10, MaxAnomalies = 3, EasyOnly = true, Path = true, FalseReport = -1, Chores = {3, 4}, Intrusion = 0, Blackout = 0,
 		CopycatChance = 0.30, Changes = {1, 1}, SubtleChance = 0.00, ChaseTime = 13, BagSpeed = 8, FirstScare = 48, DoubleOrder = 0},
-	{Length = 255, Patience = 100, CustomerGap = {11, 16}, OpeningCalm = 8, AnomalyStart = {38, 52}, AnomalyGap = {45, 60},
-		SingleAnomaly = true, EasyOnly = true, Assist = {Zone = "exact", Shimmer = 25, Path = true}, FalseReport = -1,
-		CopycatChance = 0.35, Changes = {1, 1}, SubtleChance = 0.10, ChaseTime = 15, BagSpeed = 9, FirstScare = 55, DoubleOrder = 0},
-	{Length = 240, Patience = 80, CustomerGap = {6, 10}, AnomalyStart = {26, 36}, AnomalyGap = {30, 42},
-		Assist = {Zone = "vague"}, FalseReport = -3,
-		CopycatChance = 0.38, Changes = {1, 2}, SubtleChance = 0.28, ChaseTime = 18, BagSpeed = 10, FirstScare = 35, DoubleOrder = 0},
-	{Length = 240, Patience = 70, CustomerGap = {5, 9}, AnomalyGap = {26, 37},
-		Assist = {Zone = "vague"}, FalseReport = -5,
+	{Length = 255, Patience = 100, CustomerGap = {8, 14}, OpeningCalm = 8, AnomalyStart = {28, 44}, AnomalyGap = {27, 46},
+		AnomalyBurst = 0.10, Lull = 0.12, MaxAnomalies = 3, EasyOnly = false, Path = true, FalseReport = -2, Chores = {3, 5}, Intrusion = 0.25, Blackout = 0.5,
+		CopycatChance = 0.35, Changes = {1, 1}, SubtleChance = 0.10, ChaseTime = 15, BagSpeed = 9, FirstScare = 55, DoubleOrder = 0.10},
+	{Length = 250, Patience = 80, CustomerGap = {6, 12}, AnomalyStart = {20, 34}, AnomalyGap = {20, 38},
+		AnomalyBurst = 0.18, Lull = 0.14, MaxAnomalies = 3, Path = true, FalseReport = -3, Chores = {4, 5}, Intrusion = 0.40, Blackout = 0.35,
+		CopycatChance = 0.38, Changes = {1, 2}, SubtleChance = 0.28, ChaseTime = 18, BagSpeed = 10, FirstScare = 35, DoubleOrder = 0.20},
+	{Length = 250, Patience = 70, CustomerGap = {5, 11}, AnomalyStart = {16, 30}, AnomalyGap = {17, 33},
+		AnomalyBurst = 0.24, Lull = 0.15, MaxAnomalies = 3, Path = true, FalseReport = -4, Chores = {4, 6}, Intrusion = 0.50, Blackout = 0.5,
 		CopycatChance = 0.42, Changes = {1, 2}, SubtleChance = 0.45, ChaseTime = 20, BagSpeed = 11, FirstScare = 50, DoubleOrder = 0.30},
-	{Length = 240, Patience = 65, CustomerGap = {5, 9}, AnomalyGap = {24, 34},
-		Assist = {Zone = "vague"}, FalseReport = -5,
+	{Length = 250, Patience = 65, CustomerGap = {5, 10}, AnomalyStart = {14, 26}, AnomalyGap = {15, 30},
+		AnomalyBurst = 0.30, Lull = 0.15, MaxAnomalies = 3, Path = true, FalseReport = -5, Chores = {4, 6}, Intrusion = 0.60, Blackout = 0.6,
 		CopycatChance = 0.46, Changes = {2, 2}, SubtleChance = 0.55, ChaseTime = 22, BagSpeed = 12, FirstScare = 45, DoubleOrder = 0.45, Licha = true},
 }
+
+-- Modos de juego (se elige despues de escoger cuantos juegan). Rapido = 5 noches con final. Infinito = noches sin fin.
+Config.GameModes = {
+	Quick = {Id = "Quick", Name = "QUICK SHIFT", Desc = "5 nights and an ending.", Nights = 5},
+	Endless = {Id = "Endless", Name = "ENDLESS", Desc = "How many nights can you last?", Nights = nil},
+}
+Config.DefaultGameMode = "Quick"
+Config.ModeVoteTime = 12        -- segundos para elegir modo; si nadie elige, el modo por defecto
+Config.ArrivalWait = 40         -- segundos que la partida espera a que lleguen todos los del grupo
+
+-- Modo infinito. Las noches 1 a 3 usan Config.Nights[1..3]; despues la dificultad sube por escalones de 3 noches
+-- (4-6, 7-9, ...) hasta TierMax. Cada noche lleva 1 o 2 reglas al azar (Modifiers) sin repetir las de la noche anterior.
+-- Cada 5 noches hay una noche especial. Mult multiplica valores de la noche; Set los fija.
+Config.Endless = {
+	TierNights = 3, TierMax = 6, SpecialEvery = 5, TwoModifiersFrom = 7,
+	NightBonus = 25, NightBonusPerTier = 5,   -- monedas por noche superada
+	Modifiers = {
+		{Id = "Restless", Name = "Restless store", Desc = "Things won't stay where you left them.", Mult = {AnomalyGap = 0.72}},
+		{Id = "RushHour", Name = "Rush hour", Desc = "The whole street is hungry tonight.", Mult = {CustomerGap = 0.6}},
+		{Id = "Storm", Name = "Thunderstorm", Desc = "The lights won't hold.", Set = {Blackout = 1, Weather = "Heavy"}, Blackouts = 3},
+		{Id = "Fog", Name = "Thick fog", Desc = "You won't see them until they're close.", Set = {Weather = "Fog"}},
+		{Id = "Lookalikes", Name = "Lookalikes", Desc = "Trust the book, not your eyes.", Mult = {CopycatChance = 1.3}},
+		{Id = "Visitor", Name = "Uninvited", Desc = "Someone is already on the way.", Set = {Intrusion = 1}},
+		{Id = "WeakBattery", Name = "Weak batteries", Desc = "Save your light.", Battery = 0.6},
+		{Id = "Inventory", Name = "Inventory night", Desc = "Ms. Alice left a long list.", ChoresAdd = 3},
+		{Id = "Quiet", Name = "Too quiet", Desc = "Almost nothing happens. Almost.", Mult = {AnomalyGap = 1.35}, Set = {Lull = 0.4, Intrusion = 0.8}},
+	},
+	Specials = {
+		{Id = "Twins", Name = "Double shift", Desc = "Every neighbor comes back twice.", Mult = {CustomerGap = 0.75, CopycatChance = 1.25}},
+		{Id = "Dark", Name = "Lights out", Desc = "The power company gave up on us.", Dim = true, Set = {Blackout = 1}, Blackouts = 2},
+		{Id = "Hunt", Name = "The hunt", Desc = "They all know the way in now.", Set = {Intrusion = 1}, Intrusions = 2},
+	},
+}
+
+-- Tareas de la tienda entre clientes (ChoreService). Time = segundos manteniendo el boton. Coins al terminar.
+Config.Chores = {
+	{Id = "Mop", Name = "Mop the spill", Time = 2.5, Coins = 4},
+	{Id = "Restock", Name = "Restock the shelf", Time = 2, Coins = 5},
+	{Id = "Trash", Name = "Take the trash to the back", Time = 1.5, Coins = 4},
+	{Id = "Coffee", Name = "Start the coffee", Time = 1.5, Coins = 3},
+	{Id = "Lamp", Name = "Tap the loose lamp", Time = 1.5, Coins = 4},
+	{Id = "Phone", Name = "Answer the phone", Time = 1, Coins = 4},
+	{Id = "Window", Name = "Wipe the window", Time = 2.5, Coins = 4},
+	{Id = "Freezer", Name = "Close the freezer", Time = 1, Coins = 3},
+}
+
+-- Nombres que ve el jugador. Por dentro los ids no cambian (MrBag, Smiler, Listener).
+Config.Monsters = {
+	MrBag = {Name = "Tall Tomas", Hint = "Hide and shut the door, or hold your light on him."},
+	Smiler = {Name = "Peekaboo Pete", Hint = "Keep looking at it. Fix the fuse box."},
+	Listener = {Name = "Creaky Carla", Hint = "It can't see. Stand still."},
+}
+function Config.MonsterName(kind)
+	local m = Config.Monsters[kind]
+	return if m then m.Name else "Something"
+end
 Config.LichaAt = 0.8            -- en la noche 5, a que parte de la noche llega la falsa "Ms. Alice"
 
--- The Hollow Man
+-- Tall Tomas
 Config.MrBag = {
 	CatchDistance = 3.4,
 	WindowTime = 1.6,           -- segundos que se asoma en la ventanilla antes de entrar
@@ -117,8 +166,8 @@ Config.DataStoreName = "DTN_Players_v1"
 -- Con id 0 el boton dice "Coming soon" y no pasa nada (en Studio simula la compra para probar).
 ---------------------------------------------------------------------
 Config.Monetization = {
-	Passes = {VIP = 0, ProFlashlight = 0, GuardDog = 0},
-	Products = {ExtraLife = 0, ReviveFriend = 0, Coins500 = 0, Coins1500 = 0, Coins5000 = 0, Boost2x = 0},
+	Passes = {VIP = 2130558998, ProFlashlight = 2130247115, GuardDog = 2128638889},
+	Products = {ExtraLife = 3750064027, ReviveFriend = 3750064036, Coins500 = 3750064049, Coins1500 = 3750064054, Coins5000 = 3750064064, Boost2x = 3750064041},
 	CoinPacks = {Coins500 = 500, Coins1500 = 1500, Coins5000 = 5000},
 	StudioTest = true,          -- en Studio, un id en 0 simula la compra gratis (en el juego publicado nunca)
 	ExtraLifeOffer = 8,         -- segundos que dura el ofrecimiento al ser atrapado (y la gracia si caen todos)
@@ -135,11 +184,11 @@ Config.Monetization = {
 -- Recompensa diaria: 7 dias. Si se salta un dia (UTC), vuelve al dia 1.
 Config.DailyRewards = {
 	{Type = "Coins", Amount = 100, Label = "100 Coins"},
-	{Type = "Reveal", Amount = 1, Label = "Reveal an anomaly", Desc = "One use. Press V in a night to see where something changed."},
+	{Type = "Coins", Amount = 150, Label = "150 Coins"},
 	{Type = "Tips", Amount = 1, Label = "+10% tips", Desc = "One night. 10% more coins at the end of the shift."},
 	{Type = "Coins", Amount = 200, Label = "200 Coins"},
 	{Type = "Battery", Amount = 1, Label = "Extra battery", Desc = "One night. +25% flashlight battery."},
-	{Type = "ExtraLife", Amount = 1, Label = "Extra Life", Desc = "Come back once after The Hollow Man gets you."},
+	{Type = "ExtraLife", Amount = 1, Label = "Extra Life", Desc = "Come back once after Tall Tomas gets you."},
 	{Type = "Coins", Amount = 500, Label = "500 Coins + Extra Life", Extra = "ExtraLife"},
 }
 
@@ -174,7 +223,7 @@ Config.Shop = {
 		{Key = "VIP", Kind = "Pass", Name = "VIP", Desc = "2x coins forever, a VIP tag and a golden flashlight.", Price = 299},
 		{Key = "GuardDog", Kind = "Pass", Name = "Guard Dog", Desc = "A dog follows you and growls once a night when something in the store has changed.", Price = 149},
 		{Key = "ProFlashlight", Kind = "Pass", Name = "Pro Flashlight", Desc = "+50% battery and a wider beam.", Price = 149},
-		{Key = "ExtraLife", Kind = "Product", Name = "Extra Life", Desc = "Come back right away when The Hollow Man gets you. One per night.", Price = 39},
+		{Key = "ExtraLife", Kind = "Product", Name = "Extra Life", Desc = "Come back right away when Tall Tomas gets you. One per night.", Price = 39},
 		{Key = "ReviveFriend", Kind = "Product", Name = "Revive a Friend", Desc = "Bring back a teammate who was caught.", Price = 49},
 		{Key = "Boost2x", Kind = "Product", Name = "2x Coins (30 min)", Desc = "Double coins for 30 minutes.", Price = 49},
 		{Key = "Coins500", Kind = "Product", Name = "500 Coins", Desc = "A small pile of coins.", Price = 49, Coins = 500},
@@ -405,49 +454,78 @@ function Config.GetNight(n)
 	return Config.Nights[math.clamp(n, 1, #Config.Nights)]
 end
 
--- Parametros de una noche segun el modo (1 a 4 jugadores). Con mas jugadores salen un poco mas de anomalias
--- y de clientes; The Hollow Man es apenas mas rapido. Cada noche sube un poco. Solo, sigue siendo jugable.
-function Config.Difficulty(mode, night)
-	mode = math.clamp(math.floor(tonumber(mode) or 1), 1, Config.MaxPlayers)
-	night = math.clamp(math.floor(tonumber(night) or 1), 1, #Config.Nights)
-	local base = Config.GetNight(night)
-	local extra = mode - 1
-	local gapScale = 1 - 0.07 * extra          -- anomalias: 4 jugadores = 21% mas seguidas
-	local customerScale = 1 - 0.06 * extra     -- clientes: 4 jugadores = 18% mas seguidos
-	local single = base.SingleAnomaly == true
-	local gap = base.CustomerGap or {Config.GapMin, Config.GapMax}
-	local anomalyGap = {math.max(single and 40 or 14, math.floor(base.AnomalyGap[1] * gapScale)), math.max(single and 50 or 20, math.floor(base.AnomalyGap[2] * gapScale))}
-	local start = base.AnomalyStart
-	return {
-		Mode = mode,
-		Night = night,
+-- Escalon de dificultad del modo infinito: 0 en las noches 1 a 3, 1 en 4 a 6, 2 en 7 a 9...
+function Config.EndlessTier(night)
+	local e = Config.Endless
+	return math.clamp(math.floor((math.max(1, night) - 1) / e.TierNights), 0, e.TierMax)
+end
+
+local function scaled(range, k, floorA, floorB)
+	return {math.max(floorA, range[1] * k), math.max(floorB, range[2] * k)}
+end
+
+-- Parametros de una noche. players = 1 a 4, night = numero de noche, gameMode = "Quick" | "Endless",
+-- rules = lista de reglas de la noche (entradas de Config.Endless.Modifiers / Specials) o nil.
+-- La paciencia del cliente nunca baja de la de la noche 5. Mas jugadores = bastante mas movimiento.
+function Config.Difficulty(players, night, gameMode, rules)
+	players = math.clamp(math.floor(tonumber(players) or 1), 1, Config.MaxPlayers)
+	night = math.max(1, math.floor(tonumber(night) or 1))
+	local endless = gameMode == "Endless"
+	local tier = if endless then Config.EndlessTier(night) else 0
+	local base = if endless and night > 3 then Config.Nights[math.min(#Config.Nights, 3 + tier)] else Config.GetNight(night)
+	-- Los escalones 3 en adelante siguen subiendo, pero poco
+	local over = math.max(0, tier - 2)
+	local extra = players - 1
+	local anomalyScale = (1 - 0.15 * extra) * (1 - 0.05 * over)     -- 4 jugadores: 45% mas seguidas
+	local customerScale = (1 - 0.10 * extra) * (1 - 0.04 * over)    -- 4 jugadores: 30% mas seguidos
+	local p = {
+		Mode = players, Night = night, GameMode = gameMode or Config.DefaultGameMode, Tier = tier,
 		Length = base.Length or Config.NightLength,
-		-- Paciencia del cliente en la ventanilla (segundos); un pedido doble suma Config.DoubleOrderExtraTime
 		Patience = base.Patience or Config.DecisionTime,
-		CopycatChance = math.min(0.60, base.CopycatChance + 0.03 * extra),
+		CopycatChance = base.CopycatChance + 0.03 * extra + 0.015 * over,
 		Changes = base.Changes,
-		SubtleChance = math.min(0.75, base.SubtleChance + 0.04 * extra),
-		AnomalyGap = anomalyGap,
-		-- Cuando sale la primera anomalia de la noche (no cambia con el modo en las noches que la fijan)
-		AnomalyStart = if start then {start[1], start[2]} else anomalyGap,
-		-- Espera entre clientes (segundos)
-		CustomerGap = {math.max(4, math.floor(gap[1] * customerScale)), math.max(6, math.floor(gap[2] * customerScale))},
-		-- Segundos al inicio de la noche sin clientes
+		SubtleChance = math.min(0.75, base.SubtleChance + 0.05 * extra + 0.03 * over),
+		CustomerGap = scaled(base.CustomerGap or {Config.GapMin, Config.GapMax}, customerScale, 3, 6),
 		OpeningCalm = base.OpeningCalm or 0,
-		-- Probabilidad de pedido doble (0 en las noches 1 a 3)
-		DoubleOrderChance = if base.DoubleOrder > 0 then math.min(0.65, base.DoubleOrder + 0.05 * extra) else 0,
-		-- Con 3 o 4 jugadores a veces aparecen dos anomalias juntas (nunca en las noches de aprendizaje)
-		DoubleAnomalyChance = if single then 0 else math.max(0, 0.1 * (mode - 2)),
-		MaxActiveAnomalies = if single then 1 else Config.MaxActiveAnomalies + (if mode >= 3 then 1 else 0),
-		SingleAnomaly = single,
+		AnomalyStart = scaled(base.AnomalyStart or base.AnomalyGap, 1 - 0.08 * extra, 10, 16),
+		AnomalyGap = scaled(base.AnomalyGap, anomalyScale, 8, 15),
+		AnomalyBurst = math.min(0.65, (base.AnomalyBurst or 0) + (if night >= 2 then 0.10 * extra else 0)),
+		Lull = base.Lull or 0,
+		MaxActiveAnomalies = (base.MaxAnomalies or Config.MaxActiveAnomalies) + (if players >= 3 then 1 else 0),
 		EasyOnly = base.EasyOnly == true,
-		Assist = base.Assist or {},
+		Path = base.Path == true,
 		FalseReport = base.FalseReport or Config.Rewards.FalseReport,
-		ChaseTime = base.ChaseTime + extra,
-		BagSpeed = base.BagSpeed + 0.3 * extra,
+		DoubleOrderChance = if base.DoubleOrder > 0 then math.min(0.7, base.DoubleOrder + 0.08 * extra) else 0,
+		Chores = {base.Chores[1] + extra, base.Chores[2] + extra * 2},
+		Intrusion = math.min(1, base.Intrusion + (if night >= 2 then 0.10 * extra else 0)),
+		Intrusions = 1,
+		Blackout = base.Blackout or 0,
+		Blackouts = 1,
+		Battery = 1,
+		Dim = false,
+		ChaseTime = base.ChaseTime + 2 * extra + over,
+		BagSpeed = math.min(14, base.BagSpeed + 0.5 * extra + 0.3 * over),
 		FirstScare = base.FirstScare,
-		Licha = base.Licha,
+		Licha = base.Licha and not endless,
 	}
+	for _, rule in ipairs(rules or {}) do
+		for k, m in pairs(rule.Mult or {}) do
+			local v = p[k]
+			p[k] = if type(v) == "table" then {v[1] * m, v[2] * m} else v * m
+		end
+		for k, v in pairs(rule.Set or {}) do
+			p[k] = v
+		end
+		p.Blackouts = math.max(p.Blackouts, rule.Blackouts or 1)
+		p.Intrusions = math.max(p.Intrusions, rule.Intrusions or 1)
+		p.Battery *= rule.Battery or 1
+		p.Dim = p.Dim or rule.Dim == true
+		if rule.ChoresAdd then
+			p.Chores = {p.Chores[1] + rule.ChoresAdd, p.Chores[2] + rule.ChoresAdd}
+		end
+	end
+	p.CopycatChance = math.min(0.62, p.CopycatChance)
+	return p
 end
 
 return Config

@@ -1,9 +1,9 @@
 -- SmilerModel (ModuleScript)
 -- Lugar en Studio: ReplicatedStorage > Shared > SmilerModel
--- Arma a The Smiler: un hombre gris, altísimo y flaco, de cuello largo, hombros caídos, brazos que casi llegan al suelo,
+-- Arma a Peekaboo Pete (kind "Smiler"): un hombre gris, altísimo y flaco, de cuello largo, hombros caídos, brazos que casi llegan al suelo,
 -- ojos que brillan apenas y una sonrisa enorme de dientes que se ven en la oscuridad.
 -- Si existe ReplicatedStorage.Assets.Smiler (un avatar R15 con Humanoid y HumanoidRootPart) se usa ese, con las
--- mismas animaciones y el mismo movimiento suave que The Hollow Man (ver AvatarRig), pero deformado: piel pálida casi gris,
+-- mismas animaciones y el mismo movimiento suave que Tall Tomas (ver AvatarRig), pero deformado: piel pálida casi gris,
 -- brazos y manos más largos, cuello estirado, hombros caídos, ojos que brillan y tics de la cabeza.
 -- Camina con las animaciones reales de AvatarRig (paquete Zombie, con la de siempre como respaldo) y se congela de verdad
 -- cuando lo miran: ni desliza ni tiembla ni hace tics.
@@ -167,30 +167,6 @@ end
 ---------------------------------------------------------------------
 -- Avatar R15 deformado
 ---------------------------------------------------------------------
-local function scaleY(cf, k)
-	local p = cf.Position
-	return CFrame.new(p.X, p.Y * k, p.Z) * cf.Rotation
-end
-
--- Alarga una pieza en Y y mueve las articulaciones que cuelgan de ella para que sigan en las puntas
-local function stretch(model, part, k)
-	if not part or not part:IsA("BasePart") or k == 1 then
-		return
-	end
-	local s = part.Size
-	part.Size = Vector3.new(s.X, s.Y * k, s.Z)
-	for _, d in ipairs(model:GetDescendants()) do
-		if d:IsA("Motor6D") then
-			if d.Part0 == part then
-				d.C0 = scaleY(d.C0, k)
-			end
-			if d.Part1 == part then
-				d.C1 = scaleY(d.C1, k)
-			end
-		end
-	end
-end
-
 local function weldTo(parent, part, c0)
 	local w = Instance.new("Weld")
 	w.Part0 = parent
@@ -297,9 +273,9 @@ local function deform(model, rig, asset)
 	end
 	-- Brazos y manos largos
 	for _, side in ipairs({"Left", "Right"}) do
-		stretch(model, find(side .. "UpperArm"), armK)
-		stretch(model, find(side .. "LowerArm"), armK * 1.05)
-		stretch(model, find(side .. "Hand"), 1.45)
+		AvatarRig.Stretch(model, find(side .. "UpperArm"), armK)
+		AvatarRig.Stretch(model, find(side .. "LowerArm"), armK * 1.05)
+		AvatarRig.Stretch(model, find(side .. "Hand"), 1.45)
 	end
 	-- Hombros caidos y un poco abiertos, uno mas que el otro
 	local drop = (rig.Scale or 1) * 0.14
@@ -323,7 +299,6 @@ local function deform(model, rig, asset)
 		weldTo(neck.Part0, filler, CFrame.new(c0.Position + Vector3.new(0, rise * 0.5 + head.Size.Y * 0.1, 0)) * CFrame.Angles(0, 0, math.pi / 2))
 		table.insert(rig.Parts, {Part = filler, BaseTransparency = 0})
 		neck.C0 = c0 * CFrame.new(0, rise, 0)
-		rig.NeckC0 = neck.C0
 		rig.HeadY = rig.HeadY + rise
 		if rig.Eye then
 			rig.Eye = rig.Eye + Vector3.new(0, rise, 0)
@@ -552,7 +527,10 @@ end
 
 -- state: {Time (fase del paso: el servicio la deja quieta cuando se congela), Walk (0 a 1), Speed, Frozen (bool),
 --         LookAt (Vector3 del mundo), Tilt (radianes), Stare (bool: clava la cabeza en LookAt aunque no este congelado),
---         Lean (radianes), Agitation, Shake (0 a 1: mas temblor de cabeza)}
+--         Lean (radianes), Agitation, Shake (0 a 1: mas temblor de cabeza) y las posturas de AvatarRig}
+local PASS_KEYS = {"Time", "Walk", "Speed", "Frozen", "Air", "LookAt", "Nod", "Lit",
+	"Cower", "Crouch", "Crawl", "Prone", "Reach", "StepL", "StepR"}
+
 function SmilerModel.Pose(rig, root, state)
 	state = state or {}
 	if rig.Mode == "avatar" then
@@ -561,41 +539,24 @@ function SmilerModel.Pose(rig, root, state)
 			st = {}
 			rig.PoseState = st
 		end
-		st.Time = state.Time
-		st.Walk = state.Walk
-		st.Speed = state.Speed
-		st.Frozen = state.Frozen
-		st.Air = state.Air
-		st.LookAt = state.LookAt
-		st.Nod = state.Nod
-		st.Lit = state.Lit
-		-- Encorvado, con el cuerpo apenas ladeado; los tics y el temblor van en el cuello (mas abajo)
+		for _, key in ipairs(PASS_KEYS) do
+			st[key] = state[key]
+		end
+		-- Encorvado, con el cuerpo apenas ladeado; los tics y el temblor van en el cuello
 		st.Tilt = (state.Tilt or 0) * 0.5
 		st.Lean = (state.Lean or 0) + 0.26
 		st.Agitation = 0.25 + (state.Agitation or 0) * 0.5
+		local yaw, pitch, roll = headExtras(rig, root, rig.HeadY or 7.6, state)
+		st.Head = {pitch, yaw, roll}
 		AvatarRig.Pose(rig, root, st)
-		local neck = rig.Neck
-		if neck then
-			local yaw, pitch, roll = headExtras(rig, root, rig.HeadY or 7.6, state)
-			local p = rig.Pitch + (state.Nod or 0) * 0.3 + pitch
-			local y = rig.Yaw + yaw
-			local r = rig.Roll + roll
-			local last = rig.NeckLast
-			-- AvatarRig tambien escribe el cuello; si lo hizo (cambio su NeckSent), se vuelve a escribir encima
-			local theirs = rig.NeckSent ~= rig.NeckSentSeen
-			if theirs or not last or math.abs(last[1] - p) > 0.004 or math.abs(last[2] - y) > 0.004 or math.abs(last[3] - r) > 0.004 then
-				rig.NeckSentSeen = rig.NeckSent
-				rig.NeckLast = {p, y, r}
-				if not pcall(function()
-					neck.C0 = rig.NeckC0 * CFrame.Angles(p, y, r)
-				end) then
-					rig.Neck = nil
-				end
-			end
-		end
 		return
 	end
 
+	-- Piezas: la misma bajada de cuerpo que el avatar (agacharse, arrastrarse) y brazos que suben
+	root = AvatarRig.Adjust(root, state, AVATAR_HEIGHT)
+	local arms = math.max((state.Cower or 0) * 1.5, (state.Reach or 0) * 2.8, (state.Prone or 0) * 2.7, (state.Crawl or 0) * 1.3)
+	local bend = math.max((state.Cower or 0) * 0.55, (state.Crouch or 0) * 0.45, (state.Crawl or 0) * 1.2)
+	local legs = math.max((state.Crouch or 0) * 0.9, (state.Crawl or 0) * 1.3, (state.Cower or 0) * 0.5)
 	local now = os.clock()
 	local t = state.Time or now
 	local w = math.clamp(state.Walk or 0, 0, 1)
@@ -619,7 +580,7 @@ function SmilerModel.Pose(rig, root, state)
 
 	-- Si esta congelado y nada cambio, no se vuelve a mover ninguna pieza (ahorra red)
 	local sig = root.Position.X + root.Position.Y * 3 + root.Position.Z * 7 + root.LookVector.X * 11 + root.LookVector.Z * 13
-		+ (yaw + ey) * 17 + (pitch + ep) * 19 + er * 23 + w * 29
+		+ (yaw + ey) * 17 + (pitch + ep) * 19 + er * 23 + w * 29 + arms * 31 + bend * 37 + legs * 41 + root.LookVector.Y * 43
 	if frozen and rig.LastSig == sig then
 		return
 	end
@@ -632,17 +593,17 @@ function SmilerModel.Pose(rig, root, state)
 	local function shiver(seed)
 		return math.noise(now * 8, seed) * 0.05 * trem
 	end
-	g.LegL.Anim = CFrame.Angles(s * 0.42 * w, 0, 0)
-	g.LegR.Anim = CFrame.Angles(-s * 0.42 * w, 0, 0)
-	g.ShinL.Anim = CFrame.Angles(-math.max(0, math.sin(phase + 1.3)) * 0.7 * w, 0, 0)
-	g.ShinR.Anim = CFrame.Angles(-math.max(0, math.sin(phase + 1.3 + math.pi)) * 0.7 * w, 0, 0)
+	g.LegL.Anim = CFrame.Angles(s * 0.42 * w + legs + (state.StepL or 0) * 1.6, 0, 0)
+	g.LegR.Anim = CFrame.Angles(-s * 0.42 * w + legs + (state.StepR or 0) * 1.6, 0, 0)
+	g.ShinL.Anim = CFrame.Angles(-math.max(0, math.sin(phase + 1.3)) * 0.7 * w - legs * 1.6 - (state.StepL or 0) * 1.2, 0, 0)
+	g.ShinR.Anim = CFrame.Angles(-math.max(0, math.sin(phase + 1.3 + math.pi)) * 0.7 * w - legs * 1.6 - (state.StepR or 0) * 1.2, 0, 0)
 	g.Hips.Anim = CFrame.new(0, math.abs(math.cos(phase)) * 0.1 * w - 0.05 * w, 0) * CFrame.Angles(0, s * 0.07 * w, shiver(1) * 0.4)
 	-- Encorvado hacia adelante, un hombro mas caido que el otro
-	g.Torso.Anim = CFrame.Angles(-0.24 - w * 0.08, -s * 0.07 * w, 0.05 + shiver(2) * 0.5)
-	g.ArmL.Anim = CFrame.Angles(0.1 - s * 0.22 * w + shiver(3), 0, -0.1 + shiver(4))
-	g.ArmR.Anim = CFrame.Angles(0.1 + s * 0.22 * w + shiver(5), 0, 0.17 + shiver(6))
-	g.ForeL.Anim = CFrame.Angles(0.22 + shiver(7), 0, 0.04)
-	g.ForeR.Anim = CFrame.Angles(0.26 + shiver(8), 0, -0.05)
+	g.Torso.Anim = CFrame.Angles(-0.24 - w * 0.08 - bend, -s * 0.07 * w, 0.05 + shiver(2) * 0.5)
+	g.ArmL.Anim = CFrame.Angles(0.1 - s * 0.22 * w + shiver(3) + arms, 0, -0.1 + shiver(4))
+	g.ArmR.Anim = CFrame.Angles(0.1 + s * 0.22 * w + shiver(5) + arms, 0, 0.17 + shiver(6))
+	g.ForeL.Anim = CFrame.Angles(0.22 + shiver(7) + (state.Cower or 0) * 1.8, 0, 0.04)
+	g.ForeR.Anim = CFrame.Angles(0.26 + shiver(8) + (state.Cower or 0) * 1.8, 0, -0.05)
 	g.Head.Anim = CFrame.Angles(pitch + ep + 0.12, yaw + ey, er + (state.Tilt or 0) * 0.5)
 
 	for _, grp in ipairs(rig.Order) do

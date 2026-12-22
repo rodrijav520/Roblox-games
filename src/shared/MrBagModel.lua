@@ -1,6 +1,6 @@
 -- MrBagModel (ModuleScript)
 -- Lugar en Studio: ReplicatedStorage > Shared > MrBagModel
--- Arma a The Hollow Man (sirve en el servidor y en el cliente) y lo anima.
+-- Arma a Tall Tomas (sirve en el servidor y en el cliente) y lo anima.
 -- Un hombre altisimo y flaco envuelto en bolsas plasticas: piernas largas que caminan, brazos que casi tocan
 -- las rodillas, una bolsa amarrada en la cabeza donde se marca la cara (frente, nariz, boca abierta) y un
 -- solo agujero roto donde brilla algo. Las asas de la bolsa le cuelgan como orejas.
@@ -356,7 +356,7 @@ local function buildFromAvatar(asset)
 	})
 end
 
--- seed: cada The Hollow Man de piezas sale un poco distinto
+-- seed: cada Tomas de piezas sale un poco distinto
 function MrBagModel.Build(seed)
 	local asset = findAsset()
 	if asset then
@@ -376,6 +376,7 @@ end
 -- state: {Time, Agitation (0 a 1), Tilt y Nod (radianes), LookAt (Vector3 del mundo), Lit (bool), Walk (0 a 1),
 --        Lean (radianes hacia adelante: para trepar o arrastrarse al entrar),
 --        Speed (studs por segundo reales; el avatar sincroniza el caminado con esto, negativo = de espaldas)}
+--        y las posturas de AvatarRig: Cower, Crouch, Crawl, Prone, Reach, StepL, StepR (0 a 1)
 function MrBagModel.Pose(rig, root, state)
 	state = state or {}
 	if rig.Mode == "avatar" then
@@ -389,28 +390,34 @@ function MrBagModel.Pose(rig, root, state)
 	local phase = t * MrBagModel.StepRate
 	local s = math.sin(phase)
 	local jitter = math.sin(t * 23) * 0.02 * ag
+	-- Modelos de piezas: la misma bajada de cuerpo que el avatar, brazos que suben y torso que se dobla
+	root = AvatarRig.Adjust(root, state, AVATAR_HEIGHT)
+	local cower, crouch, crawl = state.Cower or 0, state.Crouch or 0, state.Crawl or 0
+	local arms = math.max(cower * 1.5, (state.Reach or 0) * 2.8, (state.Prone or 0) * 2.7, crawl * 1.3)
+	local bend = math.max(cower * 0.55, crouch * 0.45, crawl * 1.2)
+	local legs = math.max(crouch * 0.9, crawl * 1.3, cower * 0.5)
 
 	if rig.Mode == "asset" then
 		local bob = math.abs(math.cos(phase)) * 0.15 * w + math.sin(t * 1.3) * 0.04
 		local lean = -0.08 - ag * 0.04 + (state.Nod or 0) * 0.3
 		local tilt = ((state.Tilt or 0) + rig.RestTilt) * 0.35 + s * 0.04 * w + jitter
-		g.Body.Anim = CFrame.new(0, bob, 0) * CFrame.Angles(lean, math.sin(t * 0.7) * 0.05, tilt)
+		g.Body.Anim = CFrame.new(0, bob, 0) * CFrame.Angles(lean - bend * 0.6, math.sin(t * 0.7) * 0.05, tilt)
 	else
 		-- Caminado: zancadas largas, rodillas que se doblan, cadera que sube y baja
-		g.LegL.Anim = CFrame.Angles(s * 0.55 * w, 0, 0)
-		g.LegR.Anim = CFrame.Angles(-s * 0.55 * w, 0, 0)
-		g.ShinL.Anim = CFrame.Angles(-math.max(0, math.sin(phase + 1.3)) * 0.85 * w, 0, 0)
-		g.ShinR.Anim = CFrame.Angles(-math.max(0, math.sin(phase + 1.3 + math.pi)) * 0.85 * w, 0, 0)
+		g.LegL.Anim = CFrame.Angles(s * 0.55 * w + legs + (state.StepL or 0) * 1.6, 0, 0)
+		g.LegR.Anim = CFrame.Angles(-s * 0.55 * w + legs + (state.StepR or 0) * 1.6, 0, 0)
+		g.ShinL.Anim = CFrame.Angles(-math.max(0, math.sin(phase + 1.3)) * 0.85 * w - legs * 1.6 - (state.StepL or 0) * 1.2, 0, 0)
+		g.ShinR.Anim = CFrame.Angles(-math.max(0, math.sin(phase + 1.3 + math.pi)) * 0.85 * w - legs * 1.6 - (state.StepR or 0) * 1.2, 0, 0)
 		local bob = math.abs(math.cos(phase)) * 0.18 * w - 0.09 * w
 		g.Hips.Anim = CFrame.new(0, bob, 0) * CFrame.Angles(0, s * 0.08 * w, s * 0.04 * w)
 		-- Encorvado, con la respiracion que se nota mas cuando esta agitado
-		g.Torso.Anim = CFrame.Angles(-0.2 - ag * 0.05 - (state.Lean or 0) * 0.8 + math.sin(t * 1.1) * 0.02, -s * 0.1 * w, math.sin(t * 0.8) * 0.03 + s * 0.05 * w)
+		g.Torso.Anim = CFrame.Angles(-0.2 - bend - ag * 0.05 - (state.Lean or 0) * 0.8 + math.sin(t * 1.1) * 0.02, -s * 0.1 * w, math.sin(t * 0.8) * 0.03 + s * 0.05 * w)
 		-- Brazos colgando, se mecen un poco al revés de las piernas
 		local swing = -s * 0.3 * w + math.sin(t * 1.3) * (0.04 + ag * 0.1)
-		g.ArmL.Anim = CFrame.Angles(0.12 + swing, 0, -0.05 + math.sin(t * 0.9) * 0.03)
-		g.ArmR.Anim = CFrame.Angles(0.12 - swing, 0, 0.05 + math.sin(t * 1.1 + 1) * 0.03)
-		g.ForeL.Anim = CFrame.Angles(0.22 + ag * 0.2 + math.sin(t * 1.7) * 0.04, 0, 0)
-		g.ForeR.Anim = CFrame.Angles(0.22 + ag * 0.2 + math.sin(t * 1.5 + 2) * 0.04, 0, 0)
+		g.ArmL.Anim = CFrame.Angles(0.12 + swing + arms, 0, -0.05 + math.sin(t * 0.9) * 0.03)
+		g.ArmR.Anim = CFrame.Angles(0.12 - swing + arms, 0, 0.05 + math.sin(t * 1.1 + 1) * 0.03)
+		g.ForeL.Anim = CFrame.Angles(0.22 + ag * 0.2 + math.sin(t * 1.7) * 0.04 + cower * 1.8, 0, 0)
+		g.ForeR.Anim = CFrame.Angles(0.22 + ag * 0.2 + math.sin(t * 1.5 + 2) * 0.04 + cower * 1.8, 0, 0)
 		g.Head.Anim = CFrame.Angles((state.Nod or 0) - 0.05 + jitter, 0, (state.Tilt or 0) + rig.RestTilt + jitter)
 	end
 	for _, strip in ipairs(rig.Strips) do

@@ -35,12 +35,34 @@ Common.TITLE = font("Creepster", Enum.Font.Fantasy)
 Common.UI = Enum.Font.GothamMedium
 Common.UI_BOLD = Enum.Font.GothamBold
 
--- Interfaz tactil: celular o tableta sin teclado (o si lo ultimo que se uso fue un toque)
+-- Menor tamano de letra permitido en toda la interfaz (en celular la escala nunca baja de 1: son 12 px reales)
+Common.MIN_TEXT = 12
+
+-- Interfaz tactil: lo dice UserInputService.PreferredInput (cambia solo si el jugador cambia de control)
+local warnedPreferred = false
 function Common.IsTouchUI()
-	if not UserInputService.TouchEnabled then
-		return false
+	local ok, preferred = pcall(function()
+		return UserInputService.PreferredInput
+	end)
+	if ok and preferred ~= nil then
+		return preferred == Enum.PreferredInput.Touch
 	end
-	return (not UserInputService.KeyboardEnabled) or UserInputService.LastInputType == Enum.UserInputType.Touch
+	if not warnedPreferred then
+		warnedPreferred = true
+		warn("PreferredInput no disponible: " .. tostring(preferred))
+	end
+	return UserInputService.TouchEnabled and not UserInputService.KeyboardEnabled
+end
+
+-- fn() cuando el jugador cambia de tipo de control (teclado, toque, mando)
+function Common.OnInputKindChanged(fn)
+	local ok, err = pcall(function()
+		UserInputService:GetPropertyChangedSignal("PreferredInput"):Connect(fn)
+	end)
+	if not ok then
+		warn("Sin aviso de cambio de control: " .. tostring(err))
+		UserInputService.LastInputTypeChanged:Connect(fn)
+	end
 end
 
 -- Texto distinto para PC y celular
@@ -51,11 +73,12 @@ end
 ---------------------------------------------------------------------
 -- Zonas de pantalla (un solo sistema para todas las interfaces)
 -- Modo compacto = celular (tactil) o pantalla baja. Todas las medidas estan en puntos de diseno: ya dividas entre la escala.
--- Zonas (en orden, nada se encima):
---   HUD arriba al centro (una linea) -> aviso/modo reporte justo debajo (un solo hueco, uno a la vez)
---   columna de botones a la derecha (Libro, Reportar, Linterna + bateria) con la pila lateral (ventajas, revivir) a su izquierda
---   pedido abajo al centro; espectador y ofrecimiento de vida extra usan ese mismo hueco (nunca coinciden con el pedido)
---   tutorial a la izquierda, debajo del hueco de avisos; el centro-izquierda de abajo queda libre para el joystick
+-- Zonas (nada se encima y el centro queda libre):
+--   arriba al centro: HUD delgado -> UN solo hueco de mensajes justo debajo (UI/Notice)
+--   arriba a la izquierda: tareas de la tienda (contador plegable)
+--   arriba a la derecha: columna de botones (Libro, Reportar, Linterna); a su izquierda la camara y revivir
+--   abajo al centro: pedido; espectador y ofrecimiento de vida extra usan ese mismo hueco
+--   abajo a la izquierda (joystick) y abajo a la derecha (salto) quedan libres
 ---------------------------------------------------------------------
 function Common.IsCompact(vp)
 	return Common.IsTouchUI() or vp.Y < 520
@@ -63,9 +86,10 @@ end
 
 function Common.ComputeScale(vp, compact)
 	if compact then
-		return math.clamp(math.min(vp.X / 800, vp.Y / 370), 0.8, 1.15)
+		-- Nunca menos de 1: asi 44 puntos de boton y 12 de letra son pixeles reales
+		return math.clamp(math.min(vp.X / 800, vp.Y / 370), 1, 1.15)
 	end
-	return math.clamp(math.min(vp.X / 1280, vp.Y / 720), 0.9, 1.2)
+	return math.clamp(math.min(vp.X / 1280, vp.Y / 720), 1, 1.2)
 end
 
 function Common.Zones(vp)
@@ -75,39 +99,34 @@ function Common.Zones(vp)
 	local Z = {Compact = compact, Scale = s, W = w, H = h}
 	if compact then
 		Z.Margin = 8
-		Z.HudY, Z.HudH = 4, 24
-		Z.HudW = math.min(300, w * 0.42)
-		Z.ColW, Z.BtnH, Z.BtnGap, Z.BatH = 64, 36, 5, 14
-		Z.ColTop = 8
-		Z.SideW, Z.SideBtnH = 112, 30
+		Z.HudY, Z.HudH = 2, 22
+		Z.HudW = math.min(270, w * 0.42)
+		Z.ColW, Z.BtnH, Z.BtnGap = 64, 46, 4
+		Z.ColTop = 4
+		Z.SideW, Z.SideBtnH = 112, 46
+		Z.ChoreW = 150
 		Z.FontHud, Z.FontNotice, Z.FontRow, Z.FontSmall, Z.FontButton, Z.FontBody = 14, 14, 13, 12, 15, 14
-		Z.OrderW = math.clamp(w * 0.55, 340, 480)
-		Z.OrderRow, Z.OrderBtnW, Z.OrderBtnH = 20, 76, 40
-		Z.SpecW, Z.SpecH = math.clamp(w * 0.46, 300, 420), 40
-		Z.TutorialW = math.clamp(w * 0.29, 190, 250)
-		Z.Bottom = 6
-		Z.SlotLine = 17
-		Z.SlotMaxW = math.min(440, w - 2 * (Z.ColW + Z.SideW + Z.Margin * 3))
+		Z.OrderW = math.clamp(w * 0.55, 360, 440)
+		Z.OrderRow, Z.OrderBtnW, Z.OrderBtnH = 18, 70, 46
+		Z.SpecW, Z.SpecH = math.clamp(w * 0.46, 300, 420), 46
+		Z.Bottom = 4
+		Z.SlotMaxW = math.clamp(w - 250, 300, 440) -- deja libres las esquinas (tareas y camara)
 	else
 		Z.Margin = 12
-		Z.HudY, Z.HudH = 6, 32
-		Z.HudW = 380
-		Z.ColW, Z.BtnH, Z.BtnGap, Z.BatH = 140, 40, 8, 22
+		Z.HudY, Z.HudH = 6, 28
+		Z.HudW = 340
+		Z.ColW, Z.BtnH, Z.BtnGap = 76, 58, 8
 		Z.ColTop = math.min(210, math.floor(h * 0.28)) -- bajo la lista de jugadores de Roblox
-		Z.SideW, Z.SideBtnH = 190, 38
-		Z.FontHud, Z.FontNotice, Z.FontRow, Z.FontSmall, Z.FontButton, Z.FontBody = 18, 17, 16, 14, 18, 17
+		Z.SideW, Z.SideBtnH = 170, 44
+		Z.ChoreW = 220
+		Z.FontHud, Z.FontNotice, Z.FontRow, Z.FontSmall, Z.FontButton, Z.FontBody = 17, 17, 16, 14, 18, 17
 		Z.OrderW = math.clamp(w * 0.36, 440, 560)
 		Z.OrderRow, Z.OrderBtnW, Z.OrderBtnH = 28, 120, 52
 		Z.SpecW, Z.SpecH = 460, 56
-		Z.TutorialW = 340
 		Z.Bottom = 12
-		Z.SlotLine = 22
-		Z.SlotMaxW = math.min(560, w - 2 * (Z.ColW + Z.SideW + Z.Margin * 3))
+		Z.SlotMaxW = math.clamp(w - 2 * (Z.ColW + Z.SideW + Z.Margin * 3), 300, 560)
 	end
-	Z.SlotMaxW = math.max(Z.SlotMaxW, 240)
 	Z.SlotY = Z.HudY + Z.HudH + 4
-	-- Hueco de arriba donde empieza el tutorial (debajo de un aviso de dos lineas)
-	Z.TutorialY = Z.SlotY + Z.SlotLine * 2 + 14
 	return Z
 end
 
@@ -144,10 +163,11 @@ function Common.Flag(player, key)
 	return ok and v or nil
 end
 
--- Limita el tamano de un texto escalado (legible en celular)
+-- Limita el tamano de un texto escalado (nunca menos de MIN_TEXT)
 function Common.fit(textObject, minSize, maxSize)
 	textObject.TextScaled = true
-	Common.make("UITextSizeConstraint", {MinTextSize = minSize or 12, MaxTextSize = maxSize or 24}, textObject)
+	local min = math.max(minSize or Common.MIN_TEXT, Common.MIN_TEXT)
+	Common.make("UITextSizeConstraint", {MinTextSize = min, MaxTextSize = math.max(maxSize or 24, min)}, textObject)
 	return textObject
 end
 
@@ -310,6 +330,95 @@ function Common.polaroid(parent, props)
 		ZIndex = (props.ZIndex or 1) + 2,
 	})
 	return card, photo, cam, caption
+end
+
+---------------------------------------------------------------------
+-- Iconos dibujados con cuadros (sin imagenes ni simbolos de texto: se ven igual en todos los equipos y no se traducen)
+---------------------------------------------------------------------
+local ICON_INK = Color3.fromRGB(240, 236, 224)
+local ICON_DARK = Color3.fromRGB(30, 26, 22)
+
+-- kind: "book" | "report" | "light" | "camera" | "task" | "danger" | "goal" | "info" | "coin"
+-- Devuelve el marco (size x size). Se puede volver a llamar Common.paintIcon para cambiarlo.
+function Common.paintIcon(holder, kind, color)
+	for _, c in ipairs(holder:GetChildren()) do
+		c:Destroy()
+	end
+	local z = holder.ZIndex -- cada pieza va un nivel encima de la anterior (se dibujan en ese orden)
+	local ink = color or ICON_INK
+	local function P(x, y, w, h, col, radius, rot)
+		z += 1
+		local f = Common.make("Frame", {
+			AnchorPoint = Vector2.new(0.5, 0.5),
+			Position = UDim2.fromScale(x + w / 2, y + h / 2),
+			Size = UDim2.fromScale(w, h),
+			Rotation = rot or 0,
+			BackgroundColor3 = col or ink,
+			BorderSizePixel = 0,
+			ZIndex = z,
+		}, holder)
+		if radius then
+			Common.make("UICorner", {CornerRadius = UDim.new(radius, 0)}, f)
+		end
+		return f
+	end
+	local function ring(x, y, w, h, thickness, col)
+		local f = P(x, y, w, h, col, 0.5)
+		f.BackgroundTransparency = 1
+		Common.make("UIStroke", {Color = col or ink, Thickness = thickness}, f)
+		return f
+	end
+	if kind == "book" then
+		P(0.04, 0.16, 0.43, 0.68, ink, 0.1)
+		P(0.53, 0.16, 0.43, 0.68, ink, 0.1)
+		for _, y in ipairs({0.32, 0.48, 0.64}) do
+			P(0.11, y, 0.28, 0.06, ICON_DARK)
+			P(0.61, y, 0.28, 0.06, ICON_DARK)
+		end
+	elseif kind == "report" then
+		ring(0.1, 0.1, 0.54, 0.54, 2.5)
+		P(0.56, 0.68, 0.42, 0.14, ink, 0.4, 45)
+	elseif kind == "light" then
+		P(0.02, 0.4, 0.42, 0.24, ink, 0.2)
+		P(0.42, 0.28, 0.18, 0.48, ink, 0.2)
+		P(0.68, 0.22, 0.28, 0.09, ink, 0.5, -28)
+		P(0.7, 0.475, 0.3, 0.09, ink, 0.5)
+		P(0.68, 0.73, 0.28, 0.09, ink, 0.5, 28)
+	elseif kind == "camera" then
+		P(0.3, 0.16, 0.34, 0.16, ink, 0.2)
+		P(0.04, 0.28, 0.92, 0.56, ink, 0.16)
+		P(0.33, 0.38, 0.34, 0.36, ICON_DARK, 0.5)
+		P(0.42, 0.48, 0.16, 0.16, ink, 0.5)
+	elseif kind == "task" then
+		ring(0.08, 0.08, 0.84, 0.84, 2).UICorner.CornerRadius = UDim.new(0.18, 0)
+		P(0.2, 0.52, 0.3, 0.13, ink, 0.5, 45)
+		P(0.34, 0.44, 0.52, 0.13, ink, 0.5, -48)
+	elseif kind == "danger" then
+		P(0, 0, 1, 1, Color3.fromRGB(214, 62, 48), 0.5)
+		P(0.42, 0.18, 0.16, 0.42, ink, 0.3)
+		P(0.42, 0.68, 0.16, 0.16, ink, 0.5)
+	elseif kind == "goal" then
+		P(0.18, 0.18, 0.64, 0.64, Color3.fromRGB(255, 214, 90), 0.12, 45)
+		P(0.4, 0.4, 0.2, 0.2, ICON_DARK, 0.5)
+	elseif kind == "coin" then
+		P(0, 0, 1, 1, Color3.fromRGB(236, 188, 60), 0.5)
+		ring(0.24, 0.24, 0.52, 0.52, 1.5, Color3.fromRGB(120, 86, 20))
+	else
+		ring(0.06, 0.06, 0.88, 0.88, 2)
+		P(0.43, 0.22, 0.14, 0.14, ink, 0.5)
+		P(0.43, 0.42, 0.14, 0.36, ink, 0.3)
+	end
+end
+
+function Common.icon(parent, kind, size, color)
+	local holder = Common.make("Frame", {
+		Name = "Icon",
+		Size = UDim2.fromOffset(size, size),
+		BackgroundTransparency = 1,
+		ZIndex = parent.ZIndex + 1,
+	}, parent)
+	Common.paintIcon(holder, kind, color)
+	return holder
 end
 
 function Common.clearModels(viewport)

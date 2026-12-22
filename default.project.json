@@ -49,6 +49,12 @@
         },
         "Offer": {
           "$className": "RemoteEvent"
+        },
+        "ModeVote": {
+          "$className": "RemoteEvent"
+        },
+        "MonsterLook": {
+          "$className": "RemoteEvent"
         }
       }
     },

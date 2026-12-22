@@ -12,7 +12,8 @@
 --   rig:SetAtWindow(bool)      al llegar a la ventanilla saluda y se queda esperando
 --   rig:SetPetVisible(bool)    la mascota solo se ve en la repisa de la ventanilla
 --   rig:Destroy()
---   NeighborRig.Init()         precalienta bundles, plantillas y retratos (ReplicatedStorage.NeighborPortraits)
+--   NeighborRig.Init()         precalienta bundles, plantillas y retratos (ReplicatedStorage.NeighborPortraits).
+--                              Solo lo llama el servidor que va a jugar (CustomerService.Prepare): la sala no arma modelos.
 
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
@@ -72,6 +73,11 @@ local STYLES = {
 	DrPatel = {Body = "Man", Face = "Man", Hair = HAIR.Charmer, HairTint = Color3.fromRGB(28, 24, 22), Glasses = GLASSES.Reading, Hat = HATS.BlackTrendy, Sleeves = "Long", Scale = 1.02},
 	MrOmar = {Body = "Man", Face = "Man", Hair = HAIR.Pal, HairTint = Color3.fromRGB(34, 28, 24), Glasses = GLASSES.ThinRound, Hat = HATS.BlackTrendy, Beard = BEARD.Stubble, Sleeves = "Short"},
 	GrannyMae = {Body = "Woman", Face = "Woman", Hair = HAIR.DownToEarth, HairTint = Color3.fromRGB(228, 228, 228), Glasses = GLASSES.Vintage, Hat = HATS.Beanie, Sleeves = "Long", Scale = 0.92},
+	-- Ronda 9: cuatro vecinos mas, con los mismos ids de catalogo combinados distinto
+	MrFrank = {Body = "Man", Face = "Man", Hair = HAIR.Charmer, HairTint = Color3.fromRGB(202, 198, 190), Glasses = GLASSES.Reading, Hat = HATS.RedCap, Beard = BEARD.Stubble, Sleeves = "Long", Scale = 0.99},
+	NurseKim = {Body = "CityWoman", Face = "Woman", Hair = HAIR.BraidedBlack, HairTint = Color3.fromRGB(96, 40, 30), Glasses = GLASSES.ThinRound, Hat = HATS.WhiteTrendy, Sleeves = "Short"},
+	Rico = {Body = "Man", Face = "Man", Hair = HAIR.Blonde, HairTint = Color3.fromRGB(40, 30, 24), Glasses = GLASSES.Nerd, Hat = HATS.Beanie, Sleeves = "Short", Scale = 0.91},
+	MrsDolores = {Body = "Woman", Face = "Woman", Hair = HAIR.Brown, HairTint = Color3.fromRGB(128, 62, 48), Glasses = GLASSES.Vintage, Hat = HATS.BlackTrendy, Sleeves = "Long", Scale = 0.94},
 	-- Ms. Alice (la visita final de la noche 5): chal, falda larga y moño gris
 	Licha = {Body = "Woman", Face = "Woman", Hair = HAIR.Beautiful, HairTint = GRAY_HAIR, Glasses = GLASSES.Reading, Hat = HATS.Beanie, Sleeves = "Long", Scale = 0.96, IsAlice = true},
 }

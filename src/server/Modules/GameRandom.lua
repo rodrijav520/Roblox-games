@@ -8,6 +8,8 @@
 --   GameRandom.Seed()          la semilla actual
 --   GameRandom.Random(a, b)    igual que math.random (sin argumentos: 0 a 1; un argumento: 1 a n; dos: a a b)
 --   GameRandom.Int(a, b)  Number(a, b)  Chance(p)  Pick(lista)  Shuffle(lista)  Weighted(lista, pesoFn)
+--   GameRandom.Fork(salt)      Random aparte, derivado de la semilla: lo que se planea con el no se corre con el resto del juego.
+--                              Tiene Number(a, b), Int(a, b), Chance(p), Pick(lista) y Weighted(lista, pesoFn).
 --   GameRandom.Math            copia de "math" con random cambiado: en un modulo se pone
 --                              "local math = GameRandom.Math" y todos sus math.random usan el azar de la partida.
 
@@ -89,7 +91,7 @@ function GameRandom.Shuffle(list)
 end
 
 -- Elige un elemento con peso. weightFn(item) -> numero >= 0 (o la lista puede traer .Weight)
-function GameRandom.Weighted(list, weightFn)
+local function weighted(gen, list, weightFn)
 	local total = 0
 	local weights = {}
 	for i, item in ipairs(list) do
@@ -99,9 +101,9 @@ function GameRandom.Weighted(list, weightFn)
 		total += w
 	end
 	if total <= 0 then
-		return GameRandom.Pick(list)
+		return if #list > 0 then list[gen:NextInteger(1, #list)] else nil
 	end
-	local r = rng:NextNumber() * total
+	local r = gen:NextNumber() * total
 	for i, item in ipairs(list) do
 		r -= weights[i]
 		if r <= 0 then
@@ -109,6 +111,40 @@ function GameRandom.Weighted(list, weightFn)
 		end
 	end
 	return list[#list]
+end
+
+function GameRandom.Weighted(list, weightFn)
+	return weighted(rng, list, weightFn)
+end
+
+function GameRandom.Fork(salt)
+	local gen = Random.new((currentSeed + hashString(tostring(salt or ""))) % 2147483647)
+	local fork = {}
+	function fork.Number(a, b)
+		if a == nil then
+			return gen:NextNumber()
+		end
+		return gen:NextNumber(a, b)
+	end
+	function fork.Int(a, b)
+		if a > b then
+			a, b = b, a
+		end
+		return gen:NextInteger(a, b)
+	end
+	function fork.Chance(p)
+		return gen:NextNumber() < p
+	end
+	function fork.Pick(list)
+		if #list == 0 then
+			return nil
+		end
+		return list[gen:NextInteger(1, #list)]
+	end
+	function fork.Weighted(list, weightFn)
+		return weighted(gen, list, weightFn)
+	end
+	return fork
 end
 
 -- Para los modulos que ya usan math.random por todos lados

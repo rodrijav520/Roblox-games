@@ -129,25 +129,25 @@ end
 function Shop:Layout(Z)
 	local c = Z.Compact
 	sizeWindow(self.Frame, Z)
-	self.Title.Size = UDim2.new(0, 120, 0, if c then 28 else 36)
-	self.Title.Position = UDim2.new(0, 14, 0, if c then 4 else 8)
+	self.Title.Size = UDim2.new(0, 120, 0, if c then 44 else 36)
+	self.Title.Position = UDim2.new(0, 14, 0, if c then 2 else 8)
 	self.Title.TextSize = if c then 20 else 26
-	self.CoinsLabel.Size = UDim2.new(1, -(140 + (if c then 36 else 40) + 20), 0, if c then 28 else 36)
-	self.CoinsLabel.Position = UDim2.new(0, 140, 0, if c then 4 else 8)
+	self.CoinsLabel.Size = UDim2.new(1, -(140 + (if c then 44 else 40) + 20), 0, if c then 44 else 36)
+	self.CoinsLabel.Position = UDim2.new(0, 140, 0, if c then 2 else 8)
 	self.CoinsLabel.TextSize = if c then 17 else 22
 	self.CoinsLabel.TextXAlignment = Enum.TextXAlignment.Right
-	self.CloseButton.Size = UDim2.new(0, if c then 36 else 40, 0, if c then 28 else 36)
-	self.CloseButton.Position = UDim2.new(1, -(if c then 6 else 8), 0, if c then 4 else 8)
-	self.TabBar.Size = UDim2.new(1, -24, 0, if c then 28 else 38)
-	self.TabBar.Position = UDim2.new(0, 12, 0, if c then 38 else 50)
+	self.CloseButton.Size = UDim2.new(0, if c then 44 else 40, 0, if c then 44 else 36)
+	self.CloseButton.Position = UDim2.new(1, -(if c then 4 else 8), 0, if c then 2 else 8)
+	self.TabBar.Size = UDim2.new(1, -24, 0, if c then 40 else 38)
+	self.TabBar.Position = UDim2.new(0, 12, 0, if c then 48 else 50)
 	for _, b in pairs(self.TabButtons) do
 		b.Size = UDim2.new(0, if c then 96 else 120, 1, 0)
 		b.TextSize = if c then 14 else 17
 	end
 	self.Info.Size = UDim2.new(1, -28, 0, if c then 18 else 24)
-	self.Info.Position = UDim2.new(0, 14, 0, if c then 70 else 92)
+	self.Info.Position = UDim2.new(0, 14, 0, if c then 90 else 92)
 	self.Info.TextSize = if c then 12 else 15
-	local top = if c then 92 else 118
+	local top = if c then 110 else 118
 	self.List.Position = UDim2.new(0, 12, 0, top)
 	self.List.Size = UDim2.new(1, -24, 1, -(top + 8))
 	if self.Frame.Visible then
@@ -193,7 +193,7 @@ end
 local function row(parent, props)
 	local c = Common.Z.Compact
 	local btnW = if c then 104 else 130
-	local f = make("Frame", {Size = UDim2.new(1, -8, 0, if c then 54 else 64), BackgroundColor3 = ROW, BorderSizePixel = 0, LayoutOrder = nextOrder(), ZIndex = 22}, parent)
+	local f = make("Frame", {Size = UDim2.new(1, -8, 0, if c then 56 else 64), BackgroundColor3 = ROW, BorderSizePixel = 0, LayoutOrder = nextOrder(), ZIndex = 22}, parent)
 	corner(f, 8)
 	local left = 12
 	if props.Swatch then
@@ -203,11 +203,11 @@ local function row(parent, props)
 	end
 	local nameH = if c then 20 else 22
 	local nameLabel = label(f, {Size = UDim2.new(1, -(left + btnW + 20), 0, nameH), Position = UDim2.new(0, left, 0, if c then 4 else 5), Text = props.Name, Font = Common.UI_BOLD, TextSize = if c then 15 else 17, TextXAlignment = Enum.TextXAlignment.Left, TextWrapped = false, ZIndex = 23})
-	Common.fit(nameLabel, 10, if c then 15 else 17)
+	Common.fit(nameLabel, 12, if c then 15 else 17)
 	local descLabel = label(f, {Size = UDim2.new(1, -(12 + btnW + 20), 0, if c then 26 else 32), Position = UDim2.new(0, 12, 0, if c then 25 else 28), Text = props.Desc or "", TextSize = if c then 12 else 13, TextColor3 = MUTED, TextXAlignment = Enum.TextXAlignment.Left, TextYAlignment = Enum.TextYAlignment.Top, ZIndex = 23})
-	Common.fit(descLabel, 9, if c then 12 else 13)
-	local b = Common.button(f, props.Button, props.Color or BTN, {AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -8, 0.5, 0), Size = UDim2.new(0, btnW, 0, if c then 36 else 42), TextSize = if c then 14 else 15, ZIndex = 23})
-	Common.fit(b, 9, if c then 14 else 15)
+	Common.fit(descLabel, 12, if c then 12 else 13)
+	local b = Common.button(f, props.Button, props.Color or BTN, {AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -8, 0.5, 0), Size = UDim2.new(0, btnW, 0, if c then 44 else 42), TextSize = if c then 14 else 15, ZIndex = 23})
+	Common.fit(b, 12, if c then 14 else 15)
 	if props.Enabled == false then
 		b.AutoButtonColor = false
 		b.BackgroundColor3 = BTN_OFF
@@ -401,7 +401,7 @@ function Shop.newDaily(gui, send)
 	self.GridLayout = make("UIGridLayout", {CellSize = UDim2.new(0, 80, 0, 96), CellPadding = UDim2.new(0, 6, 0, 6), SortOrder = Enum.SortOrder.LayoutOrder, HorizontalAlignment = Enum.HorizontalAlignment.Center}, grid)
 	self.Grid = grid
 	self.Button = Common.button(frame, "Claim", BTN_ROBUX, {AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -12), Size = UDim2.new(0, 200, 0, 46), TextSize = 19, ZIndex = 22})
-	Common.fit(self.Button, 11, 19)
+	Common.fit(self.Button, 12, 19)
 	self.Button.MouseButton1Click:Connect(function()
 		if self.Data and self.Data.DailyAvailable then
 			send("ClaimDaily")
@@ -421,18 +421,18 @@ function Daily:Layout(Z)
 	local c = Z.Compact
 	sizeWindow(self.Frame, Z)
 	self.Title.TextSize = if c then 20 else 26
-	self.Title.Size = UDim2.new(1, -70, 0, if c then 28 else 36)
-	self.Title.Position = UDim2.new(0, 14, 0, if c then 4 else 8)
-	self.CloseButton.Size = UDim2.new(0, if c then 36 else 40, 0, if c then 28 else 36)
-	self.CloseButton.Position = UDim2.new(1, -(if c then 6 else 8), 0, if c then 4 else 8)
-	local top = if c then 38 else 50
-	local bottom = if c then 52 else 70
+	self.Title.Size = UDim2.new(1, -70, 0, if c then 44 else 36)
+	self.Title.Position = UDim2.new(0, 14, 0, if c then 2 else 8)
+	self.CloseButton.Size = UDim2.new(0, if c then 44 else 40, 0, if c then 44 else 36)
+	self.CloseButton.Position = UDim2.new(1, -(if c then 4 else 8), 0, if c then 2 else 8)
+	local top = if c then 48 else 50
+	local bottom = if c then 56 else 70
 	self.Scroll.Position = UDim2.new(0, 12, 0, top)
 	self.Scroll.Size = UDim2.new(1, -24, 1, -(top + bottom))
 	self.Subtitle.TextSize = if c then 13 else 15
 	self.Subtitle.Size = UDim2.new(1, -8, 0, if c then 18 else 22)
-	self.Button.Size = UDim2.new(0, if c then 190 else 220, 0, if c then 36 else 46)
-	self.Button.Position = UDim2.new(0.5, 0, 1, -(if c then 8 else 12))
+	self.Button.Size = UDim2.new(0, if c then 200 else 220, 0, if c then 44 else 46)
+	self.Button.Position = UDim2.new(0.5, 0, 1, -(if c then 6 else 12))
 	self:Relayout()
 end
 
@@ -483,12 +483,12 @@ function Daily:Render()
 			stroke(tile, GOLD, 2, 0)
 		end
 		local dayLabel = label(tile, {Size = UDim2.new(1, 0, 0, if c then 18 else 22), Position = UDim2.new(0, 0, 0, 3), Text = "Day " .. i, Font = Common.UI_BOLD, TextSize = if c then 14 else 15, TextColor3 = if isNow then GOLD else Common.WHITE, TextWrapped = false, ZIndex = 23})
-		Common.fit(dayLabel, 9, if c then 14 else 15)
+		Common.fit(dayLabel, 12, if c then 14 else 15)
 		local rewardLabel = label(tile, {Size = UDim2.new(1, -8, 1, -(if c then 40 else 50)), Position = UDim2.new(0, 4, 0, if c then 21 else 26), Text = reward.Label, TextSize = if c then 12 else 13, ZIndex = 23, TextColor3 = if done then MUTED else Common.WHITE})
-		Common.fit(rewardLabel, 9, if c then 12 else 13)
+		Common.fit(rewardLabel, 12, if c then 12 else 13)
 		if done then
 			local doneLabel = label(tile, {Size = UDim2.new(1, 0, 0, if c then 16 else 20), Position = UDim2.new(0, 0, 1, -(if c then 18 else 22)), Text = "Claimed", TextSize = if c then 12 else 13, TextColor3 = Color3.fromRGB(120, 190, 130), TextWrapped = false, ZIndex = 23})
-			Common.fit(doneLabel, 8, if c then 12 else 13)
+			Common.fit(doneLabel, 12, if c then 12 else 13)
 		end
 	end
 	if available then

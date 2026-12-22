@@ -1,14 +1,19 @@
 -- FirstScare (ModuleScript)
 -- Lugar en Studio: ServerScriptService > Modules > FirstScare
--- El susto de arranque de cada noche. Hay 4 variantes y RunPlan elige cual toca y en que momento:
+-- El susto de arranque de cada noche. Hay 7 variantes y RunPlan elige cual toca y en que momento (Config.FirstScareKinds):
 --   Gate  : las luces parpadean, pasa una sombra frente a la ventana, se va la luz un momento y tocan la reja
 --   Phone : suena el telefono de la pared y nadie habla
 --   Radio : la radio se prende sola con estatica y un susurro
 --   Roof  : alguien camina en el techo
+--   Window: tocan con los dedos en el vidrio de la ventana lateral y una sombra pasa por afuera
+--   Roll  : una lata rueda sola por el piso y se detiene
+--   Dog   : Canelo le ladra a algo que no esta y se calla de golpe
 -- Clasificacion suave (para todo publico): nada de gritos ni golpes fuertes; es inquietante, no violento.
 -- Solo usa sonidos que ya estan en Sounds.lua. Si falta un objeto del mapa, cae en el centro de la tienda.
 --
---   FirstScare.Run(kind, keep) -> texto del aviso (o nil si no se pudo)
+--   FirstScare.Message(kind) -> texto del aviso SOLO la primera vez (despues nil: ya se sabe que pasa)
+--   FirstScare.Reset()       -> vuelve a mostrar el texto (al empezar una partida nueva)
+--   FirstScare.Run(kind, keep): bloquea hasta que termina el susto
 --   keep() devuelve false cuando la noche termino o ya hay un monstruo adentro: el susto se corta.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -27,6 +32,9 @@ local MESSAGES = {
 	Phone = "The phone rang and rang... then it went quiet.",
 	Radio = "The radio turned itself on. Only static... and a whisper.",
 	Roof = "Someone is walking on the roof.",
+	Window = "Someone is tapping on the side window.",
+	Roll = "Something rolled across the floor.",
+	Dog = "Canelo is barking at something.",
 }
 
 local function store()
@@ -225,21 +233,127 @@ local function roof(keep)
 	anchor:Destroy()
 end
 
-local SCARES = {Gate = gate, Phone = phone, Radio = radio, Roof = roof}
-
--- Corre el susto (bloquea hasta que termina). Devuelve el aviso para mostrar al principio.
-function FirstScare.Run(kind, keep)
-	local fn = SCARES[kind] or gate
-	local name = if SCARES[kind] then kind else "Gate"
-	local ok, err = pcall(fn, keep)
-	if not ok then
-		warn("FirstScare " .. name .. " fallo: " .. tostring(err))
+local function window(keep)
+	local s = store()
+	local entries = s and s:FindFirstChild("Entries")
+	local side = entries and entries:FindFirstChild("SideWindow")
+	local at = if side then side:GetPivot().Position else Vector3.new(-20.5, 5.8, 1)
+	local anchor = anchorAt(at)
+	-- Tres golpecitos, silencio, tres mas
+	for round = 1, 2 do
+		for _ = 1, 3 do
+			if not keep() then
+				break
+			end
+			Sounds.Play("FlashClick", anchor, {Volume = 1, PlaybackSpeed = 0.45})
+			task.wait(0.28)
+		end
+		if not wait(GameRandom.Number(1.4, 2.4), keep) then
+			break
+		end
+		if round == 1 then
+			StoreService.Flicker(2)
+		end
 	end
-	return MESSAGES[name]
+	-- Una sombra baja por afuera del vidrio
+	if keep() then
+		local shadow = anchorAt(at + Vector3.new(-2.2, -0.4, -4))
+		shadow.Size = Vector3.new(0.4, 4.2, 1.4)
+		shadow.Color = Color3.fromRGB(6, 6, 8)
+		shadow.Transparency = 0.2
+		for i = 1, 30 do
+			if not keep() then
+				break
+			end
+			shadow.Position = at + Vector3.new(-2.2, -0.4, -4 + i * 0.27)
+			task.wait(0.09)
+		end
+		shadow:Destroy()
+		Sounds.Play("BagRustle", anchor, {Volume = 0.35, PlaybackSpeed = 0.7})
+	end
+	anchor:Destroy()
 end
 
+local function roll(keep)
+	local z = GameRandom.Pick({-0.6, 0.6, 14.6, 15.6}) -- pasillos libres de gondolas
+	local dir = if GameRandom.Chance(0.5) then 1 else -1
+	local from = -7 * dir
+	local can = anchorAt(Vector3.new(from, 0.3, z))
+	can.Shape = Enum.PartType.Cylinder
+	can.Size = Vector3.new(0.75, 0.55, 0.55)
+	can.Color = Color3.fromRGB(176, 60, 52)
+	can.Material = Enum.Material.Metal
+	can.Transparency = 0
+	-- El eje del cilindro queda atravesado y gira mientras avanza cada vez mas despacio
+	can.CFrame = CFrame.new(from, 0.3, z) * CFrame.Angles(0, math.rad(90), 0)
+	Sounds.Play("MetalScreech", can, {Volume = 0.25, PlaybackSpeed = 2.2, Duration = 0.5})
+	local steps = 40
+	for i = 1, steps do
+		if not keep() then
+			break
+		end
+		local a = 1 - (1 - i / steps) ^ 2
+		local travel = 11 * a
+		can.CFrame = CFrame.new(from + dir * travel, 0.3, z) * CFrame.Angles(0, math.rad(90), 0) * CFrame.Angles(-dir * travel / 0.28, 0, 0)
+		if i % 6 == 0 and i < 32 then
+			Sounds.Play("FlashClick", can, {Volume = 0.7, PlaybackSpeed = 0.55})
+		end
+		task.wait(0.09)
+	end
+	-- Se queda ahi un rato: hay que verla
+	wait(6, keep)
+	can:Destroy()
+end
+
+local function dog(keep)
+	local street = workspace:FindFirstChild("Street")
+	local canelo = street and street:FindFirstChild("Canelo")
+	local anchor = anchorAt(if canelo then canelo:GetPivot().Position else Vector3.new(-6.5, 1, -12))
+	local function bark(volume, speed)
+		local snd = Sounds.Play("Bark", anchor, {Volume = volume, PlaybackSpeed = speed, Duration = 2})
+		if snd then
+			snd.RollOffMinDistance = 14
+		end
+	end
+	-- Ladra con ganas (el grunido lento se deja para cuando hay cambios en la tienda)
+	bark(0.6, 1.12)
+	if wait(2.2, keep) then
+		bark(0.9, 1)
+		if wait(1.6, keep) then
+			bark(0.9, 1.08)
+			-- Se calla de golpe
+			if wait(2.5, keep) then
+				StoreService.Flicker(2)
+				Sounds.Play("Footstep", anchor, {Volume = 0.6, PlaybackSpeed = 0.6})
+			end
+		end
+	end
+	anchor:Destroy()
+end
+
+local SCARES = {Gate = gate, Phone = phone, Radio = radio, Roof = roof, Window = window, Roll = roll, Dog = dog}
+
+-- Corre el susto (bloquea hasta que termina)
+function FirstScare.Run(kind, keep)
+	local fn = SCARES[kind] or gate
+	local ok, err = pcall(fn, keep)
+	if not ok then
+		warn("FirstScare " .. tostring(kind) .. " fallo: " .. tostring(err))
+	end
+end
+
+-- El texto se muestra solo en el primer susto; despues basta con verlo y oirlo
+local told = false
 function FirstScare.Message(kind)
+	if told then
+		return nil
+	end
+	told = true
 	return MESSAGES[kind] or MESSAGES.Gate
+end
+
+function FirstScare.Reset()
+	told = false
 end
 
 return FirstScare

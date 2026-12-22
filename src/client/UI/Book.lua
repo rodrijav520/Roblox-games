@@ -1,7 +1,9 @@
 -- Book (ModuleScript)
 -- Lugar en Studio: StarterPlayer > StarterPlayerScripts > UI > Book
 -- El cuaderno de cuentas: pagina grande por vecino (retrato, ficha con iconos), busqueda por nombre, flechas,
--- pestana de anomalias descubiertas y una pagina de reglas. Lo abre una sola persona a la vez (el servidor decide).
+-- pestana de anomalias descubiertas y una pagina de reglas. Todos pueden tenerlo abierto a la vez.
+-- Si el jugador ya encontro la pagina del vecino que esta en la ventanilla, sale una pestana marcada para volver a ella.
+-- Como tapa la pantalla (y el hueco de mensajes), los peligros salen en su cabecera (SetAlert).
 -- Funciona con mouse y con toque; el texto usa TextScaled con limites para leerse en celular.
 
 local UserInputService = game:GetService("UserInputService")
@@ -152,6 +154,33 @@ function Book.new(gui, deps)
 		ZIndex = 12,
 	})
 	Common.fit(self.Counters, 11, 16)
+	self.Bookmark = button(root, "", Common.RED, {
+		Name = "AtWindow",
+		Font = Common.UI_BOLD,
+		Visible = false,
+		ZIndex = 13,
+	})
+	Common.fit(self.Bookmark, 12, 16)
+	Common.stroke(self.Bookmark, Color3.fromRGB(255, 214, 90), 2, 0)
+	self.Bookmark.Activated:Connect(function()
+		if self.WindowName then
+			self:SetTab("Neighbors")
+			self:SelectByName(self.WindowName)
+			deps.Sounds.Play("PageFlip")
+		end
+	end)
+	self.Alert = label(root, {
+		Name = "Alert",
+		BackgroundColor3 = Color3.fromRGB(150, 28, 24),
+		BackgroundTransparency = 0,
+		Font = Common.UI_BOLD,
+		TextColor3 = Color3.fromRGB(255, 236, 180),
+		TextXAlignment = Enum.TextXAlignment.Center,
+		Visible = false,
+		ZIndex = 14,
+	})
+	Common.corner(self.Alert, 8)
+	Common.fit(self.Alert, 12, 17)
 	local close = button(root, "X", Color3.fromRGB(130, 44, 34), {
 		Size = UDim2.new(0, 52, 0, 36),
 		Position = UDim2.new(1, -60, 0, 6),
@@ -317,8 +346,8 @@ function Book.new(gui, deps)
 			TextXAlignment = Enum.TextXAlignment.Left,
 			ZIndex = 16,
 		})
-		Common.fit(value, 11, 22)
-		self.Rows[def.Key] = {Value = value, Icon = icon}
+		Common.fit(value, 12, 22)
+		self.Rows[def.Key] = {Value = value, Icon = icon, Title = title}
 	end
 
 	-- Pestana anomalias: tarjetas en una cuadricula con scroll
@@ -437,7 +466,7 @@ function Book.new(gui, deps)
 		ZIndex = 21,
 	})
 	Common.fit(self.CoachText, 10, 15)
-	self.CoachNext = button(coach, "Next", Color3.fromRGB(58, 84, 52), {
+	self.CoachNext = button(coach, "OK", Color3.fromRGB(58, 84, 52), {
 		Size = UDim2.new(0, 106, 0, 34),
 		Position = UDim2.new(1, -112, 0.5, -17),
 		TextSize = Common.TEXT.Small,
@@ -510,19 +539,19 @@ end
 -- y la letra es mas chica pero legible; PC: como siempre.
 function Book:Layout(Z)
 	local c = Z.Compact
-	local head = if c then 34 else 50
-	local foot = if c then 40 else 54
+	local head = if c then 48 else 50
+	local foot = if c then 48 else 54
 	local root = self.Root
 	if c then
 		root.Position = UDim2.new(0.5, 0, 0, 4)
-		root.Size = UDim2.new(1, -16, 1, -8)
+		root.Size = UDim2.new(1, -12, 1, -8)
 	else
 		root.Position = UDim2.new(0.5, 0, 0, 56)
 		root.Size = UDim2.new(0.97, 0, 1, -64)
 	end
-	-- Encabezado
-	local tabW, tabH, tabY = if c then 92 else 124, if c then 26 else 36, if c then 4 else 6
-	local gap = tabW + (if c then 6 else 6)
+	-- Encabezado (en celular los botones miden 44 para tocarlos sin fallar)
+	local tabW, tabH, tabY = if c then 96 else 124, if c then 42 else 36, if c then 3 else 6
+	local gap = tabW + (if c then 4 else 6)
 	for i, b in ipairs({self.TabNeighbors, self.TabAnomalies, self.TabRules}) do
 		b.Size = UDim2.new(0, tabW, 0, tabH)
 		b.Position = UDim2.new(0, 8 + (i - 1) * gap, 0, tabY)
@@ -532,11 +561,15 @@ function Book:Layout(Z)
 		end
 	end
 	local used = 8 + 3 * gap + 6
-	self.Counters.Size = UDim2.new(1, -(used + (if c then 56 else 66)), 0, tabH)
-	self.Counters.Position = UDim2.new(0, used, 0, tabY)
-	self.CloseButton.Size = UDim2.new(0, if c then 44 else 52, 0, tabH)
-	self.CloseButton.Position = UDim2.new(1, -(if c then 50 else 60), 0, tabY)
-	self.CloseButton.TextSize = if c then 16 else Common.TEXT.Large
+	local closeW = if c then 54 else 52
+	local closeH = if c then 44 else 36
+	for _, o in ipairs({self.Counters, self.Bookmark, self.Alert}) do
+		o.Size = UDim2.new(1, -(used + closeW + 14), 0, tabH - (if o == self.Counters then 0 else 4))
+		o.Position = UDim2.new(0, used, 0, tabY + (if o == self.Counters then 0 else 2))
+	end
+	self.CloseButton.Size = UDim2.new(0, closeW, 0, closeH)
+	self.CloseButton.Position = UDim2.new(1, -(closeW + 6), 0, if c then 2 else tabY)
+	self.CloseButton.TextSize = if c then 18 else Common.TEXT.Large
 	-- Paginas
 	if c then
 		self.Left.Position, self.Left.Size = UDim2.new(0.012, 0, 0, head), UDim2.new(0.37, 0, 1, -(head + foot))
@@ -549,8 +582,21 @@ function Book:Layout(Z)
 		area.Position = UDim2.new(0.015, 0, 0, head)
 		area.Size = UDim2.new(0.97, 0, 1, -(head + foot))
 	end
+	-- Ficha: en celular cada dato va en una sola linea (nombre a la izquierda, valor a la derecha)
+	for _, row in pairs(self.Rows) do
+		local title, value = row.Title, row.Value
+		if c then
+			title.Position, title.Size = UDim2.new(0, 34, 0, 0), UDim2.new(0.5, -34, 1, 0)
+			value.Position, value.Size = UDim2.new(0.5, 4, 0, 1), UDim2.new(0.5, -8, 1, -2)
+			value.TextXAlignment = Enum.TextXAlignment.Right
+		else
+			title.Position, title.Size = UDim2.new(0, 52, 0.04, 0), UDim2.new(0.8, -52, 0.34, 0)
+			value.Position, value.Size = UDim2.new(0, 52, 0.36, 0), UDim2.new(0.8, -52, 0.6, 0)
+			value.TextXAlignment = Enum.TextXAlignment.Left
+		end
+	end
 	-- Busqueda y cuadricula de vecinos
-	local sh = if c then 26 else 34
+	local sh = if c then 30 else 34
 	self.SearchBox.Size = UDim2.new(1, -16, 0, sh)
 	self.SearchBox.Position = UDim2.new(0, 8, 0, 6)
 	self.SearchBox.TextSize = if c then 14 else Common.TEXT.Body
@@ -559,11 +605,11 @@ function Book:Layout(Z)
 	self.NoResults.Position = UDim2.new(0, 10, 0, sh + 18)
 	self.NoResults.TextSize = if c then 14 else Common.TEXT.Body
 	if c then
-		self.NeighborGridLayout.CellSize = UDim2.new(1 / 3, -5, 0, 90)
+		self.NeighborGridLayout.CellSize = UDim2.new(1 / 3, -5, 0, 92)
 		self.NeighborGridLayout.CellPadding = UDim2.new(0, 4, 0, 5)
-		self.AnomalyGridLayout.CellSize = UDim2.new(0.25, -8, 0, 84)
+		self.AnomalyGridLayout.CellSize = UDim2.new(0.25, -8, 0, 86)
 		self.AnomalyGridLayout.CellPadding = UDim2.new(0, 6, 0, 6)
-		self.RulesBody.TextSize = 15
+		self.RulesBody.TextSize = 14
 	else
 		self.NeighborGridLayout.CellSize = UDim2.new(1 / 3, -8, 0, 112)
 		self.NeighborGridLayout.CellPadding = UDim2.new(0, 6, 0, 8)
@@ -571,20 +617,21 @@ function Book:Layout(Z)
 		self.AnomalyGridLayout.CellPadding = UDim2.new(0, 8, 0, 8)
 		self.RulesBody.TextSize = Common.TEXT.Body
 	end
-	-- Pie: aviso del tutorial y flechas
-	local fh = if c then 32 else 40
-	self.Coach.Position = UDim2.new(0.012, 0, 1, -(fh + 6))
-	self.Coach.Size = UDim2.new(0.5, 0, 0, fh + 2)
-	self.CoachNext.Size = UDim2.new(0, if c then 84 else 106, 0, fh - 6)
-	self.CoachNext.Position = UDim2.new(1, -(if c then 90 else 112), 0.5, -(fh - 6) // 2)
-	self.CoachText.Size = UDim2.new(1, -(if c then 104 else 124), 1, -6)
-	local arrowW = if c then 48 else 60
+	-- Pie: aviso del tutorial (bajo la pagina izquierda) y flechas (bajo la derecha)
+	local fh = if c then 44 else 42
+	self.Coach.Position = UDim2.new(0.012, 0, 1, -(fh + 2))
+	self.Coach.Size = UDim2.new(if c then 0.37 else 0.40, 0, 0, fh)
+	self.CoachNext.Size = UDim2.new(0, if c then 68 else 96, 0, fh - 6)
+	self.CoachNext.Position = UDim2.new(1, -(if c then 72 else 102), 0.5, -(fh - 6) // 2)
+	self.CoachText.Size = UDim2.new(1, -(if c then 82 else 114), 1, -4)
+	self.CoachText.Position = UDim2.new(0, 8, 0, 2)
+	local arrowW = if c then 56 else 60
 	self.Prev.Size = UDim2.new(0, arrowW, 0, fh)
-	self.Prev.Position = UDim2.new(if c then 0.39 else 0.425, 0, 1, -(fh + 6))
+	self.Prev.Position = UDim2.new(if c then 0.39 else 0.425, 0, 1, -(fh + 2))
 	self.Next.Size = UDim2.new(0, arrowW, 0, fh)
-	self.Next.Position = UDim2.new(0.988, -arrowW, 1, -(fh + 6))
+	self.Next.Position = UDim2.new(0.988, -arrowW, 1, -(fh + 2))
 	self.PageLabel.Size = UDim2.new(if c then 0.598 else 0.56, -(arrowW * 2 + 10), 0, fh)
-	self.PageLabel.Position = UDim2.new(if c then 0.39 else 0.425, arrowW + 5, 1, -(fh + 6))
+	self.PageLabel.Position = UDim2.new(if c then 0.39 else 0.425, arrowW + 5, 1, -(fh + 2))
 end
 
 -- Modelo para el retrato: PortraitSource si existe, si no el CharacterBuilder de siempre
@@ -725,7 +772,18 @@ function Book:BuildPortraits()
 			self:Select(i)
 			deps.Sounds.Play("PageFlip")
 		end)
-		self.Cards[i] = {Card = card, Caption = card.Caption}
+		-- Cinta roja: este es el que esta en la ventanilla
+		local ribbon = make("Frame", {
+			Name = "Ribbon",
+			Size = UDim2.fromOffset(14, 26),
+			Position = UDim2.new(1, -18, 0, -3),
+			BackgroundColor3 = Common.RED,
+			BorderSizePixel = 0,
+			Visible = false,
+			ZIndex = 21,
+		}, card)
+		Common.stroke(ribbon, Color3.fromRGB(255, 214, 90), 2, 0)
+		self.Cards[i] = {Card = card, Caption = card.Caption, Ribbon = ribbon}
 	end
 	self:ApplyFilter()
 	self:Select(self.Selected)
@@ -835,6 +893,42 @@ function Book:Select(i)
 	self.Rows.Owes.Icon.Holder.GroupTransparency = if (n.Owes or 0) > 0 then 0 else 0.6
 	self:RefreshSeen()
 	self:UpdatePageLabel()
+	self:CheckFound()
+end
+
+-- El jugador "encontro" al vecino de la ventanilla cuando tiene su pagina a la vista
+function Book:CheckFound()
+	local n = self.Deps.Config.Neighbors[self.Selected]
+	if n and self.WindowName == n.Name and self.Root.Visible and self.Tab == "Neighbors" then
+		self.Found = true
+	end
+	self:RefreshHeader()
+end
+
+-- Cabecera: peligro > pestana de la ventanilla > contadores; y la cinta en la tarjeta del vecino
+function Book:RefreshHeader()
+	local alert = self.AlertText
+	self.Alert.Visible = alert ~= nil
+	self.Alert.Text = alert or ""
+	local marked = self.Found == true and self.WindowName ~= nil
+	self.Bookmark.Visible = alert == nil and marked
+	if marked then
+		self.Bookmark.Text = string.format("At the window: %s", self.WindowName)
+	end
+	self.Counters.Visible = alert == nil and not marked
+	for i, n in ipairs(self.Deps.Config.Neighbors) do
+		local c = self.Cards[i]
+		if c and c.Ribbon then
+			c.Ribbon.Visible = marked and n.Name == self.WindowName
+		end
+	end
+end
+
+function Book:SetAlert(text)
+	if self.AlertText ~= text then
+		self.AlertText = text
+		self:RefreshHeader()
+	end
 end
 
 -- Abre la pagina de un vecino por su nombre (borra la busqueda para que se vea)
@@ -869,6 +963,9 @@ function Book:SetTab(tab)
 	self.Prev.Visible = neighbors
 	self.Next.Visible = neighbors
 	self.PageLabel.Visible = neighbors
+	if neighbors then
+		self:CheckFound()
+	end
 	local function paint(b, on)
 		b.BackgroundColor3 = if on then Common.PAPER else Common.PAPER_DARK
 	end
@@ -882,6 +979,9 @@ function Book:SetOpen(open)
 		self:BuildPortraits()
 	end
 	self.Root.Visible = open
+	if open then
+		self:CheckFound()
+	end
 end
 
 function Book:IsOpen()
@@ -945,6 +1045,12 @@ function Book:Update(state)
 	end
 	self.Counters.Text = string.format("Anomalies %d/%d    Customers %d/%d", seenA, #config.Anomalies, seenC, #config.Neighbors)
 	self:RefreshSeen()
+	local window = state.Customer and state.Customer.Name or nil
+	if window ~= self.WindowName then
+		self.WindowName = window
+		self.Found = false
+		self:CheckFound()
+	end
 end
 
 return Book

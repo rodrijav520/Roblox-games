@@ -1,7 +1,7 @@
 -- PortraitSource (ModuleScript)
 -- Lugar en Studio: ReplicatedStorage > Shared > PortraitSource
 -- De donde sacan los modelos los retratos del cuaderno (y la carta). El cliente no puede crear un R15 desde una
--- HumanoidDescription, asi que el servidor (NeighborRig.Init) arma un modelo por vecino al arrancar y lo deja en
+-- HumanoidDescription, asi que el servidor de la partida (NeighborRig.Init) arma un modelo por vecino y lo deja en
 -- ReplicatedStorage.NeighborPortraits/<Id>: anclado, sin scripts ni Humanoid, de pie en el origen mirando hacia -Z
 -- (la raiz queda a unos 3 studs del piso, igual que el CharacterBuilder).
 --
@@ -76,19 +76,35 @@ function PortraitSource.WaitReady(timeout)
 	return PortraitSource.IsReady()
 end
 
--- Avisa cada vez que aparece un retrato nuevo: callback(neighborId). Devuelve la conexion.
+-- Avisa cada vez que aparece un retrato nuevo: callback(neighborId). Devuelve un objeto con :Disconnect().
 -- Sirve para rehacer una foto que se armo con el CharacterBuilder porque el retrato aun no llegaba.
+-- No espera: la carpeta puede tardar (se crea cuando empieza la partida, no al arrancar el servidor).
 function PortraitSource.OnPortraitReady(callback)
-	local f = folder() or ReplicatedStorage:WaitForChild(FOLDER, 30)
-	if not f then
-		return nil
+	local connection = nil
+	local function watch(f)
+		for _, child in ipairs(f:GetChildren()) do
+			task.spawn(callback, child.Name)
+		end
+		connection = f.ChildAdded:Connect(function(child)
+			callback(child.Name)
+		end)
 	end
-	for _, child in ipairs(f:GetChildren()) do
-		task.spawn(callback, child.Name)
+	local f = folder()
+	if f then
+		watch(f)
+	else
+		connection = ReplicatedStorage.ChildAdded:Connect(function(child)
+			if child.Name == FOLDER then
+				connection:Disconnect()
+				watch(child)
+			end
+		end)
 	end
-	return f.ChildAdded:Connect(function(child)
-		callback(child.Name)
-	end)
+	local handle = {}
+	function handle:Disconnect()
+		connection:Disconnect()
+	end
+	return handle
 end
 
 return PortraitSource

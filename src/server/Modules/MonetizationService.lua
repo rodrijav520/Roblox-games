@@ -6,6 +6,7 @@
 -- Reglas de seguridad:
 --  * ProcessReceipt es idempotente: guarda cada PurchaseId en el perfil y solo devuelve PurchaseGranted cuando
 --    el perfil quedo guardado en el DataStore.
+--  * La propiedad de los pases NO se guarda en el perfil (hay pruebas gratis): se consulta cada vez que alguien entra.
 --  * Con id 0 en Config.Monetization no se cobra nada: en el juego publicado dice "Coming soon"; en Studio simula la compra.
 
 local Players = game:GetService("Players")
@@ -38,7 +39,6 @@ local cameraUses = {}      -- [player] = veces que uso la camara esta noche
 local growled = {}         -- [player] = true si su perro ya gruño esta noche
 local incoming = nil       -- {Name, At}: quien viene hacia la ventanilla
 local pets = {}            -- [player] = {Model, Alive}
-local lastAction = {}      -- [player] = os.clock() (para no saturar al servidor)
 local priceCache = {}      -- [clave] = Robux reales (GetProductInfoAsync)
 
 ---------------------------------------------------------------------
@@ -140,7 +140,6 @@ local function snapshot(player)
 			Coins2xLeft = math.max(0, b.Coins2xUntil - now),
 			ExtraLives = b.ExtraLives,
 			FriendRevives = b.FriendRevives,
-			Reveal = b.Reveal,
 			TipsNights = b.TipsNights,
 			BatteryNights = b.BatteryNights,
 		},
@@ -157,49 +156,31 @@ local function push(player)
 	end
 end
 
+-- La interfaz se actualiza ya; la escritura se agrupa con las demas (PlayerService.SaveSoon)
 local function saveSoon(player)
-	task.spawn(function()
-		PlayerService.SaveNow(player)
-		push(player)
-	end)
+	push(player)
+	PlayerService.SaveSoon(player)
 end
 
 ---------------------------------------------------------------------
--- Pistas de anomalias (perro y "Reveal an anomaly")
+-- Anomalias sin reportar (para el perro)
 ---------------------------------------------------------------------
-local AREA_TEXT = {
-	Window = "by the window",
-	WallLeft = "on the left wall",
-	WallRight = "on the right wall",
-	WallBack = "on the back wall",
-	Fridge = "near the fridge",
-	Ceiling = "up on the ceiling",
-	Shelves = "around the shelves",
-	Corner = "in a corner",
-	Floor = "on the floor",
-	Counter = "near the counter",
-}
-
--- Texto de la zona de la anomalia activa que lleva mas tiempo sin reportar (o nil)
 local seenAt = {}
-local function activeAnomalyArea(minAge)
+-- true si alguna anomalia lleva al menos minAge segundos sin reportar
+local function anomalyWaiting(minAge)
 	local now = os.clock()
-	local bestArea, bestAge = nil, -1
+	local waiting = false
 	for _, a in ipairs(Config.Anomalies) do
 		if AnomalyService.IsActive(a.Id) then
 			seenAt[a.Id] = seenAt[a.Id] or now
-			local age = now - seenAt[a.Id]
-			if age >= (minAge or 0) and age > bestAge then
-				bestArea, bestAge = AnomalyService.AreaOf(a.Id), age
+			if now - seenAt[a.Id] >= minAge then
+				waiting = true
 			end
 		else
 			seenAt[a.Id] = nil
 		end
 	end
-	if bestArea then
-		return AREA_TEXT[bestArea] or "somewhere in the store"
-	end
-	return nil
+	return waiting
 end
 
 ---------------------------------------------------------------------
@@ -280,15 +261,14 @@ local function startPet(player)
 		end
 		removePet(player)
 	end)
-	-- Vigila: si una anomalia lleva mucho sin reportar, gruñe una vez por noche y dice por donde
+	-- Vigila: si una anomalia lleva mucho sin reportar, gruñe una vez por noche. No dice que ni donde (se busca a ojo).
 	task.spawn(function()
 		while pet.Alive and nightActive and player.Parent do
 			task.wait(1)
 			if not growled[player] and not PlayerService.IsCaught(player) then
-				local area = activeAnomalyArea(Mon.Dog.GrowlAfter)
-				if area then
+				if anomalyWaiting(Mon.Dog.GrowlAfter) then
 					growled[player] = true
-					notify(player, "Your dog is growling... something changed " .. area .. ".")
+					notify(player, "Your dog is growling...")
 					local root = pet.Model.PrimaryPart
 					if root and pet.Model.Parent then
 						Sounds.Play("Bark", root, {Volume = 0.35, PlaybackSpeed = 0.55})
@@ -465,6 +445,7 @@ local function grantPass(player, key, announce)
 	push(player)
 end
 
+-- Se consulta al entrar (no se guarda: un pase puede ser de prueba y vencer)
 local function refreshPasses(player)
 	for key, id in pairs(Mon.Passes) do
 		if id > 0 then
@@ -477,6 +458,7 @@ local function refreshPasses(player)
 					owns = result == true
 					break
 				end
+				warn("No se pudo consultar el pase " .. key .. " de " .. player.Name .. ": " .. tostring(result))
 				task.wait(1.5 * attempt)
 			end
 			if owns and player.Parent then
@@ -612,10 +594,12 @@ local function loadPrices()
 		local id = idOf(e.Key)
 		if id > 0 then
 			local ok, info = pcall(function()
-				return MarketplaceService:GetProductInfo(id, if e.Kind == "Pass" then Enum.InfoType.GamePass else Enum.InfoType.Product)
+				return MarketplaceService:GetProductInfoAsync(id, if e.Kind == "Pass" then Enum.InfoType.GamePass else Enum.InfoType.Product)
 			end)
 			if ok and type(info) == "table" and tonumber(info.PriceInRobux) then
 				priceCache[e.Key] = info.PriceInRobux
+			elseif not ok then
+				warn("No se pudo leer el precio de " .. e.Key .. ": " .. tostring(info))
 			end
 		end
 	end
@@ -701,8 +685,6 @@ local function claimDaily(player)
 	local function give(kind, amount)
 		if kind == "Coins" then
 			PlayerService.AddCoins(player, amount, true)
-		elseif kind == "Reveal" then
-			b.Reveal += amount
 		elseif kind == "Tips" then
 			b.TipsNights += amount
 		elseif kind == "Battery" then
@@ -726,26 +708,6 @@ end
 ---------------------------------------------------------------------
 -- Ventajas dentro de la noche
 ---------------------------------------------------------------------
-local function reveal(player)
-	local profile = PlayerService.GetProfile(player)
-	if not profile or not nightActive or not PlayerService.InMatch(player) or PlayerService.IsCaught(player) then
-		return
-	end
-	if profile.Boosts.Reveal <= 0 then
-		notify(player, "You have no Reveal left. Claim it in the daily rewards.")
-		return
-	end
-	local area = activeAnomalyArea(0)
-	if not area then
-		notify(player, "Nothing strange in the store right now.")
-		return
-	end
-	profile.Boosts.Reveal -= 1
-	profile.Dirty.Boosts = true
-	notify(player, "Something changed " .. area .. ".")
-	saveSoon(player)
-end
-
 local function camera(player)
 	local profile = PlayerService.GetProfile(player)
 	if not profile or not nightActive or not PlayerService.InMatch(player) or PlayerService.IsCaught(player) then
@@ -828,12 +790,7 @@ ShopActionEvent.OnServerEvent:Connect(function(player, action, arg, arg2)
 	if type(action) ~= "string" then
 		return
 	end
-	local now = os.clock()
-	if lastAction[player] and now - lastAction[player] < 0.25 then
-		return
-	end
-	lastAction[player] = now
-	if not PlayerService.IsReady(player) then
+	if not PlayerService.Allow(player, "Shop", 0.25) or not PlayerService.IsReady(player) then
 		return
 	end
 
@@ -850,7 +807,7 @@ ShopActionEvent.OnServerEvent:Connect(function(player, action, arg, arg2)
 			return
 		end
 		if arg == "ExtraLife" and not (nightActive and PlayerService.IsCaught(player)) then
-			notify(player, "You can use an Extra Life when The Hollow Man catches you. It is saved for later.")
+			notify(player, "You can use an Extra Life when a monster catches you. It is saved for later.")
 		end
 		promptRobux(player, arg)
 	elseif action == "UseExtraLife" then
@@ -871,8 +828,6 @@ ShopActionEvent.OnServerEvent:Connect(function(player, action, arg, arg2)
 			pendingTarget[player] = target
 			promptRobux(player, "ReviveFriend")
 		end
-	elseif action == "Reveal" then
-		reveal(player)
 	elseif action == "Camera" then
 		camera(player)
 	end
@@ -892,7 +847,6 @@ Players.PlayerRemoving:Connect(function(player)
 	pendingTarget[player] = nil
 	cameraUses[player] = nil
 	growled[player] = nil
-	lastAction[player] = nil
 end)
 
 -- Abre la tienda en el cliente (por ejemplo desde un kiosco del lobby)

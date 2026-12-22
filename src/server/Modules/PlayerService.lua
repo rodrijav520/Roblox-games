@@ -1,7 +1,7 @@
 -- PlayerService (ModuleScript)
 -- Lugar en Studio: ServerScriptService > Modules > PlayerService
--- Perfil guardado (monedas, descubrimientos, compras, cosmeticos, racha diaria, banderas), linterna,
--- quien esta en la partida, atrapados (espectadores), revivir y quien tiene el cuaderno.
+-- Perfil guardado (monedas, descubrimientos, compras, cosmeticos, racha diaria, banderas, record de noches), linterna,
+-- ruido, limites de frecuencia, quien esta en la partida, atrapados (espectadores), revivir y quien tiene el cuaderno.
 
 local Players = game:GetService("Players")
 local DataStoreService = game:GetService("DataStoreService")
@@ -21,13 +21,22 @@ local spawnResolver = nil
 local caught = {}     -- [player] = true
 local shielded = {}   -- [player] = os.clock() hasta cuando no se le puede atrapar (recien revivido)
 local lights = {}     -- [player] = {On, Battery, Max, Aim, Cone, Range}
-local bookHolder = nil
+local bookOpen = {}   -- [player] = true mientras tiene el cuaderno abierto (todos pueden a la vez)
+local limits = {}     -- [player] = {[clave] = os.clock() de la ultima vez que se le dejo pasar}
+local noises = {}     -- [player] = lista de ruidos cortos {Amount, Until}
+local lastWrite = {}  -- [player] = os.clock() de su ultima escritura en el DataStore
+local scheduled = {}  -- [player] = avisos pendientes del guardado agrupado
+local batteryScale = 1 -- regla "WeakBattery" del modo infinito
 local caughtCallbacks = {}
 local loadedCallbacks = {}
 
 local DATA_VERSION = 2
 local AUTOSAVE_EVERY = 60
+local SAVE_EVERY = 7       -- guardado agrupado: como maximo una escritura cada tantos segundos por jugador
 local MAX_RECEIPTS = 300
+local REVEAL_REFUND = 50   -- "Reveal an anomaly" ya no existe: cada uno guardado se vuelve monedas
+local NOISE_STILL = 1.5    -- velocidad por debajo de la cual no se hace ruido
+local NOISE_RUN = 16       -- velocidad que ya hace todo el ruido
 
 ---------------------------------------------------------------------
 -- Remotes (tambien estan en default.project.json; aqui se crean si faltan)
@@ -64,6 +73,19 @@ do
 	end
 end
 
+-- Record de noches del modo infinito (para una tabla global). Si no se puede, el record queda solo en el perfil.
+local nightStore = nil
+do
+	local ok, result = pcall(function()
+		return DataStoreService:GetOrderedDataStore(Config.DataStoreName .. "_Nights")
+	end)
+	if ok then
+		nightStore = result
+	else
+		warn("Tabla de noches no disponible: " .. tostring(result))
+	end
+end
+
 local function key(player)
 	return "p_" .. player.UserId
 end
@@ -73,7 +95,7 @@ local function emptyDiscovered()
 end
 
 local function defaultBoosts()
-	return {Coins2xUntil = 0, ExtraLives = 0, FriendRevives = 0, Reveal = 0, TipsNights = 0, BatteryNights = 0}
+	return {Coins2xUntil = 0, ExtraLives = 0, FriendRevives = 0, TipsNights = 0, BatteryNights = 0}
 end
 
 local function newProfile()
@@ -90,7 +112,10 @@ local function newProfile()
 		DailyStreak = 0,
 		LastDaily = 0,        -- numero de dia UTC del ultimo premio reclamado
 		Boosts = defaultBoosts(),
-		Flags = {SeenIntro = false, TutorialDone = false},
+		BoostsBase = defaultBoosts(), -- lo que hay en el DataStore: se guarda la diferencia, no la tabla entera
+		BestNights = 0,       -- record de noches superadas en el modo infinito
+		-- Seen*: temas que ya se explicaron completos (la interfaz despues usa la version corta)
+		Flags = {SeenIntro = false, TutorialDone = false, SeenMrBag = false, SeenSmiler = false, SeenListener = false, SeenChores = false},
 		Receipts = {},        -- [PurchaseId] = os.time()
 		Passes = {},          -- [clave] = true (cache de UserOwnsGamePassAsync, lo llena MonetizationService)
 		NightTips = false,    -- +10% esta noche (premio diario)
@@ -142,7 +167,9 @@ local function applySaved(profile, data)
 		for k in pairs(profile.Boosts) do
 			profile.Boosts[k] = math.max(0, math.floor(tonumber(data.Boosts[k]) or 0))
 		end
+		profile.BoostsBase = copyMap(profile.Boosts)
 	end
+	profile.BestNights = math.max(0, math.floor(tonumber(data.BestNights) or 0))
 	if type(data.Flags) == "table" then
 		for k in pairs(profile.Flags) do
 			profile.Flags[k] = data.Flags[k] == true
@@ -157,8 +184,9 @@ local function applySaved(profile, data)
 	end
 end
 
--- Pasa los cambios del perfil a lo que ya hay guardado (solo los campos marcados como cambiados)
-local function mergeInto(old, profile, delta, dirty)
+-- Pasa los cambios del perfil a lo que ya hay guardado (solo los campos marcados como cambiados).
+-- Monedas e impulsos van como diferencia: asi dos servidores (sala y partida) no se pisan.
+local function mergeInto(old, profile, delta, dirty, boosts, base)
 	old = if type(old) == "table" then old else {}
 	old.Version = DATA_VERSION
 	old.Coins = math.max(0, (tonumber(old.Coins) or 0) + delta)
@@ -187,7 +215,18 @@ local function mergeInto(old, profile, delta, dirty)
 		end
 	end
 	if dirty.Boosts then
-		old.Boosts = copyMap(profile.Boosts)
+		old.Boosts = if type(old.Boosts) == "table" then old.Boosts else {}
+		for k, value in pairs(boosts) do
+			local saved = math.max(0, tonumber(old.Boosts[k]) or 0)
+			if k == "Coins2xUntil" then
+				old.Boosts[k] = math.max(saved, value) -- es una fecha, no un contador
+			else
+				old.Boosts[k] = math.max(0, saved + value - (base[k] or 0))
+			end
+		end
+	end
+	if dirty.BestNights then
+		old.BestNights = math.max(tonumber(old.BestNights) or 0, profile.BestNights)
 	end
 	if dirty.Flags then
 		old.Flags = if type(old.Flags) == "table" then old.Flags else {}
@@ -253,6 +292,21 @@ local function fireLoaded(player)
 	end
 end
 
+-- Transaccion de una sola vez: borra los Reveal guardados y suma las monedas en la misma escritura.
+-- Devolver nil cancela la escritura (ya no hay nada que convertir).
+local function refundReveal(old)
+	if type(old) ~= "table" or type(old.Boosts) ~= "table" then
+		return nil
+	end
+	local n = math.floor(tonumber(old.Boosts.Reveal) or 0)
+	if n <= 0 then
+		return nil
+	end
+	old.Coins = math.max(0, tonumber(old.Coins) or 0) + n * REVEAL_REFUND
+	old.Boosts.Reveal = nil
+	return old
+end
+
 local function loadProfile(player)
 	local profile = newProfile()
 	profiles[player] = profile
@@ -261,6 +315,18 @@ local function loadProfile(player)
 			return dataStore:GetAsync(key(player))
 		end)
 		if ok then
+			local reveals = if type(data) == "table" and type(data.Boosts) == "table" then math.floor(tonumber(data.Boosts.Reveal) or 0) else 0
+			if reveals > 0 then
+				local okRefund, updated = retry(3, function()
+					return dataStore:UpdateAsync(key(player), refundReveal)
+				end)
+				if not okRefund then
+					warn("No se pudieron convertir los Reveal de " .. player.Name .. ": " .. tostring(updated))
+				elseif type(updated) == "table" then
+					data = updated
+					remote("Notify"):FireClient(player, string.format("Reveals are gone. You got %d coins back.", reveals * REVEAL_REFUND))
+				end
+			end
 			applySaved(profile, data)
 			profile.Loaded = true
 		else
@@ -272,6 +338,7 @@ local function loadProfile(player)
 	end
 	profile.Ready = true
 	replicateFlags(player)
+	player:SetAttribute("BestNights", profile.BestNights)
 	player:SetAttribute("ProfileLoaded", true)
 	if player.Character then
 		PlayerService.RefreshAppearance(player)
@@ -297,34 +364,90 @@ local function flush(player)
 		return true
 	end
 	profile.Saving = true
+	lastWrite[player] = os.clock()
 	local delta = profile.Pending
 	local dirty = profile.Dirty
+	local boosts = copyMap(profile.Boosts)
+	local base = profile.BoostsBase
 	profile.Dirty = {}
-	local ok, err = retry(3, function()
-		dataStore:UpdateAsync(key(player), function(old)
-			return mergeInto(old, profile, delta, dirty)
+	local ok, result = retry(3, function()
+		return dataStore:UpdateAsync(key(player), function(old)
+			return mergeInto(old, profile, delta, dirty, boosts, base)
 		end)
 	end)
 	profile.Saving = false
 	if ok then
 		profile.Pending = profile.Pending - delta
+		if dirty.Boosts and type(result) == "table" and type(result.Boosts) == "table" then
+			-- Lo guardado puede traer cambios de otro servidor; encima van los hechos mientras se guardaba
+			for k in pairs(profile.Boosts) do
+				local merged = math.max(0, tonumber(result.Boosts[k]) or 0)
+				if k == "Coins2xUntil" then
+					profile.Boosts[k] = math.max(merged, profile.Boosts[k])
+				else
+					profile.Boosts[k] = math.max(0, merged + profile.Boosts[k] - boosts[k])
+				end
+				profile.BoostsBase[k] = merged
+			end
+		end
 		return true
 	end
 	for k in pairs(dirty) do
 		profile.Dirty[k] = true
 	end
-	warn("No se pudo guardar el perfil de " .. player.Name .. ": " .. tostring(err))
+	warn("No se pudo guardar el perfil de " .. player.Name .. ": " .. tostring(result))
 	return false
 end
 
+-- Guardado inmediato (recibos de Robux, salida del jugador, viaje entre servidores)
 function PlayerService.SaveNow(player)
 	return flush(player)
 end
 
+-- Guardado agrupado: junta los cambios de los proximos segundos en una sola escritura.
+-- onDone(ok) se llama cuando esa escritura termina.
+function PlayerService.SaveSoon(player, onDone)
+	local waiting = scheduled[player]
+	if waiting then
+		table.insert(waiting, onDone)
+		return
+	end
+	waiting = {onDone}
+	scheduled[player] = waiting
+	local delay = math.max(0, (lastWrite[player] or -SAVE_EVERY) + SAVE_EVERY - os.clock())
+	task.delay(delay, function()
+		scheduled[player] = nil
+		local ok = flush(player)
+		for _, fn in ipairs(waiting) do
+			task.spawn(fn, ok)
+		end
+	end)
+end
+
 function PlayerService.SaveAll()
 	for _, player in ipairs(Players:GetPlayers()) do
-		task.spawn(flush, player)
+		PlayerService.SaveSoon(player)
 	end
+end
+
+-- Antes de un TeleportAsync: guarda a todos ya y espera, para que el otro servidor lea los datos nuevos.
+-- Devuelve true si todos quedaron guardados.
+function PlayerService.FlushForTeleport(players)
+	local pending, allOk = 0, true
+	for _, player in ipairs(players) do
+		pending += 1
+		task.spawn(function()
+			if not flush(player) then
+				allOk = false
+			end
+			pending -= 1
+		end)
+	end
+	local started = os.clock()
+	while pending > 0 and os.clock() - started < 25 do
+		task.wait(0.1)
+	end
+	return allOk and pending == 0
 end
 
 -- Perfil de un jugador (nil si aun no existe). Quien lo cambie debe llamar MarkDirty con el campo.
@@ -435,27 +558,84 @@ function PlayerService.SpendCoins(player, amount)
 	return true
 end
 
--- Banderas del jugador (SeenIntro, TutorialDone). Solo claves que ya existen y valores booleanos.
+-- Limite de frecuencia reutilizable: true = puede pasar (y queda anotado)
+function PlayerService.Allow(player, name, seconds)
+	local mine = limits[player]
+	if not mine then
+		mine = {}
+		limits[player] = mine
+	end
+	local now = os.clock()
+	if mine[name] and now - mine[name] < seconds then
+		return false
+	end
+	mine[name] = now
+	return true
+end
+
+-- Banderas del jugador (SeenIntro, TutorialDone, temas vistos). Solo claves que ya existen y valores booleanos.
 function PlayerService.SetFlag(player, name, value)
 	local profile = profiles[player]
 	if not profile or profile.Flags[name] == nil or type(value) ~= "boolean" then
 		return false
 	end
-	profile.Flags[name] = value
-	profile.Dirty.Flags = true
+	if profile.Flags[name] ~= value then
+		profile.Flags[name] = value
+		profile.Dirty.Flags = true
+	end
 	player:SetAttribute(name, value)
 	return true
 end
 
 local PrefEvent = remote("Pref")
 PrefEvent.OnServerEvent:Connect(function(player, data)
-	if type(data) ~= "table" then
+	if type(data) ~= "table" or type(data.Key) ~= "string" then
 		return
 	end
-	if data.Key == "SeenIntro" or data.Key == "TutorialDone" then
-		PlayerService.SetFlag(player, data.Key, data.Value)
+	local profile = profiles[player]
+	-- Primero la clave (solo las que existen), despues el limite: asi no se llena la tabla con claves inventadas
+	if not profile or profile.Flags[data.Key] == nil or not PlayerService.Allow(player, "Pref:" .. data.Key, 1) then
+		return
 	end
+	PlayerService.SetFlag(player, data.Key, data.Value)
 end)
+
+---------------------------------------------------------------------
+-- Record de noches (modo infinito)
+---------------------------------------------------------------------
+-- Anota las noches superadas. Devuelve true si es record personal.
+function PlayerService.RecordNights(player, nights)
+	local profile = profiles[player]
+	nights = math.floor(tonumber(nights) or 0)
+	if not profile or nights <= profile.BestNights then
+		return false
+	end
+	profile.BestNights = nights
+	profile.Dirty.BestNights = true
+	player:SetAttribute("BestNights", nights)
+	PlayerService.SaveSoon(player)
+	if nightStore and profile.Loaded then
+		task.spawn(function()
+			local ok, err = pcall(function()
+				nightStore:UpdateAsync(tostring(player.UserId), function(old)
+					return math.max(tonumber(old) or 0, nights)
+				end)
+			end)
+			if not ok then
+				warn("No se pudo anotar el record de " .. player.Name .. ": " .. tostring(err))
+			end
+		end)
+	end
+	return true
+end
+
+function PlayerService.BestNights()
+	local t = {}
+	for player, profile in pairs(profiles) do
+		t[tostring(player.UserId)] = profile.BestNights
+	end
+	return t
+end
 
 -- Marca a un vecino ("Customers") o una anomalia ("Anomalies") como vista. Devuelve true si era nueva.
 function PlayerService.Discover(player, kind, id)
@@ -664,7 +844,7 @@ function PlayerService.FlashlightStats(player)
 		end
 		battery = battery * (1 + bonus)
 	end
-	return {Battery = battery, Cone = cone, Range = range}
+	return {Battery = battery * batteryScale, Cone = cone, Range = range}
 end
 
 -- Color y ancho del haz para dibujar la linterna
@@ -692,6 +872,55 @@ local function freshLight(player)
 	return {On = false, Battery = stats.Battery, Max = stats.Battery, Aim = nil, Cone = stats.Cone, Range = stats.Range}
 end
 
+-- Cambia cuanto dura la bateria (1 = normal). Sirve antes o despues de ResetFlashlights.
+function PlayerService.SetBatteryScale(k)
+	batteryScale = math.clamp(tonumber(k) or 1, 0.1, 3)
+	for player, l in pairs(lights) do
+		local max = PlayerService.FlashlightStats(player).Battery
+		if l.Max and l.Max > 0 then
+			l.Battery = l.Battery / l.Max * max
+		end
+		l.Max = max
+	end
+end
+
+---------------------------------------------------------------------
+-- Ruido (Creaky Carla caza por el oido)
+---------------------------------------------------------------------
+-- Ruido corto: amount de 0 a 1 durante unos segundos (linterna, agarrar cosas)
+function PlayerService.AddNoise(player, amount, seconds)
+	local list = noises[player]
+	if not list then
+		list = {}
+		noises[player] = list
+	end
+	local now = os.clock()
+	for i = #list, 1, -1 do
+		if now >= list[i].Until then
+			table.remove(list, i)
+		end
+	end
+	table.insert(list, {Amount = math.clamp(tonumber(amount) or 0, 0, 1), Until = now + (tonumber(seconds) or 0.5)})
+end
+
+-- Ruido que hace ahora, de 0 a 1: la velocidad horizontal o el ruido corto mas fuerte
+function PlayerService.NoiseOf(player)
+	local root = rootOf(player)
+	if not root or caught[player] then
+		return 0
+	end
+	local v = root.AssemblyLinearVelocity
+	local speed = Vector3.new(v.X, 0, v.Z).Magnitude
+	local noise = math.clamp((speed - NOISE_STILL) / (NOISE_RUN - NOISE_STILL), 0, 1)
+	local now = os.clock()
+	for _, n in ipairs(noises[player] or {}) do
+		if now < n.Until then
+			noise = math.max(noise, n.Amount)
+		end
+	end
+	return noise
+end
+
 function PlayerService.ResetFlashlights()
 	for _, player in ipairs(Players:GetPlayers()) do
 		lights[player] = freshLight(player)
@@ -713,6 +942,7 @@ function PlayerService.ToggleFlashlight(player)
 	setBeam(player, l.On)
 	if l.On ~= was or l.Battery <= 0 then
 		clickSound(player)
+		PlayerService.AddNoise(player, 0.45, 0.6)
 	end
 end
 
@@ -807,9 +1037,7 @@ function PlayerService.Catch(player)
 		lights[player].On = false
 	end
 	setBeam(player, false)
-	if bookHolder == player then
-		bookHolder = nil
-	end
+	bookOpen[player] = nil
 	local root = rootOf(player)
 	if root then
 		root.Anchored = true
@@ -878,32 +1106,25 @@ function PlayerService.ReviveAll()
 end
 
 ---------------------------------------------------------------------
--- El cuaderno: solo una persona lo tiene abierto
+-- El cuaderno: todos pueden tenerlo abierto a la vez
 ---------------------------------------------------------------------
--- Devuelve true si el jugador ahora tiene el cuaderno, o false y el nombre de quien lo tiene
-function PlayerService.RequestBook(player, open)
-	if not open then
-		if bookHolder == player then
-			bookHolder = nil
-		end
-		return false
-	end
-	if caught[player] then
-		return false
-	end
-	if bookHolder == nil or bookHolder == player or not bookHolder.Parent then
-		bookHolder = player
-		return true
-	end
-	return false, bookHolder.DisplayName
+-- Devuelve true si quedo abierto para este jugador (un atrapado no puede)
+function PlayerService.SetBook(player, open)
+	local now = open == true and not caught[player] and player.Parent ~= nil
+	bookOpen[player] = now or nil
+	return now
 end
 
-function PlayerService.ReleaseBook()
-	bookHolder = nil
+function PlayerService.BookState()
+	local t = {}
+	for player in pairs(bookOpen) do
+		t[tostring(player.UserId)] = true
+	end
+	return t
 end
 
-function PlayerService.BookHolder()
-	return bookHolder
+function PlayerService.CloseBooks()
+	table.clear(bookOpen)
 end
 
 ---------------------------------------------------------------------
@@ -1089,32 +1310,21 @@ task.spawn(function()
 end)
 
 Players.PlayerRemoving:Connect(function(player)
+	bookOpen[player] = nil
 	flush(player)
 	profiles[player] = nil
 	inMatch[player] = nil
 	caught[player] = nil
 	shielded[player] = nil
 	lights[player] = nil
-	if bookHolder == player then
-		bookHolder = nil
-	end
+	limits[player] = nil
+	noises[player] = nil
+	lastWrite[player] = nil
 end)
 
 game:BindToClose(function()
 	-- Todos a la vez, para no pasarse del tiempo que da Roblox al cerrar
-	local pending = 0
-	for _, player in ipairs(Players:GetPlayers()) do
-		pending += 1
-		task.spawn(function()
-			flush(player)
-			pending -= 1
-		end)
-	end
-	local waited = 0
-	while pending > 0 and waited < 25 do
-		task.wait(0.25)
-		waited += 0.25
-	end
+	PlayerService.FlushForTeleport(Players:GetPlayers())
 end)
 
 return PlayerService
