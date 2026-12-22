@@ -5,7 +5,7 @@
 ## En qué quedamos
 
 - **Ronda 9 construida** y dentro de Studio (guardada, **sin publicar**). Los jugadores siguen viendo la versión anterior.
-- Probada con 1 jugador en computadora y en celular emulado (800x360): lobby, elección de modo, carta, cliente, cuaderno, los tres monstruos, recibo, noches 4 y 5 con cinemática final y 4 noches de infinito (saltando el tiempo). Sin errores de scripts. Tres revisores independientes: 14 hallazgos, 12 corregidos.
+- Probada con 1 jugador en computadora y en celular emulado (800x360): lobby, elección de modo, carta, cliente, cuaderno, los tres monstruos, recibo, noches 4 y 5 con cinemática final y 4 noches de infinito (saltando el tiempo). Sin errores de scripts. Tres revisores independientes: 14 hallazgos, 13 corregidos (falta grabar dos frases).
 - Pases y productos ya creados en Roblox, **fuera de venta**.
 - **Siguiente paso:** jugarla dos o más personas (Test > Clients and Servers o publicada), aprobar el estilo visual y publicar.
 
