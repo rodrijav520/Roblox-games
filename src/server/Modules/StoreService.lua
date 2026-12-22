@@ -209,6 +209,7 @@ end
 
 local lightsOut = false
 local dimmed = false -- penumbra porque hay un monstruo adentro (SetDim)
+local softDim = false
 local haunted = {} -- [entry] = true mientras un monstruo esta cerca
 local lightsOutToken = 0
 
@@ -272,7 +273,7 @@ local strikes = 0
 function StoreService.Blackout(seconds)
 	strikes += 1
 	workspace:SetAttribute("Lightning", strikes)
-	if dimmed or lightsOut then
+	if (dimmed and not softDim) or lightsOut then
 		return false
 	end
 	local duration = math.clamp(tonumber(seconds) or 3, 2, 4)
@@ -359,8 +360,10 @@ function StoreService.CutHum()
 end
 
 -- Mientras hay un monstruo adentro la tienda queda en penumbra (asi se nota la linterna)
-function StoreService.SetDim(on)
+-- soft = penumbra de una regla de la noche: no cuenta como "hay un monstruo" para Blackout
+function StoreService.SetDim(on, soft)
 	dimmed = on == true
+	softDim = on == true and soft == true
 	for _, e in ipairs(storeLights()) do
 		e.Light.Brightness = if on then e.Brightness * 0.3 else e.Brightness
 	end

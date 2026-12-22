@@ -349,7 +349,7 @@ local function startChase(reason, duration, speed, forced)
 		if not chaseActive then
 			chaseEndedAt = os.clock()
 			-- En una noche de "Lights out" la tienda se queda a media luz
-			StoreService.SetDim(nightRunning and params.Dim == true)
+			StoreService.SetDim(nightRunning and params.Dim == true, true)
 		end
 		markEvent()
 		if stillRunning(myId) then
@@ -426,6 +426,10 @@ DecisionEvent.OnServerEvent:Connect(function(player, action)
 		return
 	end
 
+	if visit.IsLicha and action == "Sell" and chaseActive then
+		notify(player, "Not now! " .. Config.MonsterName((MonsterDirector.Current())) .. " is inside the store.")
+		return
+	end
 	if visit.IsLicha then
 		if action ~= "Sell" and action ~= "Shutter" then
 			return
@@ -653,7 +657,7 @@ local function customerLoop(id)
 		local visit
 		local progress = (os.clock() - nightStart) / nightLength
 		local ending = matchPlan and matchPlan.Ending
-		if debugForceLicha or (params.Licha and not lichaDone and progress >= (ending and ending.At or Config.LichaAt)) then
+		if debugForceLicha or (params.Licha and not lichaDone and progress >= math.min(ending and ending.At or Config.LichaAt, 0.65)) then
 			lichaDone = true
 			debugForceLicha = false
 			visit = CustomerService.NewLichaVisit(ending)
@@ -860,9 +864,14 @@ local function firstScare(id, plan)
 	end)
 end
 
+-- Infinito, noche 6 en adelante y con companeros: puede sumarse un segundo monstruo (MonsterDirector limita a dos)
+local function canDouble()
+	return state.GameMode == "Endless" and state.Night >= 6 and #PlayerService.MatchPlayers() >= 2
+end
+
 local function intrude(id)
 	-- Espera a que no haya persecucion y a que la falsa Ms. Alice no este en la ventanilla
-	while stillRunning(id) and (busy() or (currentVisit and currentVisit.IsLicha)) do
+	while stillRunning(id) and ((busy() and not canDouble()) or (currentVisit and currentVisit.IsLicha)) do
 		task.wait(1)
 	end
 	if stillRunning(id) and os.clock() - nightStart < nightLength * 0.92 then
@@ -1034,6 +1043,8 @@ end
 
 local function runNight(n)
 	local plan = RunPlan.Night(matchPlan, n)
+	-- La dificultad es la de quienes estan, no la de quienes eligieron el aro (alguien pudo irse o no llegar)
+	currentMode = math.clamp(#PlayerService.MatchPlayers(), 1, Config.MaxPlayers)
 	params = Config.Difficulty(currentMode, n, state.GameMode, plan.Rules)
 	nightLength = params.Length or Config.NightLength
 	state.GuidePath = params.Path == true
@@ -1055,7 +1066,7 @@ local function runNight(n)
 	AnomalyService.ClearAll()
 	StoreService.ShutterUp()
 	StoreService.OpenAllDoors()
-	StoreService.SetDim(params.Dim == true)
+	StoreService.SetDim(params.Dim == true, true) -- penumbra de la regla: los rayos todavia pueden apagarla
 	MonetizationService.OnNightStart(n)
 	PlayerService.SetBatteryScale(params.Battery)
 	PlayerService.ResetFlashlights()
