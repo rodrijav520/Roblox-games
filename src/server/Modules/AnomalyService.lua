@@ -2220,7 +2220,8 @@ end
 
 -- Activa una anomalia al azar: evita las dos ultimas y las zonas que ya tienen una activa. Devuelve su id o nil.
 -- onlyEasy: solo las marcadas Easy en Config.Anomalies (las noches de aprendizaje)
-function AnomalyService.TriggerRandom(onlyEasy)
+-- skip = {[id] = true}: las que no pueden salir ahora
+function AnomalyService.TriggerRandom(onlyEasy, skip)
 	local areas = Config.AnomalyAreas or {}
 	local busy = {}
 	for id in pairs(active) do
@@ -2232,7 +2233,7 @@ function AnomalyService.TriggerRandom(onlyEasy)
 		local list = {}
 		for _, a in ipairs(Config.Anomalies) do
 			local id = a.Id
-			if not active[id] and d[id] and not inUse(id) and (not onlyEasy or a.Easy) and (not strict or (not table.find(recent, id) and not busy[areas[id] or ""])) then
+			if not active[id] and d[id] and not (skip and skip[id]) and not inUse(id) and (not onlyEasy or a.Easy) and (not strict or (not table.find(recent, id) and not busy[areas[id] or ""])) then
 				table.insert(list, id)
 			end
 		end

@@ -232,6 +232,12 @@ stroke(offerPanel, Color3.fromRGB(150, 28, 24), 2, 0.1)
 make("UISizeConstraint", {MaxSize = Vector2.new(420, 170)}, offerPanel)
 local offerTitle = label(offerPanel, {Size = UDim2.new(1, -20, 0, 28), Position = UDim2.new(0, 10, 0, 8), Text = "", Font = Common.UI_BOLD, TextSize = 22, TextWrapped = false, ZIndex = 31})
 Common.fit(offerTitle, 12, 22)
+-- La oferta llega antes que el aviso de quien te atrapo: cuando se sabe, se corrige el nombre
+Remotes.Scare.OnClientEvent:Connect(function(kind, who)
+	if kind == "caught" then
+		offerTitle.Text = string.format("%s got you!", Config.MonsterName(who or "MrBag"))
+	end
+end)
 local offerText = label(offerPanel, {Size = UDim2.new(1, -20, 0, 22), Position = UDim2.new(0, 10, 0, 38), Text = "Come back now with an Extra Life.", TextSize = 16, TextColor3 = Color3.fromRGB(200, 200, 208), TextWrapped = false, ZIndex = 31})
 Common.fit(offerText, 12, 16)
 local timerBack = make("Frame", {Size = UDim2.new(1, -24, 0, 6), Position = UDim2.new(0, 12, 0, 66), BackgroundColor3 = Color3.fromRGB(50, 50, 58), BorderSizePixel = 0, ZIndex = 31}, offerPanel)

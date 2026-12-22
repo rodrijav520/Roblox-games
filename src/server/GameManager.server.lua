@@ -816,7 +816,7 @@ local function spawnAnomaly()
 	local id = chooseAnomaly()
 	local got = if id then AnomalyService.Trigger(id) else nil
 	if not got then
-		got = AnomalyService.TriggerRandom(params.EasyOnly)
+		got = AnomalyService.TriggerRandom(params.EasyOnly, {Phone = ChoreService.IsActive("Phone")})
 	end
 	if not got then
 		return false

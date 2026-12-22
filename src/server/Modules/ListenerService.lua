@@ -71,6 +71,24 @@ local function hearProps()
 			end
 		end
 	end
+	-- Tambien lo que suena en las tareas (telefono) y en los sustos de arranque
+	local loose = {}
+	local chores = workspace:FindFirstChild("ChoreProps")
+	if chores then
+		for _, d in ipairs(chores:GetDescendants()) do
+			table.insert(loose, d)
+		end
+	end
+	for _, c in ipairs(workspace:GetChildren()) do
+		if c.Name == "ScareAnchor" then
+			table.insert(loose, c:FindFirstChildOfClass("Sound"))
+		end
+	end
+	for _, d in ipairs(loose) do
+		if d:IsA("Sound") and d.IsPlaying and d.Parent and d.Parent:IsA("BasePart") then
+			ListenerService.Hear(d.Parent.Position, 0.7)
+		end
+	end
 end
 
 -- Cuanto de un ruido en pos le llega desde donde esta (menos con la distancia, las paredes y las puertas cerradas)
