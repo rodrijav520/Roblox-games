@@ -365,7 +365,7 @@ function StoreService.SetDim(on, soft)
 	dimmed = on == true
 	softDim = on == true and soft == true
 	for _, e in ipairs(storeLights()) do
-		e.Light.Brightness = if on then e.Brightness * 0.3 else e.Brightness
+		e.Light.Brightness = if on then e.Brightness * 0.5 else e.Brightness
 	end
 	lamp.Color = if on then Color3.fromRGB(120, 115, 100) else lampBaseColor
 end
