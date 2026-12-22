@@ -845,7 +845,10 @@ local function firstScare(id, plan)
 		return
 	end
 	markEvent()
-	setMessage(FirstScare.Message(kind))
+	local scareText = FirstScare.Message(kind)
+	if scareText then
+		setMessage(scareText)
+	end
 	FirstScare.Run(kind, function()
 		return stillRunning(id) and not chaseActive
 	end)
@@ -1240,7 +1243,10 @@ if RunService:IsStudio() then
 			-- DebugGame:Invoke("scare", "Gate" | "Phone" | "Radio" | "Roof")
 			local kind = if table.find(Config.FirstScareKinds, arg) then arg else R.Pick(Config.FirstScareKinds)
 			task.spawn(function()
-				setMessage(FirstScare.Message(kind))
+				local scareText = FirstScare.Message(kind)
+				if scareText then
+					setMessage(scareText)
+				end
 				local id = nightId
 				FirstScare.Run(kind, function()
 					return stillRunning(id)
@@ -1306,6 +1312,7 @@ local function runMatch(mode, gameMode)
 	-- Los modelos de los vecinos y sus retratos del cuaderno (solo los arma el servidor que juega)
 	CustomerService.Prepare()
 	CustomerService.ResetRun()
+	FirstScare.Reset()
 	PlayerService.CloseBooks()
 	print(string.format("[GameManager] partida nueva (%s), semilla %d, final %s", state.GameMode, matchPlan.Seed,
 		matchPlan.Ending and matchPlan.Ending.Id or "?"))
@@ -1480,6 +1487,7 @@ elseif role ~= "Lobby" then
 			PlayerService.Respawn(player)
 		end
 		runMatch(info.Mode, info.GameMode)
+		PlayerService.FlushForTeleport(Players:GetPlayers())
 		if LobbyService.ReturnToLobby(Players:GetPlayers()) then
 			break
 		end
@@ -1513,6 +1521,7 @@ else
 		gameMode = debugGameMode or gameMode or Config.DefaultGameMode
 		debugMode, debugGameMode = nil, nil
 
+		PlayerService.FlushForTeleport(group)
 		if not LobbyService.TeleportToMatch(group, mode, gameMode) then
 			-- En Studio (o si fallo el viaje) la partida se juega en este servidor
 			LobbyService.SetBusy(true)

@@ -22,7 +22,7 @@ local ROWS = {
 	{Key = "Glasses", Title = "GLASSES", Icon = "Glasses"},
 	{Key = "Hat", Title = "HAT", Icon = "Hat"},
 	{Key = "Pet", Title = "PET", Icon = "Pet"},
-	{Key = "Buys", Title = "ALWAYS BUYS", Icon = "Product"},
+	{Key = "Buys", Title = "USUALLY BUYS", Icon = "Product"},
 	{Key = "Owes", Title = "OWES", Icon = "Debt"},
 }
 

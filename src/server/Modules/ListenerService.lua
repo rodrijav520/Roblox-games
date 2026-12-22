@@ -56,7 +56,7 @@ function ListenerService.SpeedFor(night, mode)
 end
 
 -- El telefono, la radio y la tele se oyen solos mientras suenan
-local PROPS = {{"Radio"}, {"Phone"}, {"Clutter", "WallTV"}}
+local PROPS = {{"Radio"}, {"Phone"}, {"TV"}}
 
 local function hearProps()
 	for _, path in ipairs(PROPS) do

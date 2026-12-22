@@ -142,6 +142,10 @@ function Report:Cast(screenPoint, withInset)
 	if char then
 		table.insert(exclude, char)
 	end
+	local blocks = workspace:FindFirstChild("Store") and workspace.Store:FindFirstChild("HeadBlocks")
+	if blocks then
+		table.insert(exclude, blocks)
+	end
 	params.FilterDescendantsInstances = exclude
 	return workspace:Raycast(ray.Origin, ray.Direction * MAX_DISTANCE, params)
 end

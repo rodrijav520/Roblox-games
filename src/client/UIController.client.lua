@@ -1236,7 +1236,7 @@ Remotes.State.OnClientEvent:Connect(function(state)
 	-- Solo en la partida se ve el HUD (en el lobby no estorba a la recompensa diaria ni a la tienda)
 	top.Visible = state.Phase ~= "Lobby"
 	nightLabel.Text = nightText(state)
-	coinsLabel.Text = tostring(state.Coins or 0)
+	coinsLabel.Text = tostring((state.CoinsBy and state.CoinsBy[myId]) or state.Coins or 0)
 
 	-- El mensaje del servidor entra a la voz unica cuando cambia (entre noches lo muestra el recibo)
 	if state.Message ~= lastMessage then

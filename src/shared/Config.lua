@@ -17,13 +17,13 @@ Config.MaxPlayers = 4
 -- Plaza de espera al aire libre, lejos de la tienda. Radius: hasta donde se considera "en el lobby" (cliente y servidor).
 Config.Lobby = {
 	Origin = Vector3.new(0, 0, 700),
-	Size = Vector3.new(160, 0, 120),
-	Radius = 110,
+	Size = Vector3.new(200, 0, 150),
+	Radius = 140,
 	Slides = {
 		{Title = "MS. ALICE'S CORNER STORE", Body = "Ms. Alice has handed you the keys to her little corner store. Just for a few nights."},
 		{Title = "THE NEIGHBORS", Body = "After dark, the neighbors come to the window to buy something. You know every one of them."},
 		{Title = "THE COPYCATS", Body = "Some of them are not who they say they are. A shirt, a hat, a pet. One detail is always off."},
-		{Title = "THE HOLLOW MAN", Body = "Sell to a Copycat and he gets in. Hide, and keep your flashlight on him."},
+		{Title = "THE OLD NEIGHBORS", Body = "Tomas, Pete and Carla lived on this street too. Sell to a Copycat and one of them gets in."},
 	},
 	HowTo = {"Check the tab book.", "Sell or shut the shutter.", "Report anomalies."},
 }
@@ -101,7 +101,7 @@ Config.Endless = {
 		{Id = "Quiet", Name = "Too quiet", Desc = "Almost nothing happens. Almost.", Mult = {AnomalyGap = 1.35}, Set = {Lull = 0.4, Intrusion = 0.8}},
 	},
 	Specials = {
-		{Id = "Twins", Name = "Double shift", Desc = "Every neighbor comes back twice.", Mult = {CustomerGap = 0.75, CopycatChance = 1.25}},
+		{Id = "Twins", Name = "Double shift", Desc = "Twice the line, half the honesty.", Mult = {CustomerGap = 0.75, CopycatChance = 1.25}},
 		{Id = "Dark", Name = "Lights out", Desc = "The power company gave up on us.", Dim = true, Set = {Blackout = 1}, Blackouts = 2},
 		{Id = "Hunt", Name = "The hunt", Desc = "They all know the way in now.", Set = {Intrusion = 1}, Intrusions = 2},
 	},
@@ -325,6 +325,11 @@ Config.Neighbors = {
 		Shirt = "Red", Pants = "Navy", Glasses = false, Hat = true, Pet = "Bird", Order = "FrozenPizza", Owes = 35},
 	{Id = "GrannyMae", Name = "Granny Mae", Skin = Color3.fromRGB(238, 205, 178),
 		Shirt = "Pink", Pants = "Gray", Glasses = true, Hat = true, Pet = "Cat", Order = "ToiletPaper", Owes = 20},
+	-- Ronda 9
+	{Id = "MrFrank", Name = "Mr. Frank", Skin = Color3.fromRGB(212, 158, 118), Shirt = "White", Pants = "Gray", Glasses = true, Hat = true, Pet = "Dog", Order = "Bread", Owes = 25},
+	{Id = "NurseKim", Name = "Nurse Kim", Skin = Color3.fromRGB(224, 180, 140), Shirt = "Blue", Pants = "White", Glasses = false, Hat = false, Pet = "None", Order = "Soup", Owes = 0},
+	{Id = "Rico", Name = "Rico", Skin = Color3.fromRGB(168, 116, 80), Shirt = "Orange", Pants = "Black", Glasses = false, Hat = true, Pet = "None", Order = "CrunchyChips", Owes = 10},
+	{Id = "MrsDolores", Name = "Mrs. Dolores", Skin = Color3.fromRGB(190, 138, 100), Shirt = "Yellow", Pants = "Gray", Glasses = true, Hat = false, Pet = "Bird", Order = "Cookies", Owes = 15},
 }
 
 -- La visita final de la noche 5. No tiene pagina: Ms. Alice nunca viene de noche.
@@ -360,7 +365,7 @@ Config.LichaVariants = {
 
 -- Clima de cada noche (al azar por partida) y sustos de arranque posibles (ver RunPlan y FirstScare)
 Config.Weathers = {"Drizzle", "Heavy", "Fog"}
-Config.FirstScareKinds = {"Gate", "Phone", "Radio", "Roof"}
+Config.FirstScareKinds = {"Gate", "Phone", "Radio", "Roof", "Window", "Roll", "Dog"}
 
 -- Zona de la tienda donde pasa cada anomalia (para no juntar dos seguidas en el mismo lugar)
 Config.AnomalyAreas = {
@@ -369,10 +374,11 @@ Config.AnomalyAreas = {
 	Register = "Counter", HookBag = "Window", LuckyCat = "Counter", Phone = "WallRight", PriceBoard = "WallLeft",
 	GumMachine = "Corner", Footprints = "Floor", Puddle = "Ceiling", FrostedFridge = "Fridge", BookColor = "Counter",
 	Broom = "Floor", Candle = "Floor", ShelfTilt = "Shelves", Poster = "Window", Basket = "Counter",
+	TVShow = "WallRight", ClockBackwards = "WallBack", SignLetters = "WallLeft", PhotoEyes = "Window", CoatStand = "Floor",
+	CanTower = "Floor", FridgeDoor = "Fridge", CeilingFan = "Ceiling", GiantProduct = "Floor", WelcomeMat = "Floor",
+	FloorShadow = "Floor", CeilingPrints = "Ceiling", RegisterRings = "Counter", StoreroomLight = "WallLeft",
 }
 
--- Aviso al aparecer una anomalia en las noches de aprendizaje (Assist.Zone = "exact"): una frase fija por zona.
--- En las demas noches solo sale Config.VagueHint.
 Config.AreaHints = {
 	Window = "Something changed near the front window.",
 	WallLeft = "Something changed on the left wall.",
@@ -391,10 +397,10 @@ Config.VagueHint = "Something feels off..."
 -- Easy = de las mas evidentes: las unicas que salen en las noches 1 y 2 (ver Nights[n].EasyOnly).
 -- Todas cambian algo grande, con sonido en el lugar; ninguna usa sangre.
 Config.Anomalies = {
-	{Id = "Calendar", Name = "Glowing handprints", Easy = true},
+	{Id = "Calendar", Name = "Handprints appeared", Easy = true},
 	{Id = "Photo", Name = "Ms. Alice's photo changed"},
-	{Id = "ExtraSoda", Name = "The fridge sodas are glowing", Easy = true},
-	{Id = "RedLight", Name = "The lights turned red", Easy = true},
+	{Id = "ExtraSoda", Name = "The fridge drinks turned green", Easy = true},
+	{Id = "RedLight", Name = "A lamp turned red", Easy = true},
 	{Id = "MovedProduct", Name = "Products are on the floor", Easy = true},
 	{Id = "MissingProduct", Name = "A product is missing"},
 	{Id = "WallClock", Name = "The clock hands are spinning", Easy = true},
@@ -416,12 +422,26 @@ Config.Anomalies = {
 	{Id = "ShelfTilt", Name = "A shelf collapsed", Easy = true},
 	{Id = "Poster", Name = "Red writing on the wall"},
 	{Id = "Basket", Name = "A doll appeared"},
+	{Id = "TVShow", Name = "The TV is playing an old show", Easy = true},
+	{Id = "CoatStand", Name = "A coat keeps moving", Easy = true},
+	{Id = "CanTower", Name = "Cans are stacked way too high", Easy = true},
+	{Id = "GiantProduct", Name = "A product is way too big", Easy = true},
+	{Id = "FridgeDoor", Name = "The fridge door keeps opening", Easy = true},
+	{Id = "CeilingFan", Name = "A ceiling fan started spinning", Easy = true},
+	{Id = "RegisterRings", Name = "The register is ringing by itself", Easy = true},
+	{Id = "StoreroomLight", Name = "A light is on under the storeroom door", Easy = true},
+	{Id = "WelcomeMat", Name = "The doormat says something else", Easy = true},
+	{Id = "CeilingPrints", Name = "Footprints on the ceiling"},
+	{Id = "ClockBackwards", Name = "The clock is running backwards"},
+	{Id = "SignLetters", Name = "A sign has the wrong letters"},
+	{Id = "PhotoEyes", Name = "The missing poster is watching you"},
+	{Id = "FloorShadow", Name = "A shadow with no one there"},
 }
 
 -- Notas de Ms. Alice, una por noche (aparecen en el mostrador)
 Config.Notes = {
 	{Title = "NIGHT SHIFT RULES",
-		Text = "Welcome to the night shift. Stay calm and follow the rules.\n\n1. Check the tab book before you sell. Clothes, glasses, hat, pet, order, debt. All of it.\n2. If anything is wrong, pull the shutter down. Don't argue with it.\n3. Never open the gate after midnight.\n4. If something in the store changes, press R and click on it. Don't let changes pile up.\n5. If the lights die, hide in the storeroom or the cooler and shut the door. He won't open it.\n6. The flashlight keeps him back. The battery doesn't last.\n7. Ms. Alice never comes at night.\n\nYour shift ends at 5 AM."},
+		Text = "Welcome to the night shift. Stay calm and follow the rules.\n\n1. Check the tab book before you sell. Clothes, glasses, hat, pet, debt. All of it.\n2. If anything is wrong, pull the shutter down. Don't argue with it.\n3. Never open the gate after midnight.\n4. If something in the store changes, press R and click on it. Don't let changes pile up.\n5. If the lights die, hide in the storeroom or the cooler and shut the door. He won't open it.\n6. The flashlight keeps him back. The battery doesn't last.\n7. Ms. Alice never comes at night.\n\nYour shift ends at 5 AM."},
 	{Title = "Torn page",
 		Text = "Tuesday. Mrs. Martha came to the window twice tonight. The second one smiled too wide and asked for square eggs. I shut the gate and the dog barked at the street for an hour.\n\nKeep the flashlight close. It doesn't like the light."},
 	{Title = "Note under the register",

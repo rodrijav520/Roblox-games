@@ -61,7 +61,7 @@ local autoOpened = false
 local function nearLobby()
 	local char = player.Character
 	local root = char and char:FindFirstChild("HumanoidRootPart")
-	return root ~= nil and (root.Position - Config.Lobby.Origin).Magnitude < 90
+	return root ~= nil and (root.Position - Config.Lobby.Origin).Magnitude < Config.Lobby.Radius
 end
 
 local function phase()

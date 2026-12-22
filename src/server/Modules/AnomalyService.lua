@@ -1016,7 +1016,7 @@ d.Footprints = function()
 		path = {Vector3.new(-6, 0, -4), Vector3.new(-15, 0, -2), Vector3.new(-15, 0, door.Z), Vector3.new(door.X, 0, door.Z), Vector3.new(door.X - 4, 0, door.Z)}
 	else
 		local door = doorPos or Vector3.new(20.5, 0, 14.75)
-		path = {Vector3.new(6, 0, -4), Vector3.new(6.5, 0, 2.5), Vector3.new(14, 0, 2.5), Vector3.new(14, 0, door.Z), Vector3.new(door.X, 0, door.Z), Vector3.new(door.X + 4, 0, door.Z)}
+		path = {Vector3.new(6, 0, -4), Vector3.new(6.5, 0, 8), Vector3.new(14, 0, 8), Vector3.new(14, 0, door.Z), Vector3.new(door.X, 0, door.Z), Vector3.new(door.X + 4, 0, door.Z)}
 	end
 	local prints = {}
 	local stepCount = 0
