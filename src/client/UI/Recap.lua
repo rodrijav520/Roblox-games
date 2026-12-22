@@ -34,6 +34,7 @@ function Recap.new(gui, deps)
 		ZIndex = 24,
 	}, gui)
 	self.Back = back
+	Common.Bleed(back)
 
 	local card = make("Frame", {
 		Name = "Receipt",

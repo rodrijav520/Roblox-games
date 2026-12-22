@@ -47,6 +47,7 @@ function Letter.new(gui, deps)
 		ZIndex = 30,
 	}, gui)
 	self.Backdrop = backdrop
+	Common.Bleed(backdrop)
 
 	local paper = make("Frame", {
 		Name = "Paper",

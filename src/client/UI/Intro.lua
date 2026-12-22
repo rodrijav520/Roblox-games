@@ -177,6 +177,7 @@ function Intro.new(deps)
 		Name = self.Name .. "Gui",
 		ResetOnSpawn = false,
 		IgnoreGuiInset = true,
+		ScreenInsets = Enum.ScreenInsets.None, -- hasta el borde del telefono
 		DisplayOrder = 100,
 		Enabled = false,
 	}, Players.LocalPlayer:WaitForChild("PlayerGui"))
@@ -318,7 +319,7 @@ end
 function Intro:Layout(Z)
 	local c = Z.Compact
 	self.SkipButton.Size = UDim2.new(0, if c then 92 else 130, 0, if c then 44 else 40)
-	self.SkipButton.Position = UDim2.new(1, -(if c then 10 else 14), 0, if c then 6 else 10)
+	self.SkipButton.Position = UDim2.new(1, -(if c then 56 else 14), 0, if c then 10 else 10)
 	self.SkipButton.TextSize = if c then 15 else Common.TEXT.Body
 	self.SkipHint.Visible = not c
 	self.SkipHint.Position = UDim2.new(1, -(if c then 112 else 158), 0, if c then 28 else 30)

@@ -152,7 +152,31 @@ function Common.SafeGui(screenGui)
 	screenGui.IgnoreGuiInset = false
 	pcall(function()
 		screenGui.ScreenInsets = Enum.ScreenInsets.CoreUISafeInsets
+		screenGui.ClipToDeviceSafeArea = false -- los fondos (Common.Bleed) si llegan al borde del telefono
 	end)
+end
+
+-- Alarga un fondo oscuro mas alla de la zona segura: cuatro franjas alrededor que copian su color y transparencia
+function Common.Bleed(frame)
+	local M = 400
+	for _, r in ipairs({
+		{UDim2.new(0, -M, 0, -M), UDim2.new(0, M, 1, M * 2)}, {UDim2.new(1, 0, 0, -M), UDim2.new(0, M, 1, M * 2)},
+		{UDim2.new(0, 0, 0, -M), UDim2.new(1, 0, 0, M)}, {UDim2.new(0, 0, 1, 0), UDim2.new(1, 0, 0, M)},
+	}) do
+		local f = Instance.new("Frame")
+		f.Name = "Bleed"
+		f.BorderSizePixel = 0
+		f.Position, f.Size = r[1], r[2]
+		f.ZIndex = frame.ZIndex
+		local function sync()
+			f.BackgroundColor3 = frame.BackgroundColor3
+			f.BackgroundTransparency = frame.BackgroundTransparency
+		end
+		sync()
+		frame:GetPropertyChangedSignal("BackgroundTransparency"):Connect(sync)
+		frame:GetPropertyChangedSignal("BackgroundColor3"):Connect(sync)
+		f.Parent = frame
+	end
 end
 
 -- Marca guardada del jugador (flag replicado como atributo); nil si no existe
