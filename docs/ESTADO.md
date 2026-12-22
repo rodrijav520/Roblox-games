@@ -5,7 +5,7 @@
 ## En qué quedamos
 
 - **Ronda 9 construida** y dentro de Studio (guardada, **sin publicar**). Los jugadores siguen viendo la versión anterior.
-- Probada con 1 jugador en computadora y en celular emulado (800x360): lobby, elección de modo, carta, noche 1, cliente, cuaderno, los tres monstruos y el recibo de cierre. Sin errores de scripts.
+- Probada con 1 jugador en computadora y en celular emulado (800x360): lobby, elección de modo, carta, cliente, cuaderno, los tres monstruos, recibo, noches 4 y 5 con cinemática final y 4 noches de infinito (saltando el tiempo). Sin errores de scripts. Tres revisores independientes: 14 hallazgos, 12 corregidos.
 - Pases y productos ya creados en Roblox, **fuera de venta**.
 - **Siguiente paso:** jugarla dos o más personas (Test > Clients and Servers o publicada), aprobar el estilo visual y publicar.
 
@@ -39,8 +39,10 @@
 - [ ] Prueba publicada: viaje a servidor privado, guardado de monedas y récord, compras.
 - [ ] Poner a la venta los pases y productos después de esa prueba.
 - [ ] Segunda parte del aspecto: vecinos, cajas de las góndolas, fachada, pisos y paredes con materiales propios.
+- [ ] Avatar propio para Creaky Carla (hoy usa el de Tomas oscurecido, que se ve bien). Faltan referencias.
 - [ ] Iconos de los 9 pases y productos (hoy usan el de Roblox).
 - [ ] Voces para las líneas nuevas: 2 de la cinemática inicial, 6 de la final y los 4 vecinos nuevos.
+- [ ] Parkour: subirlo de verdad; los saltos solo están comprobados por cálculo.
 - [ ] Jugar completas las 5 noches y varias de infinito para ajustar el ritmo.
 
 ## Errores conocidos
@@ -69,7 +71,7 @@ Place `96932212060485`, experiencia `10791468333`, dueño `baitman0218`, Team Cr
 - `StarterPlayer.StarterPlayerScripts`: scripts del cliente y carpeta `UI`.
 - Sin scripts fuera del repo.
 
-**Solo existe en Studio** (no está en el repo): `ReplicatedStorage.Assets`, con productos, muebles, piezas del lobby (`TreeR9` y `GiftR9` son las nuevas), mascotas y los avatares `MrBag`, `Smiler` y `Listener`. En `ServerStorage.Ronda9` están las galletas generadas, guardadas para usarlas de cerca.
+**Solo existe en Studio** (no está en el repo): `ReplicatedStorage.Assets`, con productos, muebles, piezas del lobby (`TreeR9` y `GiftR9` son las nuevas), mascotas y los avatares `MrBag` y `Smiler`. En `ServerStorage.Ronda9` están las galletas generadas, guardadas para usarlas de cerca.
 
 ## Decisiones
 
@@ -91,7 +93,7 @@ Place `96932212060485`, experiencia `10791468333`, dueño `baitman0218`, Team Cr
 
 **Gusta:** las flechas hacia el producto, el tiempo que da cada cliente, el tamaño de la tienda, el nivel de miedo actual, la idea del cuaderno.
 
-**No gusta:** objetos que parecen bloques, texturas planas, carteles de texto negro sobre blanco, el reloj, el brillo de las anomalías, los nombres de los monstruos, que un monstruo aparezca de la nada, que todo se sienta predecible.
+**No gusta:** pantalla llena de letras, pantalla muy oscura en celular, objetos que parecen bloques, texturas planas, carteles de texto negro sobre blanco, el reloj, el brillo de las anomalías, los nombres de los monstruos, que un monstruo aparezca de la nada, que todo se sienta predecible.
 
 ## Lo que aprendimos (sirve para los próximos juegos)
 

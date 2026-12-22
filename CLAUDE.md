@@ -37,11 +37,17 @@ Terror cooperativo para 1 a 4 jugadores. Turno de noche (10 PM a 5 AM) en una ti
 - **Realista y con identidad propia.** Nada que parezca bloques lisos o hecho por IA: materiales con textura, sombras, desgaste, objetos con forma.
 - **Vecinos y Copycats.** Los vecinos llegan a la ventanilla. Algunos son Copycats con 1 o 2 detalles cambiados. Si coincide con el cuaderno se vende; si no, se baja la cortina.
 - **Cuaderno (Q).** Una página por vecino: dibujo, ropa, lentes, sombrero, mascota, qué compra y cuánto debe.
-- **Anomalías.** Cosas que cambian en la tienda. Se reportan con R y clic. Un reporte falso quita monedas.
-- **Monstruos.** Entran por vender a un Copycat o por juntar anomalías. La bodega y el cuarto frío con la puerta cerrada protegen. Quien es atrapado queda de espectador y revive al final de la noche.
+- **Anomalías.** Cosas que cambian en la tienda. Se reportan con R y clic. Nunca brillan ni se anuncian: se insinúan con sonido, luz o gente. Un reporte falso quita monedas.
+- **Monstruos.** Tall Tomas, Peekaboo Pete y Creaky Carla, antiguos vecinos de la calle. Entran por vender a un Copycat, por juntar anomalías o sin motivo. La bodega y el cuarto frío con la puerta cerrada protegen. Quien es atrapado queda de espectador y revive al final de la noche. Siempre entran y salen con animación.
 - **Ms. Alice**, la dueña, nunca aparece de noche: deja notas con la historia. Si alguien dice ser ella, no lo es.
 - **Robux:** comodidad y apariencia. Las ventajas se notan, pero no ganan la partida solas. Catálogo en `docs/MONETIZATION.md`.
 - Se parece a *That's Not My Neighbor*: la portada y las mecánicas tienen que marcar la diferencia (tienda, cuaderno compartido, anomalías, monstruos).
+
+## Interfaz
+
+- Un solo mensaje a la vez en pantalla. Peligro primero, luego objetivo, luego aviso (`UI/Notice.lua`).
+- Se explica completo la primera vez; después, versión corta o icono.
+- Nada tapa el centro, el joystick ni el salto. Probar siempre en celular (800x360).
 
 ## Código
 
@@ -59,4 +65,4 @@ Terror cooperativo para 1 a 4 jugadores. Turno de noche (10 PM a 5 AM) en una ti
 - Volver a correr `BuildMap.lua` borra y rehace `Workspace.Store` y `Workspace.Street`. Lo que se mueva a mano ahí se pierde: hay que llevarlo al script.
 - El lobby lo arma `LobbyService` al arrancar el servidor; en modo edición no se ve.
 - Cómo sincronizar: README, sección de Studio. Guardar en Studio no publica.
-- Comandos de prueba, solo en Studio: `ServerScriptService.DebugGame:Invoke("chase" | "smiler" | "anomaly" | "skip" | "night" | "licha" | "customer" | "state" | "mode" | "ready")`.
+- Comandos de prueba, solo en Studio: `ServerScriptService.DebugGame:Invoke("chase" | "smiler" | "listener" | "intrusion" | "blackout" | "anomaly" | "chore" | "skip" | "night" | "endless" | "licha" | "customer" | "state" | "mode" | "ready")`.

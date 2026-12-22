@@ -6,12 +6,13 @@
 |---|---|---|
 | `Assets.Lobby.TreeR9` | Creator Store 110886239599780 | 1 |
 | `Assets.Lobby.GiftR9` | Generado en Studio (modelo 93265675986534 más textura) | 1 |
-| `Assets.Listener` | Avatar generado (Creaky Carla) | 15 |
 | `ServerStorage.Ronda9.CookiesR9` | Generado en Studio (91008718499255 más textura) | 1 |
 
 El mapa busca primero `Assets.Products.<Id>R9`. Ya no se usan los modelos viejos de Cookies, Donuts, CrunchyChips, Soup, Milk, BubbleSoda, Coffee y Bread.
 
-**No usar:** `Building`, `Building2`, `Safe`, `Corkboard` y `MagazineRack` (muestran una caja roja "OOF!"). Tampoco modelos con marcas reales.
+Creaky Carla usa el avatar de `MrBag` oscurecido y con los brazos más largos. Si algún día existe `Assets.Listener`, se usa ese. Se generaron dos avatares propios y se descartaron: parecían personas normales y no daban miedo.
+
+**Borrados del place:** `Building`, `Building2`, `Safe`, `Corkboard` y `MagazineRack` (mostraban una caja roja "OOF!"). Tampoco modelos con marcas reales.
 
 Viven dentro del place (`ReplicatedStorage.Assets`), no en el repo. El mapa y Mr. Bag los usan si existen; si faltan, se arman con piezas.
 
