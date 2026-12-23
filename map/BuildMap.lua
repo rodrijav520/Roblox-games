@@ -32,7 +32,8 @@ local function enumItem(enumName, item)
 end
 
 -- Modelos de la Creator Store que salen rotos (una caja roja "OOF!"): no se usan, se arman versiones propias
-local BROKEN = {Building = true, Building1 = true, Building2 = true, Safe = true, Corkboard = true, MagazineRack = true}
+local BROKEN = {Building = true, Building1 = true, Building2 = true, Safe = true, Corkboard = true, MagazineRack = true,
+	Fridge = true} -- Fridge: quedaba a media altura y negro; el propio trae letrero, puertas y bebidas
 
 local function mat(name, fallback)
 	local ok, m = pcall(function()
