@@ -1231,7 +1231,7 @@ function ENTER.FrontShutter(actor, entry, fix)
 	return landing, inward
 end
 
-local SUNK = Vector3.new(0, -2.8, 0) -- acostado y del todo bajo el piso, dentro de la gondola: no se ve nada
+local SUNK = Vector3.new(0, -3.4, 0) -- acostado y del todo bajo el piso, dentro de la gondola: no se ve nada
 
 function ENTER.Shelf(actor, entry)
 	local under, out = flat(entry.Outside), flat(entry.Inside)

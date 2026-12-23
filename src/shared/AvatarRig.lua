@@ -103,7 +103,7 @@ end
 -- Baja o acuesta el CFrame de los pies segun la postura (lo usan los avatares y los modelos de piezas)
 function AvatarRig.Adjust(root, state, height)
 	local w = weights(state)
-	local y = (w.Prone * 0.08 - w.Cower * 0.09 - w.Crouch * 0.19 + w.Crawl * 0.15) * height
+	local y = (w.Prone * 0.2 - w.Cower * 0.09 - w.Crouch * 0.19 + w.Crawl * 0.15) * height
 	if y == 0 and w.Prone == 0 and w.Crawl == 0 then
 		return root
 	end
