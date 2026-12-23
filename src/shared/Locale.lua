@@ -658,7 +658,7 @@ local ES = {
 	["The lights flickered... someone is knocking on the gate."] = "Las luces parpadearon... alguien toca la reja.",
 	["CHECKPOINT"] = "PUNTO DE CONTROL",
 	["FINISH"] = "META",
-	["PARKOUR"] = "PARKOUR",
+	["PARKOUR"] = "PARKOUR", ["Parkour"] = "Parkour", ["Go back down"] = "Bajar",
 	["Reach the top!"] = "¡Llega a la cima!",
 	["PARKOUR COMPLETE! Nice run!"] = "¡PARKOUR COMPLETADO! ¡Buen recorrido!",
 	["Checkpoint saved!"] = "¡Punto de control guardado!",

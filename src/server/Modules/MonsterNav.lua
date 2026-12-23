@@ -1287,7 +1287,7 @@ function EXIT.Vent(actor, entry, fix, pos)
 	local ceiling = ceilingY(entry)
 	local dir = flat(land - pos)
 	dir = if dir.Magnitude > 0.1 then dir.Unit else Vector3.new(0, 0, 1)
-	MonsterNav.Move(actor, face(pos, dir), face(land, dir), 0.3)
+	MonsterNav.Move(actor, face(pos, dir), face(land, dir), 0.3, {From = actor.Stance, To = actor.Stance})
 	dropCover(entry.Model:FindFirstChild("Cover", true), fix, actor)
 	-- Se agacha, salta a la boca del ducto y sube las piernas al final
 	MonsterNav.Move(actor, face(land, dir), face(land, dir), 0.35, {From = actor.Stance, To = {Crouch = 1, Reach = 1}, Still = true})

@@ -242,6 +242,9 @@ function Common.label(parent, props)
 	for k, v in pairs(props) do
 		base[k] = v
 	end
+	if props.FontFace then
+		base.Font = nil -- escribir Font despues borraria el FontFace pedido
+	end
 	return Common.make("TextLabel", base, parent)
 end
 
@@ -258,6 +261,9 @@ function Common.button(parent, text, color, props)
 	}
 	for k, v in pairs(props) do
 		base[k] = v
+	end
+	if props.FontFace then
+		base.Font = nil
 	end
 	local b = Common.make("TextButton", base, parent)
 	Common.corner(b, 8)

@@ -660,7 +660,6 @@ end
 local reached = {}     -- [player] = indice del ultimo checkpoint (nil = la salida)
 local rewarded = {}    -- [player] = true si ya cobro las monedas en este servidor
 local onTour = {}      -- [player] = os.clock() de la ultima vez que estuvo arriba, en la vuelta
-local returned = {}    -- [player] = os.clock() de la ultima vez que se le devolvio a un checkpoint
 local onFinish = {}    -- [player] = true mientras sigue parado en la meta (premiar una sola vez por llegada)
 
 local function notify(player, text)
@@ -705,8 +704,20 @@ local function finish(player)
 	notify(player, if coins > 0 then ("PARKOUR COMPLETE! +" .. coins .. " coins") else "PARKOUR COMPLETE! Nice run!")
 end
 
+local sendBack
+
+-- Se baja del parkour: a la entrada, sin progreso
+local function leave(player)
+	local char = player.Character
+	local root = char and char:FindFirstChild("HumanoidRootPart")
+	reached[player], onTour[player], onFinish[player] = nil, nil, nil
+	if root then
+		sendBack(player, char, root)
+	end
+end
+
 -- Vuelve al ultimo checkpoint (o a la salida), sin dano y sin velocidad
-local function sendBack(player, char, root)
+sendBack = function(player, char, root)
 	local d = reached[player] and CHECKS[reached[player]]
 	local from, look
 	if d then
@@ -719,7 +730,6 @@ local function sendBack(player, char, root)
 		from = ORIGIN + Vector3.new(PIT.X1 + 3, 3.4, (PIT.Z0 + PIT.Z1) / 2 + (if player.UserId % 2 == 0 then -8 else 8))
 		look = from - Vector3.new(10, 0, 0)
 	end
-	returned[player] = os.clock()
 	char:PivotTo(CFrame.lookAt(from, look))
 	root.AssemblyLinearVelocity = Vector3.zero
 	root.AssemblyAngularVelocity = Vector3.zero
@@ -742,17 +752,13 @@ local function step(player)
 	local up = rel.Y > TOUR_Y and math.abs(rel.X) < HALF_X and math.abs(rel.Z) < HALF_Z
 	if up then
 		onTour[player] = os.clock()
-	-- Se cayo de la vuelta a la plaza: regresa a su checkpoint. Si salta apenas lo devolvieron, es que quiere bajarse.
-	elseif onTour[player] and (reached[player] or 0) >= 3 and rel.Y < 12
-		and (rel.X < PIT.X0 or rel.X > PIT.X1 or rel.Z < PIT.Z0 or rel.Z > PIT.Z1) then
-		local fell = os.clock() - onTour[player] < 4
-		local leaving = os.clock() - (returned[player] or -10) < 3
-		onTour[player] = nil
-		onFinish[player] = nil
-		if fell and not leaving then
+	-- Se cayo de la vuelta: regresa a su checkpoint. Para bajarse esta el letrero EXIT de cada checkpoint.
+	elseif onTour[player] and (reached[player] or 0) >= 3 then
+		if os.clock() - onTour[player] > 6 then
+			reached[player], onTour[player] = nil, nil -- quedo parado en algo a media altura: ya no esta jugando
+		elseif rel.Y < 12 then
+			onTour[player], onFinish[player] = nil, nil
 			sendBack(player, char, root)
-		else
-			reached[player] = nil
 		end
 		return
 	end
@@ -777,7 +783,8 @@ local function step(player)
 			notify(player, "Checkpoint " .. i .. "/" .. #CHECKS .. " saved!")
 		end
 	end
-	if FINISH and standingOn(FINISH, rel) then
+	-- La meta solo cuenta con todos los checkpoints (reached queda en nil al cobrar, hasta que se vuelva a subir)
+	if FINISH and standingOn(FINISH, rel) and (reached[player] == #CHECKS or onFinish[player]) then
 		if not onFinish[player] then
 			onFinish[player] = true
 			finish(player)
@@ -785,6 +792,22 @@ local function step(player)
 	else
 		onFinish[player] = nil
 	end
+end
+
+-- Letrero para bajarse, en una esquina del checkpoint (sin choque: no estorba el salto)
+local function buildExit(m, d)
+	local at = world(d.X - d.SX / 2 + 1, d.Y + 1.7, d.Z + d.SZ / 2 - 1)
+	local toCenter = world(d.X, d.Y + 1.7, d.Z)
+	kit.part(m, "ExitPost", Vector3.new(0.25, 2.6, 0.25), CFrame.new(at - Vector3.new(0, 0.4, 0)), Color3.fromRGB(96, 66, 44), {Material = Enum.Material.Wood})
+	local sign = kit.signPart(m, "ExitSign", Vector3.new(2.2, 0.9, 0.2), CFrame.lookAt(at + Vector3.new(0, 0.9, 0), toCenter + Vector3.new(0, 0.9, 0)), "EXIT", GOLD)
+	local prompt = Instance.new("ProximityPrompt")
+	prompt.ObjectText = "Parkour"
+	prompt.ActionText = "Go back down"
+	prompt.HoldDuration = 0.4
+	prompt.MaxActivationDistance = 6
+	prompt.RequiresLineOfSight = false
+	prompt.Triggered:Connect(leave)
+	prompt.Parent = sign
 end
 
 local removingHooked = false
@@ -800,6 +823,9 @@ function ParkourCourse.Build(root, helpers)
 	buildEntrance(m)
 	for i, d in ipairs(PLATFORMS) do
 		buildPlatform(m, d, i)
+		if d.Check or d.Kind == "Finish" then
+			buildExit(m, d)
+		end
 	end
 
 	if RunService:IsStudio() then
@@ -816,7 +842,6 @@ function ParkourCourse.Build(root, helpers)
 			rewarded[player] = nil
 			onFinish[player] = nil
 			onTour[player] = nil
-			returned[player] = nil
 		end)
 	end
 	task.spawn(function()

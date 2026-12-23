@@ -1242,9 +1242,9 @@ local function applyCosmetics(player, char)
 	local torso = char:WaitForChild("UpperTorso", 2) or char:FindFirstChild("Torso")
 	local hat = Config.Shop.Items[profile.Equipped.Hat]
 	local wearsCap = head ~= nil and hat ~= nil and hat.Slot == "Hat" and profile.Owned[hat.Id] == true
-	hideHats(char, wearsCap)
-	if wearsCap then
-		local cap = wearModel("Cap")
+	local cap = if wearsCap then wearModel("Cap") else nil
+	hideHats(char, cap ~= nil)
+	do
 		if cap then
 			local tint = cap:FindFirstChildOfClass("SurfaceAppearance")
 			if tint then
