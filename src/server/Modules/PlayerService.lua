@@ -1278,7 +1278,7 @@ local function applyCosmetics(player, char)
 			local shoulder = torso:FindFirstChild("LeftShoulderRigAttachment")
 			local width = math.max(torso.Size.X, if shoulder then math.abs(shoulder.Position.X) * 2 else 0)
 			wear(char, torso, vest, "CosmeticUniform",
-				Vector3.new(width + 0.14 + thick, height, torso.Size.Z + 0.52 + thick),
+				Vector3.new(width + 0.42 + thick, height, torso.Size.Z + 0.58 + thick),
 				torso.CFrame * CFrame.new(0, (0.12 - drop) / 2, 0))
 		end
 	end
