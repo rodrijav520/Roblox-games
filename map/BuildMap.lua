@@ -421,7 +421,7 @@ local bars = model(store, "Bars")
 local IRON = Color3.fromRGB(42, 41, 42)
 for i = 0, 9 do
 	local at = Vector3.new(-4.5 + i, 4.65, -8.45)
-	local bar = mesh11(bars, "IronBar", "Bar", Vector3.new(0.6, 6.3, 0.6), CFrame.new(at) * CFrame.Angles(0, math.rad(90 * (i % 4)), 0))
+	local bar = mesh11(bars, "IronBar", "Bar", Vector3.new(0.4, 6.3, 0.4), CFrame.new(at) * CFrame.Angles(0, math.rad(90 * (i % 4)), 0))
 	if bar then
 		bar.CanCollide = true
 		bar.CanQuery = true
@@ -513,7 +513,16 @@ for _, x in ipairs({-8, 8}) do
 	deco(store, "CounterCorner", Vector3.new(2.2, 0.2, 0.2), Vector3.new(x, 1.1, -5.5), Color3.fromRGB(120, 86, 58),
 		{CFrame = CFrame.new(x, 1.1, -5.5) * CFrame.Angles(0, 0, math.rad(90)), Shape = Enum.PartType.Cylinder, Material = Enum.Material.Wood})
 end
-part(store, "TabBookProp", Vector3.new(1.2, 0.15, 1.6), Vector3.new(2.5, 2.395, -6.5), Color3.fromRGB(196, 170, 100), {Material = Enum.Material.Fabric})
+-- El cuaderno: hojas, tapa de cuero cosido y su separador rojo (la pieza TabBookProp es la que usan las anomalias)
+local tabBook = part(store, "TabBookProp", Vector3.new(1.2, 0.17, 1.6), Vector3.new(2.5, 2.405, -6.5), Color3.fromRGB(92, 58, 36), {Material = Enum.Material.Leather})
+do
+	local cover = Instance.new("Decal")
+	cover.Face = Enum.NormalId.Top
+	cover.Texture = "rbxassetid://128053451913105" -- BookArt.Leather
+	cover.Parent = tabBook
+	deco(store, "TabBookPages", Vector3.new(1.22, 0.09, 1.5), Vector3.new(2.52, 2.4, -6.5), Color3.fromRGB(226, 212, 176), {Material = Enum.Material.Cardboard, CastShadow = false})
+	deco(store, "TabBookRibbon", Vector3.new(0.09, 0.012, 1.9), Vector3.new(2.7, 2.497, -6.42), Color3.fromRGB(150, 32, 28), {Material = Enum.Material.Fabric, CastShadow = false})
+end
 part(store, "Note", Vector3.new(0.9, 0.06, 1.1), Vector3.new(-1.1, 2.35, -6.3), Color3.fromRGB(240, 236, 220), {Transparency = 1})
 end
 -- Ayudantes para letreros, etiquetas y productos
