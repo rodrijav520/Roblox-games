@@ -667,7 +667,9 @@ function Book:Layout(Z)
 	self:LayoutDetail()
 	for _, row in pairs(self.Rows) do
 		local title, value = row.Title, row.Value
-		local icon = if c then 34 else 62
+		-- El icono nunca es mas alto que su renglon
+		local rowH = (self.Right.AbsoluteSize.Y / math.max(Z.Scale, 0.01) - (if c then 8 else 28)) / #ROWS
+		local icon = math.clamp(math.floor(rowH - 4), 26, if c then 36 else 66)
 		row.Icon.Holder.Size = UDim2.fromOffset(icon, icon)
 		row.Icon.Holder.Position = UDim2.new(0, if c then 2 else 6, 0.5, 0)
 		local x = icon + (if c then 10 else 20)

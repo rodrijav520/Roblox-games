@@ -1227,10 +1227,18 @@ local function clothesThickness(char)
 	return most
 end
 
+local debugWear = {} -- [player] = {[slot] = id}: solo para probar en Studio
+
 local function applyCosmetics(player, char)
 	local profile = profiles[player]
 	if not profile then
 		return
+	end
+	local trying = debugWear[player]
+	if trying then
+		-- Copia: lo que se prueba nunca toca el perfil guardado
+		profile = {Equipped = setmetatable(trying, {__index = profile.Equipped}), Passes = profile.Passes,
+			Owned = setmetatable({}, {__index = function() return true end})}
 	end
 	for _, name in ipairs({"CosmeticCap", "CosmeticUniform", "VipTag"}) do
 		local old = char:FindFirstChild(name)
@@ -1293,6 +1301,17 @@ local function applyCosmetics(player, char)
 		corner.CornerRadius = UDim.new(0, 6)
 		corner.Parent = text
 	end
+end
+
+function PlayerService.DebugWear(player, itemId)
+	local item = itemId and Config.Shop.Items[itemId]
+	if item and item.Slot then
+		debugWear[player] = debugWear[player] or {}
+		debugWear[player][item.Slot] = itemId
+	else
+		debugWear[player] = nil
+	end
+	PlayerService.RefreshAppearance(player)
 end
 
 -- Lo llama MonetizationService despues de comprar o equipar algo
@@ -1362,6 +1381,7 @@ end)
 
 Players.PlayerRemoving:Connect(function(player)
 	bookOpen[player] = nil
+	debugWear[player] = nil
 	flush(player)
 	profiles[player] = nil
 	inMatch[player] = nil

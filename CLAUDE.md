@@ -65,4 +65,4 @@ Terror cooperativo para 1 a 4 jugadores. Turno de noche (10 PM a 5 AM) en una ti
 - Volver a correr `BuildMap.lua` borra y rehace `Workspace.Store` y `Workspace.Street`. Lo que se mueva a mano ahí se pierde: hay que llevarlo al script.
 - El lobby lo arma `LobbyService` al arrancar el servidor; en modo edición no se ve.
 - Cómo sincronizar: README, sección de Studio. Guardar en Studio no publica.
-- Comandos de prueba, solo en Studio: `ServerScriptService.DebugGame:Invoke("chase" | "smiler" | "listener" | "intrusion" | "blackout" | "anomaly" | "chore" | "skip" | "night" | "endless" | "licha" | "customer" | "state" | "mode" | "ready")`.
+- Comandos de prueba, solo en Studio: `ServerScriptService.DebugGame:Invoke("chase" | "smiler" | "listener" | "intrusion" | "blackout" | "anomaly" | "chore" | "skip" | "night" | "endless" | "licha" | "customer" | "state" | "mode" | "ready" | "wear")`.

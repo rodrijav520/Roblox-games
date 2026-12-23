@@ -1249,7 +1249,7 @@ function ENTER.Shelf(actor, entry)
 		{At = face(start:Lerp(drag, 0.44), dir), T = 0.22, Pose = {Prone = 1}},
 		{At = face(start:Lerp(drag, 0.8), dir), T = 0.42, Pose = {Prone = 1}},
 		{At = face(start:Lerp(drag, 0.88), dir), T = 0.2, Pose = {Prone = 0.95}},
-		{At = face(out - dir * 1.2, dir), T = 0.5, Pose = {Crawl = 0.9}},
+		{At = face(out - dir * 0.4, dir), T = 0.6, Pose = {Crawl = 1}},
 		{At = face(out, dir), T = 0.55, Pose = actor.Stance or {}},
 	})
 	return out, dir

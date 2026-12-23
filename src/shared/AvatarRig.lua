@@ -48,6 +48,7 @@ local JOINTS = {
 	"Neck", "Waist", "LeftShoulder", "RightShoulder", "LeftElbow", "RightElbow",
 	"LeftHip", "RightHip", "LeftKnee", "RightKnee",
 }
+local CRAWL_PITCH = 1.2 -- cuanto se inclina el cuerpo al gatear (radianes)
 local POSE_KEYS = {"Cower", "Crouch", "Crawl", "Prone", "Reach", "StepL", "StepR"}
 -- Giros {x, y, z} de cada articulacion en cada postura. En R15, x positivo lleva brazos y muslos hacia adelante.
 local POSES = {
@@ -61,10 +62,11 @@ local POSES = {
 		LeftShoulder = {0.4, 0, 0}, RightShoulder = {0.4, 0, 0}, LeftElbow = {0.3, 0, 0}, RightElbow = {0.3, 0, 0},
 		LeftHip = {0.95, 0, 0}, RightHip = {0.95, 0, 0}, LeftKnee = {-1.7, 0, 0}, RightKnee = {-1.7, 0, 0},
 	},
+	-- A cuatro patas: Adjust inclina el cuerpo CRAWL_PITCH hacia adelante; aqui brazos y muslos vuelven a la vertical
 	Crawl = {
-		Waist = {-1.3, 0, 0}, Neck = {1.15, 0, 0},
-		LeftShoulder = {1.35, 0, -0.12}, RightShoulder = {1.35, 0, 0.12}, LeftElbow = {0.2, 0, 0}, RightElbow = {0.2, 0, 0},
-		LeftHip = {1.35, 0, 0}, RightHip = {1.35, 0, 0}, LeftKnee = {-1.9, 0, 0}, RightKnee = {-1.9, 0, 0},
+		Waist = {0.12, 0, 0}, Neck = {0.95, 0, 0},
+		LeftShoulder = {1.2, 0, -0.16}, RightShoulder = {1.2, 0, 0.16}, LeftElbow = {0.15, 0, 0}, RightElbow = {0.15, 0, 0},
+		LeftHip = {1.6, 0, -0.14}, RightHip = {1.6, 0, 0.14}, LeftKnee = {-1.2, 0, 0}, RightKnee = {-1.2, 0, 0},
 	},
 	Prone = {
 		Waist = {0.1, 0, 0}, Neck = {1.25, 0, 0},
@@ -98,11 +100,12 @@ end
 -- Baja o acuesta el CFrame de los pies segun la postura (lo usan los avatares y los modelos de piezas)
 function AvatarRig.Adjust(root, state, height)
 	local w = weights(state)
-	local y = (w.Prone * 0.08 - w.Cower * 0.09 - w.Crouch * 0.19 - w.Crawl * 0.22) * height
-	if y == 0 and w.Prone == 0 then
+	local y = (w.Prone * 0.08 - w.Cower * 0.09 - w.Crouch * 0.19 + w.Crawl * 0.15) * height
+	if y == 0 and w.Prone == 0 and w.Crawl == 0 then
 		return root
 	end
-	return root * CFrame.new(0, y, 0) * CFrame.Angles(-w.Prone * math.pi / 2, 0, 0)
+	-- Al gatear el giro es desde los pies: se corre hacia atras para que el cuerpo quede sobre el punto pedido
+	return root * CFrame.new(0, y, w.Crawl * 0.42 * height) * CFrame.Angles(-w.Prone * math.pi / 2 - w.Crawl * CRAWL_PITCH, 0, 0)
 end
 
 -- Alarga una pieza en Y y mueve las articulaciones que cuelgan de ella para que sigan en las puntas. Solo con Motor6D:

@@ -1243,6 +1243,12 @@ if RunService:IsStudio() then
 		elseif cmd == "licha" then
 			debugForceLicha = true
 			return "next visit is Licha"
+		elseif cmd == "wear" then
+			-- DebugGame:Invoke("wear", "VestOrange" | "CapRed" | ... | nil): lo pone (o quita todo) sin comprarlo ni guardarlo
+			for _, player in ipairs(Players:GetPlayers()) do
+				PlayerService.DebugWear(player, arg)
+			end
+			return "wearing " .. tostring(arg)
 		elseif cmd == "double" then
 			CustomerService.ForceDouble = true
 			return "next customer orders 2 products"
