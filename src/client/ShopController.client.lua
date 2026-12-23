@@ -428,7 +428,11 @@ function updatePerks()
 	lensCount.Text = tostring(uses)
 	-- Sin camara, la lupa ocupa su lugar
 	local side = Common.Z.Margin + Common.Z.ColW + 6
-	lensButton.Position = UDim2.new(1, -(side + (if cameraButton.Visible then Common.Z.BtnH + 6 else 0)), 0, Common.Z.ColTop)
+	-- En celular va debajo de la camara: al lado taparia los avisos del centro
+	local shift = if cameraButton.Visible then Common.Z.BtnH + 6 else 0
+	lensButton.Position = if Common.Z.Compact
+		then UDim2.new(1, -side, 0, Common.Z.ColTop + shift)
+		else UDim2.new(1, -(side + shift), 0, Common.Z.ColTop)
 	lensButton.Size = UDim2.fromOffset(Common.Z.BtnH, Common.Z.BtnH)
 end
 
@@ -551,7 +555,7 @@ local function layout()
 	cameraButton.Position = UDim2.new(1, -side, 0, Z.ColTop)
 	cameraButton.Size = UDim2.fromOffset(Z.BtnH, Z.BtnH)
 	updatePerks()
-	friendBox.Position = UDim2.new(1, -side, 0, Z.SlotY + 56)
+	friendBox.Position = UDim2.new(1, -side, 0, if Z.Compact then Z.ColTop + (Z.BtnH + 6) * 2 else Z.SlotY + 56)
 	friendBox.Size = UDim2.new(0, Z.SideW, 0, 0)
 	for _, b in pairs(friendButtons) do
 		b.Size = UDim2.new(1, 0, 0, Z.SideBtnH)

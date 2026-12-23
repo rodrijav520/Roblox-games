@@ -670,7 +670,7 @@ local ES = {
 	["FINISH"] = "META",
 	["PARKOUR"] = "PARKOUR", ["Parkour"] = "Parkour", ["Go back down"] = "Bajar",
 	["Reach the top!"] = "¡Llega a la cima!",
-	["PARKOUR COMPLETE! Nice run!"] = "¡PARKOUR COMPLETADO! ¡Buen recorrido!",
+	["PARKOUR COMPLETE! Nice run! More coins tomorrow."] = "¡PARKOUR COMPLETADO! ¡Buen recorrido! Mañana hay más monedas.",
 	["Checkpoint saved!"] = "¡Punto de control guardado!",
 	["Something feels off..."] = "Algo no se siente bien...",
 

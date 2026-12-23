@@ -829,7 +829,6 @@ end
 -- Checkpoints, caidas y meta (servidor, con un loop: no con Touched)
 ---------------------------------------------------------------------
 local reached = {}     -- [player] = indice del ultimo checkpoint (nil = la salida)
-local rewarded = {}    -- [player] = true si ya cobro las monedas en este servidor
 local onTour = {}      -- [player] = os.clock() de la ultima vez que estuvo arriba, en la vuelta
 local onFinish = {}    -- [player] = true mientras sigue parado en la meta (premiar una sola vez por llegada)
 
@@ -857,12 +856,9 @@ end
 local function finish(player)
 	reached[player] = nil
 	local coins = 0
-	if not rewarded[player.UserId] then
-		local ps = getPlayerService()
-		if ps and ps.IsReady(player) then
-			rewarded[player.UserId] = true
-			coins = ps.AddCoins(player, REWARD, true) or 0
-		end
+	local ps = getPlayerService()
+	if ps then
+		coins = ps.ClaimParkour(player, REWARD)
 	end
 	if finishPart and finishPart.Parent then
 		Sounds.Play("CustomerBell", finishPart, {Volume = 0.8})
@@ -872,7 +868,7 @@ local function finish(player)
 			end
 		end)
 	end
-	notify(player, if coins > 0 then ("PARKOUR COMPLETE! +" .. coins .. " coins") else "PARKOUR COMPLETE! Nice run!")
+	notify(player, if coins > 0 then ("PARKOUR COMPLETE! +" .. coins .. " coins") else "PARKOUR COMPLETE! Nice run! More coins tomorrow.")
 end
 
 local sendBack

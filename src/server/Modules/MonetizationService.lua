@@ -43,6 +43,7 @@ local incoming = nil       -- {Name, At}: quien viene hacia la ventanilla
 local pets = {}            -- [player] = {Model, Alive}: el perro guardian (solo de noche)
 local companions = {}      -- [player] = {Id, Model, Lift, Char}: la mascota companera (siempre)
 local magnifier = {}       -- [player] = usos que le quedan a la lupa abierta esta noche (nil = no ha abierto ninguna)
+local nightMemory = {}     -- [UserId] = {Active, Camera, Magnifier, Life}: para quien se desconecta y vuelve en la misma noche
 local priceCache = {}      -- [clave] = Robux reales (GetProductInfoAsync)
 local onSale = {}          -- [clave] = true si Roblox dice que esta a la venta (nil = aun no se sabe)
 
@@ -962,6 +963,10 @@ local function useMagnifier(player)
 	if magnifierLeft(player, profile) <= 0 or not PlayerService.Allow(player, "Magnifier", 1.5) then
 		return
 	end
+	-- Con una marca todavia a la vista no se cobra otra
+	if (tonumber(player:GetAttribute("AnomalyRevealUntil")) or 0) > workspace:GetServerTimeNow() then
+		return
+	end
 	-- Sin anomalia que marcar no se gasta el uso
 	if type(AnomalyService.RevealNearest) ~= "function" or not AnomalyService.RevealNearest(player) then
 		notify(player, "The magnifying glass finds nothing right now.")
@@ -1007,6 +1012,7 @@ function MonetizationService.OnNightStart(night)
 	incoming = nil
 	seenAt = {}
 	magnifier = {}
+	nightMemory = {}
 	for _, player in ipairs(PlayerService.MatchPlayers()) do
 		local profile = PlayerService.GetProfile(player)
 		if profile then
@@ -1035,6 +1041,7 @@ function MonetizationService.OnNightStart(night)
 				end
 			end
 			PlayerService.SetNightSupplies(player, active)
+			nightMemory[player.UserId] = {Active = active}
 			if #names > 0 then
 				notify(player, "Tonight: " .. table.concat(names, ", "))
 				PlayerService.SaveSoon(player)
@@ -1120,6 +1127,12 @@ ShopActionEvent.OnServerEvent:Connect(function(player, action, arg, arg2)
 end)
 
 PlayerService.OnProfileLoaded(function(player)
+	-- Volvio a la misma noche: recupera lo que ya habia puesto y lo que ya habia gastado
+	local memory = nightMemory[player.UserId]
+	if memory and nightActive then
+		PlayerService.SetNightSupplies(player, memory.Active)
+		cameraUses[player], magnifier[player], usedExtraLife[player] = memory.Camera, memory.Magnifier, memory.Life
+	end
 	task.spawn(refreshPasses, player)
 	push(player)
 end)
@@ -1127,6 +1140,10 @@ end)
 Players.PlayerRemoving:Connect(function(player)
 	removePet(player)
 	removeCompanion(player)
+	local memory = nightMemory[player.UserId]
+	if memory then
+		memory.Camera, memory.Magnifier, memory.Life = cameraUses[player], magnifier[player], usedExtraLife[player]
+	end
 	magnifier[player] = nil
 	usedExtraLife[player] = nil
 	friendRevived[player] = nil

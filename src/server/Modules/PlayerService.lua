@@ -96,7 +96,8 @@ local function emptyDiscovered()
 end
 
 local function defaultBoosts()
-	local b = {Coins2xUntil = 0, ExtraLives = 0, FriendRevives = 0, TipsNights = 0, BatteryNights = 0}
+	local b = {Coins2xUntil = 0, ExtraLives = 0, FriendRevives = 0, TipsNights = 0, BatteryNights = 0,
+		ParkourDay = 0} -- dia UTC del ultimo premio del parkour (es una fecha, no un contador)
 	-- Un contador por consumible: un perfil viejo no los trae y empiezan en 0
 	for _, item in ipairs(Config.Shop.Supplies) do
 		b[item.Key] = 0
@@ -236,7 +237,7 @@ local function mergeInto(old, profile, delta, dirty, boosts, base)
 		old.Boosts = if type(old.Boosts) == "table" then old.Boosts else {}
 		for k, value in pairs(boosts) do
 			local saved = math.max(0, tonumber(old.Boosts[k]) or 0)
-			if k == "Coins2xUntil" then
+			if k == "Coins2xUntil" or k == "ParkourDay" then
 				old.Boosts[k] = math.max(saved, value) -- es una fecha, no un contador
 			else
 				old.Boosts[k] = math.max(0, saved + value - (base[k] or 0))
@@ -400,7 +401,7 @@ local function flush(player)
 			-- Lo guardado puede traer cambios de otro servidor; encima van los hechos mientras se guardaba
 			for k in pairs(profile.Boosts) do
 				local merged = math.max(0, tonumber(result.Boosts[k]) or 0)
-				if k == "Coins2xUntil" then
+				if k == "Coins2xUntil" or k == "ParkourDay" then
 					profile.Boosts[k] = math.max(merged, profile.Boosts[k])
 				else
 					profile.Boosts[k] = math.max(0, merged + profile.Boosts[k] - boosts[k])
@@ -954,6 +955,20 @@ local function applySpeed(player)
 end
 
 -- active: {[idDeConsumible] = true}. Tabla vacia = se acabo la noche.
+-- Premio del parkour: una vez por dia (UTC), guardado en el perfil. Devuelve lo que se pago (0 si ya lo cobro hoy).
+function PlayerService.ClaimParkour(player, amount)
+	local profile = profiles[player]
+	local today = os.time() // 86400
+	if not profile or not PlayerService.CanTransact(player) or profile.Boosts.ParkourDay >= today then
+		return 0
+	end
+	profile.Boosts.ParkourDay = today
+	profile.Dirty.Boosts = true
+	local paid = PlayerService.AddCoins(player, amount, true) or 0
+	PlayerService.SaveSoon(player)
+	return paid
+end
+
 function PlayerService.SetNightSupplies(player, active)
 	local profile = profiles[player]
 	if profile then
@@ -1401,14 +1416,21 @@ local function applyCosmetics(player, char)
 		profile = {Equipped = setmetatable(trying, {__index = profile.Equipped}), Passes = profile.Passes,
 			Owned = setmetatable({}, {__index = function() return true end})}
 	end
-	for _, name in ipairs({"CosmeticCap", "CosmeticUniform", "HeadTag"}) do
-		local old = char:FindFirstChild(name)
-		if old then
+	-- Primero se espera y despues se quita y se pone de un tiron: dos llamadas seguidas no dejan letreros ni gorras dobles
+	local turn = (char:GetAttribute("CosmeticTurn") or 0) + 1
+	char:SetAttribute("CosmeticTurn", turn)
+	local head = char:WaitForChild("Head", 5)
+	local humanoid = char:WaitForChild("Humanoid", 5)
+	local r6 = humanoid ~= nil and humanoid.RigType == Enum.HumanoidRigType.R6
+	local torso = char:WaitForChild(if r6 then "Torso" else "UpperTorso", 3)
+	if char:GetAttribute("CosmeticTurn") ~= turn then
+		return
+	end
+	for _, old in ipairs(char:GetChildren()) do
+		if old.Name == "CosmeticCap" or old.Name == "CosmeticUniform" or old.Name == "HeadTag" then
 			old:Destroy()
 		end
 	end
-	local head = char:WaitForChild("Head", 5)
-	local torso = char:WaitForChild("UpperTorso", 2) or char:FindFirstChild("Torso")
 	local hat = Config.Shop.Items[profile.Equipped.Hat]
 	local wearsCap = head ~= nil and hat ~= nil and hat.Slot == "Hat" and profile.Owned[hat.Id] == true
 	local cap = if wearsCap then wearModel("Cap") else nil

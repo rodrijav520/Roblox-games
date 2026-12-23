@@ -316,7 +316,9 @@ function Shop:Layout(Z)
 	self.Page.Size = UDim2.new(1, -(railW + 24), 1, -(head + 10))
 	self.Inner = w - (railW + 24) - 12 - 12 -- hoja menos margenes y barra
 	self.Columns = math.clamp(self.Inner // 270, 1, 3)
-	self.CardH = if c then 130 else 140
+	-- Celular con una sola columna: tarjeta baja con el boton a la derecha, para ver tres articulos a la vez
+	self.RowCards = c and self.Columns == 1 and self.Inner >= 340
+	self.CardH = if self.RowCards then 72 elseif c then 130 else 140
 	if self.Frame.Visible then
 		self:Render()
 	end
@@ -403,11 +405,14 @@ end
 --    Button = {Text, Color, Enabled, Coin, Click}, Side = {Text, Color, Click}
 function Shop:Fill(card, d)
 	local c = Common.Z.Compact
-	local size = if c then 60 else 68
+	local row = self.RowCards
+	local size = if row then 56 elseif c then 60 else 68
 	stroke(card, if d.On then BRASS else LINE, if d.On then 2.5 else 1, if d.On then 0 else 0.35)
-	local x, y = size + 18, 7
+	local x, y = size + 18, if row then 4 else 7
+	-- Lo que ocupan los botones a la derecha en la tarjeta baja
+	local right = if not row then 0 elseif d.Side then 208 else 112
 	if d.Plaque then
-		local plaque = label(card, {Position = UDim2.fromOffset(10, 10), Size = UDim2.new(1, -20, 0, 34), BackgroundTransparency = 1, Text = d.Name, FontFace = PRINT_BOLD, TextColor3 = Color3.fromRGB(255, 240, 206), TextWrapped = false, ZIndex = 26})
+		local plaque = label(card, {Position = UDim2.fromOffset(10, if row then 19 else 10), Size = UDim2.new(1, -20 - right, 0, 34), BackgroundTransparency = 1, Text = d.Name, FontFace = PRINT_BOLD, TextColor3 = Color3.fromRGB(255, 240, 206), TextWrapped = false, ZIndex = 26})
 		Common.fit(plaque, 12, 17)
 		local back = make("Frame", {Position = plaque.Position, Size = plaque.Size, BackgroundColor3 = Color3.new(1, 1, 1), BorderSizePixel = 0, ZIndex = 25}, card)
 		corner(back, 5)
@@ -415,14 +420,14 @@ function Shop:Fill(card, d)
 		make("UIGradient", {Rotation = 90, Color = ColorSequence.new(d.Plaque:Lerp(Color3.new(1, 1, 1), 0.12), d.Plaque:Lerp(Color3.new(), 0.35))}, back)
 	else
 		picture(card, size, d.Art)
-		local name = label(card, {Position = UDim2.fromOffset(x, y), Size = UDim2.new(1, -(x + 8), 0, 22), Text = d.Name, FontFace = PRINT_BOLD, TextColor3 = INK, TextXAlignment = LEFT, TextWrapped = false, ZIndex = 24})
+		local name = label(card, {Position = UDim2.fromOffset(x, y), Size = UDim2.new(1, -(x + 8 + right), 0, 22), Text = d.Name, FontFace = PRINT_BOLD, TextColor3 = INK, TextXAlignment = LEFT, TextWrapped = false, ZIndex = 24})
 		Common.fit(name, 12, if c then 15 else 18)
-		local desc = label(card, {Position = UDim2.fromOffset(x, y + 24), Size = UDim2.new(1, -(x + 8), 0, self.CardH - (y + 24) - 54), Text = d.Desc or "", FontFace = PRINT, TextColor3 = INK_SOFT, TextXAlignment = LEFT, TextYAlignment = Enum.TextYAlignment.Top, ZIndex = 24})
+		local desc = label(card, {Position = UDim2.fromOffset(x, y + 24), Size = UDim2.new(1, -(x + 8 + right), 0, self.CardH - (y + 24) - (if row then 2 else 54)), Text = d.Desc or "", FontFace = PRINT, TextColor3 = INK_SOFT, TextXAlignment = LEFT, TextYAlignment = Enum.TextYAlignment.Top, ZIndex = 24})
 		Common.fit(desc, 12, if c then 12 else 14)
 	end
 	-- Fila de abajo
 	local bw = if c then 104 else 124
-	local bottom = -(44 + 7)
+	local bottom = if row then -(44 + (if d.Status and not d.Side then 4 else 14)) else -(44 + 7)
 	local b = d.Button
 	local button = action(card, b.Text, b.Color or BTN_BUY, b.Enabled, {AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -8, 1, bottom), Size = UDim2.fromOffset(bw, 44)}, b.Click)
 	if b.Coin then
@@ -433,7 +438,7 @@ function Shop:Fill(card, d)
 	if d.Side then
 		action(card, d.Side.Text, d.Side.Color, true, {AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -(bw + 14), 1, bottom), Size = UDim2.fromOffset(if c then 96 else 116, 44)}, d.Side.Click)
 	elseif d.Status then
-		local s = label(card, {Position = UDim2.new(0, 10, 1, bottom), Size = UDim2.new(1, -(bw + 26), 0, 44), Text = d.Status, FontFace = HAND_BOLD, TextColor3 = d.StatusColor or INK_GREEN, TextXAlignment = LEFT, TextYAlignment = Enum.TextYAlignment.Center, ZIndex = 24})
+		local s = label(card, {Position = if row then UDim2.new(1, -112, 0, 3) else UDim2.new(0, 10, 1, bottom), Size = if row then UDim2.fromOffset(104, 20) else UDim2.new(1, -(bw + 26), 0, 44), Text = d.Status, FontFace = HAND_BOLD, TextColor3 = d.StatusColor or INK_GREEN, TextXAlignment = LEFT, TextYAlignment = Enum.TextYAlignment.Center, ZIndex = 24})
 		Common.fit(s, 12, if c then 15 else 17)
 	end
 end
@@ -684,11 +689,12 @@ function Daily:Render()
 		return
 	end
 	local c = Common.Z.Compact
-	local subtitle = label(self.Scroll, {Position = UDim2.fromOffset(4, 0), Size = UDim2.fromOffset(self.Inner - 4, 30), Text = "Come back every day. If you skip a day, the streak starts over.", FontFace = HAND_BOLD, TextColor3 = INK_SOFT, TextXAlignment = CENTER, ZIndex = 23})
+	local subtitle = label(self.Scroll, {Position = UDim2.fromOffset(4, 0), Size = UDim2.fromOffset(self.Inner - 4, if c then 20 else 30), Text = "Come back every day. If you skip a day, the streak starts over.", FontFace = HAND_BOLD, TextColor3 = INK_SOFT, TextXAlignment = CENTER, ZIndex = 23})
 	Common.fit(subtitle, 12, if c then 14 else 17)
 	local gap = 6
 	local cellW = math.floor((self.Inner - gap * (self.PerRow - 1)) / self.PerRow)
-	local cellH = if self.PerRow == 7 then 138 else 118
+	local cellH = if self.PerRow ~= 7 then 118 elseif c then 112 else 138
+	local top = if c then 24 else 34
 	local day = data.DailyDay or 1
 	local available = data.DailyAvailable == true
 	local claimed = if available then day - 1 else (if day == 1 then 7 else day - 1)
@@ -698,7 +704,7 @@ function Daily:Render()
 		local col, row = (i - 1) % self.PerRow, (i - 1) // self.PerRow
 		local tile = make("Frame", {
 			Name = "Day" .. i,
-			Position = UDim2.fromOffset(2 + col * (cellW + gap), 34 + row * (cellH + gap)),
+			Position = UDim2.fromOffset(2 + col * (cellW + gap), top + row * (cellH + gap)),
 			Size = UDim2.fromOffset(cellW - 2, cellH),
 			BackgroundColor3 = if isNow then Color3.fromRGB(255, 236, 180) elseif done then PLATE else CARD,
 			BorderSizePixel = 0,
@@ -718,7 +724,7 @@ function Daily:Render()
 			icon.Position = UDim2.fromScale(0.5, 0.5)
 		end
 		local foot = if done then 20 else 4
-		local rewardLabel = label(tile, {Position = UDim2.fromOffset(4, 64), Size = UDim2.new(1, -8, 1, -(64 + foot)), Text = reward.Label, FontFace = PRINT, TextColor3 = if done then INK_SOFT else INK, ZIndex = 24})
+		local rewardLabel = label(tile, {Position = UDim2.fromOffset(4, 62), Size = UDim2.new(1, -8, 1, -(62 + foot)), Text = reward.Label, FontFace = PRINT, TextColor3 = if done then INK_SOFT else INK, ZIndex = 24})
 		Common.fit(rewardLabel, 12, 14)
 		if done then
 			local doneLabel = label(tile, {Position = UDim2.new(0, 2, 1, -20), Size = UDim2.new(1, -4, 0, 18), Text = "Claimed", FontFace = HAND_BOLD, TextColor3 = INK_GREEN, TextWrapped = false, ZIndex = 24})
@@ -726,7 +732,7 @@ function Daily:Render()
 		end
 	end
 	local rows = math.ceil(#Config.DailyRewards / self.PerRow)
-	self.Scroll.CanvasSize = UDim2.fromOffset(0, 34 + rows * (cellH + gap) + 4)
+	self.Scroll.CanvasSize = UDim2.fromOffset(0, top + rows * (cellH + gap) + 4)
 	self.Button.Text = if available then "Claim Day " .. day else "Come back tomorrow"
 	self.Button.AutoButtonColor = available
 	self.Button.BackgroundColor3 = if available then BTN_GREEN else BTN_OFF
