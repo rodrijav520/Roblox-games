@@ -857,10 +857,10 @@ end
 local function finish(player)
 	reached[player] = nil
 	local coins = 0
-	if not rewarded[player] then
+	if not rewarded[player.UserId] then
 		local ps = getPlayerService()
 		if ps and ps.IsReady(player) then
-			rewarded[player] = true
+			rewarded[player.UserId] = true
 			coins = ps.AddCoins(player, REWARD, true) or 0
 		end
 	end
@@ -949,7 +949,8 @@ local function step(player)
 	-- Solo por posicion: FloorMaterial de un personaje que simula el cliente no es de fiar en el servidor.
 	-- Estar justo encima de un checkpoint ya es estar aterrizando en el.
 	for i, d in ipairs(CHECKS) do
-		if i > (reached[player] or 0) and standingOn(d, rel) then
+		-- Uno por uno y en orden: nadie cobra sin pasar por todos
+		if i == (reached[player] or 0) + 1 and standingOn(d, rel) then
 			reached[player] = i
 			notify(player, "Checkpoint " .. i .. "/" .. #CHECKS .. " saved!")
 		end
@@ -1010,7 +1011,6 @@ function ParkourCourse.Build(root, helpers)
 		removingHooked = true
 		Players.PlayerRemoving:Connect(function(player)
 			reached[player] = nil
-			rewarded[player] = nil
 			onFinish[player] = nil
 			onTour[player] = nil
 		end)

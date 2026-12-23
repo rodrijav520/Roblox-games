@@ -114,16 +114,24 @@ local ALIAS = {
 	PetCat = "Cat", PetBird = "Bird", PetDog = "Dog",
 }
 
+-- Lamina de cada id, o nil si no existe o su lamina todavia no se ha subido
+local function sheetOf(id)
+	local face = FACE_CELLS[id]
+	local sheet = if face then FACES[face[1]] elseif ICON_CELLS[id] then ICONS elseif ICON2_CELLS[id] then ICONS2 else nil
+	return if sheet and string.find(sheet, "^rbxassetid://%d+$") then sheet else nil
+end
+
 -- Pone la foto de un vecino o un icono en un ImageLabel. Devuelve false (y lo deja vacio) si ese id no esta.
 function BookArt.Set(image, id)
 	id = ALIAS[id] or id
 	local face, icon = FACE_CELLS[id], ICON_CELLS[id] or ICON2_CELLS[id]
-	if face then
-		image.Image = FACES[face[1]]
+	local sheet = sheetOf(id)
+	if sheet and face then
+		image.Image = sheet
 		image.ImageRectOffset = Vector2.new(face[2] * 256 + 1, face[3] * 298 + 1)
 		image.ImageRectSize = Vector2.new(254, 296)
-	elseif icon then
-		image.Image = if ICON_CELLS[id] then ICONS else ICONS2
+	elseif sheet and icon then
+		image.Image = sheet
 		image.ImageRectOffset = Vector2.new(icon[1] * 204, icon[2] * 204)
 		image.ImageRectSize = Vector2.new(204, 204)
 	else
@@ -136,7 +144,7 @@ end
 
 function BookArt.Has(id)
 	id = ALIAS[id] or id
-	return FACE_CELLS[id] ~= nil or ICON_CELLS[id] ~= nil or ICON2_CELLS[id] ~= nil
+	return sheetOf(id) ~= nil
 end
 
 -- Lamina de la foto de un vecino (para saber si cargo)

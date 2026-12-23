@@ -1066,7 +1066,8 @@ local function openFront(fix, actor)
 		local o = MonsterNav.Touch(fix, bar)
 		local side = if bar.Position.X < 0 then -1 else 1
 		TweenService:Create(bar, TweenInfo.new(0.5, Enum.EasingStyle.Back, Enum.EasingDirection.Out), {
-			CFrame = o.CFrame * CFrame.new(side * 0.7, 0, 0) * CFrame.Angles(0, 0, -side * 0.35),
+			-- En ejes del mundo: cada barrote del mapa esta girado distinto sobre si mismo
+			CFrame = CFrame.new(o.CFrame.Position + Vector3.new(side * 0.7, 0, 0)) * CFrame.Angles(0, 0, -side * 0.35) * o.CFrame.Rotation,
 		}):Play()
 	end
 end

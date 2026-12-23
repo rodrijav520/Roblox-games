@@ -101,7 +101,7 @@ function Mobile.new(gui, deps)
 	local reportPart = iconButton(column, "report", "Report", "R", 2)
 	local lightPart = iconButton(column, "light", "Light", "F", 3)
 	-- Reglas: solo en PC (en celular estan en la pestana del cuaderno)
-	local rulesPart = iconButton(column, "info", "Rules", nil, 4)
+	local rulesPart = iconButton(column, "task", "Rules", nil, 4)
 	self.Parts = {Book = bookPart, Report = reportPart, Light = lightPart, Rules = rulesPart}
 	self.Book, self.BookText = bookPart.Button, bookPart.Text
 	self.Report, self.ReportText = reportPart.Button, reportPart.Text

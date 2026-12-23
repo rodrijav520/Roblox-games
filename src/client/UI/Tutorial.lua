@@ -181,6 +181,8 @@ function Tutorial:Render(state)
 		marks = {"Book"}
 	elseif step == 3 then
 		text = string.format("Find %s in the book and compare.", customer and customer.Name or "the neighbor")
+	elseif step >= 3 and step <= 5 and not customer then
+		text = "Wait by the window. A neighbor is coming."
 	elseif step == 4 then
 		local loc = customer and customer.Location
 		if loc then
@@ -209,7 +211,7 @@ function Tutorial:Render(state)
 	-- Con el cuaderno abierto el aviso va dentro del cuaderno (Book:SetCoach)
 	local bookOpen = state.BookOpen ~= nil and state.BookOpen[self.Deps.myId] == true
 	if self.Active and not bookOpen and text ~= "" then
-		local actions = if step < 8 then {self.NextAction, self.SkipAction} else {self.DoneAction}
+		local actions = if step <= 5 and not customer then {self.SkipAction} elseif step < 8 then {self.NextAction, self.SkipAction} else {self.DoneAction}
 		if praise then
 			actions = nil
 		elseif lesson then

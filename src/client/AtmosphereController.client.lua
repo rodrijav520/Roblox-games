@@ -114,7 +114,7 @@ local MOODS = {
 	Lurk = {Music = "Lurk", Tint = Color3.fromRGB(232, 230, 244), Saturation = -0.12, Haze = 1.15, Duck = 0.5, Far = 0.55},
 }
 local LURK_HOLD = 7     -- segundos que sigue el suspenso despues de que se deja de sentir
-local lurkUntil = 0
+local lurkUntil, lurkFrom = 0, 0
 local music = {}      -- [kind] = {Sound, Level}
 local mood = 0        -- 0 a 1: cuanto pesa el clima del monstruo
 local moodTint = Color3.new(1, 1, 1)
@@ -124,7 +124,7 @@ local lastKind = nil
 local function updateMood(dt, closeness)
 	-- Aparicion de lejos: MonsterClient sube "Tension" cuando hay uno cerca o a la vista
 	local felt = player:GetAttribute("Tension")
-	if inNight and type(felt) == "number" and felt > 0.12 then
+	if inNight and monsterKind == nil and os.clock() > lurkFrom and type(felt) == "number" and felt > 0.12 then
 		lurkUntil = os.clock() + LURK_HOLD
 	end
 	local kind = monsterKind or (if inNight and os.clock() < lurkUntil then "Lurk" else nil)
@@ -132,6 +132,9 @@ local function updateMood(dt, closeness)
 		-- Golpe de entrada: se sabe que algo empezo aunque no se mire la pantalla
 		Sounds.Play("Stinger", nil, {Volume = 0.7, Duration = 3.5})
 		lurkUntil = 0
+	end
+	if lastKind and not monsterKind then
+		lurkFrom = os.clock() + 6 -- acaba de irse: que baje la musica, no que empiece la de suspenso
 	end
 	lastKind = monsterKind
 	local current = kind and MOODS[kind]

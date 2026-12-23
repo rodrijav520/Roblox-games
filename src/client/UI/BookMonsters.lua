@@ -74,36 +74,38 @@ function BookMonsters.new(root, config)
 	end
 
 	local function layout(c)
-		local pad, gap = if c then 6 else 14, if c then 6 else 14
-		local foot = if c then 40 else 74
+		local pad, gap = if c then 4 else 14, if c then 5 else 14
+		local foot = if c then 34 else 74
 		local n = #cards
 		for i, o in ipairs(cards) do
-			o.Card.Position = UDim2.new((i - 1) / n, pad, 0, pad)
-			o.Card.Size = UDim2.new(1 / n, -pad - (if i == n then pad else gap - pad), 1, -(foot + pad))
-			-- Celular: foto chica con el nombre al lado. PC: foto grande arriba a la izquierda.
-			local pw = if c then 58 else 118
+			o.Card.Position = UDim2.new((i - 1) / n, if i == 1 then pad else gap / 2, 0, pad)
+			o.Card.Size = UDim2.new(1 / n, -(if i == 1 then pad else gap / 2) - (if i == n then pad else gap / 2), 1, -(foot + pad))
+			local m = if c then 6 else 14
+			-- Celular: apenas hay 150 px de alto. Foto chica en la esquina, nombre al lado y el resto para el texto.
+			local pw = if c then 32 else 118
 			local ph = math.floor(pw * 560 / 440)
-			o.Print.Position, o.Print.Size = UDim2.fromOffset(if c then 4 else 10, if c then 3 else 10), UDim2.fromOffset(pw, ph)
-			local x = pw + (if c then 10 else 22)
-			local m = if c then 7 else 14
-			local top = ph + (if c then 5 else 18)
+			o.Print.Position, o.Print.Size = UDim2.fromOffset(if c then 3 else 10, if c then 1 else 10), UDim2.fromOffset(pw, ph)
+			local x = pw + (if c then 9 else 22)
+			local top
 			if c then
-				-- El hueco al lado de la foto lo usa el nombre y el titulo de lo que hace
-				o.Name.Position, o.Name.Size = UDim2.fromOffset(x, 6), UDim2.new(1, -x - 4, 0, 40)
-				o.Head1.Position, o.Head1.Size = UDim2.fromOffset(x, 54), UDim2.new(1, -x - 4, 0, 16)
+				o.Name.Position, o.Name.Size = UDim2.fromOffset(x, 2), UDim2.new(1, -x - 4, 0, 22)
+				o.Head1.Position, o.Head1.Size = UDim2.fromOffset(x, 26), UDim2.new(1, -x - 4, 0, 15)
+				top = 43
 			else
 				o.Name.Position, o.Name.Size = UDim2.fromOffset(x, 14), UDim2.new(1, -x - 10, 0, 84)
 				o.Head1.Position, o.Head1.Size = UDim2.fromOffset(x, 118), UDim2.new(1, -x - 10, 0, 20)
+				top = ph + 18
 			end
-			o.Does.Position, o.Does.Size = UDim2.new(0, m, 0, top), UDim2.new(1, -m * 2, 0.5, -top / 2 - 4)
-			o.Band.Position, o.Band.Size = UDim2.new(0, m - 3, 0.5, top / 2 + 2), UDim2.new(1, -(m - 3) * 2, 0.5, -top / 2 - (if c then 6 else 14))
-			o.Head2.Position, o.Head2.Size = UDim2.fromOffset(if c then 5 else 10, if c then 2 else 8), UDim2.new(1, -12, 0, if c then 15 else 20)
-			local lt = if c then 18 else 34
-			o.Leave.Position, o.Leave.Size = UDim2.fromOffset(if c then 5 else 10, lt), UDim2.new(1, if c then -10 else -20, 1, -lt - 4)
+			o.Does.Position, o.Does.Size = UDim2.new(0, m, 0, top), UDim2.new(1, -m * 2, 0.5, -top / 2 - (if c then 3 else 4))
+			o.Band.Position, o.Band.Size = UDim2.new(0, m - 3, 0.5, top / 2 - (if c then 3 else -2)), UDim2.new(1, -(m - 3) * 2, 0.5, -top / 2 - (if c then 0 else 14))
+			local side = if c then 4 else 10
+			o.Head2.Position, o.Head2.Size = UDim2.fromOffset(side, if c then 1 else 8), UDim2.new(1, -side * 2, 0, if c then 14 else 20)
+			local lt = if c then 15 else 34
+			o.Leave.Position, o.Leave.Size = UDim2.fromOffset(side, lt), UDim2.new(1, -side * 2, 1, -lt - 1)
 		end
-		local half = foot / 2 - 2
-		safe.Position, safe.Size = UDim2.new(0, 10, 1, -foot + 2), UDim2.new(1, -20, 0, half)
-		why.Position, why.Size = UDim2.new(0, 10, 1, -half - 2), UDim2.new(1, -20, 0, half)
+		local half = foot / 2 - 1
+		safe.Position, safe.Size = UDim2.new(0, 8, 1, -foot + 1), UDim2.new(1, -16, 0, half)
+		why.Position, why.Size = UDim2.new(0, 8, 1, -half), UDim2.new(1, -16, 0, half)
 	end
 	return {Frame = frame, Layout = layout}
 end

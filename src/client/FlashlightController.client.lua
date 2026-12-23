@@ -86,8 +86,10 @@ RunService:BindToRenderStep("FlashlightBeam", Enum.RenderPriority.Last.Value, fu
 		local weld = emitter and emitter:FindFirstChild("Aim")
 		local root = char and char:FindFirstChild("HumanoidRootPart")
 		if weld and root and cam then
-			local goal = if other == player then ownPitch(char, cam) else (char:GetAttribute("AimPitch") or 0) + THIRD_PERSON_LIFT
-			goal = math.clamp(goal, MIN_PITCH, MAX_PITCH)
+			local goal = math.clamp(if other == player then ownPitch(char, cam) else (char:GetAttribute("AimPitch") or 0), MIN_PITCH, MAX_PITCH)
+			if other == player then
+				player:SetAttribute("BeamPitch", goal) -- la manda UIController al servidor, para que los demas la vean igual
+			end
 			local pitch = pitchNow[emitter] or goal
 			pitch += (goal - pitch) * math.min(1, dt * (if other == player then 18 else 8))
 			pitchNow[emitter] = pitch

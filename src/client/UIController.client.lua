@@ -892,7 +892,14 @@ RunService.Heartbeat:Connect(function(dt)
 	if lastState and lastState.Light and lastState.Light[myId] then
 		local cam = workspace.CurrentCamera
 		if cam then
-			Remotes.Flashlight:FireServer("aim", cam.CFrame.LookVector)
+			-- Rumbo de la camara con la inclinacion real de la luz (FlashlightController)
+			local look = cam.CFrame.LookVector
+			local flat = Vector3.new(look.X, 0, look.Z)
+			local pitch = player:GetAttribute("BeamPitch") or 0
+			if flat.Magnitude > 0.05 then
+				look = flat.Unit * math.cos(pitch) + Vector3.new(0, math.sin(pitch), 0)
+			end
+			Remotes.Flashlight:FireServer("aim", look)
 		end
 	end
 end)
