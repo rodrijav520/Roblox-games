@@ -342,6 +342,8 @@ local function keepLoading(player, profile)
 		end)
 		if ok and player.Parent and profiles[player] == profile then
 			local boosts, flags, best = copyMap(profile.Boosts), copyMap(profile.Flags), profile.BestNights
+			-- Desde cero: un jugador sin datos guardados no debe sumar dos veces lo ganado
+			profile.Coins, profile.Boosts, profile.BoostsBase = 0, defaultBoosts(), defaultBoosts()
 			applySaved(profile, data)
 			profile.Coins = math.max(0, profile.Coins + profile.Pending)
 			for k, v in pairs(boosts) do

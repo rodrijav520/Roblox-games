@@ -705,6 +705,7 @@ MarketplaceService.PromptGamePassPurchaseFinished:Connect(function(player, passI
 		end
 		task.wait(attempt)
 	end
+	notify(player, "Purchase received. Join again if it does not show up in a minute.")
 	warn("Pase sin confirmar: " .. key .. " de " .. player.Name .. " (se vuelve a consultar al entrar)")
 end)
 

@@ -1560,8 +1560,12 @@ elseif role ~= "Lobby" then
 			break
 		end
 	end
-	for _, player in ipairs(Players:GetPlayers()) do
+	local function finish(player)
 		player:Kick("The night is over and your progress is saved. Join again to keep playing.")
+	end
+	Players.PlayerAdded:Connect(finish)
+	for _, player in ipairs(Players:GetPlayers()) do
+		finish(player)
 	end
 else
 	LobbyService.Build()

@@ -513,7 +513,7 @@ d.Calendar = function()
 		end},
 		-- La pared del fondo no: ahi estan los letreros de seccion y taparian las manos
 		{"WallLeft", function()
-			return Vector3.new(6, 2.6, 0.02), facing(Vector3.new(-19.93, 10.2, 1), Vector3.new(1, 0, 0))
+			return Vector3.new(6, 2.6, 0.02), facing(Vector3.new(-19.93, 7.2, 1), Vector3.new(1, 0, 0))
 		end},
 	}
 	local choice = pick(places)
