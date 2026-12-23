@@ -105,7 +105,7 @@ function AvatarRig.Adjust(root, state, height)
 		return root
 	end
 	-- Al gatear el giro es desde los pies: se corre hacia atras para que el cuerpo quede sobre el punto pedido
-	return root * CFrame.new(0, y, w.Crawl * 0.42 * height) * CFrame.Angles(-w.Prone * math.pi / 2 - w.Crawl * CRAWL_PITCH, 0, 0)
+	return root * CFrame.new(0, y, w.Crawl * 0.54 * height) * CFrame.Angles(-w.Prone * math.pi / 2 - w.Crawl * CRAWL_PITCH, 0, 0)
 end
 
 -- Alarga una pieza en Y y mueve las articulaciones que cuelgan de ella para que sigan en las puntas. Solo con Motor6D:
