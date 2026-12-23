@@ -495,7 +495,7 @@ local FOG = Color3.fromRGB(205, 214, 220) -- huellas de vaho sobre vidrio
 local SOOT = Color3.fromRGB(32, 28, 26)   -- huellas tiznadas sobre la pared
 local RED = Color3.fromRGB(170, 28, 28)
 
--- "Handprints appeared": manos grandes en el vidrio por dentro (ventanilla o refri) o tiznadas en la pared del fondo
+-- "Handprints appeared": manos grandes en el vidrio por dentro (ventanilla o refri) o tiznadas en la pared izquierda
 d.Calendar = function()
 	local places = {
 		{"Window", function()
@@ -511,9 +511,9 @@ d.Calendar = function()
 			local pos = c - Vector3.new(s.X / 2 + 0.03, 0, 0)
 			return Vector3.new(s.Z * 0.95, s.Y * 0.8, 0.02), facing(pos, Vector3.new(-1, 0, 0))
 		end},
-		{"WallBack", function()
-			local pos = Vector3.new(math.random(-12, 6), 9.4, 20.43)
-			return Vector3.new(6, 2.6, 0.02), facing(pos, Vector3.new(0, 0, -1))
+		-- La pared del fondo no: ahi estan los letreros de seccion y taparian las manos
+		{"WallLeft", function()
+			return Vector3.new(6, 2.6, 0.02), facing(Vector3.new(-19.93, 10.2, 1), Vector3.new(1, 0, 0))
 		end},
 	}
 	local choice = pick(places)
@@ -526,7 +526,7 @@ d.Calendar = function()
 	local p, gui = panel("Handprints", size, cf)
 	gui.LightInfluence = 0.7
 	gui.Brightness = 1.3
-	local color = if choice[1] == "WallBack" then SOOT else FOG
+	local color = if choice[1] == "WallLeft" then SOOT else FOG
 	for _ = 1, math.random(7, 10) do
 		handprint(gui, math.random(12, 88) / 100, math.random(25, 75) / 100, math.random(14, 20) / 100, math.random(-20, 20), color)
 	end
@@ -1330,12 +1330,11 @@ d.ShelfTilt = function()
 	end
 end
 
--- "Red writing on the wall": letras rojas grandes en la pared (sobre la ventanilla, el fondo o la pared izquierda)
+-- "Red writing on the wall": letras rojas grandes en la pared (sobre la ventanilla o la pared izquierda)
 d.Poster = function()
 	local text = pick({"HE'S INSIDE", "DON'T TRUST THEM", "BEHIND YOU", "HE SEES YOU"})
 	local places = {
 		{Vector3.new(0, 9.9, -7.47), INSIDE, Vector3.new(11, 2.6, 0.02), "Window"},
-		{Vector3.new(-4.75, 9.4, 20.43), Vector3.new(0, 0, -1), Vector3.new(13, 2.8, 0.02), "WallBack"},
 		{Vector3.new(-19.93, 10.2, 1.0), Vector3.new(1, 0, 0), Vector3.new(8, 2.4, 0.02), "WallLeft"},
 	}
 	local where = pick(places)
@@ -1344,9 +1343,6 @@ d.Poster = function()
 	gui.LightInfluence = 0.8
 	gui.Brightness = 1.2
 	scrawl(gui, text, RED, math.random(-4, 4))
-	for i = 0, 7 do
-		frame(gui, UDim2.fromScale(0.08 + i * 0.11, 0.1 + (i % 3) * 0.1), UDim2.fromScale(0.008, 0.6 + (i % 2) * 0.2), RED, 0.3, nil, 8 + i * 3)
-	end
 	local poster = container("Poster")
 	local posterLabel = label(poster)
 	local posterText, posterColor
