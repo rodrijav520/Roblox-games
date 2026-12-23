@@ -572,7 +572,7 @@ local function applyJoints(rig, state, t)
 			end
 		end
 		if name == "Waist" then
-			x = x + rig.WaistAngle
+			x = x + rig.WaistAngle * (1 - math.clamp(w.Prone + w.Crawl, 0, 1))
 		elseif name == "Neck" then
 			x = x + rig.Pitch + (state.Nod or 0) * 0.3 + (if extra then extra[1] else 0)
 			y = y + rig.Yaw + (if extra then extra[2] else 0)
@@ -600,8 +600,10 @@ function AvatarRig.Pose(rig, root, state)
 	-- Congelado tambien se escribe: la cabeza puede seguir girando hacia quien mira (state.Head)
 	applyJoints(rig, state, t)
 
+	-- Acostado o a cuatro patas no se encorva: el pecho se metia en el piso
+	local upright = 1 - math.clamp((rig.P.Prone or 0) + (rig.P.Crawl or 0), 0, 1)
 	local target = AvatarRig.Adjust(root, rig.P, rig.Height)
-		* CFrame.Angles((state.Nod or 0) * 0.15 - 0.05 - (state.Lean or 0) * 0.45, 0, (state.Tilt or 0) * 0.25 + twitch)
+		* CFrame.Angles((state.Nod or 0) * 0.15 - (0.05 + (state.Lean or 0) * 0.45) * upright, 0, (state.Tilt or 0) * 0.25 * upright + twitch)
 
 	if workspace and rig.Model:IsDescendantOf(workspace) then
 		placeRoot(rig, target * rig.FeetToRoot, frozen)
