@@ -1,7 +1,7 @@
 -- Book (ModuleScript)
 -- Lugar en Studio: StarterPlayer > StarterPlayerScripts > UI > Book
 -- El cuaderno de cuentas: tapas de cuero, papel viejo, una pagina por vecino (foto y ficha ilustrada), busqueda por
--- nombre, flechas, pestana de anomalias descubiertas y una pagina de reglas. Todos pueden tenerlo abierto a la vez.
+-- nombre, flechas y pestanas de anomalias descubiertas, monstruos (UI/BookMonsters) y reglas. Todos pueden tenerlo abierto a la vez.
 -- La pestana roja lleva a la pagina del vecino que esta en la ventanilla.
 -- Las imagenes estan en Shared/BookArt. Un vecino sin foto se dibuja en vivo con su modelo.
 -- Como tapa la pantalla (y el hueco de mensajes), los peligros salen en su cabecera (SetAlert).
@@ -11,9 +11,11 @@ local UserInputService = game:GetService("UserInputService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local TweenService = game:GetService("TweenService")
 local GuiService = game:GetService("GuiService")
+local ContentProvider = game:GetService("ContentProvider")
 
 local Common = require(script.Parent:WaitForChild("Common"))
 local BookArt = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("BookArt"))
+local BookMonsters = require(script.Parent:WaitForChild("BookMonsters"))
 local make, label, button = Common.make, Common.label, Common.button
 
 local Book = {}
@@ -140,8 +142,8 @@ local function makeIcon(parent, z)
 	local icon = {Holder = holder}
 	-- faded = el vecino no lo tiene: queda como un dibujo tenue
 	function icon.Set(id, tint, faded)
-		image.Image = id or ""
-		shadow.Image = id or ""
+		BookArt.Set(image, id)
+		BookArt.Set(shadow, id)
 		image.ImageColor3 = tint or Color3.new(1, 1, 1)
 		image.ImageTransparency = if faded then 0.72 else 0
 		shadow.ImageTransparency = if faded then 1 else 0.72
@@ -195,7 +197,8 @@ function Book.new(gui, deps)
 	end
 	self.TabNeighbors = tab("NEIGHBORS", 12)
 	self.TabAnomalies = tab("ANOMALIES", 142)
-	self.TabRules = tab("RULES", 272)
+	self.TabMonsters = tab("MONSTERS", 272)
+	self.TabRules = tab("RULES", 402)
 	self.Counters = label(root, {
 		Size = UDim2.new(1, -470, 0, 36),
 		Position = UDim2.new(0, 402, 0, 6),
@@ -491,6 +494,9 @@ function Book.new(gui, deps)
 		self.AnomalyCards[a.Id] = {Photo = photo, Stamp = stamp, Caption = caption, Name = a.Name}
 	end
 
+	-- Pestana monstruos: que hace cada uno y como se va
+	self.Monsters = BookMonsters.new(root, deps.Config)
+
 	-- Pestana reglas
 	local rules = make("ScrollingFrame", {
 		Name = "Rules",
@@ -586,6 +592,9 @@ function Book.new(gui, deps)
 	self.TabAnomalies.Activated:Connect(function()
 		self:SetTab("Anomalies")
 	end)
+	self.TabMonsters.Activated:Connect(function()
+		self:SetTab("Monsters")
+	end)
 	self.TabRules.Activated:Connect(function()
 		self:SetTab("Rules")
 	end)
@@ -630,9 +639,10 @@ function Book:Layout(Z)
 		root.Size = UDim2.new(0.97, 0, 1, -64)
 	end
 	-- Encabezado (en celular los botones miden 44 para tocarlos sin fallar)
-	local tabW, tabH, tabY = if c then 96 else 124, if c then 42 else 36, if c then 3 else 6
+	-- Cuatro pestanas: en pantallas angostas se encogen para dejar lugar a quien esta en la ventanilla y a la X
+	local tabW, tabH, tabY = if c then math.clamp(math.floor((Z.W - 250) / 4) - 4, 74, 94) else 118, if c then 42 else 36, if c then 3 else 6
 	local gap = tabW + (if c then 4 else 6)
-	for i, b in ipairs({self.TabNeighbors, self.TabAnomalies, self.TabRules}) do
+	for i, b in ipairs({self.TabNeighbors, self.TabAnomalies, self.TabMonsters, self.TabRules}) do
 		b.Size = UDim2.new(0, tabW, 0, tabH)
 		b.Position = UDim2.new(0, 8 + (i - 1) * gap, 0, tabY)
 		local k = b:FindFirstChildOfClass("UITextSizeConstraint")
@@ -640,7 +650,7 @@ function Book:Layout(Z)
 			k.MaxTextSize = if c then 14 else 17
 		end
 	end
-	local used = 8 + 3 * gap + 6
+	local used = 8 + 4 * gap + 6
 	local closeW = if c then 54 else 52
 	local closeH = if c then 44 else 36
 	for _, o in ipairs({self.Counters, self.Bookmark, self.Alert}) do
@@ -658,10 +668,11 @@ function Book:Layout(Z)
 		self.Left.Position, self.Left.Size = UDim2.new(0.015, 0, 0, head), UDim2.new(0.40, 0, 1, -(head + foot))
 		self.Right.Position, self.Right.Size = UDim2.new(0.415, 0, 0, head), UDim2.new(0.57, 0, 1, -(head + foot))
 	end
-	for _, area in ipairs({self.AnomalyArea, self.RulesArea, self.WidePage}) do
+	for _, area in ipairs({self.AnomalyArea, self.Monsters.Frame, self.RulesArea, self.WidePage}) do
 		area.Position = UDim2.new(0.015, 0, 0, head)
 		area.Size = UDim2.new(0.97, 0, 1, -(head + foot))
 	end
+	self.Monsters.Layout(c)
 	-- Foto a la izquierda y ficha a la derecha. La foto guarda su proporcion (440x560) y llena el alto que hay.
 	self.CompactRows = c
 	self:LayoutDetail()
@@ -854,18 +865,49 @@ local function frame(cam, photo, model, kind, big)
 	return refit
 end
 
--- Pone la foto del vecino en un marco. Sin foto en BookArt, dibuja su modelo en vivo.
+-- Laminas que Roblox no pudo bajar: esas fotos se dibujan en vivo. Se piden en cuanto carga el juego, no al abrir.
+local failedSheets = {}
+local sheetsFailed = Instance.new("BindableEvent")
+task.spawn(function()
+	local pending = {BookArt.PageLeft, BookArt.PageRight, BookArt.PageWide, BookArt.Leather, BookArt.Photo, BookArt.Clip}
+	for _, id in ipairs(BookArt.Sheets) do
+		table.insert(pending, id)
+	end
+	for attempt = 1, 4 do
+		local missing = {}
+		ContentProvider:PreloadAsync(pending, function(id, status)
+			if status ~= Enum.AssetFetchStatus.Success then
+				table.insert(missing, id)
+			end
+		end)
+		if #missing == 0 then
+			return
+		end
+		pending = missing
+		task.wait(2 * attempt)
+	end
+	warn("Cuaderno: no cargaron " .. #pending .. " imagenes; las fotos se dibujan en vivo")
+	for _, id in ipairs(pending) do
+		failedSheets[id] = true
+	end
+	sheetsFailed:Fire()
+end)
+
+-- Pone la foto del vecino en un marco. Sin foto en BookArt (o si no cargo), dibuja su modelo en vivo.
 -- Devuelve la funcion que reencuadra el modelo (nil con foto).
 function Book:SetPrint(print, n, big)
 	local old = print.Image:FindFirstChild("Live")
 	if old then
 		old:Destroy()
 	end
-	local id = BookArt.Neighbors[n.Id]
-	print.Image.Image = id or ""
-	if id then
+	local sheet = BookArt.FaceSheet(n.Id)
+	if BookArt.Set(print.Image, n.Id) and not failedSheets[sheet] then
 		return nil
 	end
+	return self:DrawLive(print, n, big)
+end
+
+function Book:DrawLive(print, n, big)
 	local live = make("ViewportFrame", {
 		Name = "Live",
 		Size = UDim2.fromScale(1, 1),
@@ -931,10 +973,20 @@ function Book:BuildPortraits()
 			ZIndex = 21,
 		}, card)
 		Common.stroke(ribbon, Color3.fromRGB(255, 214, 90), 2, 0)
-		self.Cards[i] = {Card = card, Caption = print.Caption, Frame = frameLine, Ribbon = ribbon}
+		self.Cards[i] = {Print = print, Card = card, Caption = print.Caption, Frame = frameLine, Ribbon = ribbon}
 	end
 	self:ApplyFilter()
 	self:Select(self.Selected)
+	-- Si alguna lamina no se pudo bajar, se rehacen las fotos con el modelo
+	local function redraw()
+		for i, n in ipairs(deps.Config.Neighbors) do
+			if failedSheets[BookArt.FaceSheet(n.Id)] then
+				self:SetPrint(self.Cards[i].Print, n, false)
+			end
+		end
+		self.BigRefit = self:SetPrint(self.Big, deps.Config.Neighbors[self.Selected], true)
+	end
+	sheetsFailed.Event:Connect(redraw)
 end
 
 -- Muestra solo los vecinos cuyo nombre contiene el texto buscado
@@ -1059,25 +1111,34 @@ end
 function Book:FillPage(n)
 	local config = self.Deps.Config
 	self.BigRefit = self:SetPrint(self.Big, n, true)
+	-- Ultimo respaldo: la lamina bajo pero el telefono no la pudo mostrar
+	self.FillId = (self.FillId or 0) + 1
+	local fillId = self.FillId
+	task.delay(4, function()
+		if self.FillId == fillId and self.Root.Visible and self.Right.Visible and not self.Big.Image.IsLoaded
+			and not self.Big.Image:FindFirstChild("Live") then
+			self.BigRefit = self:DrawLive(self.Big, n, true)
+		end
+	end)
 	self.Big.Caption.Text = n.Name
 	local product = config.GetProduct(n.Order)
 	local owes = n.Owes or 0
 	local pet = n.Pet or "None"
-	local colors, icons, rows = config.Colors, BookArt.Icons, self.Rows
+	local colors, rows = config.Colors, self.Rows
 	rows.Shirt.Value.Text = n.Shirt
-	rows.Shirt.Icon.Set(icons.Shirt, colors[n.Shirt])
+	rows.Shirt.Icon.Set("Shirt", colors[n.Shirt])
 	rows.Pants.Value.Text = n.Pants
-	rows.Pants.Icon.Set(icons.Pants, colors[n.Pants])
+	rows.Pants.Icon.Set("Pants", colors[n.Pants])
 	rows.Glasses.Value.Text = yesNo(n.Glasses)
-	rows.Glasses.Icon.Set(icons.Glasses, nil, not n.Glasses)
+	rows.Glasses.Icon.Set("Glasses", nil, not n.Glasses)
 	rows.Hat.Value.Text = yesNo(n.Hat)
-	rows.Hat.Icon.Set(icons.Hat, HAT_TINT, not n.Hat)
+	rows.Hat.Icon.Set("Hat", HAT_TINT, not n.Hat)
 	rows.Pet.Value.Text = pet
-	rows.Pet.Icon.Set(BookArt.Pets[pet] or BookArt.Pets.Dog, nil, pet == "None")
+	rows.Pet.Icon.Set(if BookArt.Has(pet) then pet else "Dog", nil, pet == "None")
 	rows.Buys.Value.Text = product and product.Name or n.Order
-	rows.Buys.Icon.Set(BookArt.Products[n.Order])
+	rows.Buys.Icon.Set(n.Order)
 	rows.Owes.Value.Text = if owes > 0 then "$" .. tostring(owes) else "Nothing"
-	rows.Owes.Icon.Set(icons.Money, nil, owes <= 0)
+	rows.Owes.Icon.Set("Money", nil, owes <= 0)
 end
 
 function Book:CheckFound()
@@ -1138,6 +1199,7 @@ function Book:SetTab(tab)
 	self.Left.Visible = neighbors
 	self.Right.Visible = neighbors
 	self.AnomalyArea.Visible = tab == "Anomalies"
+	self.Monsters.Frame.Visible = tab == "Monsters"
 	self.RulesArea.Visible = tab == "Rules"
 	self.WidePage.Visible = not neighbors
 	self.Prev.Visible = neighbors
@@ -1151,6 +1213,7 @@ function Book:SetTab(tab)
 	end
 	paint(self.TabNeighbors, neighbors)
 	paint(self.TabAnomalies, tab == "Anomalies")
+	paint(self.TabMonsters, tab == "Monsters")
 	paint(self.TabRules, tab == "Rules")
 end
 

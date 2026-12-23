@@ -3,6 +3,9 @@
 -- Colores, fuentes y ayudantes para armar la interfaz. Todo el texto usa tamano fijo para que se lea parejo.
 
 local UserInputService = game:GetService("UserInputService")
+local GuiService = game:GetService("GuiService")
+local TweenService = game:GetService("TweenService")
+local BookArt = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("BookArt"))
 
 local Common = {}
 
@@ -17,6 +20,29 @@ Common.INK_SOFT = Color3.fromRGB(96, 80, 62)
 Common.RED = Color3.fromRGB(150, 28, 24)
 Common.WHITE = Color3.fromRGB(240, 240, 240)
 Common.BROWN = Color3.fromRGB(120, 92, 52)
+
+-- HUD: placas esmaltadas y etiquetas de papel
+Common.PLATE = Color3.fromRGB(27, 22, 18)
+Common.PLATE_LOW = Color3.fromRGB(62, 51, 42)          -- huecos: barra vacia, segmento apagado
+Common.PLATE_ALPHA = 0.1
+Common.BRASS = Color3.fromRGB(201, 168, 106)
+Common.BRASS_ALPHA = 0.45
+Common.BRASS_LIVE = Color3.fromRGB(224, 176, 74)       -- solo monedas y lo que esta activo
+Common.CREAM = Color3.fromRGB(243, 231, 203)
+Common.ENAMEL_RED = Color3.fromRGB(168, 51, 42)
+Common.ENAMEL_GREEN = Color3.fromRGB(70, 128, 82)
+Common.ENAMEL_GREEN_DEEP = Color3.fromRGB(50, 102, 62) -- fondo de boton: la crema encima pasa de 4.5:1
+Common.GREEN_INK = Color3.fromRGB(38, 92, 54)          -- texto sobre papel
+Common.RED_INK = Color3.fromRGB(142, 38, 30)
+Common.SERIF = Font.new("rbxasset://fonts/families/Merriweather.json", Enum.FontWeight.Bold)
+
+-- Iconos con imagen: nombre en BookArt.Set (a color, fondo transparente). Los demas usan el dibujo de paintIcon.
+Common.ICONS = {
+	book = "Book", report = "Report", light = "Light", coin = "Coin", clock = "Clock", task = "Task",
+	shutter = "Shutter", sell = "Sell", camera = "GateCamera",
+}
+-- Textura de papel del pedido y de las tareas. "" = solo degradado.
+Common.TICKET_IMAGE = ""
 
 local function font(name, fallback)
 	local ok, f = pcall(function()
@@ -74,7 +100,8 @@ end
 -- Zonas de pantalla (un solo sistema para todas las interfaces)
 -- Modo compacto = celular (tactil) o pantalla baja. Todas las medidas estan en puntos de diseno: ya dividas entre la escala.
 -- Zonas (nada se encima y el centro queda libre):
---   arriba al centro: HUD delgado -> UN solo hueco de mensajes justo debajo (UI/Notice)
+--   linea de los botones de Roblox: HUD (hora, noche, monedas) en el espacio libre; si no cabe, baja a la primera fila
+--   arriba al centro: UN solo hueco de mensajes (UI/Notice)
 --   arriba a la izquierda: tareas de la tienda (contador plegable)
 --   arriba a la derecha: columna de botones (Libro, Reportar, Linterna); a su izquierda la camara y revivir
 --   abajo al centro: pedido; espectador y ofrecimiento de vida extra usan ese mismo hueco
@@ -92,6 +119,10 @@ function Common.ComputeScale(vp, compact)
 	return math.clamp(math.min(vp.X / 1280, vp.Y / 720), 1, 1.2)
 end
 
+-- Lo decide UIController al medir la barra de Roblox. Vive aqui porque ShopController tambien calcula las zonas.
+Common.HudInTopbar = false
+Common.HUD_MIN_W = 232
+
 function Common.Zones(vp)
 	local compact = Common.IsCompact(vp)
 	local s = Common.ComputeScale(vp, compact)
@@ -99,34 +130,34 @@ function Common.Zones(vp)
 	local Z = {Compact = compact, Scale = s, W = w, H = h}
 	if compact then
 		Z.Margin = 8
-		Z.HudY, Z.HudH = 2, 22
-		Z.HudW = math.min(270, w * 0.42)
-		Z.ColW, Z.BtnH, Z.BtnGap = 64, 46, 4
+		Z.HudY, Z.HudH = 2, 38
+		Z.HudW = 288
+		Z.ColW, Z.BtnH, Z.BtnGap = 68, 50, 6
 		Z.ColTop = 4
 		Z.SideW, Z.SideBtnH = 112, 46
-		Z.ChoreW = 150
-		Z.FontHud, Z.FontNotice, Z.FontRow, Z.FontSmall, Z.FontButton, Z.FontBody = 14, 14, 13, 12, 15, 14
+		Z.ChoreW = 200
+		Z.FontHud, Z.FontNotice, Z.FontRow, Z.FontSmall, Z.FontButton, Z.FontBody = 17, 14, 14, 12, 14, 14
 		Z.OrderW = math.clamp(w * 0.55, 360, 440)
-		Z.OrderRow, Z.OrderBtnW, Z.OrderBtnH = 18, 70, 46
+		Z.OrderHead, Z.OrderTile, Z.OrderBtnW, Z.OrderBtnH = 32, 40, 70, 56
 		Z.SpecW, Z.SpecH = math.clamp(w * 0.46, 300, 420), 46
 		Z.Bottom = 4
 		Z.SlotMaxW = math.clamp(w - 250, 300, 440) -- deja libres las esquinas (tareas y camara)
 	else
 		Z.Margin = 12
-		Z.HudY, Z.HudH = 6, 28
-		Z.HudW = 340
-		Z.ColW, Z.BtnH, Z.BtnGap = 76, 58, 8
+		Z.HudY, Z.HudH = 6, 42
+		Z.HudW = 372
+		Z.ColW, Z.BtnH, Z.BtnGap = 84, 64, 8
 		Z.ColTop = math.min(210, math.floor(h * 0.28)) -- bajo la lista de jugadores de Roblox
 		Z.SideW, Z.SideBtnH = 170, 44
-		Z.ChoreW = 220
-		Z.FontHud, Z.FontNotice, Z.FontRow, Z.FontSmall, Z.FontButton, Z.FontBody = 17, 17, 16, 14, 18, 17
-		Z.OrderW = math.clamp(w * 0.36, 440, 560)
-		Z.OrderRow, Z.OrderBtnW, Z.OrderBtnH = 28, 120, 52
+		Z.ChoreW = 236
+		Z.FontHud, Z.FontNotice, Z.FontRow, Z.FontSmall, Z.FontButton, Z.FontBody = 20, 17, 16, 14, 17, 17
+		Z.OrderW = math.clamp(w * 0.44, 520, 600)
+		Z.OrderHead, Z.OrderTile, Z.OrderBtnW, Z.OrderBtnH = 36, 52, 100, 72
 		Z.SpecW, Z.SpecH = 460, 56
 		Z.Bottom = 12
 		Z.SlotMaxW = math.clamp(w - 2 * (Z.ColW + Z.SideW + Z.Margin * 3), 300, 560)
 	end
-	Z.SlotY = Z.HudY + Z.HudH + 4
+	Z.SlotY = if Common.HudInTopbar then 4 else Z.HudY + Z.HudH + 4
 	return Z
 end
 
@@ -271,6 +302,149 @@ function Common.button(parent, text, color, props)
 	return b
 end
 
+---------------------------------------------------------------------
+-- Piezas del HUD: placa, papel, boton esmaltado y casilla
+---------------------------------------------------------------------
+local SHADE_DOWN = ColorSequence.new(Color3.new(1, 1, 1), Color3.fromRGB(196, 190, 184))
+
+-- Placa oscura con filo de laton. Devuelve el filo.
+function Common.plate(frame)
+	frame.BackgroundColor3 = Common.PLATE
+	frame.BackgroundTransparency = Common.PLATE_ALPHA
+	frame.BorderSizePixel = 0
+	Common.corner(frame, 8)
+	return Common.stroke(frame, Common.BRASS, 1.5, Common.BRASS_ALPHA)
+end
+
+-- Etiqueta de papel. tint = color base (por defecto el papel de siempre)
+function Common.ticket(frame, tint)
+	frame.BackgroundColor3 = tint or Common.PAPER
+	frame.BackgroundTransparency = 0
+	frame.BorderSizePixel = 0
+	Common.corner(frame, 4)
+	Common.make("UIGradient", {Rotation = 90, Color = ColorSequence.new(Color3.new(1, 1, 1), Color3.fromRGB(232, 222, 202))}, frame)
+	if Common.TICKET_IMAGE ~= "" then
+		local paper = Common.make("ImageLabel", {
+			Name = "Paper",
+			BackgroundTransparency = 1,
+			Size = UDim2.fromScale(1, 1),
+			Image = Common.TICKET_IMAGE,
+			ImageColor3 = tint or Color3.new(1, 1, 1),
+			ScaleType = Enum.ScaleType.Crop,
+			ZIndex = frame.ZIndex,
+		}, frame)
+		Common.corner(paper, 4)
+	end
+	return Common.stroke(frame, Color3.fromRGB(96, 66, 36), 1.5, 0.35)
+end
+
+-- Boton con volumen: el boton queda invisible (area de toque fija) y se escala solo la cara, asi nada se mueve
+-- alrededor. inner = segundo filo por dentro, como letrero esmaltado. Devuelve {Face, Stroke}.
+function Common.enamel(b, color, inner)
+	local z = b.ZIndex
+	b.Text = ""
+	b.AutoButtonColor = false
+	b.BackgroundTransparency = 1
+	if not b:FindFirstChildOfClass("UICorner") then
+		Common.corner(b, 8)
+	end
+	local shade = Common.make("Frame", {
+		Name = "Shade",
+		Position = UDim2.fromOffset(0, 2),
+		Size = UDim2.fromScale(1, 1),
+		BackgroundColor3 = Color3.fromRGB(8, 6, 4),
+		BackgroundTransparency = 0.45,
+		BorderSizePixel = 0,
+		ZIndex = z,
+	}, b)
+	Common.corner(shade, 8)
+	local face = Common.make("Frame", {
+		Name = "Face",
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = UDim2.fromScale(0.5, 0.5),
+		Size = UDim2.fromScale(1, 1),
+		BackgroundColor3 = color,
+		BorderSizePixel = 0,
+		ZIndex = z + 1,
+	}, b)
+	Common.corner(face, 8)
+	Common.make("UIGradient", {Rotation = 90, Color = SHADE_DOWN}, face)
+	local stroke = Common.stroke(face, Common.BRASS, 1.5, Common.BRASS_ALPHA)
+	if inner then
+		local line = Common.make("Frame", {
+			Name = "Inner",
+			Position = UDim2.fromOffset(3, 3),
+			Size = UDim2.new(1, -6, 1, -6),
+			BackgroundTransparency = 1,
+			ZIndex = z + 1,
+		}, face)
+		Common.corner(line, 5)
+		Common.stroke(line, Common.CREAM, 1, 0.72)
+	end
+	local scale = Common.make("UIScale", {Scale = 1}, face)
+	local pressed = false
+	local function press(v)
+		if pressed == (v < 1) then
+			return
+		end
+		pressed = v < 1
+		if GuiService.ReducedMotionEnabled then
+			scale.Scale = v
+		else
+			TweenService:Create(scale, TweenInfo.new(0.09, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {Scale = v}):Play()
+		end
+	end
+	b.InputBegan:Connect(function(input)
+		local kind = input.UserInputType
+		if kind == Enum.UserInputType.MouseButton1 or kind == Enum.UserInputType.Touch then
+			press(0.96)
+		end
+	end)
+	b.InputEnded:Connect(function(input)
+		local kind = input.UserInputType
+		if kind == Enum.UserInputType.MouseButton1 or kind == Enum.UserInputType.Touch then
+			press(1)
+		end
+	end)
+	b.MouseLeave:Connect(function()
+		press(1) -- el dedo o el mouse se salio sin soltar
+	end)
+	return {Face = face, Stroke = stroke}
+end
+
+-- Casilla de papel con la marca hecha a pluma. Devuelve la casilla y set(hecho).
+function Common.checkbox(parent, size, zindex)
+	local box = Common.make("Frame", {
+		Name = "Check",
+		Size = UDim2.fromOffset(size, size),
+		Rotation = -3,
+		BackgroundColor3 = Color3.fromRGB(250, 245, 230),
+		BorderSizePixel = 0,
+		ZIndex = zindex,
+	}, parent)
+	Common.corner(box, 2)
+	Common.stroke(box, Common.INK_SOFT, 1.5, 0)
+	local marks = {}
+	for i, m in ipairs({{0.34, 0.6, 0.42, 48}, {0.68, 0.4, 0.86, -54}}) do
+		local bar = Common.make("Frame", {
+			AnchorPoint = Vector2.new(0.5, 0.5),
+			Position = UDim2.fromScale(m[1], m[2]),
+			Size = UDim2.fromScale(m[3], 0.18),
+			Rotation = m[4],
+			BackgroundColor3 = Common.GREEN_INK,
+			BorderSizePixel = 0,
+			Visible = false,
+			ZIndex = zindex + 1,
+		}, box)
+		Common.corner(bar, 2)
+		marks[i] = bar
+	end
+	return box, function(done)
+		marks[1].Visible = done == true
+		marks[2].Visible = done == true
+	end
+end
+
 -- Papel viejo: color base, manchas, borde oscuro y degradado hacia las orillas
 function Common.agePaper(frame, seed)
 	local rng = Random.new(seed or 3)
@@ -363,16 +537,27 @@ function Common.polaroid(parent, props)
 end
 
 ---------------------------------------------------------------------
--- Iconos dibujados con cuadros (sin imagenes ni simbolos de texto: se ven igual en todos los equipos y no se traducen)
+-- Iconos: imagen de Common.ICONS si ya hay id; si no, un dibujo de respaldo hecho con cuadros
 ---------------------------------------------------------------------
 local ICON_INK = Color3.fromRGB(240, 236, 224)
 local ICON_DARK = Color3.fromRGB(30, 26, 22)
 
--- kind: "book" | "report" | "light" | "camera" | "task" | "danger" | "goal" | "info" | "coin"
+-- kind: "book" | "report" | "light" | "camera" | "task" | "danger" | "goal" | "info" | "coin" | "clock" |
+--       "sell" | "shutter" | "prev" | "next" | "up" | "down"
 -- Devuelve el marco (size x size). Se puede volver a llamar Common.paintIcon para cambiarlo.
 function Common.paintIcon(holder, kind, color)
 	for _, c in ipairs(holder:GetChildren()) do
 		c:Destroy()
+	end
+	local image = Common.ICONS[kind]
+	if image and BookArt.Has(image) then
+		BookArt.Set(Common.make("ImageLabel", {
+			BackgroundTransparency = 1,
+			Size = UDim2.fromScale(1, 1),
+			ScaleType = Enum.ScaleType.Fit,
+			ZIndex = holder.ZIndex + 1,
+		}, holder), image)
+		return
 	end
 	local z = holder.ZIndex -- cada pieza va un nivel encima de la anterior (se dibujan en ese orden)
 	local ink = color or ICON_INK
@@ -430,6 +615,27 @@ function Common.paintIcon(holder, kind, color)
 	elseif kind == "goal" then
 		P(0.18, 0.18, 0.64, 0.64, Color3.fromRGB(255, 214, 90), 0.12, 45)
 		P(0.4, 0.4, 0.2, 0.2, ICON_DARK, 0.5)
+	elseif kind == "clock" then
+		ring(0.08, 0.08, 0.84, 0.84, 2)
+		P(0.45, 0.24, 0.1, 0.32, ink, 0.5)
+		P(0.46, 0.47, 0.27, 0.1, ink, 0.5)
+	elseif kind == "sell" then
+		ring(0.32, 0.08, 0.36, 0.44, 2)
+		P(0.14, 0.32, 0.72, 0.6, ink, 0.12)
+	elseif kind == "shutter" then
+		P(0.06, 0.08, 0.88, 0.16, ink, 0.2)
+		for _, y in ipairs({0.3, 0.46, 0.62}) do
+			P(0.12, y, 0.76, 0.1, ink)
+		end
+		P(0.4, 0.78, 0.2, 0.12, ink, 0.4)
+	elseif kind == "down" or kind == "up" then
+		local turn = if kind == "down" then 45 else -45
+		P(0.15, 0.43, 0.42, 0.14, ink, 0.5, turn)
+		P(0.43, 0.43, 0.42, 0.14, ink, 0.5, -turn)
+	elseif kind == "next" or kind == "prev" then
+		local turn = if kind == "next" then 45 else -45
+		P(0.29, 0.29, 0.42, 0.14, ink, 0.5, turn)
+		P(0.29, 0.57, 0.42, 0.14, ink, 0.5, -turn)
 	elseif kind == "coin" then
 		P(0, 0, 1, 1, Color3.fromRGB(236, 188, 60), 0.5)
 		ring(0.24, 0.24, 0.52, 0.52, 1.5, Color3.fromRGB(120, 86, 20))
@@ -449,6 +655,21 @@ function Common.icon(parent, kind, size, color)
 	}, parent)
 	Common.paintIcon(holder, kind, color)
 	return holder
+end
+
+-- Apaga o enciende un icono ya pintado (boton sin bateria)
+function Common.dimIcon(holder, dim)
+	local alpha = if dim then 0.6 else 0
+	for _, c in ipairs(holder:GetChildren()) do
+		local line = c:FindFirstChildOfClass("UIStroke")
+		if c:IsA("ImageLabel") then
+			c.ImageTransparency = alpha
+		elseif line then
+			line.Transparency = alpha
+		elseif c:IsA("GuiObject") then
+			c.BackgroundTransparency = alpha
+		end
+	end
 end
 
 function Common.clearModels(viewport)

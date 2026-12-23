@@ -3,7 +3,8 @@
 -- Activa y quita las anomalias de la tienda, y revisa los reportes.
 -- Cada definicion cambia algo que se nota al mirarlo (sin sangre: el juego es para todo publico), registra lo que
 -- cambio para que el jugador lo pueda reportar con un clic y devuelve una funcion que deja todo como estaba.
--- Nada de resaltados, luces que laten ni textos en pantalla. Las pistas son sutiles:
+-- El servidor no pinta nada: publica que cambio y donde (ReplicatedStorage.AnomalyHints) y AnomalyHints.client decide la
+-- ayuda de cada noche (Config.AnomalyHints). Ademas, las pistas de siempre:
 --   1. al cambiar, el zumbido de la tienda se corta medio segundo y suena algo corto en el lugar (cue)
 --   2. mientras siga, cada 14 a 22 s un sonido leve propio (hint) y un toque de la lampara mas cercana
 --   3. el vecino de la ventanilla lo comenta (CustomerService usa HintSubject)
@@ -26,7 +27,17 @@ local math = require(script.Parent:WaitForChild("GameRandom")).Math
 local AnomalyService = {}
 
 local store = workspace:WaitForChild("Store")
-local active = {} -- [id] = {Undo = funcion, Targets = {...}, Spots = {...}}
+local active = {} -- [id] = {Undo = funcion, Targets = {...}, Spots = {...}, Mark = instancia, Hint = ObjectValue publicado}
+
+-- Una entrada por anomalia activa. ObjectValue: Value = lo que se remarca. Atributos: Point, Fixed (el punto manda sobre
+-- el centro del objeto), Area (zona de Config.AreaHints) y Since (hora del servidor). No dice cual anomalia es.
+local published = ReplicatedStorage:FindFirstChild("AnomalyHints")
+if not published then
+	published = Instance.new("Folder")
+	published.Name = "AnomalyHints"
+	published.Parent = ReplicatedStorage
+end
+local publishedCount = 0
 local recent = {} -- las ultimas anomalias que salieron, para no repetirlas seguidas
 
 local PALE = Color3.fromRGB(214, 212, 204)
@@ -72,6 +83,46 @@ end
 local function zone(name)
 	if building then
 		building.Area = name
+	end
+end
+
+-- Lo que se le remarca al jugador. at (opcional): punto fijo cuando el centro del objeto no sirve (rastros, circulos).
+-- Si la definicion no llama a mark, se usa lo primero que registro con target.
+local function mark(inst, at)
+	if building and inst then
+		building.Mark, building.MarkAt = inst, at
+	end
+	return inst
+end
+
+-- Modelo que junta las piezas sueltas de una anomalia: asi un solo contorno las marca todas
+local function group(name)
+	local m = Instance.new("Model")
+	m.Name = name
+	m.Parent = store
+	if building then
+		table.insert(building.Spawned, m)
+	end
+	return m
+end
+
+-- Adornos colgados lejos de la pared: el clic los atraviesa. Se vuelven clicables mientras dure la anomalia.
+local function clickable(inst)
+	local changed = {}
+	local all = inst:GetDescendants()
+	table.insert(all, inst)
+	for _, p in ipairs(all) do
+		if p:IsA("BasePart") and not p.CanQuery and p.Transparency < 1 then
+			p.CanQuery = true
+			table.insert(changed, p)
+		end
+	end
+	if building then
+		table.insert(building.Cleanup, function()
+			for _, p in ipairs(changed) do
+				p.CanQuery = false
+			end
+		end)
 	end
 end
 
@@ -616,7 +667,9 @@ d.MovedProduct = function()
 	end
 	-- El aviso de "Grab" queda junto a lo que se cayo
 	p.CFrame = CFrame.new(Vector3.new(origin.X, p.Size.Y / 2, origin.Z) + front * 2.2) * p.CFrame.Rotation
-	spot(Vector3.new(origin.X, 0.5, origin.Z) + front * 2.2, 4)
+	local fallen = Vector3.new(origin.X, 0.5, origin.Z) + front * 2.2
+	spot(fallen, 4)
+	mark(if visual and visual:IsA("Model") then visual else p, fallen)
 	cue(p, "BagRustle", 1)
 	hint("BagRustle", 0.2, 1.25)
 	return function()
@@ -633,23 +686,24 @@ d.MissingProduct = function()
 	zone("Shelves")
 	local p = target(randomProduct(true), 4)
 	local restore = hideVisual(p)
-	local mark, gui = panel("Taken", Vector3.new(math.max(p.Size.X, 2.4), math.max(p.Size.Y, 1.6), 0.02), p.CFrame * CFrame.new(0, 0, p.Size.Z / 2 - 0.05))
+	local paper, gui = panel("Taken", Vector3.new(math.max(p.Size.X, 2.4), math.max(p.Size.Y, 1.6), 0.02), p.CFrame * CFrame.new(0, 0, p.Size.Z / 2 - 0.05))
 	gui.LightInfluence = 0.6
 	frame(gui, UDim2.fromScale(0.04, 0.06), UDim2.fromScale(0.92, 0.88), Color3.fromRGB(240, 235, 215), 0, 0.06)
 	local text = scrawl(gui, pick({"TAKEN", "GONE", "MINE"}), Color3.fromRGB(190, 20, 20), -6)
 	text.ZIndex = 3
 	spot(p.Position, 3.5)
-	cue(mark, "PaperRustle", 0.9)
+	mark(paper) -- el producto no esta: se remarca el papel que quedo en su hueco
+	cue(paper, "PaperRustle", 0.9)
 	hint("PaperRustle", 0.2, 1.4)
 	return function()
-		mark:Destroy()
+		paper:Destroy()
 		restore()
 	end
 end
 
 -- "The clock hands are spinning": las agujas giran muy rapido sin parar
 d.WallClock = function()
-	zone("WallBack")
+	zone("Window") -- el reloj cuelga en la pared del frente
 	local clock = target(container("WallClock"), 4)
 	clock:SetAttribute("Frozen", true)
 	local minutes = StoreService.ClockMinutes()
@@ -817,6 +871,7 @@ d.HookBag = function()
 	end
 	local bag = spawnPart("BreathingBag", Vector3.new(2.2, 3, 1.4), top * CFrame.new(0, -1.5, 0), Color3.fromRGB(245, 245, 238), {Material = Enum.Material.SmoothPlastic, Transparency = 0.1})
 	table.insert(made, bag)
+	mark(bag)
 	table.insert(made, spawnPart("BagKnot", Vector3.new(0.5, 0.5, 0.5), top, Color3.fromRGB(235, 235, 228), {Shape = Enum.PartType.Ball}))
 	local breath = Sounds.Loop("BagBreath", bag, {Volume = 0.7})
 	if breath then
@@ -964,7 +1019,7 @@ end
 
 -- "The gumball machine is full of eyes": los chicles son ojos grandes que miran hacia la tienda
 d.GumMachine = function()
-	zone("Corner")
+	zone("Counter")
 	local gum = target(container("GumMachine"), 4)
 	local c, s = centerOf(gum)
 	local glassPart = gum:FindFirstChild("Glass")
@@ -1019,6 +1074,7 @@ d.Footprints = function()
 		path = {Vector3.new(6, 0, -4), Vector3.new(6.5, 0, 8), Vector3.new(14, 0, 8), Vector3.new(14, 0, door.Z), Vector3.new(door.X, 0, door.Z), Vector3.new(door.X + 4, 0, door.Z)}
 	end
 	local prints = {}
+	local trail = group("Footprints")
 	local stepCount = 0
 	for i = 1, #path - 1 do
 		local a, b = path[i], path[i + 1]
@@ -1029,10 +1085,11 @@ d.Footprints = function()
 			stepCount = stepCount + 1
 			local pos = a + dir * (k * 1.6) + side * (if stepCount % 2 == 0 then 0.4 else -0.4)
 			table.insert(prints, spawnPart("Footprint", Vector3.new(0.85, 0.04, 1.7), CFrame.lookAt(pos + Vector3.new(0, 0.04, 0), pos + dir + Vector3.new(0, 0.04, 0)),
-				Color3.fromRGB(160, 118, 76), {Material = Enum.Material.Mud}))
+				Color3.fromRGB(160, 118, 76), {Material = Enum.Material.Mud}, trail))
 		end
 		spot((a + b) / 2, 3)
 	end
+	mark(trail, prints[math.min(4, #prints)].Position)
 	-- Se oyen los pasos uno por uno al aparecer el rastro
 	local alive = true
 	task.spawn(function()
@@ -1057,7 +1114,7 @@ end
 
 -- "Something is dripping from the ceiling": mancha grande en el techo, gotas y un charco oscuro
 d.Puddle = function()
-	zone("Ceiling")
+	zone("Floor") -- se marca el charco, que es lo que esta a la vista
 	local where = pick(freeFloorSpots())
 	local water = Color3.fromRGB(20, 22, 26)
 	local puddle = spawnPart("Puddle", Vector3.new(0.05, 6, 6), CFrame.new(where.X, 0.03, where.Z) * CFrame.Angles(0, 0, math.rad(90)), water,
@@ -1141,10 +1198,12 @@ d.BookColor = function()
 		end)
 	end
 	local top = counterTop()
+	local loose = group("TornPages")
+	mark(loose, c + Vector3.new(0, 0.3, 0))
 	for i = 1, 22 do
 		local onFloor = i > 10
 		local pos = if onFloor then Vector3.new(c.X + math.random(-40, 40) / 10, 0.02, c.Z + math.random(12, 50) / 10) else Vector3.new(c.X + math.random(-30, 30) / 10, top + 0.02, c.Z + math.random(-8, 8) / 10)
-		local pg = spawnPart("TornPage", Vector3.new(1.2, 0.03, 1.5), CFrame.new(pos) * CFrame.Angles(math.rad(math.random(-8, 8)), math.random() * math.pi * 2, 0), Color3.fromRGB(245, 240, 220), {Material = Enum.Material.Fabric})
+		local pg = spawnPart("TornPage", Vector3.new(1.2, 0.03, 1.5), CFrame.new(pos) * CFrame.Angles(math.rad(math.random(-8, 8)), math.random() * math.pi * 2, 0), Color3.fromRGB(245, 240, 220), {Material = Enum.Material.Fabric}, loose)
 		table.insert(made, pg)
 		table.insert(pages, {Part = pg, Base = pg.CFrame})
 	end
@@ -1192,6 +1251,8 @@ d.Candle = function()
 	local made, flames = {}, {}
 	local center = pick(freeFloorSpots())
 	local spots = {}
+	local circle = group("CandleCircle")
+	mark(circle, center + Vector3.new(0, 0.6, 0))
 	local wallCandle = container("Candle")
 	if wallCandle then
 		target(wallCandle)
@@ -1204,11 +1265,13 @@ d.Candle = function()
 	for i = 1, n do
 		local a = i / n * math.pi * 2
 		local pos = center + Vector3.new(math.cos(a) * 2.2, 0, math.sin(a) * 2.2)
-		table.insert(made, standing("FloorCandle", 0.9, 0.34, pos + Vector3.new(0, 0.45, 0), Color3.fromRGB(235, 228, 208)))
+		table.insert(made, standing("FloorCandle", 0.9, 0.34, pos + Vector3.new(0, 0.45, 0), Color3.fromRGB(235, 228, 208), nil, circle))
 		table.insert(spots, pos + Vector3.new(0, 1.05, 0))
 	end
 	for _, pos in ipairs(spots) do
-		local flame = spawnPart("Flame", Vector3.new(0.16, 0.34, 0.16), CFrame.new(pos), Color3.fromRGB(255, 160, 55), {Material = Enum.Material.Neon})
+		-- La llama de la vela de la pared queda fuera del grupo
+		local inCircle = (pos - center).Magnitude < 4
+		local flame = spawnPart("Flame", Vector3.new(0.16, 0.34, 0.16), CFrame.new(pos), Color3.fromRGB(255, 160, 55), {Material = Enum.Material.Neon}, if inCircle then circle else nil)
 		table.insert(made, flame)
 		table.insert(flames, flame)
 	end
@@ -1347,6 +1410,7 @@ d.Basket = function()
 		target(doll)
 		table.insert(made, doll)
 	end
+	mark(made[1])
 	local yaw = math.pi
 	local stop = animate(function(dt)
 		local root = nearestRoot(headCenter)
@@ -1504,7 +1568,7 @@ d.ClockBackwards = function()
 	if not clock then
 		error("no wall clock")
 	end
-	zone("WallBack")
+	zone("Window")
 	target(clock, 4)
 	clock:SetAttribute("Frozen", true)
 	local minutes = StoreService.ClockMinutes()
@@ -1557,6 +1621,7 @@ d.SignLetters = function()
 		local part = sign:FindFirstAncestorWhichIsA("BasePart")
 		if part then
 			target(part, 2)
+			clickable(part)
 			first = first or part
 		end
 	end
@@ -1652,6 +1717,7 @@ d.CoatStand = function()
 	coatStand.WorldPivot = CFrame.identity
 	coatStand.Parent = store
 	target(coatStand)
+	mark(coatStand)
 	table.insert(building.Spawned, coatStand)
 
 	local current
@@ -1697,12 +1763,14 @@ d.CanTower = function()
 	local base = pick(freeFloorSpots())
 	local colors = {Color3.fromRGB(176, 60, 52), Color3.fromRGB(200, 164, 80), Color3.fromRGB(70, 104, 150), Color3.fromRGB(92, 130, 88)}
 	local cans = {}
+	local tower = group("CanTower")
+	mark(tower)
 	for i = 0, 13 do
 		local lean = math.sin(i * 0.75) * (0.1 + i * 0.055)
 		local side = math.cos(i * 0.55) * i * 0.03
 		local pos = base + Vector3.new(lean, 0.34 + i * 0.68, side)
-		table.insert(cans, standing("TowerCan", 0.68, 0.64, pos, colors[i % #colors + 1], {Material = Enum.Material.Metal}))
-		table.insert(cans, standing("TowerCanLabel", 0.3, 0.66, pos, Color3.fromRGB(232, 226, 210)))
+		table.insert(cans, standing("TowerCan", 0.68, 0.64, pos, colors[i % #colors + 1], {Material = Enum.Material.Metal}, tower))
+		table.insert(cans, standing("TowerCanLabel", 0.3, 0.66, pos, Color3.fromRGB(232, 226, 210), nil, tower))
 	end
 	spot(base + Vector3.new(0, 4, 0), 2.5)
 	cue(cans[1], "VentRattle", 0.45, 1.6)
@@ -1727,8 +1795,10 @@ d.FridgeDoor = function()
 	local TRIMC = Color3.fromRGB(165, 170, 176)
 	local metal = {Material = Enum.Material.Metal}
 	local parts = {}
+	local loose = group("LooseDoor")
+	mark(loose)
 	local function add(size, offset, color, props)
-		local part = spawnPart("LooseDoor", size, hinge * offset, color, props)
+		local part = spawnPart("LooseDoor", size, hinge * offset, color, props, loose)
 		table.insert(parts, {Part = part, Offset = offset})
 		return part
 	end
@@ -1794,6 +1864,7 @@ d.CeilingFan = function()
 	local fan = pick(fans)
 	zone("Ceiling")
 	target(fan, 2)
+	clickable(fan)
 	local blades = {}
 	for _, part in ipairs(fan:GetDescendants()) do
 		if part:IsA("BasePart") and part.Name == "Blade" then
@@ -1910,8 +1981,10 @@ d.FloorShadow = function()
 	zone("Floor")
 	local where = pick(freeFloorSpots())
 	local parts = {}
+	local body = group("Shadow")
+	mark(body)
 	local function add(size, offset, shape)
-		local part = spawnPart("Shadow", size, CFrame.new(where), Color3.new(0, 0, 0), {Transparency = 0.32, Shape = shape})
+		local part = spawnPart("Shadow", size, CFrame.new(where), Color3.new(0, 0, 0), {Transparency = 0.32, Shape = shape}, body)
 		table.insert(parts, {Part = part, Offset = CFrame.new(0, 0, 3.3) * offset})
 	end
 	local block = Enum.PartType.Block
@@ -1954,11 +2027,13 @@ d.CeilingPrints = function()
 	zone("Ceiling")
 	local dir = if math.random() < 0.5 then 1 else -1
 	local prints = {}
+	local trail = group("CeilingPrints")
 	for i = 0, 15 do
 		local pos = Vector3.new(dir * (-12 + i * 1.6), 11.94, 6.5 + (if i % 2 == 0 then 0.4 else -0.4))
 		table.insert(prints, spawnPart("CeilingPrint", Vector3.new(1.3, 0.04, 0.7), CFrame.new(pos), Color3.fromRGB(128, 98, 70),
-			{Material = Enum.Material.Mud, Transparency = 1}))
+			{Material = Enum.Material.Mud, Transparency = 1}, trail))
 	end
+	mark(trail, prints[3].Position)
 	local shown = 0
 	local nextStep = 0
 	local stop = animate(function(_, t)
@@ -2077,6 +2152,10 @@ d.StoreroomLight = function()
 	light.Range = 5
 	light.Brightness = 0.7
 	light.Parent = strip
+	-- Si la puerta se quedo abierta (habia alguien adentro), se marca la rendija de luz y no la puerta
+	if StoreService.IsDoorOpen("Bodega") then
+		mark(strip)
+	end
 	-- Dos sombras de pies que tapan la luz al pasar
 	local feet = {}
 	for i = 1, 2 do
@@ -2257,8 +2336,33 @@ end
 
 -- Ayudas de la noche (las fija GameManager al empezar cada noche):
 --   ReportSlack : studs extra de tolerancia al hacer clic
+--   CanReveal   : funcion(player) -> bool; false = ahora no se puede usar la pista completa (persecucion, atrapado)
 function AnomalyService.Configure(opts)
 	settings.ReportSlack = tonumber(opts and opts.ReportSlack) or 0.8
+	settings.CanReveal = opts and opts.CanReveal or nil
+end
+
+-- Pista completa (flecha y contorno) de la anomalia mas cercana, solo para ese jugador, durante Config.AnomalyHints.RevealTime.
+-- Devuelve false si no hay ninguna activa o si ahora no se puede: quien la llama no debe cobrar en ese caso.
+function AnomalyService.RevealNearest(player)
+	local root = player and player.Character and player.Character:FindFirstChild("HumanoidRootPart")
+	if not root or (settings.CanReveal and not settings.CanReveal(player)) then
+		return false
+	end
+	local best, bestDist = nil, math.huge
+	for _, entry in pairs(active) do
+		local at = entry.MarkAt or (entry.Mark and entry.Mark.Parent and centerOf(entry.Mark)) or entry.Published:GetAttribute("Point")
+		local dist = (at - root.Position).Magnitude
+		if dist < bestDist then
+			best, bestDist = entry, dist
+		end
+	end
+	if not best then
+		return false
+	end
+	player:SetAttribute("AnomalyReveal", best.Published.Name)
+	player:SetAttribute("AnomalyRevealUntil", workspace:GetServerTimeNow() + Config.AnomalyHints.RevealTime)
+	return true
 end
 
 -- Id de la anomalia activa que lleva mas tiempo sin pista (o nil), para que el vecino la comente.
@@ -2314,11 +2418,31 @@ task.spawn(function()
 	end
 end)
 
+-- Le cuenta a los clientes que hay algo que marcar y donde
+local function publish(entry)
+	publishedCount += 1
+	local point = entry.MarkAt or (entry.Mark and centerOf(entry.Mark)) or (entry.Anchor and entry.Anchor.Position)
+		or (entry.Spots[1] and entry.Spots[1].Pos) or Vector3.zero
+	local value = Instance.new("ObjectValue")
+	value.Name = "Hint" .. publishedCount
+	value.Value = entry.Mark
+	value:SetAttribute("Point", point)
+	value:SetAttribute("Fixed", entry.MarkAt ~= nil)
+	value:SetAttribute("Area", entry.Area)
+	value:SetAttribute("Since", workspace:GetServerTimeNow())
+	value.Parent = published
+	entry.Published = value
+end
+
 -- Apaga una anomalia (la deshace)
 local function dispose(entry)
+	entry.Published:Destroy()
 	local ok, err = pcall(entry.Undo)
 	if not ok then
 		warn("Anomaly undo failed: " .. tostring(err))
+	end
+	for _, fn in ipairs(entry.Cleanup) do
+		fn()
 	end
 	destroyAll(entry.Spawned)
 end
@@ -2327,17 +2451,21 @@ function AnomalyService.Trigger(id)
 	if active[id] or not d[id] or inUse(id) then
 		return nil
 	end
-	building = {Targets = {}, Spots = {}, Spawned = {}}
+	building = {Targets = {}, Spots = {}, Spawned = {}, Cleanup = {}}
 	local ok, undo = pcall(d[id])
 	local reg = building
 	building = nil
 	if ok and type(undo) == "function" then
 		local now = os.clock()
-		active[id] = {
-			Undo = undo, Targets = reg.Targets, Spots = reg.Spots, Spawned = reg.Spawned, Area = reg.Area,
+		local first = reg.Targets[1]
+		local entry = {
+			Undo = undo, Targets = reg.Targets, Spots = reg.Spots, Spawned = reg.Spawned, Cleanup = reg.Cleanup,
+			Area = reg.Area or Config.AnomalyAreas[id], Mark = reg.Mark or (first and first.Inst), MarkAt = reg.MarkAt,
 			Anchor = reg.Anchor, Hint = reg.Hint or {Sound = "DoorOpen", Volume = 0.2, Speed = 1.45},
 			LastHint = now, NextHint = now + cosmetic:NextNumber(14, 22),
 		}
+		publish(entry)
+		active[id] = entry
 		StoreService.CutHum()
 		table.insert(recent, 1, id)
 		while #recent > 2 do
@@ -2346,6 +2474,9 @@ function AnomalyService.Trigger(id)
 		return id
 	end
 	-- Si fallo a medias (por ejemplo falta un prop), lo que alcanzo a crear se borra
+	for _, fn in ipairs(reg.Cleanup) do
+		fn()
+	end
 	destroyAll(reg.Spawned)
 	if ok then
 		-- La definicion no devolvio como deshacerse: se deja como estaba lo que se pueda

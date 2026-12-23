@@ -2,20 +2,26 @@
 -- Lugar en Studio: StarterPlayer > StarterPlayerScripts > UI > Report
 -- Modo reporte: con R aparece la mira, se resalta lo que esta bajo el mouse y con un clic se reporta.
 -- El resaltado no dice si es una anomalia o no: solo marca el objeto apuntado.
+-- La mira si avisa que hay algo cerca: se pone celeste y late mas rapido mientras mas cerca (atributo AnomalyNear, que
+-- deja AnomalyHints). No dice que objeto es.
 -- La instruccion sale por el hueco unico de mensajes (UI/Notice); se cancela con el mismo boton de reportar.
 
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 local UserInputService = game:GetService("UserInputService")
+local GuiService = game:GetService("GuiService")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Common = require(script.Parent:WaitForChild("Common"))
 local make = Common.make
+local HINTS = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Config")).AnomalyHints
 
 local Report = {}
 Report.__index = Report
 
 local MAX_DISTANCE = 90
 local BIG_PART = 28 -- piezas mas grandes que esto (paredes, piso) no se resaltan
+local CROSS_COLOR = Color3.fromRGB(240, 226, 200)
 
 -- deps: {Notice, Remotes, Sounds, OnStart, OnStop, OnMiss, OnSubmit(instancia)}
 function Report.new(gui, deps)
@@ -23,7 +29,7 @@ function Report.new(gui, deps)
 	self.Deps = deps
 	self.Active = false
 
-	-- Mira al centro, para cuando el mouse esta fijo (primera persona o shift lock)
+	-- Mira: un aro hueco. Va al centro con el mouse fijo (primera persona o shift lock) y en celular; si no, sigue al mouse.
 	local cross = make("Frame", {
 		Name = "Crosshair",
 		AnchorPoint = Vector2.new(0.5, 0.5),
@@ -33,9 +39,11 @@ function Report.new(gui, deps)
 		Visible = false,
 		ZIndex = 25,
 	}, gui)
-	Common.corner(cross, 8)
-	Common.stroke(cross, Color3.fromRGB(255, 120, 100), 2, 0)
+	Common.corner(cross, 40)
 	self.Cross = cross
+	self.CrossStroke = Common.stroke(cross, CROSS_COLOR, 2, 0)
+	self.Gui = gui
+	self.Beat = 0
 
 	local highlight = Instance.new("Highlight")
 	highlight.Name = "ReportHover"
@@ -47,7 +55,7 @@ function Report.new(gui, deps)
 	highlight.Enabled = false
 	self.Highlight = highlight
 
-	RunService.RenderStepped:Connect(function()
+	RunService.RenderStepped:Connect(function(dt)
 		if not self.Active then
 			return
 		end
@@ -55,7 +63,7 @@ function Report.new(gui, deps)
 		if highlight.Parent ~= cam then
 			highlight.Parent = cam
 		end
-		cross.Visible = UserInputService.MouseBehavior == Enum.MouseBehavior.LockCenter
+		self:UpdateCross(dt)
 		local result
 		if self.TouchPoint then
 			result = self:Cast(self.TouchPoint, false)
@@ -109,6 +117,51 @@ function Report.new(gui, deps)
 		end
 	end)
 	return self
+end
+
+-- Instruccion en el hueco unico de mensajes; chip = que tan cerca hay algo (o nil)
+function Report:ShowNotice(chip)
+	self.Chip = chip
+	self.Deps.Notice:Set("Report", {
+		Id = "Report", -- el chip cambia sin que cuente como mensaje nuevo
+		Priority = "goal",
+		Rank = 40,
+		Icon = "report",
+		Text = Common.Pick("Click the thing that changed. R to cancel.", "Tap the thing that changed."),
+		Chip = chip,
+	})
+end
+
+-- Lugar, color y latido de la mira segun lo cerca que este una anomalia
+function Report:UpdateCross(dt)
+	local cross, stroke = self.Cross, self.CrossStroke
+	local dist = tonumber(Players.LocalPlayer:GetAttribute("AnomalyNear"))
+	local heat = if dist then 1 - math.clamp((dist - 2) / (HINTS.ReportNear - 2), 0, 1) else 0
+	local touch = Common.IsTouchUI()
+
+	local place = UDim2.fromScale(0.5, 0.5)
+	if not touch and UserInputService.MouseBehavior ~= Enum.MouseBehavior.LockCenter then
+		local scale = self.Gui:FindFirstChildOfClass("UIScale")
+		local mouse = UserInputService:GetMouseLocation() - GuiService:GetGuiInset() - self.Gui.AbsolutePosition
+		mouse /= if scale then math.max(scale.Scale, 0.01) else 1
+		place = UDim2.fromOffset(mouse.X, mouse.Y)
+	end
+	cross.Position = place
+	cross.Visible = dist ~= nil or not touch -- en celular solo sale si hay algo cerca
+
+	-- De 0.8 a 2.6 latidos por segundo; con movimiento reducido solo cambia de color y tamano
+	self.Beat = (self.Beat + dt * (0.8 + 1.8 * heat)) % 1
+	local beat = if dist and not GuiService.ReducedMotionEnabled then 0.5 + 0.5 * math.cos(self.Beat * math.pi * 2) else 0
+	local size = if dist then 24 + 6 * heat + 8 * beat else 18
+	cross.Size = UDim2.fromOffset(size, size)
+	stroke.Color = if dist then HINTS.Color else CROSS_COLOR
+	stroke.Thickness = if dist then 2.5 + heat else 2
+	stroke.Transparency = if dist then 0.1 else 0.25
+
+	local chip = if not dist then nil elseif dist <= HINTS.ReportVeryNear then "Very close" else "Nearby"
+	if chip ~= self.Chip then
+		self:ShowNotice(chip)
+	end
 end
 
 -- Dispara el reporte sobre lo que hay en ese punto de la pantalla
@@ -177,12 +230,8 @@ function Report:Start()
 		return
 	end
 	self.Active = true
-	self.Deps.Notice:Set("Report", {
-		Priority = "goal",
-		Rank = 40,
-		Icon = "report",
-		Text = Common.Pick("Click the thing that changed. R to cancel.", "Tap the thing that changed."),
-	})
+	self.Beat = 0
+	self:ShowNotice(nil)
 	if self.Deps.OnStart then
 		self.Deps.OnStart()
 	end

@@ -2,10 +2,14 @@
 -- Lugar en Studio: StarterPlayer > StarterPlayerScripts > UI > Tutorial
 -- Tutorial guiado de la noche 1, se puede saltar. Cada paso avanza cuando el jugador hace la accion (se lee del estado
 -- del servidor y de los botones) o con el boton OK. Resalta botones (borde que parpadea) y el producto (Highlight 3D).
+-- La primera anomalia tiene su propia leccion (seguir la flecha, ir, tocar Reportar y tocar el objeto). Sale cuando aparece
+-- de verdad, en cualquier paso sin vecino en la ventanilla; si los pasos se acaban antes, el tutorial la espera callado.
 -- Cada jugador tiene el suyo; la marca TutorialDone se guarda para no repetirlo.
 -- No tiene panel propio: cada paso sale por el hueco unico de mensajes (UI/Notice) con dos botones: OK (seguir) y X (saltar).
 
 local TweenService = game:GetService("TweenService")
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Common = require(script.Parent:WaitForChild("Common"))
 local make = Common.make
@@ -16,6 +20,10 @@ Tutorial.__index = Tutorial
 local GOLD = Color3.fromRGB(255, 214, 90)
 
 local STEP_COUNT = 7
+local WAITING = 9        -- paso callado: ya no hay mas que ensenar, salvo la primera anomalia
+local LESSON_NEAR = 12   -- studs: desde aqui se pide reportar en vez de seguir la flecha
+local REPORT_WAIT = 4    -- segundos que tarda como mucho en saberse si el reporte acerto
+local PRAISE_TIME = 5
 
 -- deps: {Notice, Config, myId, Book, Targets = {Book, Report, Light, Sell, Shutter: function() -> GuiObject}, OnFinish = function(completed)}
 function Tutorial.new(deps)
@@ -27,6 +35,7 @@ function Tutorial.new(deps)
 	self.Pulses = {}
 	self.Highlights = {}
 	self.State = nil
+	self.LessonDone = false  -- ya reporto bien una anomalia
 	self.NextAction = {Text = "OK", OnClick = function()
 		self:Advance()
 	end}
@@ -136,6 +145,16 @@ local function iHold(state, myId, order)
 	return false
 end
 
+-- Studs hasta la anomalia que AnomalyHints esta guiando, o nil
+local function guideDistance()
+	return tonumber(Players.LocalPlayer:GetAttribute("AnomalyGuide"))
+end
+
+local function activeAnomalies()
+	local folder = ReplicatedStorage:FindFirstChild("AnomalyHints")
+	return if folder then #folder:GetChildren() else 0
+end
+
 -- Texto y resaltados del paso actual. Las frases son cortas: caben en dos lineas en un celular.
 function Tutorial:Render(state)
 	local step = self.Step
@@ -144,8 +163,18 @@ function Tutorial:Render(state)
 	local customer = state.Customer
 	local text, marks, world = "", {}, nil
 	local bag = config.MonsterName("MrBag")
+	local dist = guideDistance()
+	local lesson = not self.LessonDone and dist ~= nil and (step >= 6 or not customer)
+	local praise = self.PraiseUntil ~= nil and os.clock() < self.PraiseUntil
 
-	if step == 1 then
+	if praise then
+		text = "Got it! Report every change you spot."
+	elseif lesson and dist > LESSON_NEAR then
+		text = "Something changed! Follow the blue arrow."
+	elseif lesson then
+		text = Common.Pick("There it is. Press R, then click it.", "There it is. Tap REPORT, then tap it.")
+		marks = {"Report"}
+	elseif step == 1 then
 		text = "Wait by the window. A neighbor is coming."
 	elseif step == 2 then
 		text = Common.Pick("Press Q to open the tab book.", "Tap BOOK to open the tab book.")
@@ -166,10 +195,7 @@ function Tutorial:Render(state)
 		text = "All matches? Sell. Anything off? Close the shutter."
 		marks = {"Sell", "Shutter"}
 	elseif step == 6 then
-		text = Common.Pick(
-			"Something changed in the store? Press R, then click it.",
-			"Something changed in the store? Tap REPORT, then tap it.")
-		marks = {"Report"}
+		text = "Things in here change on their own. A blue arrow will show you."
 	elseif step == 7 then
 		local secs = config.Flashlight and config.Flashlight.Battery or 14
 		text = Common.Pick(
@@ -182,20 +208,26 @@ function Tutorial:Render(state)
 
 	-- Con el cuaderno abierto el aviso va dentro del cuaderno (Book:SetCoach)
 	local bookOpen = state.BookOpen ~= nil and state.BookOpen[self.Deps.myId] == true
-	if self.Active and not bookOpen then
+	if self.Active and not bookOpen and text ~= "" then
+		local actions = if step < 8 then {self.NextAction, self.SkipAction} else {self.DoneAction}
+		if praise then
+			actions = nil
+		elseif lesson then
+			actions = {self.SkipAction} -- se pasa haciendolo, no con OK
+		end
 		self.Deps.Notice:Set("Tutorial", {
 			Priority = "goal",
 			Rank = 30,
 			Text = text,
-			Chip = string.format("%d/%d", math.min(step, STEP_COUNT), STEP_COUNT),
-			Actions = if step < 8 then {self.NextAction, self.SkipAction} else {self.DoneAction},
+			Chip = string.format("%d/%d", if lesson or praise then 6 else math.min(step, STEP_COUNT), STEP_COUNT),
+			Actions = actions,
 		})
 	else
 		self.Deps.Notice:Set("Tutorial", nil)
 	end
 
 	-- Resaltados: solo se rehacen cuando cambia lo que se marca
-	local key = tostring(step) .. "|" .. table.concat(marks, ",") .. "|" .. (world and world:GetFullName() or "")
+	local key = (if lesson then "lesson" else tostring(step)) .. "|" .. table.concat(marks, ",") .. "|" .. (world and world:GetFullName() or "")
 	if self.Marked ~= key then
 		self:ClearHighlights()
 		self.Marked = key
@@ -236,10 +268,17 @@ function Tutorial:Advance()
 		return
 	end
 	if self.Step >= 8 then
-		self:Finish(true)
-		return
+		if self.LessonDone then
+			self:Finish(true)
+			return
+		end
+		self.Step = WAITING
+	else
+		self.Step += 1
+		if self.Step == 6 and self.LessonDone then
+			self.Step = 7
+		end
 	end
-	self.Step += 1
 	self.StepAt = os.clock()
 	self.Marked = nil
 	if self.State then
@@ -255,8 +294,10 @@ function Tutorial:Event(name)
 	if name == "Decision" and self.Step >= 2 and self.Step <= 5 then
 		self.Step = 5
 		self:Advance()
-	elseif name == "Reported" and self.Step == 6 then
-		self:Advance()
+	elseif name == "Reported" and not self.LessonDone then
+		-- El servidor quita la anomalia si el reporte acerto: Update compara cuantas quedan
+		self.ReportedAt = os.clock()
+		self.CountBefore = activeAnomalies()
 	end
 end
 
@@ -311,6 +352,24 @@ function Tutorial:Update(state)
 	end
 	local bookOpen = state.BookOpen ~= nil and state.BookOpen[myId] == true
 
+	-- Primera anomalia reportada: se felicita y la leccion no vuelve a salir
+	if self.ReportedAt then
+		if state.Chase or os.clock() - self.ReportedAt > REPORT_WAIT then
+			self.ReportedAt = nil
+		elseif activeAnomalies() < self.CountBefore then
+			self.ReportedAt = nil
+			self.LessonDone = true
+			self.PraiseUntil = os.clock() + PRAISE_TIME
+			if self.Step == 6 then
+				self:Advance()
+			end
+		end
+	end
+	if self.Step == WAITING and self.LessonDone and os.clock() >= self.PraiseUntil then
+		self:Finish(true)
+		return
+	end
+
 	-- Avance automatico segun lo que hace el jugador
 	local step = self.Step
 	if step == 1 and customer then
@@ -329,8 +388,8 @@ function Tutorial:Update(state)
 	if self.Step == 8 and not self.DoneTimer then
 		self.DoneTimer = true
 		task.delay(6, function()
-			if not self.Finished then
-				self:Finish(true)
+			if not self.Finished and self.Step == 8 then
+				self:Advance() -- cierra, o espera callado si falta la primera anomalia
 			end
 		end)
 	end

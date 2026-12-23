@@ -6,8 +6,8 @@
 -- carpeta UI (ModuleScripts).
 --
 -- Zonas fijas (medidas en Common.Zones, nada se encima y el centro queda libre):
---   arriba al centro: HUD delgado (hora, noche, monedas)
---   justo debajo: UNA sola voz (UI/Notice): peligro > objetivo > aviso, maximo 2 lineas. Nada mas pone texto flotante.
+--   en la linea de los botones de Roblox: HUD (hora, noche, monedas); si no cabe, baja a la primera fila
+--   arriba al centro: UNA sola voz (UI/Notice): peligro > objetivo > aviso, maximo 2 lineas. Nada mas pone texto flotante.
 --   arriba a la izquierda: tareas (contador plegable)
 --   arriba a la derecha: columna de botones (Libro, Reportar, Linterna) y a su izquierda la camara y revivir
 --   abajo al centro: pedido (o espectador / vida extra cuando te atrapan)
@@ -24,6 +24,7 @@ local CollectionService = game:GetService("CollectionService")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared:WaitForChild("Config"))
 local CharacterBuilder = require(Shared:WaitForChild("CharacterBuilder"))
+local BookArt = require(Shared:WaitForChild("BookArt"))
 local MrBagModel = require(Shared:WaitForChild("MrBagModel"))
 local SmilerModel = require(Shared:WaitForChild("SmilerModel"))
 local Sounds = require(Shared:WaitForChild("Sounds"))
@@ -58,9 +59,7 @@ local player = Players.LocalPlayer
 local playerGui = player:WaitForChild("PlayerGui")
 local myId = tostring(player.UserId)
 
-local DARK = Common.DARK
-local WHITE = Common.WHITE
-local make, corner, label, button = Common.make, Common.corner, Common.label, Common.button
+local make, corner, label = Common.make, Common.corner, Common.label
 
 local screen = Instance.new("ScreenGui")
 screen.Name = "GameUI"
@@ -109,42 +108,166 @@ local function cinematicPlaying()
 end
 
 ---------------------------------------------------------------------
--- HUD de arriba: una sola linea delgada con hora, noche y monedas
+-- HUD de arriba: una placa con hora, noche y monedas, separadas por filetes. Vive en su propio ScreenGui, en el
+-- espacio libre a la derecha de los botones de Roblox; si ahi no cabe, vuelve a la primera fila de la pantalla.
 ---------------------------------------------------------------------
+local topScreen = Instance.new("ScreenGui")
+topScreen.Name = "GameHud"
+topScreen.ResetOnSpawn = false
+topScreen.DisplayOrder = -1 -- la carta, el cuaderno y el recibo lo tapan
+topScreen.ScreenInsets = Enum.ScreenInsets.TopbarSafeInsets
+topScreen.Parent = playerGui
+-- En las cinematicas se apaga "screen": este tambien
+screen:GetPropertyChangedSignal("Enabled"):Connect(function()
+	topScreen.Enabled = screen.Enabled
+end)
+
 local top = make("Frame", {
 	Name = "Hud",
 	AnchorPoint = Vector2.new(0.5, 0),
-	Size = UDim2.new(0, 270, 0, 22),
+	Size = UDim2.new(0, 288, 0, 40),
 	Position = UDim2.new(0.5, 0, 0, 2),
-	BackgroundColor3 = DARK,
-	BackgroundTransparency = 0.35,
 	Visible = false, -- aparece con el primer estado (en el lobby tampoco se ve)
 	ZIndex = 2,
 }, gui)
-corner(top, 11)
+Common.plate(top)
 
-local function hudLabel(x, w, color, text)
-	local l = label(top, {
-		Size = UDim2.new(w, -4, 1, 0),
-		Position = UDim2.new(x, 2, 0, 0),
+-- Piezas y acomodo de la placa
+local hudBar = {Pips = {}, Cells = {}, X = {0, 0.375, 0.72, 1}}
+hudBar.Root = make("Frame", {Name = "Root", BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1)}, topScreen)
+hudBar.Scale = make("UIScale", {Scale = 1}, hudBar.Root)
+for i = 1, 3 do
+	hudBar.Cells[i] = make("Frame", {
+		BackgroundTransparency = 1,
+		Position = UDim2.fromScale(hudBar.X[i], 0),
+		Size = UDim2.fromScale(hudBar.X[i + 1] - hudBar.X[i], 1),
+		ZIndex = 3,
+	}, top)
+	if i > 1 then
+		make("Frame", {
+			Name = "Rule",
+			AnchorPoint = Vector2.new(0.5, 0.5),
+			Position = UDim2.fromScale(hudBar.X[i], 0.5),
+			Size = UDim2.new(0, 1, 0.6, 0),
+			BackgroundColor3 = Common.BRASS,
+			BackgroundTransparency = 0.45,
+			BorderSizePixel = 0,
+			ZIndex = 3,
+		}, top)
+	end
+end
+local function hudLabel(cell, color, text)
+	local l = label(hudBar.Cells[cell], {
+		Size = UDim2.new(1, -12, 1, 0),
+		Position = UDim2.new(0, 6, 0, 0),
 		Text = text,
-		Font = Enum.Font.GothamBold,
+		FontFace = Common.SERIF,
 		TextColor3 = color,
 		TextWrapped = false,
 		TextXAlignment = Enum.TextXAlignment.Center,
 		TextYAlignment = Enum.TextYAlignment.Center,
-		ZIndex = 3,
+		ZIndex = 4,
 	})
-	Common.fit(l, 12, 18)
-	return l
+	return Common.fit(l, 12, 17)
 end
-local clockLabel = hudLabel(0.02, 0.3, WHITE, "--:--")
-local nightLabel = hudLabel(0.33, 0.39, Color3.fromRGB(170, 190, 255), "Lobby")
-local coinsLabel = hudLabel(0.79, 0.19, Color3.fromRGB(255, 215, 90), "0")
-coinsLabel.TextXAlignment = Enum.TextXAlignment.Left
-local coinIcon = Common.icon(top, "coin", 13)
-coinIcon.AnchorPoint = Vector2.new(1, 0.5)
-coinIcon.Position = UDim2.new(0.79, 0, 0.5, 0)
+local clockLabel = hudLabel(1, Common.CREAM, "--:--")
+local nightLabel = hudLabel(2, Common.CREAM, "Lobby")
+nightLabel.TextWrapped = true -- "Before the shift" va en dos lineas
+local coinsLabel = hudLabel(3, Common.BRASS_LIVE, "0")
+hudBar.ClockIcon = Common.icon(hudBar.Cells[1], "clock", 20, Common.BRASS)
+hudBar.CoinIcon = Common.icon(hudBar.Cells[3], "coin", 20)
+for _, icon in ipairs({hudBar.ClockIcon, hudBar.CoinIcon}) do
+	icon.AnchorPoint = Vector2.new(0, 0.5)
+	icon.Position = UDim2.new(0, 8, 0.5, 0)
+end
+
+-- Muescas de la noche (modo rapido): pasadas en laton, la de hoy encendida, las que faltan apagadas
+hudBar.PipRow = make("Frame", {
+	Name = "Nights",
+	AnchorPoint = Vector2.new(0.5, 1),
+	Position = UDim2.new(0.5, 0, 1, -8),
+	Size = UDim2.new(1, -12, 0, 5),
+	BackgroundTransparency = 1,
+	Visible = false,
+	ZIndex = 4,
+}, hudBar.Cells[2])
+make("UIListLayout", {
+	FillDirection = Enum.FillDirection.Horizontal,
+	HorizontalAlignment = Enum.HorizontalAlignment.Center,
+	SortOrder = Enum.SortOrder.LayoutOrder,
+	Padding = UDim.new(0, 3),
+}, hudBar.PipRow)
+for i = 1, math.max(1, Config.TotalNights or 5) do
+	local pip = make("Frame", {Size = UDim2.fromOffset(12, 5), BorderSizePixel = 0, LayoutOrder = i, ZIndex = 4}, hudBar.PipRow)
+	corner(pip, 2)
+	hudBar.Pips[i] = pip
+end
+
+-- night = nil: sin muescas (modo infinito o antes del turno)
+function hudBar.SetNight(night)
+	if hudBar.Night == night and hudBar.Drawn then
+		return
+	end
+	hudBar.Night, hudBar.Drawn = night, true
+	hudBar.PipRow.Visible = night ~= nil
+	nightLabel.Size = if night then UDim2.new(1, -12, 1, -16) else UDim2.new(1, -12, 1, 0)
+	nightLabel.Position = UDim2.new(0, 6, 0, if night then 3 else 0)
+	for i, pip in ipairs(hudBar.Pips) do
+		pip.BackgroundColor3 = if night and i < night then Common.BRASS
+			elseif i == night then Common.BRASS_LIVE
+			else Common.PLATE_LOW
+	end
+end
+hudBar.SetNight(nil)
+
+-- Cabe junto a los botones de Roblox? (AbsoluteSize puede llegar en cero al inicio: entonces no)
+function hudBar.Fits(scale)
+	local area = topScreen.AbsoluteSize / scale
+	return area.X >= Common.HUD_MIN_W + 8 and area.Y >= 30
+end
+
+function hudBar.Place(Z)
+	local s = Z.Scale
+	local w, h = Z.HudW, Z.HudH
+	if Common.HudInTopbar then
+		local area = topScreen.AbsoluteSize
+		if area.X / s < w + 8 then
+			w = Common.HUD_MIN_W
+		end
+		h = math.clamp(math.floor(area.Y / s) - 4, 26, h + 2)
+		hudBar.Scale.Scale = s
+		hudBar.Root.Size = UDim2.fromScale(1 / s, 1 / s)
+		-- Al centro de la pantalla mientras no toque los botones de Roblox
+		local half = w * s / 2
+		local left = topScreen.AbsolutePosition.X
+		local lo, hi = left + half + 4, left + area.X - half - 4
+		local center = math.clamp(screen.AbsolutePosition.X + screen.AbsoluteSize.X / 2, lo, math.max(lo, hi))
+		top.Position = UDim2.new(0, (center - left) / s, 0.5, -h // 2)
+		top.Parent = hudBar.Root
+	else
+		w = math.min(w, Z.W - 2 * Z.Margin)
+		top.Position = UDim2.new(0.5, 0, 0, Z.HudY)
+		top.Parent = gui
+	end
+	top.Size = UDim2.fromOffset(w, h)
+	-- Angosto: se quita el reloj dibujado y la hora usa todo su espacio
+	local roomy = w >= 280
+	local icon = if Z.Compact then 18 else 22
+	hudBar.ClockIcon.Visible = roomy
+	hudBar.ClockIcon.Size = UDim2.fromOffset(icon, icon)
+	hudBar.CoinIcon.Size = UDim2.fromOffset(icon, icon)
+	local inset = icon + 12
+	clockLabel.Position = UDim2.fromOffset(if roomy then inset else 4, 0)
+	clockLabel.Size = UDim2.new(1, -(if roomy then inset + 4 else 8), 1, 0)
+	coinsLabel.Position = UDim2.fromOffset(inset, 0)
+	coinsLabel.Size = UDim2.new(1, -(inset + 4), 1, 0)
+	maxSize(clockLabel, Z.FontHud)
+	maxSize(coinsLabel, Z.FontHud)
+	maxSize(nightLabel, Z.FontHud - 2)
+	for _, pip in ipairs(hudBar.Pips) do
+		pip.Size = UDim2.fromOffset(if not roomy then 10 elseif Z.Compact then 13 else 18, 5)
+	end
+end
 
 ---------------------------------------------------------------------
 -- La voz unica: todo mensaje flotante del juego pasa por aqui
@@ -174,8 +297,8 @@ Remotes.Notify.OnClientEvent:Connect(function(text)
 end)
 
 ---------------------------------------------------------------------
--- Pedido en la ventanilla (abajo al centro): productos con casilla y donde encontrarlos, lo que llevas,
--- paciencia y los dos botones. No repite lo que dice el vecino (eso va en su globo).
+-- Pedido en la ventanilla (abajo al centro), como comanda de papel: pestana con el nombre, paciencia, productos con
+-- foto, casilla y donde encontrarlos, lo que llevas y lo que debe, y los dos botones. No repite lo que dice el vecino.
 ---------------------------------------------------------------------
 local orderRoot = make("Frame", {
 	Name = "OrderArea",
@@ -190,169 +313,187 @@ make("UIListLayout", {
 	SortOrder = Enum.SortOrder.LayoutOrder,
 	HorizontalAlignment = Enum.HorizontalAlignment.Center,
 	VerticalAlignment = Enum.VerticalAlignment.Bottom,
-	Padding = UDim.new(0, 3),
 }, orderRoot)
 
 local orderHeader = make("Frame", {
 	Name = "Header",
-	Size = UDim2.new(1, 0, 0, 30),
+	Size = UDim2.new(1, 0, 0, 32),
 	BackgroundTransparency = 1,
 	LayoutOrder = 1,
 }, orderRoot)
 
--- Pestana para plegar el pedido (queda una lengueta con la paciencia). El area de toque es mas alta que el dibujo.
-local orderTab = make("TextButton", {
-	Name = "OrderTab",
-	Size = UDim2.new(0, 96, 0, 30),
-	BackgroundTransparency = 1,
-	Text = "",
-}, orderHeader)
-local tabPill = make("Frame", {
-	AnchorPoint = Vector2.new(0, 1),
-	Position = UDim2.new(0, 0, 1, 0),
-	Size = UDim2.new(1, 0, 0, 22),
-	BackgroundColor3 = DARK,
-	BackgroundTransparency = 0.2,
-	BorderSizePixel = 0,
-}, orderTab)
-corner(tabPill, 6)
--- Quien esta en la ventanilla: su nombre, al lado de la lengueta. Tocarlo abre su pagina del cuaderno.
+-- Quien esta en la ventanilla: su nombre en la pestana de la comanda. Tocarlo abre su pagina del cuaderno.
+-- El area de toque (44) sube un poco mas que el dibujo.
 local nameTag = make("TextButton", {
 	Name = "CustomerName",
-	AnchorPoint = Vector2.new(1, 1),
-	Position = UDim2.fromScale(1, 1),
-	Size = UDim2.new(0, 220, 1, 0),
+	AnchorPoint = Vector2.new(0, 1),
+	Position = UDim2.fromScale(0, 1),
+	Size = UDim2.new(0, 170, 0, 44),
 	BackgroundTransparency = 1,
 	Text = "",
 }, orderHeader)
 local namePill = make("Frame", {
-	AnchorPoint = Vector2.new(1, 1),
-	Position = UDim2.fromScale(1, 1),
-	Size = UDim2.new(1, 0, 1, 0),
-	BackgroundColor3 = Common.PAPER,
-	BorderSizePixel = 0,
+	AnchorPoint = Vector2.new(0, 1),
+	Position = UDim2.new(0, 0, 1, 5), -- se mete debajo del papel
+	Size = UDim2.new(1, 0, 0, 34),
 }, nameTag)
-corner(namePill, 5)
-Common.stroke(namePill, Color3.fromRGB(96, 66, 36), 1.5, 0.2)
-make("UIGradient", {Rotation = 90, Color = ColorSequence.new(Color3.new(1, 1, 1), Color3.fromRGB(224, 212, 186))}, namePill)
+Common.ticket(namePill, Color3.fromRGB(222, 204, 160))
 local nameText = label(namePill, {
-	Size = UDim2.new(1, -40, 1, 0),
+	Size = UDim2.new(1, -42, 1, -5),
 	Position = UDim2.new(0, 10, 0, 0),
-	FontFace = Font.new("rbxasset://fonts/families/Merriweather.json", Enum.FontWeight.Bold),
+	FontFace = Common.SERIF,
 	TextColor3 = Common.INK,
 	TextXAlignment = Enum.TextXAlignment.Left,
 	TextWrapped = false,
 })
 Common.fit(nameText, 12, 19)
 nameText.TextTruncate = Enum.TextTruncate.AtEnd
-local nameIcon = Common.icon(namePill, "book", 18, Color3.fromRGB(110, 74, 40))
-nameIcon.AnchorPoint = Vector2.new(1, 0.5)
-nameIcon.Position = UDim2.new(1, -8, 0.5, 0)
+do
+	local nameIcon = Common.icon(namePill, "book", 20, Color3.fromRGB(110, 74, 40))
+	nameIcon.AnchorPoint = Vector2.new(1, 0.5)
+	nameIcon.Position = UDim2.new(1, -8, 0.5, -3)
+end
 
-local orderTabText = label(tabPill, {
-	Size = UDim2.new(1, -8, 1, -5),
-	Position = UDim2.new(0, 4, 0, 0),
-	Font = Enum.Font.GothamBold,
-	TextSize = 12,
-	Text = "v Order",
-	TextWrapped = false,
-	TextXAlignment = Enum.TextXAlignment.Center,
-	TextYAlignment = Enum.TextYAlignment.Center,
-})
-local tabBack = make("Frame", {
-	Size = UDim2.new(1, -12, 0, 3),
-	Position = UDim2.new(0, 6, 1, -5),
-	BackgroundColor3 = Color3.fromRGB(45, 45, 55),
+-- Paciencia: barra ancha con marcas. Queda a la vista aunque se pliegue el pedido.
+local patience = make("Frame", {
+	Name = "Patience",
+	AnchorPoint = Vector2.new(0, 1),
+	Position = UDim2.new(0, 176, 1, -4),
+	Size = UDim2.new(1, -226, 0, 24),
+}, orderHeader)
+Common.plate(patience)
+do
+	local icon = Common.icon(patience, "clock", 16, Common.CREAM)
+	icon.AnchorPoint = Vector2.new(0, 0.5)
+	icon.Position = UDim2.new(0, 6, 0.5, 0)
+end
+local patienceBack = make("Frame", {
+	AnchorPoint = Vector2.new(0, 0.5),
+	Position = UDim2.new(0, 28, 0.5, 0),
+	Size = UDim2.new(1, -36, 0, 10),
+	BackgroundColor3 = Common.PLATE_LOW,
 	BorderSizePixel = 0,
-}, tabPill)
-corner(tabBack, 2)
-local tabFill = make("Frame", {Size = UDim2.new(1, 0, 1, 0), BackgroundColor3 = Color3.fromRGB(120, 210, 120), BorderSizePixel = 0}, tabBack)
-corner(tabFill, 2)
+}, patience)
+corner(patienceBack, 3)
+local PATIENCE_COLORS = {Calm = Color3.fromRGB(122, 178, 116), Low = Color3.fromRGB(232, 164, 62), Out = Color3.fromRGB(222, 88, 68)}
+local patienceFill = make("Frame", {
+	Size = UDim2.new(1, 0, 1, 0),
+	BackgroundColor3 = PATIENCE_COLORS.Calm,
+	BorderSizePixel = 0,
+}, patienceBack)
+corner(patienceFill, 3)
+for i = 1, 3 do
+	make("Frame", {
+		Name = "Mark",
+		AnchorPoint = Vector2.new(0.5, 0),
+		Position = UDim2.fromScale(i / 4, 0),
+		Size = UDim2.new(0, 2, 1, 0),
+		BackgroundColor3 = Common.PLATE,
+		BorderSizePixel = 0,
+	}, patienceBack)
+end
+local patienceTarget, patienceShown = 1, 1
+
+-- Plegar y desplegar la comanda
+local orderTab = make("TextButton", {
+	Name = "OrderTab",
+	AnchorPoint = Vector2.new(1, 1),
+	Position = UDim2.fromScale(1, 1),
+	Size = UDim2.new(0, 44, 0, 44),
+	BackgroundTransparency = 1,
+	Text = "",
+}, orderHeader)
+local tabPlate = make("Frame", {
+	AnchorPoint = Vector2.new(1, 1),
+	Position = UDim2.new(1, 0, 1, -4),
+	Size = UDim2.fromOffset(38, 24),
+}, orderTab)
+Common.plate(tabPlate)
+local tabIcon = Common.icon(tabPlate, "down", 16, Common.CREAM)
+tabIcon.AnchorPoint = Vector2.new(0.5, 0.5)
+tabIcon.Position = UDim2.fromScale(0.5, 0.5)
 
 local panel = make("Frame", {
 	Name = "CustomerPanel",
 	Size = UDim2.new(1, 0, 0, 70),
-	BackgroundColor3 = DARK,
-	BackgroundTransparency = 0.15,
 	LayoutOrder = 2,
 }, orderRoot)
-corner(panel, 10)
-local panelPad = make("UIPadding", {PaddingTop = UDim.new(0, 6), PaddingBottom = UDim.new(0, 6), PaddingLeft = UDim.new(0, 8), PaddingRight = UDim.new(0, 8)}, panel)
+Common.ticket(panel)
 
--- Izquierda: paciencia (franja fina), productos y lo que llevas
-local info = make("Frame", {Name = "Info", Size = UDim2.new(1, -170, 1, 0), BackgroundTransparency = 1}, panel)
-make("UIListLayout", {SortOrder = Enum.SortOrder.LayoutOrder, Padding = UDim.new(0, 2)}, info)
+-- Izquierda: productos y, bajo una linea, lo que llevas y lo que debe
+local info = make("Frame", {Name = "Info", Size = UDim2.new(1, -170, 1, -12), Position = UDim2.fromOffset(8, 6), BackgroundTransparency = 1}, panel)
+local tiles = make("Frame", {Name = "Items", Size = UDim2.new(1, 0, 0, 40), BackgroundTransparency = 1}, info)
 
-local patienceBack = make("Frame", {
-	Size = UDim2.new(1, 0, 0, 5),
-	BackgroundColor3 = Color3.fromRGB(45, 45, 55),
-	BorderSizePixel = 0,
-	LayoutOrder = 1,
-}, info)
-corner(patienceBack, 3)
-local patienceFill = make("Frame", {
-	Size = UDim2.new(1, 0, 1, 0),
-	BackgroundColor3 = Color3.fromRGB(120, 210, 120),
-	BorderSizePixel = 0,
-}, patienceBack)
-corner(patienceFill, 3)
-local patienceTarget, patienceShown = 1, 1
-
--- Lista del pedido (1 o 2 productos). Cada fila: casilla, nombre y donde encontrarlo.
+-- Lista del pedido (1 o 2 productos, lado a lado): foto con casilla, nombre y donde encontrarlo
 local orderRows = {}
 for i = 1, 3 do
 	local row = make("Frame", {
-		Size = UDim2.new(1, 0, 0, 20),
-		BackgroundColor3 = Color3.fromRGB(34, 38, 50),
-		BackgroundTransparency = 0.2,
+		Size = UDim2.fromScale(1, 1),
+		BackgroundTransparency = 1,
 		Visible = false,
-		LayoutOrder = 1 + i,
-	}, info)
-	corner(row, 5)
-	local check = make("Frame", {
-		Size = UDim2.new(0, 12, 0, 12),
-		Position = UDim2.new(0, 4, 0.5, -6),
-		BackgroundColor3 = Color3.fromRGB(45, 48, 60),
+	}, tiles)
+	local photo = make("Frame", {
+		Name = "Photo",
+		Size = UDim2.fromOffset(38, 38),
+		Position = UDim2.fromOffset(1, 1),
+		BackgroundColor3 = Color3.fromRGB(250, 245, 230),
 		BorderSizePixel = 0,
 	}, row)
-	corner(check, 3)
-	Common.stroke(check, Color3.fromRGB(190, 190, 200), 1.5, 0.2)
-	local mark = label(check, {
-		Size = UDim2.new(1, 0, 1, 0),
-		Font = Enum.Font.GothamBold,
-		Text = "",
-		TextWrapped = false,
-		TextXAlignment = Enum.TextXAlignment.Center,
-		TextYAlignment = Enum.TextYAlignment.Center,
-	})
-	Common.fit(mark, 12, 16)
+	corner(photo, 4)
+	Common.stroke(photo, Color3.fromRGB(96, 66, 36), 1, 0.45)
+	-- Respaldo mientras carga la foto, o si la tienda no vende eso
+	local blank = Common.icon(photo, "sell", 20, Color3.fromRGB(176, 150, 108))
+	blank.AnchorPoint = Vector2.new(0.5, 0.5)
+	blank.Position = UDim2.fromScale(0.5, 0.5)
+	local image = make("ImageLabel", {
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = UDim2.fromScale(0.5, 0.5),
+		Size = UDim2.new(1, -4, 1, -4),
+		BackgroundTransparency = 1,
+		ScaleType = Enum.ScaleType.Fit,
+		Image = "",
+		ZIndex = 8, -- encima del dibujo de respaldo
+	}, photo)
+	local function showBlank()
+		blank.Visible = image.Image == "" or not image.IsLoaded
+	end
+	image:GetPropertyChangedSignal("IsLoaded"):Connect(showBlank)
+	image:GetPropertyChangedSignal("Image"):Connect(showBlank)
+	local check, setDone = Common.checkbox(photo, 16, 9)
+	check.AnchorPoint = Vector2.new(1, 1)
+	check.Position = UDim2.new(1, 4, 1, 1)
 	local name = label(row, {
-		Size = UDim2.new(0.56, -26, 1, 0),
-		Position = UDim2.new(0, 24, 0, 0),
-		Font = Enum.Font.GothamBold,
+		Font = Common.UI_BOLD,
+		TextColor3 = Common.INK,
 		TextXAlignment = Enum.TextXAlignment.Left,
-		TextWrapped = false,
+		TextYAlignment = Enum.TextYAlignment.Center,
 	})
 	Common.fit(name, 12, 16)
 	name.TextTruncate = Enum.TextTruncate.AtEnd
 	local where = label(row, {
-		Size = UDim2.new(0.44, -8, 1, 0),
-		Position = UDim2.new(0.56, 0, 0, 0),
-		Font = Enum.Font.GothamBold,
-		TextColor3 = Color3.fromRGB(150, 230, 170),
-		TextXAlignment = Enum.TextXAlignment.Right,
+		Font = Common.UI_BOLD,
+		TextColor3 = Common.GREEN_INK,
+		TextXAlignment = Enum.TextXAlignment.Left,
+		TextYAlignment = Enum.TextYAlignment.Center,
 		TextWrapped = false,
 	})
 	Common.fit(where, 12, 16)
 	where.TextTruncate = Enum.TextTruncate.AtEnd
-	orderRows[i] = {Row = row, Check = check, Mark = mark, Name = name, Where = where}
+	orderRows[i] = {Row = row, Photo = photo, Image = image, ShowBlank = showBlank, SetDone = setDone, Name = name, Where = where}
 end
 
 -- Ultima linea: lo que llevas a la izquierda, lo que debe el vecino (state.Order.Owes) a la derecha
-local subRow = make("Frame", {Size = UDim2.new(1, 0, 0, 16), BackgroundTransparency = 1, LayoutOrder = 9}, info)
+local subRow = make("Frame", {
+	AnchorPoint = Vector2.new(0, 1),
+	Position = UDim2.fromScale(0, 1),
+	Size = UDim2.new(1, 0, 0, 16),
+	BackgroundTransparency = 1,
+}, info)
+make("Frame", {Name = "Rule", Size = UDim2.new(1, 0, 0, 1), BackgroundColor3 = Common.INK_SOFT, BackgroundTransparency = 0.55, BorderSizePixel = 0}, subRow)
 local holdingLabel = label(subRow, {
-	Size = UDim2.new(0.62, -4, 1, 0),
-	TextColor3 = Color3.fromRGB(180, 200, 255),
+	Size = UDim2.new(0.6, -4, 1, -2),
+	Position = UDim2.fromOffset(0, 2),
+	TextColor3 = Common.INK_SOFT,
 	TextXAlignment = Enum.TextXAlignment.Left,
 	TextWrapped = false,
 	Text = "Holding: nothing",
@@ -360,9 +501,10 @@ local holdingLabel = label(subRow, {
 Common.fit(holdingLabel, 12, 15)
 holdingLabel.TextTruncate = Enum.TextTruncate.AtEnd
 local owesLabel = label(subRow, {
-	Size = UDim2.new(0.38, 0, 1, 0),
-	Position = UDim2.new(0.62, 0, 0, 0),
-	TextColor3 = Color3.fromRGB(255, 215, 120),
+	Size = UDim2.new(0.4, 0, 1, -2),
+	Position = UDim2.new(0.6, 0, 0, 2),
+	Font = Common.UI_BOLD,
+	TextColor3 = Common.INK,
 	TextXAlignment = Enum.TextXAlignment.Right,
 	TextWrapped = false,
 	Text = "",
@@ -370,44 +512,60 @@ local owesLabel = label(subRow, {
 })
 Common.fit(owesLabel, 12, 15)
 
--- Derecha: Vender y Cerrar la cortina, lado a lado
+-- Derecha: Vender y Cerrar la cortina, como letreros esmaltados
 local decisionRow = make("Frame", {
 	Name = "Decision",
 	AnchorPoint = Vector2.new(1, 0.5),
-	Position = UDim2.new(1, 0, 0.5, 0),
+	Position = UDim2.new(1, -8, 0.5, 0),
 	Size = UDim2.new(0, 160, 0, 40),
 	BackgroundTransparency = 1,
 }, panel)
-local sellButton = button(decisionRow, "Sell", Color3.fromRGB(46, 140, 80), {
-	Size = UDim2.new(0.5, -3, 1, 0),
-})
-local shutterButton = button(decisionRow, "Close the shutter", Color3.fromRGB(170, 50, 45), {
-	Size = UDim2.new(0.5, -3, 1, 0),
-	Position = UDim2.new(0.5, 3, 0, 0),
-})
-Common.fit(sellButton, 12, 20)
-Common.fit(shutterButton, 12, 20)
+local function decisionButton(name, color, icon, x)
+	local b = make("TextButton", {
+		Name = name,
+		Size = UDim2.new(0.5, -4, 1, 0),
+		Position = UDim2.new(x, if x > 0 then 4 else 0, 0, 0),
+	}, decisionRow)
+	local face = Common.enamel(b, color, true).Face
+	local holder = Common.icon(face, icon, 20, Common.CREAM)
+	holder.AnchorPoint = Vector2.new(0.5, 0)
+	local text = label(face, {Font = Common.UI_BOLD, TextColor3 = Common.CREAM, Text = name, ZIndex = 3})
+	Common.fit(text, 12, 17) -- la frase puede ser larga ("Open the gate"): hasta dos lineas
+	return b, text, holder
+end
+local sellButton, sellText, sellIcon = decisionButton("Sell", Common.ENAMEL_GREEN_DEEP, "sell", 0)
+local shutterButton, shutterText, shutterIcon = decisionButton("Shutter", Common.ENAMEL_RED, "shutter", 0.5)
 
 local orderCollapsed = false
 local shownRows = 0
 local function applyCollapse()
 	panel.Visible = not orderCollapsed
-	orderTabText.Text = if orderCollapsed then "^ Order" else "v Order"
-	tabBack.Visible = orderCollapsed
+	Common.paintIcon(tabIcon, if orderCollapsed then "up" else "down", Common.CREAM)
 end
 orderTab.Activated:Connect(function()
 	orderCollapsed = not orderCollapsed
 	applyCollapse()
 end)
 
--- Alto del panel segun cuantos productos hay (nunca pasa de lo que cabe en la zona)
+-- Alto fijo del papel; los productos se reparten el ancho
 local function sizeOrderPanel()
 	local Z = Common.Z
-	local pad = if Z.Compact then 5 else 8
-	local bar = if Z.Compact then 4 else 7
-	local rows = shownRows * (Z.OrderRow + 2)
-	local left = bar + 2 + rows + (Z.FontSmall + 4)
-	panel.Size = UDim2.new(1, 0, 0, math.max(left, Z.OrderBtnH) + pad * 2)
+	local sub = Z.FontSmall + 6
+	panel.Size = UDim2.new(1, 0, 0, math.max(Z.OrderTile + 2 + sub, Z.OrderBtnH) + 12)
+	local n, gap = math.max(shownRows, 1), 6
+	-- Con poco ancho por producto, la foto se achica para que el nombre se lea
+	local width = (Z.OrderW - (Z.OrderBtnW * 2 + 8) - 24 - gap * (n - 1)) / n
+	local photo = if width < 118 then 26 else Z.OrderTile - 2
+	local whereH = Z.FontSmall + 3
+	for i, r in ipairs(orderRows) do
+		r.Row.Size = UDim2.new(1 / n, -gap * (n - 1) / n, 1, 0)
+		r.Row.Position = UDim2.new((i - 1) / n, gap * (i - 1) / n, 0, 0)
+		r.Photo.Size = UDim2.fromOffset(photo, photo)
+		r.Name.Position = UDim2.fromOffset(photo + 8, 0)
+		r.Name.Size = UDim2.new(1, -(photo + 8), 1, -whereH)
+		r.Where.Position = UDim2.new(0, photo + 8, 1, -whereH)
+		r.Where.Size = UDim2.new(1, -(photo + 8), 0, whereH)
+	end
 end
 
 ---------------------------------------------------------------------
@@ -903,15 +1061,19 @@ local spectate = make("Frame", {
 	AnchorPoint = Vector2.new(0.5, 1),
 	Position = UDim2.new(0.5, 0, 1, -6),
 	Size = UDim2.new(0, 360, 0, 40),
-	BackgroundColor3 = DARK,
-	BackgroundTransparency = 0.2,
 	Visible = false,
 }, gui)
-corner(spectate, 10)
-local spectateLabel = label(spectate, {Size = UDim2.new(1, -90, 1, -8), Position = UDim2.new(0, 45, 0, 4), TextXAlignment = Enum.TextXAlignment.Center, TextYAlignment = Enum.TextYAlignment.Center})
+Common.plate(spectate)
+local spectateLabel = label(spectate, {TextColor3 = Common.CREAM, Size = UDim2.new(1, -90, 1, -8), Position = UDim2.new(0, 45, 0, 4), TextXAlignment = Enum.TextXAlignment.Center, TextYAlignment = Enum.TextYAlignment.Center})
 Common.fit(spectateLabel, 12, 17)
-local specPrev = button(spectate, "<", Color3.fromRGB(70, 80, 120), {Size = UDim2.new(0, 34, 0, 32), Position = UDim2.new(0, 5, 0.5, -16), TextSize = 18})
-local specNext = button(spectate, ">", Color3.fromRGB(70, 80, 120), {Size = UDim2.new(0, 34, 0, 32), AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -5, 0.5, -16), TextSize = 18})
+local function specArrow(kind, anchor)
+	local b = make("TextButton", {Name = kind, AnchorPoint = Vector2.new(anchor, 0), Size = UDim2.fromOffset(44, 44)}, spectate)
+	local icon = Common.icon(Common.enamel(b, Common.PLATE_LOW).Face, kind, 20, Common.CREAM)
+	icon.AnchorPoint = Vector2.new(0.5, 0.5)
+	icon.Position = UDim2.fromScale(0.5, 0.5)
+	return b
+end
+local specPrev, specNext = specArrow("prev", 0), specArrow("next", 1)
 
 local specIndex = 1
 local function aliveOthers()
@@ -1113,23 +1275,20 @@ RunService.RenderStepped:Connect(function(dt)
 		end
 		patienceShown = patienceShown + (patienceTarget - patienceShown) * math.min(1, dt * 8)
 		local p = patienceShown
-		local color = if p > 0.5 then Color3.fromRGB(120, 210, 120)
-			elseif p > Config.ImpatientAt then Color3.fromRGB(235, 190, 80)
-			else Color3.fromRGB(225, 85, 70)
-		local size = UDim2.new(math.clamp(p, 0, 1), 0, 1, 0)
-		patienceFill.Size = size
+		local color = if p > 0.5 then PATIENCE_COLORS.Calm
+			elseif p > Config.ImpatientAt then PATIENCE_COLORS.Low
+			else PATIENCE_COLORS.Out
+		patienceFill.Size = UDim2.new(math.clamp(p, 0, 1), 0, 1, 0)
 		patienceFill.BackgroundColor3 = color
-		tabFill.Size = size
-		tabFill.BackgroundColor3 = color
 	end
 end)
 
 ---------------------------------------------------------------------
 -- Pedido en el panel: productos con casilla marcada si ya se entregaron y donde encontrarlos
 ---------------------------------------------------------------------
-local function whereText(where)
-	-- En celular solo el lugar (el espacio es poco); en PC con la frase de siempre
-	if Common.Z.Compact then
+local function whereText(where, alone)
+	-- La frase completa solo en PC y con un producto; si no, basta el lugar
+	if Common.Z.Compact or not alone then
 		return tostring(where)
 	end
 	return string.format("Find it: %s", tostring(where))
@@ -1150,18 +1309,18 @@ local function updateOrder(st, customer)
 			local where = order.Locations and order.Locations[id]
 			r.Row.Visible = true
 			r.Name.Text = name
-			r.Name.TextColor3 = if delivered then Color3.fromRGB(150, 230, 170) else WHITE
-			r.Check.BackgroundColor3 = if delivered then Color3.fromRGB(46, 140, 80) else Color3.fromRGB(45, 48, 60)
-			r.Mark.Text = if delivered then "✓" else ""
+			r.Name.TextColor3 = if delivered then Common.INK_SOFT else Common.INK
+			BookArt.Set(r.Image, id)
+			r.SetDone(delivered)
 			if delivered then
 				r.Where.Text = "Delivered"
-				r.Where.TextColor3 = Color3.fromRGB(150, 230, 170)
+				r.Where.TextColor3 = Common.GREEN_INK
 			elseif where then
-				r.Where.Text = whereText(where)
-				r.Where.TextColor3 = Color3.fromRGB(150, 230, 170)
+				r.Where.Text = whereText(where, #order.Items == 1)
+				r.Where.TextColor3 = Common.GREEN_INK
 			else
 				r.Where.Text = "Not sold here"
-				r.Where.TextColor3 = Color3.fromRGB(255, 170, 140)
+				r.Where.TextColor3 = Common.RED_INK
 			end
 		end
 	elseif customer and customer.Location then
@@ -1170,14 +1329,17 @@ local function updateOrder(st, customer)
 		local r = orderRows[1]
 		r.Row.Visible = true
 		r.Name.Text = "Their order"
-		r.Name.TextColor3 = WHITE
-		r.Check.BackgroundColor3 = Color3.fromRGB(45, 48, 60)
-		r.Mark.Text = ""
-		r.Where.Text = whereText(customer.Location)
-		r.Where.TextColor3 = Color3.fromRGB(150, 230, 170)
+		r.Name.TextColor3 = Common.INK
+		r.Image.Image = ""
+		r.SetDone(false)
+		r.Where.Text = whereText(customer.Location, true)
+		r.Where.TextColor3 = Common.GREEN_INK
 	end
 	for i = shown + 1, #orderRows do
 		orderRows[i].Row.Visible = false
+	end
+	for i = 1, shown do
+		orderRows[i].ShowBlank()
 	end
 	shownRows = shown
 	local owes = order and tonumber(order.Owes)
@@ -1206,49 +1368,40 @@ end)
 -- Escala y acomodo segun la pantalla (celular o PC): todo sale de Common.Zones
 ---------------------------------------------------------------------
 local function applyZones(Z)
-	top.Size = UDim2.new(0, Z.HudW, 0, Z.HudH)
-	top.Position = UDim2.new(0.5, 0, 0, Z.HudY)
-	for _, l in ipairs({clockLabel, nightLabel, coinsLabel}) do
-		maxSize(l, Z.FontHud)
-	end
+	hudBar.Place(Z)
 
-	-- Pedido: ancho de la zona, filas y botones segun el modo
-	local pad = if Z.Compact then 5 else 8
+	-- Pedido: ancho de la zona y botones segun el modo
 	orderRoot.Position = UDim2.new(0.5, 0, 1, -Z.Bottom)
 	orderRoot.Size = UDim2.new(0, Z.OrderW, 0, 0)
-	local headH = if Z.Compact then 36 else 34
-	local tabW = if Z.Compact then 84 else 112
+	local headH = Z.OrderHead
+	local nameW = if Z.Compact then math.min(170, math.floor(Z.OrderW * 0.42)) else 236
 	orderHeader.Size = UDim2.new(1, 0, 0, headH)
-	orderTab.Size = UDim2.new(0, tabW, 1, 0)
-	nameTag.Size = UDim2.new(0, math.min(Z.OrderW - tabW - 8, if Z.Compact then 210 else 270), 1, 0)
-	namePill.Size = UDim2.new(1, 0, 0, if Z.Compact then 26 else 32)
-	maxSize(nameText, if Z.Compact then 15 else 19)
-	panelPad.PaddingTop, panelPad.PaddingBottom = UDim.new(0, pad), UDim.new(0, pad)
-	panelPad.PaddingLeft, panelPad.PaddingRight = UDim.new(0, pad + 2), UDim.new(0, pad + 2)
-	local btnArea = Z.OrderBtnW * 2 + 6
-	info.Size = UDim2.new(1, -(btnArea + 8), 1, 0)
+	nameTag.Size = UDim2.new(0, nameW, 0, 44)
+	namePill.Size = UDim2.new(1, 0, 0, headH + 3)
+	maxSize(nameText, if Z.Compact then 16 else 19)
+	patience.Position = UDim2.new(0, nameW + 6, 1, -4)
+	patience.Size = UDim2.new(1, -(nameW + 6 + 44), 0, headH - 8)
+	tabPlate.Size = UDim2.fromOffset(38, headH - 8)
+	local btnArea = Z.OrderBtnW * 2 + 8
+	info.Size = UDim2.new(1, -(btnArea + 24), 1, -12)
+	tiles.Size = UDim2.new(1, 0, 0, Z.OrderTile)
 	decisionRow.Size = UDim2.new(0, btnArea, 0, Z.OrderBtnH)
-	patienceBack.Size = UDim2.new(1, 0, 0, if Z.Compact then 4 else 7)
-	local check = if Z.Compact then 12 else 18
+	local btnIcon = if Z.Compact then 20 else 28
+	for _, pair in ipairs({{sellText, sellIcon}, {shutterText, shutterIcon}}) do
+		pair[2].Size = UDim2.fromOffset(btnIcon, btnIcon)
+		pair[2].Position = UDim2.new(0.5, 0, 0, 6)
+		pair[1].Position = UDim2.fromOffset(5, btnIcon + 7)
+		pair[1].Size = UDim2.new(1, -10, 1, -(btnIcon + 11))
+		maxSize(pair[1], Z.FontButton)
+	end
 	for _, r in ipairs(orderRows) do
-		r.Row.Size = UDim2.new(1, 0, 0, Z.OrderRow)
-		r.Check.Size = UDim2.new(0, check, 0, check)
-		r.Check.Position = UDim2.new(0, 4, 0.5, -check // 2)
-		-- En celular el lugar es una sola palabra: el nombre se lleva mas ancho
-		local split = if Z.Compact then 0.62 else 0.56
-		r.Name.Position = UDim2.new(0, check + 12, 0, 0)
-		r.Name.Size = UDim2.new(split, -(check + 12), 1, 0)
-		r.Where.Position = UDim2.new(split, 0, 0, 0)
-		r.Where.Size = UDim2.new(1 - split, -6, 1, 0)
 		maxSize(r.Name, Z.FontRow)
 		maxSize(r.Where, Z.FontRow)
 	end
-	subRow.Size = UDim2.new(1, 0, 0, Z.FontSmall + 4)
+	subRow.Size = UDim2.new(1, 0, 0, Z.FontSmall + 6)
 	maxSize(owesLabel, Z.FontSmall + 1)
 	maxSize(holdingLabel, Z.FontSmall + 1)
-	shutterButton.Text = if Z.Compact then "Shutter" else "Close the shutter"
-	maxSize(sellButton, Z.FontButton)
-	maxSize(shutterButton, Z.FontButton)
+	shutterText.Text = if Z.Compact then "Shutter" else "Close the shutter"
 	sizeOrderPanel()
 
 	-- Espectador (mismo lugar que el pedido, nunca coinciden)
@@ -1271,6 +1424,7 @@ local function layout()
 	if vp.X < 10 or vp.Y < 10 then
 		return
 	end
+	Common.HudInTopbar = hudBar.Fits(Common.ComputeScale(vp, Common.IsCompact(vp)))
 	local Z = Common.Zones(vp)
 	uiScale.Scale = Z.Scale
 	gui.Size = UDim2.new(1 / Z.Scale, 0, 1 / Z.Scale, 0)
@@ -1280,6 +1434,9 @@ local function layout()
 end
 
 screen:GetPropertyChangedSignal("AbsoluteSize"):Connect(layout)
+-- La barra de Roblox cambia de ancho (microfono, chat): el HUD se vuelve a acomodar
+topScreen:GetPropertyChangedSignal("AbsoluteSize"):Connect(layout)
+topScreen:GetPropertyChangedSignal("AbsolutePosition"):Connect(layout)
 Common.OnInputKindChanged(layout)
 layout()
 applyCollapse()
@@ -1298,7 +1455,8 @@ local function nightText(state)
 	end
 	local night = math.max(state.Night or 1, 1)
 	local total = state.TotalNights or Config.TotalNights or 5
-	if state.GameMode == "Endless" or total <= 0 then
+	-- En modo rapido el total lo dicen las muescas (si no coinciden con el total, va en el texto)
+	if state.GameMode == "Endless" or total <= 0 or total == #hudBar.Pips then
 		return string.format("Night %d", night)
 	end
 	return string.format("Night %d/%d", night, total)
@@ -1344,6 +1502,11 @@ Remotes.State.OnClientEvent:Connect(function(state)
 	-- Solo en la partida se ve el HUD (en el lobby no estorba a la recompensa diaria ni a la tienda)
 	top.Visible = state.Phase ~= "Lobby"
 	nightLabel.Text = nightText(state)
+	do
+		local before = state.Phase == "Briefing" or state.Phase == "Arriving"
+		local quick = state.GameMode ~= "Endless" and (state.TotalNights or Config.TotalNights or 5) == #hudBar.Pips
+		hudBar.SetNight(if quick and not before then math.max(state.Night or 1, 1) else nil)
+	end
 	coinsLabel.Text = tostring((state.CoinsBy and state.CoinsBy[myId]) or state.Coins or 0)
 
 	-- El mensaje del servidor entra a la voz unica cuando cambia (entre noches lo muestra el recibo)
@@ -1450,7 +1613,7 @@ Remotes.State.OnClientEvent:Connect(function(state)
 		shownLine = customer.Line
 		nameText.Text = tostring(customer.Name or "")
 		orderRoot.Visible = true
-		sellButton.Text = customer.SellText or "Sell"
+		sellText.Text = customer.SellText or "Sell"
 		patienceTarget = customer.Patience or 1
 		updateOrder(state, customer)
 	else

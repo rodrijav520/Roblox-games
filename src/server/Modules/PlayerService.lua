@@ -6,6 +6,7 @@
 local Players = game:GetService("Players")
 local DataStoreService = game:GetService("DataStoreService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local StarterPlayer = game:GetService("StarterPlayer")
 
 local Config = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Config"))
 local Sounds = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Sounds"))
@@ -95,7 +96,23 @@ local function emptyDiscovered()
 end
 
 local function defaultBoosts()
-	return {Coins2xUntil = 0, ExtraLives = 0, FriendRevives = 0, TipsNights = 0, BatteryNights = 0}
+	local b = {Coins2xUntil = 0, ExtraLives = 0, FriendRevives = 0, TipsNights = 0, BatteryNights = 0}
+	-- Un contador por consumible: un perfil viejo no los trae y empiezan en 0
+	for _, item in ipairs(Config.Shop.Supplies) do
+		b[item.Key] = 0
+	end
+	return b
+end
+
+-- Lo que lleva puesto. "Use<Id>" = si ese consumible se gasta solo al empezar la noche ("On" u "Off").
+local function defaultEquipped()
+	local e = {FlashColor = "Default", Hat = "None", Uniform = "None", Companion = "None", Title = "None"}
+	for _, item in ipairs(Config.Shop.Supplies) do
+		if item.Auto then
+			e["Use" .. item.Id] = "On"
+		end
+	end
+	return e
 end
 
 local function newProfile()
@@ -108,7 +125,7 @@ local function newProfile()
 		Dirty = {},           -- campos que cambiaron: Discovered, Owned, Equipped, Daily, Boosts, Flags, Receipts
 		Discovered = emptyDiscovered(),
 		Owned = {},           -- [idDeLaMejoraOCosmetico] = true
-		Equipped = {FlashColor = "Default", Hat = "None", Uniform = "None"},
+		Equipped = defaultEquipped(),
 		DailyStreak = 0,
 		LastDaily = 0,        -- numero de dia UTC del ultimo premio reclamado
 		Boosts = defaultBoosts(),
@@ -120,6 +137,7 @@ local function newProfile()
 		Passes = {},          -- [clave] = true (cache de UserOwnsGamePassAsync, lo llena MonetizationService)
 		NightTips = false,    -- +10% esta noche (premio diario)
 		NightBattery = false, -- bateria extra esta noche (premio diario)
+		NightSupplies = {},   -- [idDeConsumible] = true: los que estan activos esta noche
 	}
 end
 
@@ -508,7 +526,7 @@ function PlayerService.Owns(player, id)
 	return profile ~= nil and profile.Owned[id] == true
 end
 
--- Multiplicador de monedas: 1 + VIP (1) + impulso 2x (1) + propinas de la racha diaria (0.1)
+-- Multiplicador de monedas: 1 + VIP (1) + impulso 2x (1) + propinas de la racha diaria (0.1) + frasco de propinas (0.1)
 function PlayerService.CoinMultiplier(player)
 	local profile = profiles[player]
 	if not profile then
@@ -523,6 +541,9 @@ function PlayerService.CoinMultiplier(player)
 	end
 	if profile.NightTips then
 		m += 0.1
+	end
+	if profile.Owned.TipJar then
+		m += Config.Monetization.TipJar
 	end
 	return m
 end
@@ -683,37 +704,44 @@ local function handOf(char)
 	return char:FindFirstChild("RightHand") or char:FindFirstChild("Right Arm")
 end
 
+-- El brazo se levanta con la animacion de sostener algo (la de Roblox): sirve con las articulaciones viejas (Motor6D)
+-- y con las nuevas (AnimationConstraint). Solo mueve el brazo derecho.
+local HOLD_R15, HOLD_R6 = "rbxassetid://507768375", "rbxassetid://182393478"
+local holdTracks = setmetatable({}, {__mode = "k"}) -- [personaje] = pista
+
 local function raiseArm(char, on)
-	local motor, r15 = nil, false
-	local upper = char:FindFirstChild("RightUpperArm")
-	if upper then
-		motor, r15 = upper:FindFirstChild("RightShoulder"), true
-	else
-		local torso = char:FindFirstChild("Torso")
-		motor = torso and torso:FindFirstChild("Right Shoulder")
-	end
-	if not motor or not motor:IsA("Motor6D") then
+	local track = holdTracks[char]
+	if not on then
+		if track then
+			track:Stop(0.15)
+			track:Destroy()
+			holdTracks[char] = nil
+		end
 		return
 	end
-	local base = motor:GetAttribute("BaseC0")
-	if typeof(base) ~= "CFrame" then
-		base = motor.C0
-		motor:SetAttribute("BaseC0", base)
+	if track then
+		return
 	end
-	if not on then
-		motor.C0 = base
-	elseif r15 then
-		motor.C0 = base * CFrame.Angles(math.rad(80), 0, 0)
-	else
-		motor.C0 = base * CFrame.Angles(0, 0, math.rad(80))
+	local hum = char:FindFirstChildOfClass("Humanoid")
+	local animator = hum and hum:FindFirstChildOfClass("Animator")
+	if not animator then
+		warn("Linterna: " .. char.Name .. " no tiene Animator, el brazo no se levanta")
+		return
 	end
+	local anim = Instance.new("Animation")
+	anim.AnimationId = if hum.RigType == Enum.HumanoidRigType.R15 then HOLD_R15 else HOLD_R6
+	track = animator:LoadAnimation(anim)
+	track.Priority = Enum.AnimationPriority.Action
+	track.Looped = true
+	track:Play(0.15)
+	holdTracks[char] = track
 end
 
 local function buildFlashlight(char, hand, look)
 	look = look or {Color = Color3.fromRGB(255, 244, 214), Wide = 1}
 	local model = Instance.new("Model")
 	model.Name = "Flashlight"
-	-- La linterna apunta hacia donde apunta el brazo (el -Y de la mano)
+	-- El cuerpo de la linterna sigue al brazo (el -Y de la mano); la luz va aparte (Emitter, mas abajo)
 	local tipOffset = if hand.Name == "RightHand" then CFrame.new(0, -0.2, -0.05) else CFrame.new(0, -0.9, -0.05)
 	local grip = hand.CFrame * tipOffset * CFrame.Angles(-math.pi / 2, 0, 0)
 
@@ -744,8 +772,27 @@ local function buildFlashlight(char, hand, look)
 	piece("Head", Vector3.new(0.32, 0.4, 0.4), Color3.fromRGB(60, 60, 64), Enum.Material.Metal, CFrame.new(0, 0, -0.75) * along, Enum.PartType.Cylinder)
 	piece("Lens", Vector3.new(0.04, 0.34, 0.34), look.Color, Enum.Material.Neon, CFrame.new(0, 0, -0.92) * along, Enum.PartType.Cylinder)
 	piece("Switch", Vector3.new(0.08, 0.06, 0.14), Color3.fromRGB(150, 40, 35), Enum.Material.SmoothPlastic, CFrame.new(0, 0.14, -0.2))
-	local emitter = piece("Emitter", Vector3.new(0.1, 0.1, 0.1), Color3.new(1, 1, 1), Enum.Material.SmoothPlastic, CFrame.new(0, 0, -0.96))
+	-- La luz no cuelga de la mano: va pegada al cuerpo mirando al frente, asi nunca apunta al piso aunque el brazo baje.
+	-- FlashlightController la lleva a la punta de la linterna y la inclina hacia donde mira cada quien.
+	local root = char:FindFirstChild("HumanoidRootPart") or hand
+	local emitter = Instance.new("Part")
+	emitter.Name = "Emitter"
+	emitter.Size = Vector3.new(0.1, 0.1, 0.1)
 	emitter.Transparency = 1
+	emitter.CanCollide, emitter.CanQuery, emitter.CanTouch = false, false, false
+	emitter.Massless = true
+	emitter.CastShadow = false
+	emitter.CFrame = root.CFrame * CFrame.new(0.9, 0.5, -2.2)
+	emitter.Parent = model
+	local aimWeld = Instance.new("Weld")
+	aimWeld.Name = "Aim"
+	aimWeld.Part0 = root
+	aimWeld.Part1 = emitter
+	aimWeld.C0 = CFrame.new(0.9, 0.5, -2.2)
+	aimWeld.Parent = emitter
+	if look.Rainbow then
+		model:SetAttribute("Rainbow", true)
+	end
 
 	local spot = Instance.new("SpotLight")
 	spot.Name = "Beam"
@@ -842,6 +889,9 @@ function PlayerService.FlashlightStats(player)
 		if profile.NightBattery then
 			bonus += Config.Monetization.DailyBatteryBonus
 		end
+		if profile.NightSupplies.SupplyBattery then
+			bonus += Config.Monetization.Supplies.BatteryBonus
+		end
 		battery = battery * (1 + bonus)
 	end
 	return {Battery = battery * batteryScale, Cone = cone, Range = range}
@@ -851,12 +901,13 @@ end
 function PlayerService.FlashlightLook(player)
 	local profile = profiles[player]
 	local color = Color3.fromRGB(255, 244, 214)
-	local wide = 1
+	local wide, rainbow = 1, false
 	if profile then
 		local chosen = profile.Equipped.FlashColor
 		local item = chosen ~= "Default" and Config.Shop.Items[chosen] or nil
 		if item and item.Color and (not item.Pass or profile.Passes[item.Pass]) then
 			color = item.Color
+			rainbow = item.Rainbow == true
 		elseif chosen == "Default" and profile.Passes.VIP then
 			color = Config.Monetization.VipFlashColor
 		end
@@ -864,7 +915,7 @@ function PlayerService.FlashlightLook(player)
 			wide = 1.35
 		end
 	end
-	return {Color = color, Wide = wide}
+	return {Color = color, Wide = wide, Rainbow = rainbow}
 end
 
 local function freshLight(player)
@@ -881,6 +932,33 @@ function PlayerService.SetBatteryScale(k)
 			l.Battery = l.Battery / l.Max * max
 		end
 		l.Max = max
+	end
+end
+
+---------------------------------------------------------------------
+-- Consumibles activos esta noche (los enciende MonetizationService)
+---------------------------------------------------------------------
+function PlayerService.UsingSupply(player, id)
+	local profile = profiles[player]
+	return profile ~= nil and profile.NightSupplies[id] == true
+end
+
+-- Velocidad al caminar: la normal del juego, o un poco mas con cafe
+local function applySpeed(player)
+	local char = player.Character
+	local hum = char and char:FindFirstChildOfClass("Humanoid")
+	if hum then
+		local k = if PlayerService.UsingSupply(player, "SupplyCoffee") then Config.Monetization.Supplies.CoffeeSpeed else 1
+		hum.WalkSpeed = StarterPlayer.CharacterWalkSpeed * k
+	end
+end
+
+-- active: {[idDeConsumible] = true}. Tabla vacia = se acabo la noche.
+function PlayerService.SetNightSupplies(player, active)
+	local profile = profiles[player]
+	if profile then
+		profile.NightSupplies = active
+		applySpeed(player)
 	end
 end
 
@@ -912,6 +990,9 @@ function PlayerService.NoiseOf(player)
 	local v = root.AssemblyLinearVelocity
 	local speed = Vector3.new(v.X, 0, v.Z).Magnitude
 	local noise = math.clamp((speed - NOISE_STILL) / (NOISE_RUN - NOISE_STILL), 0, 1)
+	if PlayerService.UsingSupply(player, "SupplySlippers") then
+		noise *= Config.Monetization.Supplies.SlippersNoise
+	end
 	local now = os.clock()
 	for _, n in ipairs(noises[player] or {}) do
 		if now < n.Until then
@@ -954,6 +1035,12 @@ function PlayerService.SetAim(player, v)
 	local flat = Vector3.new(v.X, 0, v.Z)
 	if flat.Magnitude > 0.01 and flat.Magnitude == flat.Magnitude then
 		l.Aim = flat.Unit
+		-- La inclinacion la leen los demas clientes para dibujar la luz de este jugador
+		local char = player.Character
+		local pitch = math.clamp(math.asin(math.clamp(v.Unit.Y, -1, 1)), -1.2, 1.2)
+		if char and math.abs((char:GetAttribute("AimPitch") or 9) - pitch) > 0.03 then
+			char:SetAttribute("AimPitch", pitch)
+		end
 	end
 end
 
@@ -1166,7 +1253,7 @@ function PlayerService.Respawn(player)
 end
 
 ---------------------------------------------------------------------
--- Cosmeticos: gorra, uniforme y etiqueta VIP
+-- Cosmeticos: gorra, uniforme, titulo y etiqueta VIP (la mascota companera la mueve MonetizationService)
 -- Las prendas son modelos de ReplicatedStorage.Assets.Wear (MeshPart mirando hacia -Z), escaladas al cuerpo de cada
 -- avatar y soldadas. Las gorras comparten el modelo "Cap" y se tinen con el color del articulo.
 ---------------------------------------------------------------------
@@ -1229,6 +1316,80 @@ end
 
 local debugWear = {} -- [player] = {[slot] = id}: solo para probar en Studio
 
+-- El articulo que lleva puesto en ese espacio (o nil). Cuenta lo que se prueba con DebugWear.
+function PlayerService.Worn(player, slot)
+	local profile = profiles[player]
+	if not profile then
+		return nil
+	end
+	local trying = debugWear[player] and rawget(debugWear[player], slot)
+	local item = Config.Shop.Items[trying or profile.Equipped[slot]]
+	if item and item.Slot == slot and (trying or profile.Owned[item.Id]) then
+		return item
+	end
+	return nil
+end
+
+-- Letrero sobre la cabeza: una placa con el titulo y, encima, la etiqueta VIP. Van en un solo cartel para no encimarse.
+local PLATE_FONT = Font.new("rbxasset://fonts/families/Merriweather.json", Enum.FontWeight.Bold)
+local BRASS = Color3.fromRGB(226, 188, 104)
+local function plate(parent, text, size, color, order)
+	local back = Instance.new("Frame")
+	back.Name = "Plate"
+	back.AutomaticSize = Enum.AutomaticSize.XY
+	back.LayoutOrder = order
+	back.BackgroundColor3 = Color3.new(1, 1, 1)
+	back.BorderSizePixel = 0
+	local shade = Instance.new("UIGradient")
+	shade.Rotation = 90
+	shade.Color = ColorSequence.new(color:Lerp(Color3.new(1, 1, 1), 0.12), color:Lerp(Color3.new(), 0.35))
+	shade.Parent = back
+	local pad = Instance.new("UIPadding")
+	pad.PaddingLeft, pad.PaddingRight = UDim.new(0, 10), UDim.new(0, 10)
+	pad.Parent = back
+	local corner = Instance.new("UICorner")
+	corner.CornerRadius = UDim.new(0, 4)
+	corner.Parent = back
+	local edge = Instance.new("UIStroke")
+	edge.Color = BRASS
+	edge.Thickness = 1.5
+	edge.Parent = back
+	local label = Instance.new("TextLabel")
+	label.AutomaticSize = Enum.AutomaticSize.X
+	label.Size = UDim2.fromOffset(0, size + 9)
+	label.BackgroundTransparency = 1
+	label.FontFace = PLATE_FONT
+	label.TextSize = size
+	label.TextColor3 = Color3.fromRGB(255, 240, 206)
+	label.Text = text
+	label.Parent = back
+	back.Parent = parent
+end
+
+local function headTag(char, head, vip, title)
+	local tag = Instance.new("BillboardGui")
+	tag.Name = "HeadTag"
+	tag.Size = UDim2.fromOffset(260, 54)
+	tag.StudsOffset = Vector3.new(0, 2.1, 0)
+	tag.SizeOffset = Vector2.new(0, 0.5) -- crece hacia arriba: nunca baja sobre el nombre
+	tag.AlwaysOnTop = false
+	tag.MaxDistance = 60
+	tag.Adornee = head
+	local list = Instance.new("UIListLayout")
+	list.HorizontalAlignment = Enum.HorizontalAlignment.Center
+	list.VerticalAlignment = Enum.VerticalAlignment.Bottom
+	list.SortOrder = Enum.SortOrder.LayoutOrder
+	list.Padding = UDim.new(0, 4)
+	list.Parent = tag
+	if vip then
+		plate(tag, "VIP", 13, Color3.fromRGB(150, 108, 28), 1)
+	end
+	if title then
+		plate(tag, title.Name, 15, title.Color, 2)
+	end
+	tag.Parent = char
+end
+
 local function applyCosmetics(player, char)
 	local profile = profiles[player]
 	if not profile then
@@ -1240,7 +1401,7 @@ local function applyCosmetics(player, char)
 		profile = {Equipped = setmetatable(trying, {__index = profile.Equipped}), Passes = profile.Passes,
 			Owned = setmetatable({}, {__index = function() return true end})}
 	end
-	for _, name in ipairs({"CosmeticCap", "CosmeticUniform", "VipTag"}) do
+	for _, name in ipairs({"CosmeticCap", "CosmeticUniform", "HeadTag"}) do
 		local old = char:FindFirstChild(name)
 		if old then
 			old:Destroy()
@@ -1282,27 +1443,9 @@ local function applyCosmetics(player, char)
 				torso.CFrame * CFrame.new(0, (0.12 - drop) / 2, 0))
 		end
 	end
-	if head and profile.Passes.VIP then
-		local tag = Instance.new("BillboardGui")
-		tag.Name = "VipTag"
-		tag.Size = UDim2.new(0, 54, 0, 22)
-		tag.StudsOffset = Vector3.new(0, 2.4, 0)
-		tag.AlwaysOnTop = false
-		tag.MaxDistance = 60
-		tag.Parent = char
-		tag.Adornee = head
-		local text = Instance.new("TextLabel")
-		text.Size = UDim2.new(1, 0, 1, 0)
-		text.BackgroundColor3 = Color3.fromRGB(30, 26, 14)
-		text.BackgroundTransparency = 0.25
-		text.TextColor3 = Color3.fromRGB(255, 214, 90)
-		text.Font = Enum.Font.GothamBold
-		text.TextSize = 16
-		text.Text = "VIP"
-		text.Parent = tag
-		local corner = Instance.new("UICorner")
-		corner.CornerRadius = UDim.new(0, 6)
-		corner.Parent = text
+	local title = PlayerService.Worn(player, "Title")
+	if head and (profile.Passes.VIP or title) then
+		headTag(char, head, profile.Passes.VIP == true, title)
 	end
 end
 
@@ -1340,6 +1483,7 @@ local function onPlayerAdded(player)
 	player.CharacterAdded:Connect(function(char)
 		local hum = char:WaitForChild("Humanoid")
 		task.spawn(applyCosmetics, player, char)
+		applySpeed(player)
 		if spawnResolver then
 			local cf = spawnResolver(player)
 			if cf then

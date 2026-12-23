@@ -1,6 +1,6 @@
 -- Chores (ModuleScript)
 -- Lugar en Studio: StarterPlayer > StarterPlayerScripts > UI > Chores
--- Tareas de la tienda de la noche (state.Chores). Queda como un contador chico ("2/4"); la lista aparece unos segundos
+-- Tareas de la tienda de la noche (state.Chores), en papel de comanda. Queda como un contador chico ("2/4"); la lista aparece unos segundos
 -- cuando algo cambia (o al tocar el contador) y se vuelve a plegar sola.
 
 local Common = require(script.Parent:WaitForChild("Common"))
@@ -20,7 +20,7 @@ function Chores.new(gui)
 
 	local chip = make("TextButton", {
 		Name = "ChoreChip",
-		Size = UDim2.fromOffset(78, 44),
+		Size = UDim2.fromOffset(84, 44),
 		Position = UDim2.fromOffset(8, 0),
 		BackgroundTransparency = 1,
 		Text = "",
@@ -28,23 +28,20 @@ function Chores.new(gui)
 		ZIndex = 6,
 	}, gui)
 	self.Chip = chip
-	local pill = make("Frame", {
-		Size = UDim2.new(1, 0, 0, 28),
-		Position = UDim2.new(0, 0, 0, 2),
-		BackgroundColor3 = Common.DARK,
-		BackgroundTransparency = 0.3,
-		BorderSizePixel = 0,
+	local slip = make("Frame", {
+		Size = UDim2.new(1, 0, 0, 32),
+		Position = UDim2.new(0, 0, 0, 4),
 		ZIndex = 6,
 	}, chip)
-	Common.corner(pill, 14)
-	self.Stroke = Common.stroke(pill, Color3.fromRGB(150, 220, 160), 1.5, 0.5)
-	local icon = Common.icon(pill, "task", 18)
-	icon.Position = UDim2.fromOffset(9, 5)
-	self.Count = label(pill, {
+	Common.ticket(slip)
+	local icon = Common.icon(slip, "task", 20, Common.INK_SOFT)
+	icon.Position = UDim2.fromOffset(8, 6)
+	self.Count = label(slip, {
 		Size = UDim2.new(1, -36, 1, 0),
-		Position = UDim2.fromOffset(30, 0),
-		Font = Common.UI_BOLD,
-		TextSize = 14,
+		Position = UDim2.fromOffset(32, 0),
+		FontFace = Common.SERIF,
+		TextColor3 = Common.INK,
+		TextSize = 16,
 		TextWrapped = false,
 		TextXAlignment = Enum.TextXAlignment.Center,
 		ZIndex = 8,
@@ -54,15 +51,21 @@ function Chores.new(gui)
 		Name = "ChoreList",
 		Size = UDim2.fromOffset(150, 0),
 		AutomaticSize = Enum.AutomaticSize.Y,
-		BackgroundColor3 = Common.DARK,
-		BackgroundTransparency = 0.25,
-		BorderSizePixel = 0,
 		Visible = false,
 		ZIndex = 6,
 	}, gui)
-	Common.corner(list, 8)
-	make("UIListLayout", {SortOrder = Enum.SortOrder.LayoutOrder, Padding = UDim.new(0, 1)}, list)
-	make("UIPadding", {PaddingTop = UDim.new(0, 5), PaddingBottom = UDim.new(0, 5), PaddingLeft = UDim.new(0, 7), PaddingRight = UDim.new(0, 6)}, list)
+	-- El margen va en un marco interior para que el papel llegue a los bordes
+	Common.ticket(list)
+	local rows = make("Frame", {
+		Name = "Rows",
+		Size = UDim2.fromScale(1, 0),
+		AutomaticSize = Enum.AutomaticSize.Y,
+		BackgroundTransparency = 1,
+		ZIndex = 7,
+	}, list)
+	make("UIListLayout", {SortOrder = Enum.SortOrder.LayoutOrder}, rows)
+	make("UIPadding", {PaddingTop = UDim.new(0, 6), PaddingBottom = UDim.new(0, 6), PaddingLeft = UDim.new(0, 8), PaddingRight = UDim.new(0, 8)}, rows)
+	self.RowsFrame = rows
 	self.List = list
 
 	chip.Activated:Connect(function()
@@ -83,17 +86,19 @@ function Chores:Layout(Z)
 	local x = Z.Margin
 	if Z.Compact then
 		self.Chip.Position = UDim2.fromOffset(x, 0)
-		-- Debajo del hueco de mensajes, para no cruzarse con el aunque sea ancho
-		self.List.Position = UDim2.fromOffset(x, Z.SlotY + 52)
+		-- Pegada al contador si el hueco de mensajes no llega hasta aqui; si llega, debajo de el
+		local free = (Z.W - Z.SlotMaxW) / 2 >= x + Z.ChoreW + 4
+		self.List.Position = UDim2.fromOffset(x, if free then 44 else Z.SlotY + 52)
 	else
 		-- En PC arriba a la izquierda esta el chat: las tareas van a media altura
 		self.Chip.Position = UDim2.new(0, x, 0.44, 0)
-		self.List.Position = UDim2.new(0, x, 0.44, 36)
+		self.List.Position = UDim2.new(0, x, 0.44, 44)
 	end
 	self.List.Size = UDim2.fromOffset(Z.ChoreW, 0)
-	self.RowH = if Z.Compact then 18 else 22
+	self.RowH = if Z.Compact then 22 else 26
 	for _, row in ipairs(self.Rows) do
 		row.Frame.Size = UDim2.new(1, 0, 0, self.RowH)
+		row.Limit.MaxTextSize = if Z.Compact then 15 else 18
 	end
 end
 
@@ -103,29 +108,26 @@ function Chores:Row(i)
 		return row
 	end
 	local frame = make("Frame", {
-		Size = UDim2.new(1, 0, 0, self.RowH or 18),
+		Size = UDim2.new(1, 0, 0, self.RowH or 22),
 		BackgroundTransparency = 1,
 		LayoutOrder = i,
 		ZIndex = 7,
-	}, self.List)
-	local box = make("Frame", {
-		Size = UDim2.fromOffset(12, 12),
-		Position = UDim2.new(0, 0, 0.5, -6),
-		BorderSizePixel = 0,
-		ZIndex = 8,
-	}, frame)
-	Common.corner(box, 3)
-	Common.stroke(box, Color3.fromRGB(190, 190, 200), 1, 0.2)
+	}, self.RowsFrame)
+	local box, setDone = Common.checkbox(frame, 13, 8)
+	box.Position = UDim2.new(0, 1, 0.5, -6)
 	local name = label(frame, {
-		Size = UDim2.new(1, -18, 1, 0),
-		Position = UDim2.fromOffset(18, 0),
+		Size = UDim2.new(1, -24, 1, 0),
+		Position = UDim2.fromOffset(24, 0),
+		FontFace = Font.new("rbxasset://fonts/families/Kalam.json", Enum.FontWeight.Bold),
+		TextColor3 = Common.INK,
 		TextXAlignment = Enum.TextXAlignment.Left,
 		TextWrapped = false,
+		RichText = true, -- para el tachado
 		ZIndex = 8,
 	})
-	Common.fit(name, 12, 15)
+	Common.fit(name, 12, if Common.Z.Compact then 15 else 18)
 	name.TextTruncate = Enum.TextTruncate.AtEnd
-	row = {Frame = frame, Box = box, Name = name}
+	row = {Frame = frame, SetDone = setDone, Name = name, Limit = name:FindFirstChildOfClass("UITextSizeConstraint")}
 	self.Rows[i] = row
 	return row
 end
@@ -143,9 +145,10 @@ function Chores:Update(chores, visible)
 	for i, chore in ipairs(chores) do
 		local row = self:Row(i)
 		row.Frame.Visible = true
-		row.Name.Text = chore.Name or chore.Id or ""
-		row.Name.TextColor3 = if chore.Done then Color3.fromRGB(140, 200, 150) else Common.WHITE
-		row.Box.BackgroundColor3 = if chore.Done then Color3.fromRGB(80, 170, 100) else Color3.fromRGB(45, 48, 60)
+		local text = chore.Name or chore.Id or ""
+		row.Name.Text = if chore.Done then "<s>" .. text .. "</s>" else text
+		row.Name.TextColor3 = if chore.Done then Common.INK_SOFT else Common.INK
+		row.SetDone(chore.Done == true)
 		if chore.Done then
 			done += 1
 		end
@@ -156,7 +159,7 @@ function Chores:Update(chores, visible)
 	end
 	self.Total = #chores
 	self.Count.Text = string.format("%d/%d", done, #chores)
-	self.Stroke.Transparency = if done == #chores then 0 else 0.6
+	self.Count.TextColor3 = if done == #chores then Common.GREEN_INK else Common.INK
 	local signature = table.concat(parts, ",")
 	if visible and signature ~= self.Signature then
 		self.Signature = signature

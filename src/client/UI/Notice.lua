@@ -1,6 +1,6 @@
 -- Notice (ModuleScript)
 -- Lugar en Studio: StarterPlayer > StarterPlayerScripts > UI > Notice
--- "Una sola voz": el unico hueco de mensajes del juego (arriba al centro, debajo del HUD). Nunca hay dos carteles.
+-- "Una sola voz": el unico hueco de mensajes del juego (arriba al centro). Nunca hay dos carteles.
 --   Prioridad: peligro > objetivo > aviso. Maximo 2 lineas.
 --   Chip = dato corto a la derecha (metros, segundos, porcentaje).
 --   Con peligro, la segunda linea la ocupa el aviso nuevo, el objetivo o la explicacion (en ese orden).
@@ -39,10 +39,14 @@ local STALE = 12        -- un aviso que no alcanzo a salir en este tiempo ya no 
 
 local ICON = 22
 local ACTION_W = 44
-local DANGER_BG = Color3.fromRGB(48, 16, 14)
-local DANGER_EDGE = Color3.fromRGB(232, 84, 66)
-local GOAL_EDGE = Color3.fromRGB(214, 180, 90)
-local GOLD = Color3.fromRGB(255, 218, 120)
+local DANGER_BG = Color3.fromRGB(94, 28, 23)
+local DANGER_EDGE = Color3.fromRGB(226, 96, 76)
+-- Filo segun el tipo: {color, transparencia}
+local EDGE = {
+	danger = {DANGER_EDGE, 0.1},
+	goal = {Common.BRASS_LIVE, 0.15},
+	info = {Common.BRASS, Common.BRASS_ALPHA},
+}
 
 -- deps: {Seen(topic) -> bool, MarkSeen(topic), Blocked() -> bool}
 function Notice.new(gui, deps)
@@ -59,14 +63,15 @@ function Notice.new(gui, deps)
 		AnchorPoint = Vector2.new(0.5, 0),
 		Position = UDim2.new(0.5, 0, 0, 28),
 		Size = UDim2.fromOffset(300, 28),
-		BackgroundColor3 = Common.DARK,
+		BackgroundColor3 = Common.PLATE,
+		BorderSizePixel = 0,
 		BackgroundTransparency = 1,
 		Visible = false,
 		ZIndex = 8,
 	}, gui)
-	Common.corner(slot, 10)
+	Common.corner(slot, 8)
 	self.Slot = slot
-	self.Stroke = Common.stroke(slot, GOAL_EDGE, 1.5, 1)
+	self.Stroke = Common.stroke(slot, Common.BRASS, 1.5, 1)
 	self.Icon = Common.icon(slot, "info", ICON)
 	self.Icon.AnchorPoint = Vector2.new(0, 0.5)
 	self.Icon.Position = UDim2.new(0, 8, 0.5, 0)
@@ -82,14 +87,15 @@ function Notice.new(gui, deps)
 			ZIndex = 9,
 		})
 	end
-	self.Line1 = line("Line1", Common.UI_BOLD, Common.WHITE)
-	self.Line2 = line("Line2", Common.UI, Color3.fromRGB(226, 218, 200))
-	self.Chip = line("Chip", Common.UI_BOLD, GOLD)
+	self.Line1 = line("Line1", Common.UI_BOLD, Common.CREAM)
+	self.Line2 = line("Line2", Common.UI, Color3.fromRGB(224, 212, 186))
+	self.Chip = line("Chip", Common.UI_BOLD, Common.BRASS_LIVE)
 	self.Chip.TextXAlignment = Enum.TextXAlignment.Right
 
 	self.Actions = {}
 	for i = 1, 2 do
-		local b = Common.button(slot, "", Color3.fromRGB(70, 84, 64), {
+		local b = Common.button(slot, "", Common.ENAMEL_GREEN_DEEP, {
+			TextColor3 = Common.CREAM,
 			AnchorPoint = Vector2.new(1, 0.5),
 			Size = UDim2.fromOffset(ACTION_W, 44),
 			TextSize = 13,
@@ -286,7 +292,7 @@ function Notice:Render(view)
 		if action then
 			b.Text = action.Text
 			b.Position = UDim2.new(1, -2 - (#actions - i) * (ACTION_W + 4), 0.5, 0)
-			b.BackgroundColor3 = if i == #actions and i > 1 then Color3.fromRGB(96, 52, 46) else Color3.fromRGB(70, 92, 62)
+			b.BackgroundColor3 = if i == #actions and i > 1 then Common.ENAMEL_RED else Common.ENAMEL_GREEN_DEEP
 		end
 	end
 
@@ -295,9 +301,10 @@ function Notice:Render(view)
 		Common.paintIcon(self.Icon, view.Icon)
 	end
 	local danger = view.Style == "danger"
-	self.Slot.BackgroundColor3 = if danger then DANGER_BG else Common.DARK
-	self.Stroke.Color = if danger then DANGER_EDGE else GOAL_EDGE
-	self.Line1.TextColor3 = if danger then Color3.fromRGB(255, 228, 150) else Common.WHITE
+	self.Slot.BackgroundColor3 = if danger then DANGER_BG else Common.PLATE
+	self.Edge = EDGE[view.Style] or EDGE.info
+	self.Stroke.Color = self.Edge[1]
+	self.Chip.TextColor3 = if danger then Common.CREAM else Common.BRASS_LIVE
 	self.Style = view.Style
 end
 
@@ -361,8 +368,8 @@ function Notice:Step(dt)
 	end
 	local a = self.Alpha
 	self.Slot.Visible = a > 0.01
-	self.Slot.BackgroundTransparency = 1 - 0.82 * a
-	self.Stroke.Transparency = if self.Style == "info" then 1 else 1 - 0.85 * a
+	self.Slot.BackgroundTransparency = 1 - (1 - Common.PLATE_ALPHA) * a
+	self.Stroke.Transparency = 1 - (1 - (self.Edge or EDGE.info)[2]) * a
 	self.Line1.TextTransparency = 1 - a
 	self.Line2.TextTransparency = 1 - a
 	self.Chip.TextTransparency = 1 - a

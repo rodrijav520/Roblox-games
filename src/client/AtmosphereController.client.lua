@@ -107,23 +107,43 @@ local monsterKind = nil -- "MrBag" | "Smiler" | "Listener" mientras hay uno aden
 -- La de Carla va baja a proposito: hay que oirla crujir.
 ---------------------------------------------------------------------
 local MOODS = {
-	MrBag = {Music = "ChaseTomas", Tint = Color3.fromRGB(255, 214, 206), Saturation = -0.08, Haze = 1.35, Duck = 0.45, Far = 0.6},
-	Smiler = {Music = "ChasePete", Tint = Color3.fromRGB(212, 236, 222), Saturation = -0.3, Haze = 1.5, Duck = 0.35, Far = 0.65},
-	Listener = {Music = "ChaseCarla", Tint = Color3.fromRGB(210, 218, 244), Saturation = -0.34, Haze = 1.6, Duck = 0.2, Far = 0.75},
+	MrBag = {Music = "ChaseTomas", Tint = Color3.fromRGB(255, 206, 196), Saturation = -0.08, Haze = 1.35, Duck = 0.25, Far = 0.75},
+	Smiler = {Music = "ChasePete", Tint = Color3.fromRGB(206, 236, 218), Saturation = -0.3, Haze = 1.5, Duck = 0.22, Far = 0.75},
+	Listener = {Music = "ChaseCarla", Tint = Color3.fromRGB(204, 214, 246), Saturation = -0.34, Haze = 1.6, Duck = 0.18, Far = 0.8},
+	-- Un monstruo se asoma y no entra: suspenso a medio volumen y casi sin color
+	Lurk = {Music = "Lurk", Tint = Color3.fromRGB(232, 230, 244), Saturation = -0.12, Haze = 1.15, Duck = 0.5, Far = 0.55},
 }
+local LURK_HOLD = 7     -- segundos que sigue el suspenso despues de que se deja de sentir
+local lurkUntil = 0
 local music = {}      -- [kind] = {Sound, Level}
 local mood = 0        -- 0 a 1: cuanto pesa el clima del monstruo
 local moodTint = Color3.new(1, 1, 1)
 local moodSaturation, moodHaze, moodDuck = 0, 1, 1
 
+local lastKind = nil
 local function updateMood(dt, closeness)
-	local current = monsterKind and MOODS[monsterKind]
+	-- Aparicion de lejos: MonsterClient sube "Tension" cuando hay uno cerca o a la vista
+	local felt = player:GetAttribute("Tension")
+	if inNight and type(felt) == "number" and felt > 0.12 then
+		lurkUntil = os.clock() + LURK_HOLD
+	end
+	local kind = monsterKind or (if inNight and os.clock() < lurkUntil then "Lurk" else nil)
+	if monsterKind and lastKind ~= monsterKind then
+		-- Golpe de entrada: se sabe que algo empezo aunque no se mire la pantalla
+		Sounds.Play("Stinger", nil, {Volume = 0.7, Duration = 3.5})
+		lurkUntil = 0
+	end
+	lastKind = monsterKind
+	local current = kind and MOODS[kind]
 	if current then
-		local entry = music[monsterKind]
+		local entry = music[kind]
 		if not entry then
 			local sound = Sounds.Loop(current.Music, nil, {Volume = 0})
+			if sound then
+				sound.TimePosition = Sounds.List[current.Music].Start or 0
+			end
 			entry = {Sound = sound, Level = 0}
-			music[monsterKind] = entry
+			music[kind] = entry
 		end
 		local k = math.min(1, dt * 1.6)
 		moodTint = moodTint:Lerp(current.Tint, k)
@@ -132,17 +152,17 @@ local function updateMood(dt, closeness)
 		moodDuck += (current.Duck - moodDuck) * k
 	end
 	mood += ((if current then 1 else 0) - mood) * math.min(1, dt * (if current then 1.6 else 0.7))
-	for kind, entry in pairs(music) do
-		local goal = if kind == monsterKind then MOODS[kind].Far + (1 - MOODS[kind].Far) * closeness else 0
+	for id, entry in pairs(music) do
+		local goal = if id == kind then MOODS[id].Far + (1 - MOODS[id].Far) * closeness else 0
 		-- Sube en un segundo, baja en unos tres
 		entry.Level += (goal - entry.Level) * math.min(1, dt * (if goal > entry.Level then 2.2 else 0.8))
 		if goal == 0 and entry.Level < 0.01 then
 			if entry.Sound then
 				entry.Sound:Destroy()
 			end
-			music[kind] = nil
+			music[id] = nil
 		elseif entry.Sound then
-			entry.Sound.Volume = Sounds.List[MOODS[kind].Music].Volume * entry.Level
+			entry.Sound.Volume = Sounds.List[MOODS[id].Music].Volume * entry.Level
 		end
 	end
 end

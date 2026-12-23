@@ -5,6 +5,8 @@
 --   * Si lleva algo del pedido, el mostrador (la ventanilla) lleva la marca "Serve here".
 --   * En las noches de aprendizaje (state.GuidePath = true) ademas se dibuja en el piso una fila de flechas desde el jugador
 --     hasta el producto y, con el producto en la mano, hasta la ventanilla.
+-- Si no hay camino de un pedido y AnomalyHints pide uno (atributo AnomalyGoal, noche 1), las mismas flechas llevan en celeste
+-- hasta lo que cambio en la tienda. El pedido siempre va primero.
 -- Sin cliente ni pedido: una marca chica sin texto sobre la tarea de la tienda mas cercana.
 -- Las marcas no estorban: el texto se esconde al llegar cerca (ahi ya sale el boton de la accion).
 -- Todo es local (no replica nada). Usa el estado del servidor (Order, HeldItems, Customer, Phase, Chase, Caught,
@@ -53,6 +55,7 @@ local function guideFolder()
 end
 
 local arrows = {} -- {Left, Right} por flecha
+local arrowColor = GOLD
 local function arrowPart(parent)
 	local p = Instance.new("Part")
 	p.Name = "GuideArrow"
@@ -63,7 +66,7 @@ local function arrowPart(parent)
 	p.CanTouch = false
 	p.CastShadow = false
 	p.Material = Enum.Material.Neon
-	p.Color = GOLD
+	p.Color = arrowColor
 	p.Transparency = 1
 	p.Parent = parent
 	return p
@@ -171,6 +174,17 @@ local function setGlow(id, product, on)
 	end
 end
 
+local function paintArrows(color)
+	if arrowColor == color then
+		return
+	end
+	arrowColor = color
+	for _, pair in ipairs(arrows) do
+		pair.Left.Color = color
+		pair.Right.Color = color
+	end
+end
+
 local function hideArrows()
 	for _, pair in ipairs(arrows) do
 		pair.Left.Transparency = 1
@@ -212,7 +226,9 @@ local function layArrows(points)
 	placements = list
 end
 
-local function computePath(origin, goal, key)
+local pathWarned = false
+-- goals: lista de puntos a probar en orden (el primero al que se pueda llegar)
+local function computePath(origin, goals, key)
 	if pathBusy then
 		return
 	end
@@ -222,18 +238,25 @@ local function computePath(origin, goal, key)
 		local points = {flat(origin)}
 		local ok = false
 		local path = PathfindingService:CreatePath({AgentRadius = 1.6, AgentHeight = 5.5, AgentCanJump = false, WaypointSpacing = 4})
-		local success = pcall(function()
-			path:ComputeAsync(Vector3.new(origin.X, origin.Y, origin.Z), Vector3.new(goal.X, 1, goal.Z))
-		end)
-		if success and path.Status == Enum.PathStatus.Success then
-			ok = true
-			for _, wp in ipairs(path:GetWaypoints()) do
-				table.insert(points, flat(wp.Position))
+		for _, goal in ipairs(goals) do
+			local success, err = pcall(function()
+				path:ComputeAsync(Vector3.new(origin.X, origin.Y, origin.Z), Vector3.new(goal.X, 1, goal.Z))
+			end)
+			if not success and not pathWarned then
+				pathWarned = true
+				warn("GuideController, camino: " .. tostring(err))
+			end
+			if success and path.Status == Enum.PathStatus.Success then
+				ok = true
+				for _, wp in ipairs(path:GetWaypoints()) do
+					table.insert(points, flat(wp.Position))
+				end
+				break
 			end
 		end
 		if not ok then
 			-- Sin ruta (por ejemplo una puerta cerrada): linea recta
-			table.insert(points, flat(goal))
+			table.insert(points, flat(goals[1]))
 		end
 		-- Si mientras se calculaba ya no habia pedido, el camino se descarta
 		if pathKey == key then
@@ -252,8 +275,8 @@ local function clearPath()
 	hideArrows()
 end
 
--- Quita todo lo del pedido (productos, mostrador y camino); la marca de tarea va aparte
-local function clearOrder()
+-- Quita todo lo del pedido (productos y mostrador, y el camino salvo con keepPath); la marca de tarea va aparte
+local function clearOrder(keepPath)
 	for id in pairs(table.clone(glows)) do
 		setGlow(id, nil, false)
 	end
@@ -262,7 +285,9 @@ local function clearOrder()
 			dropMarker(key)
 		end
 	end
-	clearPath()
+	if not keepPath then
+		clearPath()
+	end
 end
 
 RunService.Heartbeat:Connect(function()
@@ -369,6 +394,43 @@ local function refreshLabels(root)
 	end
 end
 
+-- A donde caminar para ver algo que puede estar en la pared, tras el mostrador o encima de una gondola: el punto metido
+-- en el piso de venta y, si ahi no se puede llegar, los lados (primero el mas cercano al jugador)
+local function goalsAround(point, from)
+	local base = flat(Vector3.new(math.clamp(point.X, -17.4, 15.4), 0, math.clamp(point.Z, -4.2, 17.2)))
+	local sides = {}
+	for _, offset in ipairs({Vector3.new(3, 0, 0), Vector3.new(-3, 0, 0), Vector3.new(0, 0, 3), Vector3.new(0, 0, -3)}) do
+		table.insert(sides, base + offset)
+	end
+	table.sort(sides, function(a, b)
+		return (a - from).Magnitude < (b - from).Magnitude
+	end)
+	table.insert(sides, 1, base)
+	return sides
+end
+
+local function onAnomalyPath()
+	return pathKey ~= nil and string.sub(pathKey, 1, 8) == "Anomaly:"
+end
+
+-- Camino hacia lo que cambio (solo cuando AnomalyHints lo pide). Se llama cuando el pedido no necesita el piso.
+local function refreshAnomalyPath(root)
+	local goal = player:GetAttribute("AnomalyGoal")
+	if typeof(goal) ~= "Vector3" or not ensureArrows() then
+		clearPath()
+		return
+	end
+	if not onAnomalyPath() then
+		clearPath()
+	end
+	paintArrows(Config.AnomalyHints.Color)
+	local key = string.format("Anomaly:%d:%d", math.round(goal.X / 2), math.round(goal.Z / 2))
+	local moved = pathOrigin == nil or (root.Position - pathOrigin).Magnitude > 3
+	if key ~= pathKey or moved or os.clock() - pathAt > 3 then
+		computePath(root.Position, goalsAround(goal, root.Position), key)
+	end
+end
+
 local function refresh()
 	local st = lastState
 	local char = player.Character
@@ -383,7 +445,8 @@ local function refresh()
 	refreshChore(st, root)
 	local order = st.Order
 	if not order or order.Fake then
-		clearOrder()
+		clearOrder(true)
+		refreshAnomalyPath(root)
 		return
 	end
 	local products = productsFolder()
@@ -464,15 +527,19 @@ local function refresh()
 			key = "Counter"
 		end
 		if goal then
+			if onAnomalyPath() then
+				clearPath()
+			end
+			paintArrows(GOLD)
 			local moved = pathOrigin == nil or (root.Position - pathOrigin).Magnitude > 3
 			if key ~= pathKey or moved or os.clock() - pathAt > 3 then
-				computePath(root.Position, goal, key)
+				computePath(root.Position, {goal}, key)
 			end
 		else
-			clearPath()
+			refreshAnomalyPath(root)
 		end
 	else
-		clearPath()
+		refreshAnomalyPath(root)
 	end
 end
 

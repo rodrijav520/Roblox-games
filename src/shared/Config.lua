@@ -61,16 +61,16 @@ Config.Nights = {
 		AnomalyBurst = 0, Lull = 0.10, MaxAnomalies = 3, EasyOnly = true, Path = true, FalseReport = -1, Chores = {3, 4}, Intrusion = 0, Blackout = 0,
 		CopycatChance = 0.30, Changes = {1, 1}, SubtleChance = 0.00, ChaseTime = 13, BagSpeed = 8, FirstScare = 48, DoubleOrder = 0},
 	{Length = 255, Patience = 100, CustomerGap = {8, 14}, OpeningCalm = 8, AnomalyStart = {28, 44}, AnomalyGap = {27, 46},
-		AnomalyBurst = 0.10, Lull = 0.12, MaxAnomalies = 3, EasyOnly = false, Path = true, FalseReport = -2, Chores = {3, 5}, Intrusion = 0.25, Blackout = 0.5,
+		AnomalyBurst = 0.10, Lull = 0.12, MaxAnomalies = 3, EasyOnly = true, Path = true, FalseReport = -2, Chores = {3, 5}, Intrusion = 0.25, Blackout = 0.5,
 		CopycatChance = 0.35, Changes = {1, 1}, SubtleChance = 0.10, ChaseTime = 15, BagSpeed = 9, FirstScare = 55, DoubleOrder = 0.10},
 	{Length = 250, Patience = 80, CustomerGap = {6, 12}, AnomalyStart = {20, 34}, AnomalyGap = {20, 38},
-		AnomalyBurst = 0.18, Lull = 0.14, MaxAnomalies = 3, Path = true, FalseReport = -3, Chores = {4, 5}, Intrusion = 0.40, Blackout = 0.35,
+		AnomalyBurst = 0.18, Lull = 0.14, MaxAnomalies = 3, Path = true, FalseReport = -2, Chores = {4, 5}, Intrusion = 0.40, Blackout = 0.35,
 		CopycatChance = 0.38, Changes = {1, 2}, SubtleChance = 0.28, ChaseTime = 18, BagSpeed = 10, FirstScare = 35, DoubleOrder = 0.20},
 	{Length = 250, Patience = 70, CustomerGap = {5, 11}, AnomalyStart = {16, 30}, AnomalyGap = {17, 33},
-		AnomalyBurst = 0.24, Lull = 0.15, MaxAnomalies = 3, Path = true, FalseReport = -4, Chores = {4, 6}, Intrusion = 0.50, Blackout = 0.5,
+		AnomalyBurst = 0.24, Lull = 0.15, MaxAnomalies = 3, Path = true, FalseReport = -3, Chores = {4, 6}, Intrusion = 0.50, Blackout = 0.5,
 		CopycatChance = 0.42, Changes = {1, 2}, SubtleChance = 0.45, ChaseTime = 20, BagSpeed = 11, FirstScare = 50, DoubleOrder = 0.30},
 	{Length = 250, Patience = 65, CustomerGap = {5, 10}, AnomalyStart = {14, 26}, AnomalyGap = {15, 30},
-		AnomalyBurst = 0.30, Lull = 0.15, MaxAnomalies = 3, Path = true, FalseReport = -5, Chores = {4, 6}, Intrusion = 0.60, Blackout = 0.6,
+		AnomalyBurst = 0.30, Lull = 0.15, MaxAnomalies = 3, Path = true, FalseReport = -3, Chores = {4, 6}, Intrusion = 0.60, Blackout = 0.6,
 		CopycatChance = 0.46, Changes = {2, 2}, SubtleChance = 0.55, ChaseTime = 22, BagSpeed = 12, FirstScare = 45, DoubleOrder = 0.45, Licha = true},
 }
 
@@ -88,7 +88,7 @@ Config.ArrivalWait = 40         -- segundos que la partida espera a que lleguen 
 -- Cada 5 noches hay una noche especial. Mult multiplica valores de la noche; Set los fija.
 Config.Endless = {
 	TierNights = 3, TierMax = 6, SpecialEvery = 5, TwoModifiersFrom = 7,
-	NightBonus = 25, NightBonusPerTier = 5,   -- monedas por noche superada
+	NightBonus = 6, NightBonusPerTier = 2,    -- monedas por noche superada
 	Modifiers = {
 		{Id = "Restless", Name = "Restless store", Desc = "Things won't stay where you left them.", Mult = {AnomalyGap = 0.72}},
 		{Id = "RushHour", Name = "Rush hour", Desc = "The whole street is hungry tonight.", Mult = {CustomerGap = 0.6}},
@@ -109,22 +109,32 @@ Config.Endless = {
 
 -- Tareas de la tienda entre clientes (ChoreService). Time = segundos manteniendo el boton. Coins al terminar.
 Config.Chores = {
-	{Id = "Mop", Name = "Mop the spill", Time = 2.5, Coins = 4},
-	{Id = "Restock", Name = "Restock the shelf", Time = 2, Coins = 5},
-	{Id = "Trash", Name = "Take the trash to the back", Time = 1.5, Coins = 4},
-	{Id = "Coffee", Name = "Start the coffee", Time = 1.5, Coins = 3},
-	{Id = "Lamp", Name = "Tap the loose lamp", Time = 1.5, Coins = 4},
-	{Id = "Phone", Name = "Answer the phone", Time = 1, Coins = 4},
-	{Id = "Window", Name = "Wipe the window", Time = 2.5, Coins = 4},
-	{Id = "Freezer", Name = "Close the freezer", Time = 1, Coins = 3},
+	{Id = "Mop", Name = "Mop the spill", Time = 2.5, Coins = 2},
+	{Id = "Restock", Name = "Restock the shelf", Time = 2, Coins = 1},
+	{Id = "Trash", Name = "Take the trash to the back", Time = 1.5, Coins = 2},
+	{Id = "Coffee", Name = "Start the coffee", Time = 1.5, Coins = 1},
+	{Id = "Lamp", Name = "Tap the loose lamp", Time = 1.5, Coins = 1},
+	{Id = "Phone", Name = "Answer the phone", Time = 1, Coins = 1},
+	{Id = "Window", Name = "Wipe the window", Time = 2.5, Coins = 1},
+	{Id = "Freezer", Name = "Close the freezer", Time = 1, Coins = 1},
 }
 
 -- Nombres que ve el jugador. Por dentro los ids no cambian (MrBag, Smiler, Listener).
 Config.Monsters = {
-	MrBag = {Name = "Tall Tomas", Hint = "Hold your light on him until he runs. No battery? Hide and shut the door."},
-	Smiler = {Name = "Peekaboo Pete", Hint = "He only moves when nobody looks. Fix the fuse box and he leaves."},
-	Listener = {Name = "Creaky Carla", Hint = "She can't see you, only hear you. Stand still and she leaves on her own."},
+	-- Does y Leave son la ficha de la pestana de monstruos del cuaderno; si cambia la regla en su servicio, cambiarla aqui
+	MrBag = {Name = "Tall Tomas", Hint = "Hold your light on him until he runs. No battery? Hide and shut the door.",
+		Does = "He walks straight at whoever is closest. Light makes him cover his face and slow down.",
+		Leave = "Hold your flashlight on him for about 4 seconds, until he runs."},
+	Smiler = {Name = "Peekaboo Pete", Hint = "He only moves when nobody looks. Fix the fuse box and he leaves.",
+		Does = "He freezes while someone looks at him. Look away and he gets closer.",
+		Leave = "Fix the fuse box. Keep your eyes on him while you walk there."},
+	Listener = {Name = "Creaky Carla", Hint = "She can't see you, only hear you. Stand still and she leaves on her own.",
+		Does = "She is blind and hunts by sound: steps, the flashlight click, grabbing things.",
+		Leave = "Stand still. After 10 seconds without a sound, she leaves."},
 }
+Config.MonsterOrder = {"MrBag", "Smiler", "Listener"}
+Config.MonsterSafe = "The storeroom and the cooler are safe from all three, if the door is shut."
+Config.MonsterWhy = "They get in when you sell to a Copycat or let changes pile up. Some nights they just show up."
 function Config.MonsterName(kind)
 	local m = Config.Monsters[kind]
 	return if m then m.Name else "Something"
@@ -146,17 +156,18 @@ Config.Flashlight = {
 	Cone = 0.72,                -- coseno del angulo del cono (mas alto = mas angosto)
 }
 
--- Monedas
+-- Monedas. Meta: 220 a 260 por partida rapida completa (la cuenta esta en docs/MONETIZATION.md)
 Config.Rewards = {
-	GoodSale = 10,
-	DoubleSaleBonus = 5,        -- extra por entregar un pedido doble completo
-	CaughtCopycat = 15,
-	ReportOk = 10,
-	FalseReport = -5,
-	WrongShutter = -5,
-	IgnoredNeighbor = -5,
-	NightSurvived = 25,
-	LichaCaught = 50,
+	GoodSale = 4,
+	DoubleSaleBonus = 2,        -- extra por entregar un pedido doble completo
+	CaughtCopycat = 4,
+	ReportOk = 2,
+	FalseReport = -2,           -- respaldo: cada noche trae el suyo
+	WrongShutter = -3,
+	IgnoredNeighbor = -2,
+	NightSurvived = 6,
+	LichaCaught = 12,
+	TeamScale = {1, 0.9, 0.82, 0.76}, -- por jugadores: todos cobran lo del equipo, y entre mas son mas pasa
 }
 
 Config.DataStoreName = "DTN_Players_v1"
@@ -179,62 +190,110 @@ Config.Monetization = {
 	DailyBatteryBonus = 0.25,   -- premio diario "Extra battery" (una noche)
 	Dog = {GrowlAfter = 10},    -- segundos que una anomalia debe llevar sin reportar para que el perro gruña
 	CameraUsesPerNight = 1,     -- mejora "Gate Camera" (monedas)
+	SaleCheckEvery = 300,       -- cada cuanto se pregunta a Roblox que esta a la venta (30 s si fallo la consulta)
+	SupplyMax = 9,              -- cuantos se pueden guardar de cada consumible
+	Supplies = {                -- lo que hace cada consumible
+		BatteryBonus = 0.4,
+		CoffeeSpeed = 1.12,
+		SlippersNoise = 0.6,    -- caminar suena 40% menos (Creaky Carla)
+		CandyPatience = 1.2,    -- para todo el equipo; no se suma si dos la llevan
+		MagnifierUses = 3,
+	},
+	QuickHands = 0.7,           -- mejora: las tareas duran esto
+	PocketsMax = 3,             -- mejora: productos en la mano
+	TipJar = 0.1,               -- mejora: monedas de mas
 }
 
 -- Recompensa diaria: 7 dias. Si se salta un dia (UTC), vuelve al dia 1.
 Config.DailyRewards = {
-	{Type = "Coins", Amount = 100, Label = "100 Coins"},
-	{Type = "Coins", Amount = 150, Label = "150 Coins"},
+	{Type = "Coins", Amount = 40, Label = "40 Coins"},
+	{Type = "Coins", Amount = 60, Label = "60 Coins"},
 	{Type = "Tips", Amount = 1, Label = "+10% tips", Desc = "One night. 10% more coins at the end of the shift."},
-	{Type = "Coins", Amount = 200, Label = "200 Coins"},
+	{Type = "Coins", Amount = 90, Label = "90 Coins"},
 	{Type = "Battery", Amount = 1, Label = "Extra battery", Desc = "One night. +25% flashlight battery."},
 	{Type = "ExtraLife", Amount = 1, Label = "Extra Life", Desc = "Come back once after Tall Tomas gets you."},
-	{Type = "Coins", Amount = 500, Label = "500 Coins + Extra Life", Extra = "ExtraLife"},
+	{Type = "Coins", Amount = 160, Label = "160 Coins + Extra Life", Extra = "ExtraLife"},
 }
 
--- Tienda. Price = Robux de referencia (el cliente muestra el real si el id ya existe).
+-- Tienda. Una partida rapida deja unas 240 monedas: los precios se piensan en partidas.
+-- El dibujo de cada articulo se busca por su Id en las laminas de BookArt; Icon es el respaldo.
 Config.Shop = {
+	-- Consumibles de una noche. Se guardan como contador en Boosts[Key]. Auto = se gasta uno solo al empezar la noche
+	-- (si el jugador no lo apago en la tienda). Los demas se gastan al usarlos.
+	Supplies = {
+		{Id = "SupplySlippers", Key = "SupplySlippers", Name = "Quiet Slippers", Desc = "Your steps are 40% quieter for Creaky Carla.", Price = 15, Auto = true},
+		{Id = "SupplyBattery", Key = "SupplyBattery", Name = "Fresh Batteries", Desc = "+40% flashlight battery for one night.", Price = 20, Auto = true, Icon = "light"},
+		{Id = "SupplyCoffee", Key = "SupplyCoffee", Name = "Strong Coffee", Desc = "Walk 12% faster for one night.", Price = 20, Auto = true},
+		{Id = "SupplyCandy", Key = "SupplyCandy", Name = "Candy Jar", Desc = "Neighbors wait 20% longer. Helps the whole team.", Price = 25, Auto = true},
+		{Id = "SupplyMagnifier", Key = "SupplyMagnifier", Name = "Magnifying Glass", Desc = "3 uses in one night. Points to the closest anomaly.", Price = 35, Icon = "report"},
+		{Id = "SupplyLife", Key = "ExtraLives", Name = "Extra Life", Desc = "Come back when a monster catches you. One per night.", Price = 350},
+	},
 	-- Mejoras con monedas del juego
 	BatteryUpgrades = {
-		{Id = "Battery1", Name = "Spare Batteries I", Desc = "+15% flashlight battery", Price = 150, Bonus = 0.15},
-		{Id = "Battery2", Name = "Spare Batteries II", Desc = "+15% flashlight battery", Price = 300, Bonus = 0.15, Requires = "Battery1"},
-		{Id = "Battery3", Name = "Spare Batteries III", Desc = "+15% flashlight battery", Price = 500, Bonus = 0.15, Requires = "Battery2"},
+		{Id = "Battery1", Name = "Spare Batteries I", Desc = "+15% flashlight battery", Price = 120, Icon = "light", Bonus = 0.15},
+		{Id = "Battery2", Name = "Spare Batteries II", Desc = "+15% flashlight battery", Price = 240, Icon = "light", Bonus = 0.15, Requires = "Battery1"},
+		{Id = "Battery3", Name = "Spare Batteries III", Desc = "+15% flashlight battery", Price = 400, Icon = "light", Bonus = 0.15, Requires = "Battery2"},
 	},
 	Upgrades = {
-		{Id = "Bell", Name = "Door Bell", Desc = "A bell rings when a neighbor reaches the window.", Price = 200},
-		{Id = "GateCamera", Name = "Gate Camera", Desc = "Press C once per night to see who is at the gate.", Price = 250},
+		{Id = "Bell", Name = "Door Bell", Desc = "A bell rings when a neighbor reaches the window.", Price = 120},
+		{Id = "GateCamera", Name = "Gate Camera", Desc = "Press C once per night to see who is at the gate.", Price = 200, Icon = "camera"},
+		{Id = "GateCamera2", Name = "Spare Film", Desc = "Use the Gate Camera twice per night.", Price = 250, Requires = "GateCamera", Icon = "camera"},
+		{Id = "Excuse", Name = "Good Excuse", Desc = "Your first mistake each night costs no coins.", Price = 200},
+		{Id = "QuickHands", Name = "Quick Hands", Desc = "Store tasks take 30% less time.", Price = 350, Icon = "task"},
+		{Id = "Pockets", Name = "Deep Pockets", Desc = "Carry 3 products instead of 2.", Price = 500},
+		{Id = "TipJar", Name = "Tip Jar", Desc = "+10% coins every night, forever.", Price = 900, Icon = "coin"},
 	},
 	Cosmetics = {
-		{Id = "FlashRed", Slot = "FlashColor", Name = "Red Flashlight", Price = 150, Color = Color3.fromRGB(255, 120, 110)},
-		{Id = "FlashBlue", Slot = "FlashColor", Name = "Blue Flashlight", Price = 150, Color = Color3.fromRGB(140, 180, 255)},
-		{Id = "FlashGreen", Slot = "FlashColor", Name = "Green Flashlight", Price = 150, Color = Color3.fromRGB(150, 255, 160)},
-		{Id = "FlashPurple", Slot = "FlashColor", Name = "Purple Flashlight", Price = 200, Color = Color3.fromRGB(200, 150, 255)},
+		{Id = "FlashRed", Slot = "FlashColor", Name = "Red Flashlight", Price = 120, Color = Color3.fromRGB(255, 120, 110)},
+		{Id = "FlashBlue", Slot = "FlashColor", Name = "Blue Flashlight", Price = 120, Color = Color3.fromRGB(140, 180, 255)},
+		{Id = "FlashGreen", Slot = "FlashColor", Name = "Green Flashlight", Price = 120, Color = Color3.fromRGB(150, 255, 160)},
+		{Id = "FlashPurple", Slot = "FlashColor", Name = "Purple Flashlight", Price = 120, Color = Color3.fromRGB(200, 150, 255)},
 		{Id = "FlashGold", Slot = "FlashColor", Name = "Golden Flashlight", Price = 0, Color = Color3.fromRGB(255, 205, 80), Pass = "VIP"},
-		{Id = "CapBlack", Slot = "Hat", Name = "Black Cap", Price = 100, Color = Color3.fromRGB(28, 28, 32)},
-		{Id = "CapRed", Slot = "Hat", Name = "Red Cap", Price = 100, Color = Color3.fromRGB(160, 36, 32)},
-		{Id = "CapGreen", Slot = "Hat", Name = "Green Cap", Price = 100, Color = Color3.fromRGB(40, 110, 62)},
-		{Id = "CapGuard", Slot = "Hat", Name = "Night Guard Cap", Price = 250, Color = Color3.fromRGB(30, 44, 80)},
-		{Id = "VestGreen", Slot = "Uniform", Name = "Employee Vest", Price = 200, Color = Color3.fromRGB(46, 120, 70)},
-		{Id = "VestNavy", Slot = "Uniform", Name = "Night Shift Uniform", Price = 250, Color = Color3.fromRGB(34, 48, 84)},
-		{Id = "VestOrange", Slot = "Uniform", Name = "Hi-Vis Vest", Price = 300, Color = Color3.fromRGB(230, 120, 30)},
+		{Id = "FlashOrange", Slot = "FlashColor", Name = "Orange Flashlight", Price = 120, Color = Color3.fromRGB(255, 170, 90)},
+		{Id = "FlashPink", Slot = "FlashColor", Name = "Pink Flashlight", Price = 120, Color = Color3.fromRGB(255, 150, 205)},
+		{Id = "FlashIce", Slot = "FlashColor", Name = "Ice Flashlight", Price = 160, Color = Color3.fromRGB(170, 245, 255)},
+		-- Rainbow = la linterna cambia de color sola (la arma PlayerService.buildFlashlight); Color es el de arranque
+		{Id = "FlashRainbow", Slot = "FlashColor", Name = "Rainbow Flashlight", Price = 1200, Color = Color3.fromRGB(255, 150, 150), Rainbow = true},
+		{Id = "CapBlack", Slot = "Hat", Name = "Black Cap", Price = 80, Color = Color3.fromRGB(28, 28, 32)},
+		{Id = "CapRed", Slot = "Hat", Name = "Red Cap", Price = 80, Color = Color3.fromRGB(160, 36, 32)},
+		{Id = "CapGreen", Slot = "Hat", Name = "Green Cap", Price = 80, Color = Color3.fromRGB(40, 110, 62)},
+		{Id = "CapBlue", Slot = "Hat", Name = "Blue Cap", Price = 80, Color = Color3.fromRGB(44, 96, 168)},
+		{Id = "CapYellow", Slot = "Hat", Name = "Yellow Cap", Price = 80, Color = Color3.fromRGB(222, 176, 48)},
+		{Id = "CapPink", Slot = "Hat", Name = "Pink Cap", Price = 80, Color = Color3.fromRGB(222, 118, 164)},
+		{Id = "CapPurple", Slot = "Hat", Name = "Purple Cap", Price = 80, Color = Color3.fromRGB(104, 62, 140)},
+		{Id = "CapWhite", Slot = "Hat", Name = "White Cap", Price = 120, Color = Color3.fromRGB(236, 234, 226)},
+		{Id = "CapGuard", Slot = "Hat", Name = "Night Guard Cap", Price = 200, Color = Color3.fromRGB(30, 44, 80)},
+		{Id = "VestGreen", Slot = "Uniform", Name = "Employee Vest", Price = 180, Color = Color3.fromRGB(46, 120, 70)},
+		{Id = "VestNavy", Slot = "Uniform", Name = "Night Shift Uniform", Price = 220, Color = Color3.fromRGB(34, 48, 84)},
+		{Id = "VestOrange", Slot = "Uniform", Name = "Hi-Vis Vest", Price = 260, Color = Color3.fromRGB(230, 120, 30)},
+		-- Mascotas companeras (Assets.PetsReal.<Pet>): solo apariencia. Perch = va en el hombro.
+		{Id = "PetCat", Slot = "Companion", Name = "Shop Cat", Desc = "Follows you everywhere.", Price = 400, Pet = "Cat"},
+		{Id = "PetBird", Slot = "Companion", Name = "Parakeet", Desc = "Rides on your shoulder.", Price = 500, Pet = "Bird", Perch = true},
+		{Id = "PetDog", Slot = "Companion", Name = "Stray Dog", Desc = "Follows you everywhere.", Price = 600, Pet = "Dog"},
+		-- Titulos sobre la cabeza. Color = tono de la placa.
+		{Id = "TitleNewHire", Slot = "Title", Name = "New Hire", Price = 50, Color = Color3.fromRGB(92, 98, 104)},
+		{Id = "TitleNightOwl", Slot = "Title", Name = "Night Owl", Price = 120, Color = Color3.fromRGB(44, 58, 104)},
+		{Id = "TitleHunter", Slot = "Title", Name = "Copycat Hunter", Price = 250, Color = Color3.fromRGB(116, 34, 30)},
+		{Id = "TitleEmployee", Slot = "Title", Name = "Employee of the Month", Price = 500, Color = Color3.fromRGB(34, 88, 58)},
+		{Id = "TitleManager", Slot = "Title", Name = "Store Manager", Price = 1000, Color = Color3.fromRGB(122, 84, 22)},
 	},
-	-- Robux. Key = clave en Config.Monetization.Passes o Products
+	-- Robux. Key = clave en Config.Monetization.Passes o Products. El paquete de 5,000 ya no se vende; su id sigue en
+	-- Monetization solo para entregar un recibo viejo.
 	Robux = {
 		{Key = "VIP", Kind = "Pass", Name = "VIP", Desc = "2x coins forever, a VIP tag and a golden flashlight.", Price = 299},
 		{Key = "GuardDog", Kind = "Pass", Name = "Guard Dog", Desc = "A dog follows you and growls once a night when something in the store has changed.", Price = 149},
 		{Key = "ProFlashlight", Kind = "Pass", Name = "Pro Flashlight", Desc = "+50% battery and a wider beam.", Price = 149},
-		{Key = "ExtraLife", Kind = "Product", Name = "Extra Life", Desc = "Come back right away when Tall Tomas gets you. One per night.", Price = 39},
+		{Key = "ExtraLife", Kind = "Product", Name = "Extra Life", Desc = "Come back right away when a monster catches you. One per night.", Price = 39},
 		{Key = "ReviveFriend", Kind = "Product", Name = "Revive a Friend", Desc = "Bring back a teammate who was caught.", Price = 49},
 		{Key = "Boost2x", Kind = "Product", Name = "2x Coins (30 min)", Desc = "Double coins for 30 minutes.", Price = 49},
 		{Key = "Coins500", Kind = "Product", Name = "500 Coins", Desc = "A small pile of coins.", Price = 49, Coins = 500},
 		{Key = "Coins1500", Kind = "Product", Name = "1,500 Coins", Desc = "A bag of coins.", Price = 129, Coins = 1500},
-		{Key = "Coins5000", Kind = "Product", Name = "5,000 Coins", Desc = "A big chest of coins.", Price = 399, Coins = 5000},
 	},
 }
 
 -- Indice por id de todo lo que se compra con monedas
 Config.Shop.Items = {}
-for _, group in ipairs({Config.Shop.BatteryUpgrades, Config.Shop.Upgrades, Config.Shop.Cosmetics}) do
+for _, group in ipairs({Config.Shop.Supplies, Config.Shop.BatteryUpgrades, Config.Shop.Upgrades, Config.Shop.Cosmetics}) do
 	for _, item in ipairs(group) do
 		Config.Shop.Items[item.Id] = item
 	end
@@ -370,11 +429,11 @@ Config.FirstScareKinds = {"Gate", "Phone", "Radio", "Roof", "Window", "Roll", "D
 -- Zona de la tienda donde pasa cada anomalia (para no juntar dos seguidas en el mismo lugar)
 Config.AnomalyAreas = {
 	Calendar = "Window", Photo = "WallLeft", ExtraSoda = "Fridge", RedLight = "Ceiling", MovedProduct = "Shelves",
-	MissingProduct = "Shelves", WallClock = "WallBack", Radio = "Shelves", Plant = "Corner", Chair = "Floor",
+	MissingProduct = "Shelves", WallClock = "Window", Radio = "Shelves", Plant = "Corner", Chair = "Floor",
 	Register = "Counter", HookBag = "Window", LuckyCat = "Counter", Phone = "WallRight", PriceBoard = "WallLeft",
 	GumMachine = "Corner", Footprints = "Floor", Puddle = "Ceiling", FrostedFridge = "Fridge", BookColor = "Counter",
 	Broom = "Floor", Candle = "Floor", ShelfTilt = "Shelves", Poster = "Window", Basket = "Counter",
-	TVShow = "WallRight", ClockBackwards = "WallBack", SignLetters = "WallLeft", PhotoEyes = "Window", CoatStand = "Floor",
+	TVShow = "WallRight", ClockBackwards = "Window", SignLetters = "WallLeft", PhotoEyes = "Window", CoatStand = "Floor",
 	CanTower = "Floor", FridgeDoor = "Fridge", CeilingFan = "Ceiling", GiantProduct = "Floor", WelcomeMat = "Floor",
 	FloorShadow = "Floor", CeilingPrints = "Ceiling", RegisterRings = "Counter", StoreroomLight = "WallLeft",
 }
@@ -393,44 +452,74 @@ Config.AreaHints = {
 }
 Config.VagueHint = "Something feels off..."
 
+-- Cuanto se le ayuda al jugador a encontrar una anomalia, segun la noche (igual en infinito). Lo pinta AnomalyHints.client.
+-- Vale el ultimo nivel cuyo From ya se alcanzo. Distancias en studs, tiempos en segundos.
+--   Delay: cuanto espera desde que aparece. Notice: cuanto dura el aviso con la zona (nil = sin aviso).
+--   Path: camino en el piso (si no hay ya uno hacia un producto). ArrowRange: flecha sobre el objeto (nil = sin flecha).
+--   OutlineRange: desde donde se ve el contorno. Pulse: contorno tenue que va y viene, en vez de fijo.
+Config.AnomalyHints = {
+	Levels = {
+		{From = 1, Delay = 4, Notice = 45, Path = true, ArrowRange = 250, OutlineRange = 60},
+		{From = 2, Delay = 10, Notice = 10, ArrowRange = 30, OutlineRange = 30},
+		{From = 3, Delay = 12, OutlineRange = 18, Pulse = true},
+		{From = 5, Delay = 25, OutlineRange = 12, Pulse = true},
+	},
+	Reveal = {Notice = true, ArrowRange = 250, OutlineRange = 250}, -- la lupa: AnomalyService.RevealNearest
+	RevealTime = 8,
+	ReportNear = 14,       -- en modo reporte la mira late si hay una anomalia mas cerca que esto (no dice cual)
+	ReportVeryNear = 6,
+	Color = Color3.fromRGB(122, 206, 238), -- celeste: el dorado es de los pedidos y el rojo del peligro
+}
+
+function Config.AnomalyHintLevel(night)
+	local level = Config.AnomalyHints.Levels[1]
+	for _, l in ipairs(Config.AnomalyHints.Levels) do
+		if (tonumber(night) or 1) >= l.From then
+			level = l
+		end
+	end
+	return level
+end
+
 -- Anomalias de la tienda (el servidor sabe aplicarlas, el cliente solo muestra los nombres).
--- Easy = de las mas evidentes: las unicas que salen en las noches 1 y 2 (ver Nights[n].EasyOnly).
+-- Easy = de las mas evidentes: las unicas que salen en las noches 1 y 2 (ver Nights[n].EasyOnly). Para ser Easy el cambio
+-- es grande, esta a la vista y se nota sin saber como era la tienda antes (nada que solo se oiga ni que parezca adorno).
 -- Todas cambian algo grande, con sonido en el lugar; ninguna usa sangre.
 Config.Anomalies = {
 	{Id = "Calendar", Name = "Handprints appeared", Easy = true},
 	{Id = "Photo", Name = "Ms. Alice's photo changed"},
-	{Id = "ExtraSoda", Name = "The fridge drinks turned green", Easy = true},
+	{Id = "ExtraSoda", Name = "The fridge drinks turned green"},
 	{Id = "RedLight", Name = "A lamp turned red", Easy = true},
 	{Id = "MovedProduct", Name = "Products are on the floor", Easy = true},
 	{Id = "MissingProduct", Name = "A product is missing"},
 	{Id = "WallClock", Name = "The clock hands are spinning", Easy = true},
-	{Id = "Radio", Name = "The radio is whispering", Easy = true},
-	{Id = "Plant", Name = "The plant was knocked over"},
+	{Id = "Radio", Name = "The radio is whispering"},
+	{Id = "Plant", Name = "The plant was knocked over", Easy = true},
 	{Id = "Chair", Name = "A chair is floating", Easy = true},
 	{Id = "Register", Name = "The cash drawer is open", Easy = true},
 	{Id = "HookBag", Name = "A plastic bag is breathing", Easy = true},
 	{Id = "LuckyCat", Name = "The lucky cat is staring", Easy = true},
-	{Id = "Phone", Name = "The phone is off the hook", Easy = true},
+	{Id = "Phone", Name = "The phone is off the hook"},
 	{Id = "PriceBoard", Name = "The price board changed"},
 	{Id = "GumMachine", Name = "The gumball machine is full of eyes"},
 	{Id = "Footprints", Name = "Muddy footprints", Easy = true},
 	{Id = "Puddle", Name = "Something is dripping from the ceiling"},
 	{Id = "FrostedFridge", Name = "Someone is inside the fridge"},
-	{Id = "BookColor", Name = "The tab book was torn apart"},
-	{Id = "Broom", Name = "The broom is standing by itself"},
+	{Id = "BookColor", Name = "The tab book was torn apart", Easy = true},
+	{Id = "Broom", Name = "The broom is standing by itself", Easy = true},
 	{Id = "Candle", Name = "Candles are lit on the floor", Easy = true},
 	{Id = "ShelfTilt", Name = "A shelf collapsed", Easy = true},
-	{Id = "Poster", Name = "Red writing on the wall"},
-	{Id = "Basket", Name = "A doll appeared"},
-	{Id = "TVShow", Name = "The TV is playing an old show", Easy = true},
-	{Id = "CoatStand", Name = "A coat keeps moving", Easy = true},
+	{Id = "Poster", Name = "Red writing on the wall", Easy = true},
+	{Id = "Basket", Name = "A doll appeared", Easy = true},
+	{Id = "TVShow", Name = "The TV is playing an old show"},
+	{Id = "CoatStand", Name = "A coat keeps moving"},
 	{Id = "CanTower", Name = "Cans are stacked way too high", Easy = true},
 	{Id = "GiantProduct", Name = "A product is way too big", Easy = true},
 	{Id = "FridgeDoor", Name = "The fridge door keeps opening", Easy = true},
-	{Id = "CeilingFan", Name = "A ceiling fan started spinning", Easy = true},
-	{Id = "RegisterRings", Name = "The register is ringing by itself", Easy = true},
-	{Id = "StoreroomLight", Name = "A light is on under the storeroom door", Easy = true},
-	{Id = "WelcomeMat", Name = "The doormat says something else", Easy = true},
+	{Id = "CeilingFan", Name = "A ceiling fan started spinning"},
+	{Id = "RegisterRings", Name = "The register is ringing by itself"},
+	{Id = "StoreroomLight", Name = "A light is on under the storeroom door"},
+	{Id = "WelcomeMat", Name = "The doormat says something else"},
 	{Id = "CeilingPrints", Name = "Footprints on the ceiling"},
 	{Id = "ClockBackwards", Name = "The clock is running backwards"},
 	{Id = "SignLetters", Name = "A sign has the wrong letters"},

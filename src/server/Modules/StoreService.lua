@@ -35,7 +35,8 @@ local held = {} -- [player] = {productId, ...} (hasta Config.MaxHeld, el mas vie
 ---------------------------------------------------------------------
 -- onGrab(player, product, dropped): dropped es el producto que solto por llevar las manos llenas (o nil)
 -- canGrab(player): opcional, devuelve false si ese jugador no puede agarrar ahora (espectador, fuera de la partida)
-function StoreService.SetupProducts(onGrab, canGrab)
+-- limitOf(player): opcional, cuantos puede llevar (mejora Deep Pockets); si no, Config.MaxHeld
+function StoreService.SetupProducts(onGrab, canGrab, limitOf)
 	local folder = store:WaitForChild("Products")
 	for _, product in ipairs(Config.Products) do
 		local part = folder:FindFirstChild(product.Id)
@@ -60,7 +61,7 @@ function StoreService.SetupProducts(onGrab, canGrab)
 					return
 				end
 				local dropped = nil
-				if #list >= (Config.MaxHeld or 2) then
+				if #list >= (if limitOf then limitOf(player) else Config.MaxHeld) then
 					dropped = table.remove(list, 1)
 				end
 				table.insert(list, product.Id)

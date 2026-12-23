@@ -107,6 +107,8 @@ local blackoutExplained = false
 -- Monedas: state.Coins es el total del equipo; las multas son de quien se equivoco
 local coinsAtStart = 0
 local fines = {}                -- [userId] = multas de la noche
+local excused = {}              -- [userId] = true si ya uso su error gratis de esta noche
+local coinCarry = 0             -- fraccion de moneda pendiente (ver addCoins)
 local paid = {}                 -- [userId] = lo ya repartido en noches anteriores
 local nightStats = nil          -- conteos para el resumen
 local function workedTonight()
@@ -175,14 +177,27 @@ local function markEvent()
 	lastEvent = os.clock()
 end
 
+-- Ganancias del equipo. Entre mas jugadores, un poco menos por cosa (Rewards.TeamScale): lo que sobra de redondear
+-- se guarda para la siguiente, asi las monedas en pantalla siempre son las que se cobran.
 local function addCoins(amount)
+	if amount > 0 then
+		coinCarry += amount * (Config.Rewards.TeamScale[currentMode] or 1)
+		amount = math.floor(coinCarry + 0.001)
+		coinCarry -= amount
+	end
 	state.Coins = math.max(0, state.Coins + amount)
 end
 
 -- Multa de una sola persona: sale de su parte, no de la de los demas
+-- Devuelve false si no costo nada (mejora "Good Excuse": la primera de la noche se perdona)
 local function fine(player, amount)
 	local key = tostring(player.UserId)
+	if not excused[key] and PlayerService.Owns(player, "Excuse") then
+		excused[key] = true
+		return false
+	end
 	fines[key] = (fines[key] or 0) + math.abs(amount)
+	return true
 end
 
 local function resetCoins()
@@ -190,6 +205,7 @@ local function resetCoins()
 	state.CoinsBy = {}
 	coinsAtStart = 0
 	fines, paid = {}, {}
+	coinCarry = 0
 end
 
 -- Copia lo que lleva un jugador al estado que ve la interfaz
@@ -395,7 +411,7 @@ StoreService.SetupProducts(function(player, product, dropped)
 end, function(player)
 	-- Solo agarra quien juega la partida y no es espectador
 	return (state.Phase == "Night" or state.Phase == "Briefing") and PlayerService.InMatch(player) and not PlayerService.IsCaught(player)
-end)
+end, MonetizationService.HeldLimit)
 StoreService.SetupDoors()
 StoreService.SetupNote(function(player, index)
 	local note = Config.Notes[index]
@@ -567,8 +583,8 @@ ReportEvent.OnServerEvent:Connect(function(player, target, position)
 		discoverForMatch("Anomalies", reportedId)
 		setMessage(player.DisplayName .. " reported: " .. anomalyName(reportedId) .. ".")
 	else
-		fine(player, params.FalseReport or Config.Rewards.FalseReport)
-		notify(player, "Nothing strange there. You lost a few coins.")
+		local cost = fine(player, params.FalseReport or Config.Rewards.FalseReport)
+		notify(player, if cost then "Nothing strange there. You lost a few coins." else "Nothing strange there. Your excuse worked: no coins lost.")
 		requestBroadcast()
 	end
 end)
@@ -665,6 +681,7 @@ local function customerLoop(id)
 			visit = CustomerService.NewVisit(params)
 			-- Paciencia segun la noche (el pedido doble conserva su tiempo extra)
 			visit.DecisionTime = (params.Patience or Config.DecisionTime) + (if #visit.Items > 1 then Config.DoubleOrderExtraTime else 0)
+			visit.DecisionTime *= MonetizationService.PatienceScale() -- caramelos de la tienda
 		end
 
 		if visit.IsCopycat and not visit.IsLicha and not barked and R.Chance(0.8) then
@@ -811,7 +828,7 @@ local function chooseAnomaly()
 	return nil
 end
 
--- Saca una anomalia. Sin avisos en pantalla: la pista la da AnomalyService en el lugar.
+-- Saca una anomalia. El aviso y las flechas de las primeras noches los pone el cliente (Config.AnomalyHints).
 local function spawnAnomaly()
 	local id = chooseAnomaly()
 	local got = if id then AnomalyService.Trigger(id) else nil
@@ -1048,7 +1065,12 @@ local function runNight(n)
 	params = Config.Difficulty(currentMode, n, state.GameMode, plan.Rules)
 	nightLength = params.Length or Config.NightLength
 	state.GuidePath = params.Path == true
-	AnomalyService.Configure({ReportSlack = if params.EasyOnly then 2.5 else 1})
+	AnomalyService.Configure({
+		ReportSlack = if params.EasyOnly then 2.5 else 1,
+		CanReveal = function(player)
+			return nightRunning and not chaseActive and PlayerService.InMatch(player) and not PlayerService.IsCaught(player)
+		end,
+	})
 	-- Cada noche viene mas o menos cargada de Copycats segun el plan (en promedio queda igual)
 	params.CopycatChance = math.min(0.62, params.CopycatChance * plan.CopycatMult)
 	usedLastNight, usedThisNight = usedThisNight, {}
@@ -1077,7 +1099,7 @@ local function runNight(n)
 	nightId = nightId + 1
 	nightRunning = true
 	coinsAtStart = state.Coins
-	fines = {}
+	fines, excused = {}, {}
 	chaseActive = MonsterDirector.Any()
 	state.Chase = chaseActive
 	nightStart = os.clock()
@@ -1215,6 +1237,10 @@ if RunService:IsStudio() then
 			return MonsterDirector.Describe() .. string.format(" night=%d players=%d", state.Night, #PlayerService.MatchPlayers())
 		elseif cmd == "anomaly" then
 			return (if arg then AnomalyService.Trigger(arg) else AnomalyService.TriggerRandom()) or "none"
+		elseif cmd == "reveal" then
+			-- La pista completa de la lupa para el primer jugador
+			local first = PlayerService.MatchPlayers()[1]
+			return if first and AnomalyService.RevealNearest(first) then "revealed" else "nothing to reveal"
 		elseif cmd == "chore" then
 			-- DebugGame:Invoke("chore", "Mop"|"Restock"|"Trash"|"Coffee"|"Lamp"|"Phone"|"Window"|"Freezer" o nada)
 			return if ChoreService.Nudge(arg) then "chore spawned" else "no chore (no night, limit reached or already active)"

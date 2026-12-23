@@ -1,7 +1,7 @@
 -- ParkourCourse (ModuleScript)
 -- Lugar en Studio: ServerScriptService > Modules > ParkourCourse
 -- Parkour navideno del lobby: dos carriles que se unen, una espiral alrededor de una torre y, desde arriba, una vuelta
--- por encima de toda la plaza hasta la meta en la esquina opuesta. 6 checkpoints.
+-- por encima de toda la plaza que termina en un tobogan sobre el arbol. 7 checkpoints.
 -- El servidor arma las piezas y lleva checkpoints, caidas y la meta. Lo que se mueve, gira o se hunde lo anima cada
 -- cliente (LobbyController) a partir de atributos: no cuesta red. Validate() comprueba que no haya atajos ni saltos
 -- imposibles; si se cambia una fila, correrla (en Studio corre sola al construir).
@@ -38,7 +38,8 @@ local WALL_TOP = 11
 
 -- Una fila por plataforma. X, Z = centro desde la esquina del foso (el foso es 0..72, 0..54; la vuelta sale de ahi); Y = altura de la cara de arriba.
 -- Stage = paso del recorrido (los dos carriles comparten paso). MX, MZ = vaiven; FX, FZ = empuje de la cinta;
--- Spin = giro (rad/s); Bar = barra.
+-- Spin = giro (rad/s); Bar = barra. Drop = lo que baja el tobogan (empieza en Y por el oeste y baja hacia el este);
+-- Flow = empuje cuesta abajo. Light = lleva luz propia.
 local PLATFORMS = {
 	{Id = "A1", Stage = 1, Lane = "A", Kind = "Gift", X = 68.5, Y = 1.5, Z = 19, SX = 6.5, SZ = 6.5},
 	{Id = "B1", Stage = 1, Lane = "B", Kind = "Gift", X = 68.5, Y = 1.5, Z = 35, SX = 6.5, SZ = 6.5},
@@ -74,12 +75,25 @@ local PLATFORMS = {
 	{Id = "P29", Stage = 29, Kind = "Spinner", X = 140.2, Y = 53, Z = -61, SX = 10, SZ = 10, Bar = 1.6},
 	{Id = "P30", Stage = 30, Kind = "Snow", X = 155, Y = 55, Z = -58, SX = 5.5, SZ = 5.5},
 	{Id = "P31", Stage = 31, Kind = "Candy", X = 167.6, Y = 57, Z = -53, SX = 6, SZ = 6},
-	{Id = "CP6", Stage = 32, Kind = "Check", Check = 6, X = 172, Y = 58.5, Z = -38.2, SX = 10, SZ = 10},
+	{Id = "P32", Stage = 32, Kind = "BigGift", X = 172, Y = 58.5, Z = -38.2, SX = 9.5, SZ = 9.5, Light = true},
 	{Id = "P33", Stage = 33, Kind = "Sink", X = 170, Y = 60, Z = -23.4, SX = 6, SZ = 6},
 	{Id = "P34", Stage = 34, Kind = "Beam", X = 172, Y = 61.5, Z = -10.6, SX = 11, SZ = 3.4, Spin = -0.8},
-	{Id = "P35", Stage = 35, Kind = "Ice", X = 171, Y = 63, Z = 2.4, SX = 6, SZ = 6},
-	{Id = "P36", Stage = 36, Kind = "Move", X = 171, Y = 64, Z = 14.4, SX = 5.5, SZ = 5.5, MX = 3.4, MZ = 0, Period = 3.8},
-	{Id = "FIN", Stage = 37, Kind = "Finish", X = 170, Y = 65.5, Z = 29, SX = 11, SZ = 11},
+	{Id = "CP6", Stage = 35, Kind = "Check", Check = 6, X = 172, Y = 63, Z = 4.4, SX = 10, SZ = 10},
+	{Id = "P36", Stage = 36, Kind = "Move", X = 171, Y = 64, Z = 18.4, SX = 5.5, SZ = 5.5, MX = 3.4, MZ = 0, Period = 3.8},
+	-- Esquina sureste y regreso al oeste: troncos nevados y barquillas que se mecen
+	{Id = "P37", Stage = 37, Kind = "Ginger", X = 170, Y = 65.5, Z = 31.4, SX = 7, SZ = 7, Light = true},
+	{Id = "P38", Stage = 38, Kind = "Log", X = 152, Y = 67, Z = 35, SX = 16, SZ = 4},
+	{Id = "P39", Stage = 39, Kind = "Log", X = 135.8, Y = 68.5, Z = 41, SX = 4, SZ = 15},
+	{Id = "P40", Stage = 40, Kind = "Gondola", X = 124, Y = 70, Z = 45, SX = 7, SZ = 7, MX = 0, MZ = 3.5, Period = 5},
+	{Id = "CP7", Stage = 41, Kind = "Check", Check = 7, X = 109, Y = 71.5, Z = 45, SX = 10, SZ = 10},
+	{Id = "P42", Stage = 42, Kind = "BigGift", X = 93.5, Y = 73, Z = 46, SX = 8, SZ = 8},
+	{Id = "P43", Stage = 43, Kind = "Gondola", X = 80.5, Y = 74.5, Z = 43, SX = 7, SZ = 7, MX = 3, MZ = 0, Period = 5.4},
+	{Id = "P44", Stage = 44, Kind = "Ginger", X = 80, Y = 76, Z = 29.5, SX = 7, SZ = 7, Light = true},
+	{Id = "P45", Stage = 45, Kind = "Log", X = 80, Y = 77.5, Z = 11.5, SX = 4, SZ = 16},
+	{Id = "P46", Stage = 46, Kind = "Snow", X = 85, Y = 79, Z = -7, SX = 13, SZ = 8, Light = true},
+	-- Tobogan por encima del arbol: se entra caminando y desemboca en la meta
+	{Id = "P47", Stage = 47, Kind = "Slide", X = 113.8, Y = 79, Z = -7, SX = 44, SZ = 6, Drop = 18, Flow = 12},
+	{Id = "FIN", Stage = 48, Kind = "Finish", X = 144.1, Y = 61, Z = -7, SX = 16, SZ = 12},
 }
 ParkourCourse.Platforms = PLATFORMS
 
@@ -132,7 +146,20 @@ local function takeoffSpeed(d, from, to)
 end
 -- Para buscar atajos se toma lo mas rapido posible (saltando a favor de la cinta)
 local function topSpeed(d)
-	return if d.Kind == "Conveyor" then WALK + Vector2.new(d.FX, d.FZ).Magnitude else WALK
+	return if d.Kind == "Conveyor" then WALK + Vector2.new(d.FX, d.FZ).Magnitude else WALK + (d.Flow or 0)
+end
+-- El tobogan se revisa en rebanadas, cada una a su altura. Solo se entra por la primera y se sale por la ultima
+local SLICES = 8
+local RAIL = 1.4          -- alto de las barandas: tambien se puede saltar desde ellas
+local function slicesOf(d)
+	local out = {}
+	local w = d.SX / SLICES
+	for i = 1, SLICES do
+		local k = if i == 1 then 0 elseif i == SLICES then 1 else (i - 0.5) / SLICES
+		table.insert(out, {Id = d.Id, Stage = d.Stage, Kind = d.Kind, Flow = d.Flow, Part = i,
+			X = d.X - d.SX / 2 + (i - 0.5) * w, Y = d.Y - d.Drop * k, Z = d.Z, SX = w, SZ = d.SZ + 1.4})
+	end
+	return out
 end
 
 local function rect(cx, cz, sx, sz, ang)
@@ -245,6 +272,12 @@ function ParkourCourse.Validate()
 	end
 	local list, walls = {}, {}
 	for _, d in ipairs(PLATFORMS) do
+		if d.Drop then
+			for _, slice in ipairs(slicesOf(d)) do
+				table.insert(list, {d = slice, poses = posesOf(slice), top = slice.Y + RAIL})
+			end
+			continue
+		end
 		table.insert(list, {d = d, poses = posesOf(d), top = d.Y + (if d.Kind == "Spinner" then BAR_TOP else 0)})
 		if d.Kind == "Wall" then
 			local w = wallOf(d)
@@ -260,6 +293,9 @@ function ParkourCourse.Validate()
 	for _, a in ipairs(list) do
 		for _, b in ipairs(list) do
 			if b.d.Stage ~= a.d.Stage + 1 or not (a.d.Lane == b.d.Lane or not a.d.Lane or not b.d.Lane) then
+				continue
+			end
+			if (a.d.Part and a.d.Part < SLICES) or (b.d.Part and b.d.Part > 1) then
 				continue
 			end
 			local dy = b.d.Y - a.d.Y
@@ -306,7 +342,7 @@ function ParkourCourse.Validate()
 		-- Saltar parado en cualquier punto sin pegar con la de arriba
 		for _, k in ipairs(list) do
 			local bottom = k.d.Y - THICK
-			if k ~= a and bottom > a.d.Y - 0.5 and bottom < a.d.Y + APEX + CHAR and minGap(a.poses, k.poses) < 1 then
+			if k ~= a and k.d.Id ~= a.d.Id and bottom > a.d.Y - 0.5 and bottom < a.d.Y + APEX + CHAR and minGap(a.poses, k.poses) < 1 then
 				bad(`techo bajo: {k.d.Id} sobre {a.d.Id}`)
 			end
 		end
@@ -398,8 +434,8 @@ local function border(sg, color, width)
 end
 
 -- Franjas de neon en el borde de arriba
-local function edges(m, d, color)
-	local props = {Material = Enum.Material.Neon, CastShadow = false}
+local function edges(m, d, color, material)
+	local props = {Material = material or Enum.Material.Neon, CastShadow = false}
 	local hx, hz = d.SX / 2 - 0.2, d.SZ / 2 - 0.2
 	for _, s in ipairs({-1, 1}) do
 		kit.part(m, "Edge", Vector3.new(d.SX - 0.4, 0.12, 0.22), CFrame.new(world(d.X, d.Y + 0.02, d.Z + s * hz)), color, props)
@@ -411,7 +447,7 @@ local function candyPole(m, pos, height)
 	local n = math.max(4, math.floor(height / 1.2))
 	for i = 1, n do
 		kit.disc(m, "Pole", 0.35, height / n, CFrame.new(pos + Vector3.new(0, (i - 0.5) * height / n, 0)),
-			if i % 2 == 0 then WHITE else RED)
+			if i % 2 == 0 then WHITE else RED, {Material = Enum.Material.Plaster})
 	end
 	kit.ball(m, "PoleTop", 0.9, CFrame.new(pos + Vector3.new(0, height + 0.2, 0)), GOLD, {Material = Enum.Material.Neon})
 end
@@ -443,7 +479,106 @@ local function buildWall(m, d)
 	kit.part(m, "WallSnow", Vector3.new(length + 0.3, 0.35, 1.2), center * CFrame.new(0, WALL_TOP + 0.15, 0), SNOW, {Material = Enum.Material.Snow})
 end
 
+-- Tronco con nieve encima: se camina sobre la nieve (plana y ancha); la corteza redonda es adorno
+local function buildLog(m, d)
+	local alongX = d.SX > d.SZ
+	local length = math.max(d.SX, d.SZ)
+	local bark = Color3.fromRGB(98, 68, 46)
+	local wood = {Material = Enum.Material.Wood}
+	-- El eje del cilindro (Y local) se acuesta a lo largo del tronco
+	local lie = if alongX then CFrame.Angles(0, 0, math.pi / 2) else CFrame.Angles(math.pi / 2, 0, 0)
+	local center = CFrame.new(world(d.X, d.Y - 2.5, d.Z)) * lie
+	kit.disc(m, "LogBark", 2.3, length, center, bark, wood)
+	kit.disc(m, "LogRing", 1.95, length + 0.12, center, Color3.fromRGB(206, 164, 112), wood)
+	kit.disc(m, "LogRing", 1.2, length + 0.2, center, Color3.fromRGB(168, 120, 76), wood)
+	kit.disc(m, "LogRing", 0.5, length + 0.28, center, Color3.fromRGB(206, 164, 112), wood)
+	for _, s in ipairs({-1, 1}) do
+		-- Un munon de rama por lado, con su copete de nieve
+		local along, across = s * length * 0.27, s * 2.4
+		local at = if alongX then world(d.X + along, d.Y - 2.1, d.Z + across) else world(d.X + across, d.Y - 2.1, d.Z + along)
+		local out = if alongX then CFrame.Angles(math.pi / 2, 0, 0) else CFrame.Angles(0, 0, math.pi / 2)
+		kit.disc(m, "LogStub", 0.5, 1.6, CFrame.new(at) * out, bark, wood)
+		kit.ball(m, "LogSnow", 1.3, CFrame.new(at + Vector3.new(0, 0.4, 0)), SNOW, {Material = Enum.Material.Snow})
+	end
+end
+
+-- Regalo gigante: la caja completa cuelga debajo de la tapa; el mono va en una esquina para no estorbar
+local function buildBigGift(m, d, c)
+	local tall = 5.5
+	local fabric = {Material = Enum.Material.Fabric}
+	local body = CFrame.new(world(d.X, d.Y - THICK - tall / 2, d.Z))
+	local w, l = d.SX - 0.7, d.SZ - 0.7
+	kit.part(m, "GiftBody", Vector3.new(w, tall, l), body, c[1]:Lerp(Color3.new(), 0.18), fabric)
+	kit.part(m, "GiftBand", Vector3.new(1.3, tall, l + 0.14), body, c[2], fabric)
+	kit.part(m, "GiftBand", Vector3.new(w + 0.14, tall, 1.3), body, c[2], fabric)
+	local lid = CFrame.new(world(d.X, d.Y - THICK / 2, d.Z))
+	kit.part(m, "GiftBand", Vector3.new(1.3, THICK + 0.1, d.SZ + 0.1), lid, c[2], fabric)
+	kit.part(m, "GiftBand", Vector3.new(d.SX + 0.1, THICK + 0.16, 1.3), lid, c[2], fabric)
+	local bow = CFrame.new(world(d.X + d.SX / 2 - 0.9, d.Y + 0.5, d.Z + d.SZ / 2 - 0.9)) * CFrame.Angles(0, math.rad(45), 0)
+	for _, s in ipairs({-1, 1}) do
+		kit.part(m, "GiftLoop", Vector3.new(1.7, 0.3, 1), bow * CFrame.new(s * 0.8, 0.15, 0) * CFrame.Angles(0, 0, s * math.rad(32)), c[2], fabric)
+	end
+	kit.ball(m, "GiftKnot", 0.8, bow, c[2], fabric)
+end
+
+-- Barquilla colgada de una esfera navidena. Todas las piezas se mecen juntas, cada una con su propio atributo
+local function buildGondola(m, d, sway)
+	local rope = Color3.fromRGB(150, 118, 78)
+	local ballY = 14.5
+	for _, sx in ipairs({-1, 1}) do
+		for _, sz in ipairs({-1, 1}) do
+			local from = world(d.X + sx * (d.SX / 2 - 0.3), d.Y, d.Z + sz * (d.SZ / 2 - 0.3))
+			local to = world(d.X + sx * 0.7, d.Y + ballY - 2.6, d.Z + sz * 0.7)
+			sway(kit.part(m, "GondolaRope", Vector3.new(0.2, 0.2, (to - from).Magnitude), CFrame.lookAt((from + to) / 2, to), rope,
+				{Material = Enum.Material.Fabric, CastShadow = false}))
+		end
+	end
+	local at = CFrame.new(world(d.X, d.Y + ballY, d.Z))
+	sway(kit.ball(m, "GondolaBauble", 6, at, RED, {Material = Enum.Material.Foil}))
+	sway(kit.disc(m, "GondolaBand", 3.08, 0.7, at, GOLD, {Material = Enum.Material.Foil, CastShadow = false}))
+	sway(kit.disc(m, "GondolaCap", 0.8, 0.9, at * CFrame.new(0, 3.2, 0), GOLD, {Material = Enum.Material.Metal}))
+end
+
+-- Tobogan de hielo: una sola pista inclinada con empuje cuesta abajo y barandas de caramelo a los lados
+local function buildSlide(m, d)
+	local from = world(d.X - d.SX / 2, d.Y, d.Z)
+	local to = world(d.X + d.SX / 2, d.Y - d.Drop, d.Z)
+	local length = (to - from).Magnitude
+	local mid = CFrame.lookAt((from + to) / 2, to)   -- centro de la cara de arriba, mirando cuesta abajo
+	local track = kit.part(m, d.Id, Vector3.new(d.SZ, THICK, length), mid * CFrame.new(0, -THICK / 2, 0), Color3.fromRGB(160, 212, 246),
+		{Material = Enum.Material.Ice, Solid = true})
+	track:SetAttribute("PkId", d.Id)
+	local flow = mid.LookVector * d.Flow
+	track.AssemblyLinearVelocity = flow
+	track:SetAttribute("Flow", flow)
+	kit.part(m, "SlidePlank", Vector3.new(d.SZ - 0.8, 0.8, length - 0.6), mid * CFrame.new(0, -THICK - 0.4, 0), Color3.fromRGB(104, 70, 46),
+		{Material = Enum.Material.WoodPlanks})
+	-- Dos piezas largas chocan; las franjas rojas son adorno (asi no hay uniones donde atorarse)
+	local bands = 9
+	for _, s in ipairs({-1, 1}) do
+		local rail = mid * CFrame.new(s * (d.SZ / 2 + 0.35), RAIL / 2 - 0.4, 0)
+		kit.part(m, "SlideRail", Vector3.new(0.7, RAIL + 0.8, length), rail, WHITE, {Material = Enum.Material.Plaster, Solid = true})
+		for i = 1, bands do
+			kit.part(m, "SlideBand", Vector3.new(0.8, RAIL + 0.9, length / bands / 2), rail * CFrame.new(0, 0, length * ((i - 0.5) / bands - 0.5)), RED,
+				{Material = Enum.Material.Plaster, CastShadow = false})
+		end
+		candyPole(m, from + Vector3.new(0.6, 0, s * (d.SZ / 2 + 0.35)), 6)
+	end
+	for i = 0, 3 do
+		local arrow = mid * CFrame.new(0, 0.02, length * (0.36 - i * 0.24))
+		for _, s in ipairs({-1, 1}) do
+			kit.part(m, "Chevron", Vector3.new(2.2, 0.12, 0.45), arrow * CFrame.new(s * 0.8, 0, 0) * CFrame.Angles(0, -s * math.rad(35), 0),
+				GOLD, {Material = Enum.Material.Neon, CastShadow = false})
+		end
+	end
+	kit.lightAt(m, "SlideLight", mid.Position + Vector3.new(0, 8, 0), Color3.fromRGB(190, 220, 255), 34, 1.4, false)
+end
+
 local function buildPlatform(m, d, index)
+	if d.Kind == "Slide" then
+		buildSlide(m, d)
+		return
+	end
 	local cf = CFrame.new(world(d.X, d.Y - THICK / 2, d.Z))
 	local size = Vector3.new(d.SX, THICK, d.SZ)
 	local kind = d.Kind
@@ -459,9 +594,9 @@ local function buildPlatform(m, d, index)
 	if kind == "Gift" then
 		local c = GIFT_PAIRS[index % #GIFT_PAIRS + 1]
 		main(c[1], Enum.Material.Fabric)
-		kit.part(m, "Ribbon", Vector3.new(d.SX + 0.1, THICK + 0.1, 0.9), cf, c[2], {CastShadow = false})
-		kit.part(m, "Ribbon", Vector3.new(0.9, THICK + 0.1, d.SZ + 0.1), cf, c[2], {CastShadow = false})
-		kit.part(m, "Lid", Vector3.new(d.SX + 0.35, 0.35, d.SZ + 0.35), cf * CFrame.new(0, 0.2, 0), c[1]:Lerp(Color3.new(), 0.25), {CastShadow = false})
+		kit.part(m, "Ribbon", Vector3.new(d.SX + 0.1, THICK + 0.1, 0.9), cf, c[2], {Material = Enum.Material.Fabric, CastShadow = false})
+		kit.part(m, "Ribbon", Vector3.new(0.9, THICK + 0.1, d.SZ + 0.1), cf, c[2], {Material = Enum.Material.Fabric, CastShadow = false})
+		kit.part(m, "Lid", Vector3.new(d.SX + 0.35, 0.35, d.SZ + 0.35), cf * CFrame.new(0, 0.2, 0), c[1]:Lerp(Color3.new(), 0.25), {Material = Enum.Material.Fabric, CastShadow = false})
 	elseif kind == "Snow" or kind == "Spinner" then
 		main(SNOW, Enum.Material.Snow)
 		kit.part(m, "Plank", Vector3.new(d.SX - 0.6, 0.7, d.SZ - 0.6), cf * CFrame.new(0, -0.9, 0), Color3.fromRGB(104, 70, 46), {Material = Enum.Material.WoodPlanks})
@@ -474,9 +609,9 @@ local function buildPlatform(m, d, index)
 		end
 		edges(m, d, Color3.fromRGB(225, 245, 255))
 	elseif kind == "Candy" then
-		main(WHITE)
+		main(WHITE, Enum.Material.Plaster)
 		for i = -1, 1 do
-			kit.part(m, "Stripe", Vector3.new(d.SX / 6, THICK + 0.1, d.SZ + 0.1), cf * CFrame.new(i * d.SX / 3, 0, 0), RED, {CastShadow = false})
+			kit.part(m, "Stripe", Vector3.new(d.SX / 6, THICK + 0.1, d.SZ + 0.1), cf * CFrame.new(i * d.SX / 3, 0, 0), RED, {Material = Enum.Material.Plaster, CastShadow = false})
 		end
 	elseif kind == "Move" then
 		local p = main(Color3.fromRGB(58, 108, 196), Enum.Material.Metal)
@@ -487,6 +622,35 @@ local function buildPlatform(m, d, index)
 		p:SetAttribute("Base", cf)
 		p:SetAttribute("Amp", Vector3.new(d.MX, 0, d.MZ))
 		p:SetAttribute("Period", d.Period)
+	elseif kind == "Gondola" then
+		local function sway(p)
+			p:SetAttribute("Motion", "Move")
+			p:SetAttribute("Base", p.CFrame)
+			p:SetAttribute("Amp", Vector3.new(d.MX, 0, d.MZ))
+			p:SetAttribute("Period", d.Period)
+		end
+		local p = main(Color3.fromRGB(156, 106, 64), Enum.Material.WoodPlanks)
+		border(topGui(p), Color3.fromRGB(36, 120, 66), 0.09)
+		sway(p)
+		buildGondola(m, d, sway)
+	elseif kind == "Log" then
+		main(SNOW, Enum.Material.Snow)
+		edges(m, d, Color3.fromRGB(255, 200, 120))
+		buildLog(m, d)
+	elseif kind == "BigGift" then
+		local c = GIFT_PAIRS[index % #GIFT_PAIRS + 1]
+		main(c[1], Enum.Material.Fabric)
+		buildBigGift(m, d, c)
+	elseif kind == "Ginger" then
+		-- Galleta de jengibre con glaseado y gomitas en las esquinas
+		main(Color3.fromRGB(176, 112, 62), Enum.Material.Sandstone)
+		edges(m, {X = d.X, Y = d.Y, Z = d.Z, SX = d.SX - 0.5, SZ = d.SZ - 0.5}, WHITE, Enum.Material.Plaster)
+		kit.part(m, "Crust", Vector3.new(d.SX - 0.8, 0.5, d.SZ - 0.8), cf * CFrame.new(0, -0.8, 0), Color3.fromRGB(128, 76, 40), {Material = Enum.Material.Sandstone})
+		for i, k in ipairs({{-1, -1}, {1, -1}, {1, 1}, {-1, 1}}) do
+			local gum = GIFT_PAIRS[i][1]
+			kit.ball(m, "Gumdrop", 1.1, CFrame.new(world(d.X + k[1] * (d.SX / 2 - 0.8), d.Y + 0.15, d.Z + k[2] * (d.SZ / 2 - 0.8))), gum,
+				{Material = Enum.Material.Salt})
+		end
 	elseif kind == "Sink" then
 		local p = main(Color3.fromRGB(140, 96, 58), Enum.Material.WoodPlanks)
 		local sg = topGui(p)
@@ -515,7 +679,7 @@ local function buildPlatform(m, d, index)
 		edges(m, d, Color3.fromRGB(255, 190, 90))
 		buildWall(m, d)
 	elseif kind == "Beam" then
-		local p = main(WHITE)
+		local p = main(WHITE, Enum.Material.Plaster)
 		local sg = topGui(p)
 		for i = 0, 4 do
 			stripe(sg, RED, UDim2.new(0.1, 0, 1, 0), UDim2.new(0.05 + i * 0.2, 0, 0, 0))
@@ -531,7 +695,7 @@ local function buildPlatform(m, d, index)
 		kit.label(sg, {Text = "CHECKPOINT", TextColor3 = Color3.fromRGB(255, 244, 200), Font = Enum.Font.GothamBlack,
 			Size = UDim2.new(0.8, 0, 0.22, 0), Position = UDim2.new(0.1, 0, 0.39, 0)})
 		local corner = world(d.X - d.SX / 2 + 0.5, d.Y, d.Z - d.SZ / 2 + 0.5)
-		kit.disc(m, "FlagPole", 0.18, 5, CFrame.new(corner + Vector3.new(0, 2.5, 0)), WHITE)
+		kit.disc(m, "FlagPole", 0.18, 5, CFrame.new(corner + Vector3.new(0, 2.5, 0)), WHITE, {Material = Enum.Material.Metal})
 		kit.part(m, "Flag", Vector3.new(2.2, 1.3, 0.15), CFrame.new(corner + Vector3.new(1.2, 4.2, 0)), RED, {Material = Enum.Material.Fabric})
 		local l = Instance.new("PointLight")
 		l.Color = Color3.fromRGB(150, 255, 170)
@@ -546,10 +710,17 @@ local function buildPlatform(m, d, index)
 		kit.label(topGui(p), {Text = "FINISH", TextColor3 = Color3.fromRGB(120, 24, 28), Font = Enum.Font.GothamBlack,
 			Size = UDim2.new(0.8, 0, 0.26, 0), Position = UDim2.new(0.1, 0, 0.37, 0)})
 		for t = 0, 2 do
-			kit.disc(m, "FinishTree", 1.7 - t * 0.5, 1.2, CFrame.new(world(d.X - 3.8, d.Y + 0.6 + t * 0.9, d.Z + 3.8)), Color3.fromRGB(26, 96, 50))
+			kit.disc(m, "FinishTree", 1.7 - t * 0.5, 1.2, CFrame.new(world(d.X - 3.8, d.Y + 0.6 + t * 0.9, d.Z + 3.8)), Color3.fromRGB(26, 96, 50), {Material = Enum.Material.Grass})
 		end
 		kit.ball(m, "FinishStar", 0.8, CFrame.new(world(d.X - 3.8, d.Y + 3.4, d.Z + 3.8)), GOLD, {Material = Enum.Material.Neon})
 		kit.ball(m, "Bell", 1.4, CFrame.new(world(d.X + 3.6, d.Y + 1.7, d.Z + 3.6)), Color3.fromRGB(240, 200, 80), {Material = Enum.Material.Metal})
+		-- Banco de nieve al fondo: frena a quien llega con vuelo del tobogan
+		local bank = world(d.X + d.SX / 2 - 1.1, d.Y, d.Z)
+		kit.part(m, "SnowBank", Vector3.new(2.2, 6, d.SZ), CFrame.new(bank + Vector3.new(0, 3, 0)), SNOW, {Material = Enum.Material.Snow, Solid = true})
+		for i = -2, 2 do
+			kit.ball(m, "SnowPile", 3.2 + (i % 2) * 0.7, CFrame.new(bank + Vector3.new(-0.4, if i % 2 == 0 then 0.6 else 5.6, i * d.SZ / 5)), SNOW,
+				{Material = Enum.Material.Snow})
+		end
 		local l = Instance.new("PointLight")
 		l.Color = GOLD
 		l.Range = 16
@@ -561,7 +732,7 @@ local function buildPlatform(m, d, index)
 	-- La barra la gira cada cliente; la copia del servidor se queda quieta
 	if d.Bar then
 		local base = CFrame.new(world(d.X, d.Y + 0.7, d.Z))
-		local bar = kit.part(m, "SpinnerBar", Vector3.new(d.SX - 0.6, 1.1, 1.1), base, RED, {Solid = true})
+		local bar = kit.part(m, "SpinnerBar", Vector3.new(d.SX - 0.6, 1.1, 1.1), base, RED, {Material = Enum.Material.Plaster, Solid = true})
 		local sg = topGui(bar)
 		for i = 0, 4 do
 			stripe(sg, WHITE, UDim2.new(0.1, 0, 1, 0), UDim2.new(0.1 + i * 0.2, 0, 0, 0))
@@ -599,7 +770,7 @@ local function buildTower(m)
 	local n = math.ceil((TOWER.Height + PIT.Depth) / seg)
 	for i = 1, n do
 		kit.disc(m, "Tower", 2.4, seg, CFrame.new(world(TOWER.X, -PIT.Depth + (i - 0.5) * seg, TOWER.Z)), if i % 2 == 0 then WHITE else RED,
-			{CastShadow = false})
+			{Material = Enum.Material.Plaster, CastShadow = false})
 	end
 	local top = -PIT.Depth + n * seg
 	kit.disc(m, "TowerCap", 3, 0.8, CFrame.new(world(TOWER.X, top + 0.4, TOWER.Z)), SNOW, {Material = Enum.Material.Snow})
@@ -618,12 +789,12 @@ local function buildTower(m)
 			beamBetween(m, world(d.X, -PIT.Depth, d.Z), world(d.X, d.Y - THICK, d.Z), 0.8, wood)
 		elseif d.Stage > TOUR_FROM then
 			-- La vuelta va colgada en el aire: una estrella encendida debajo de cada una marca el camino de noche
-			if not d.MX and not d.Spin then
+			if not d.MX and not d.Spin and not d.Drop and d.Kind ~= "BigGift" and d.Kind ~= "Log" then
 				local under = world(d.X, d.Y - THICK, d.Z)
-				kit.part(m, "Rope", Vector3.new(0.12, 2.6, 0.12), CFrame.new(under - Vector3.new(0, 1.3, 0)), wood, {CastShadow = false})
+				kit.part(m, "Rope", Vector3.new(0.12, 2.6, 0.12), CFrame.new(under - Vector3.new(0, 1.3, 0)), wood, {Material = Enum.Material.Fabric, CastShadow = false})
 				kit.ball(m, "HangingStar", 0.9, CFrame.new(under - Vector3.new(0, 2.9, 0)), GOLD, {Material = Enum.Material.Neon})
 			end
-			if d.Check or d.Kind == "Finish" or d.Kind == "Gift" then
+			if d.Check or d.Kind == "Finish" or d.Kind == "Gift" or d.Light then
 				kit.lightAt(m, "TourLight", world(d.X, d.Y + 9, d.Z), Color3.fromRGB(255, 222, 176), 36, 1.5, false)
 			end
 		elseif not d.MX then
@@ -756,7 +927,7 @@ local function step(player)
 	elseif onTour[player] and (reached[player] or 0) >= 3 then
 		if os.clock() - onTour[player] > 6 then
 			reached[player], onTour[player] = nil, nil -- quedo parado en algo a media altura: ya no esta jugando
-		elseif rel.Y < 12 then
+		elseif rel.Y < 15 then -- mas alto que quien cae parado en el kiosco
 			onTour[player], onFinish[player] = nil, nil
 			sendBack(player, char, root)
 		end

@@ -1,13 +1,14 @@
 -- ShopController (LocalScript)
 -- Lugar en Studio: StarterPlayer > StarterPlayerScripts > ShopController
 -- Menu lateral del lobby (Shop, Daily reward, Get 2x Coins), ventana de la tienda, recompensa diaria,
--- ofrecimiento de vida extra al ser atrapado, "Revive a Friend" y la camara de la puerta (C): solo un icono, y solo
--- cuando se tiene. Todo se esconde durante las cinematicas.
+-- ofrecimiento de vida extra al ser atrapado, "Revive a Friend", la camara de la puerta (C) y la lupa (V): solo un
+-- icono, y solo cuando se tienen. Tambien acorta las tareas con la mejora Quick Hands. Todo se esconde durante las cinematicas.
 -- Todo el texto va en ingles.
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local UserInputService = game:GetService("UserInputService")
+local ProximityPromptService = game:GetService("ProximityPromptService")
 local RunService = game:GetService("RunService")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
@@ -25,6 +26,7 @@ local make, corner, stroke, label = Common.make, Common.corner, Common.stroke, C
 
 local GOLD = Color3.fromRGB(255, 215, 90)
 local DARK = Color3.fromRGB(24, 26, 34)
+local LEATHER = Color3.fromRGB(74, 46, 30)
 local BTN = Color3.fromRGB(78, 84, 100)
 local BTN_ROBUX = Color3.fromRGB(46, 112, 72)
 
@@ -109,9 +111,8 @@ local menu = make("Frame", {
 local menuList = make("UIListLayout", {Padding = UDim.new(0, 8), SortOrder = Enum.SortOrder.LayoutOrder, HorizontalAlignment = Enum.HorizontalAlignment.Left}, menu)
 
 local function menuButton(text, order)
-	local b = Common.button(menu, text, DARK, {Size = UDim2.new(0, 64, 0, 58), TextSize = 14, LayoutOrder = order})
-	b.BackgroundTransparency = 0.1
-	stroke(b, Color3.fromRGB(110, 96, 70), 2, 0.2)
+	local b = Common.button(menu, text, LEATHER, {Size = UDim2.new(0, 64, 0, 58), TextSize = 14, TextColor3 = Color3.fromRGB(246, 234, 206), LayoutOrder = order})
+	stroke(b, Color3.fromRGB(206, 152, 52), 2, 0.2)
 	Common.fit(b, 12, 16)
 	return b
 end
@@ -138,7 +139,7 @@ shopButton.MouseButton1Click:Connect(function()
 	else
 		daily:Close()
 		send("RequestData")
-		shop:Open("Robux")
+		shop:Open()
 	end
 end)
 dailyButton.MouseButton1Click:Connect(function()
@@ -201,7 +202,7 @@ end)
 Remotes:WaitForChild("OpenShop").OnClientEvent:Connect(function()
 	daily:Close()
 	send("RequestData")
-	shop:Open("Robux")
+	shop:Open()
 end)
 
 task.spawn(function()
@@ -338,7 +339,9 @@ end
 
 local function refreshFriends()
 	local wanted = {}
-	if inNight() and lastState and lastState.Caught then
+	-- Sin revivires guardados y sin poder comprarlos, el boton no serviria de nada
+	local canRevive = data ~= nil and ((data.Boosts and data.Boosts.FriendRevives or 0) > 0 or (data.Buyable and data.Buyable.ReviveFriend) == true)
+	if canRevive and inNight() and lastState and lastState.Caught then
 		for idStr in pairs(lastState.Caught) do
 			local target = Players:GetPlayerByUserId(tonumber(idStr) or 0)
 			if target and target ~= player then
@@ -392,10 +395,50 @@ cameraButton.Activated:Connect(function()
 	send("Camera")
 end)
 
+---------------------------------------------------------------------
+-- Lupa (V): al lado de la camara, con los usos que quedan
+---------------------------------------------------------------------
+local lensButton = make("TextButton", {
+	Name = "Magnifier",
+	AnchorPoint = Vector2.new(1, 0),
+	Position = UDim2.new(1, -122, 0, 4),
+	Size = UDim2.fromOffset(46, 46),
+	BackgroundColor3 = Color3.fromRGB(116, 78, 26),
+	BackgroundTransparency = 0.18,
+	Text = "",
+	Visible = false,
+	ZIndex = 20,
+}, gui)
+corner(lensButton, 10)
+stroke(lensButton, Color3.fromRGB(255, 215, 90), 1.5, 0.35)
+local lensIcon = Common.icon(lensButton, "report", 34, GOLD)
+lensIcon.AnchorPoint = Vector2.new(0.5, 0.5)
+lensIcon.Position = UDim2.fromScale(0.5, 0.5)
+local lensCount = label(lensButton, {AnchorPoint = Vector2.new(1, 1), Position = UDim2.new(1, 4, 1, 4), Size = UDim2.fromOffset(20, 20), BackgroundTransparency = 0, BackgroundColor3 = Color3.fromRGB(142, 34, 26), Font = Common.UI_BOLD, TextSize = 13, TextWrapped = false, ZIndex = 30})
+corner(lensCount, 10)
+lensButton.Activated:Connect(function()
+	send("Magnifier")
+end)
+
 function updatePerks()
-	local left = data and data.CameraLeft or 0
-	cameraButton.Visible = left > 0 and inNight() and not bookOpen()
+	local free = inNight() and not bookOpen()
+	cameraButton.Visible = free and (data and data.CameraLeft or 0) > 0
+	local uses = data and data.MagnifierLeft or 0
+	lensButton.Visible = free and uses > 0
+	lensCount.Text = tostring(uses)
+	-- Sin camara, la lupa ocupa su lugar
+	local side = Common.Z.Margin + Common.Z.ColW + 6
+	lensButton.Position = UDim2.new(1, -(side + (if cameraButton.Visible then Common.Z.BtnH + 6 else 0)), 0, Common.Z.ColTop)
+	lensButton.Size = UDim2.fromOffset(Common.Z.BtnH, Common.Z.BtnH)
 end
+
+-- Quick Hands: cada quien acorta su propio boton de mantener (el servidor sigue decidiendo si la tarea cuenta)
+ProximityPromptService.PromptShown:Connect(function(prompt)
+	if prompt.Name == "ChorePrompt" and data and data.Owned and data.Owned.QuickHands and not prompt:GetAttribute("Quick") then
+		prompt:SetAttribute("Quick", true)
+		prompt.HoldDuration *= Config.Monetization.QuickHands
+	end
+end)
 
 UserInputService.InputBegan:Connect(function(input, processed)
 	if processed or not inNight() or inCinematic() then
@@ -403,6 +446,8 @@ UserInputService.InputBegan:Connect(function(input, processed)
 	end
 	if input.KeyCode == Enum.KeyCode.C and cameraButton.Visible then
 		send("Camera")
+	elseif input.KeyCode == Enum.KeyCode.V and lensButton.Visible then
+		send("Magnifier")
 	end
 end)
 
@@ -505,6 +550,7 @@ local function layout()
 	local side = Z.Margin + Z.ColW + 6
 	cameraButton.Position = UDim2.new(1, -side, 0, Z.ColTop)
 	cameraButton.Size = UDim2.fromOffset(Z.BtnH, Z.BtnH)
+	updatePerks()
 	friendBox.Position = UDim2.new(1, -side, 0, Z.SlotY + 56)
 	friendBox.Size = UDim2.new(0, Z.SideW, 0, 0)
 	for _, b in pairs(friendButtons) do
