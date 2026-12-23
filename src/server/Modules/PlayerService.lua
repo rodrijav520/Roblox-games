@@ -1423,11 +1423,6 @@ local function applyCosmetics(player, char)
 	local humanoid = char:WaitForChild("Humanoid", 5)
 	local r6 = humanoid ~= nil and humanoid.RigType == Enum.HumanoidRigType.R6
 	local torso = char:WaitForChild(if r6 then "Torso" else "UpperTorso", 3)
-	-- El avatar llega en dos tiempos: si se viste antes, el cuerpo definitivo reemplaza al torso y la ropa se pierde
-	local limit = os.clock() + 10
-	while player.Parent and player.Character == char and not player:HasAppearanceLoaded() and os.clock() < limit do
-		task.wait(0.1)
-	end
 	if char:GetAttribute("CosmeticTurn") ~= turn then
 		return
 	end
@@ -1507,9 +1502,26 @@ Players.CharacterAutoLoads = false
 local function onPlayerAdded(player)
 	task.spawn(loadProfile, player)
 	lights[player] = freshLight(player)
+	player.CharacterAppearanceLoaded:Connect(function(char)
+		applyCosmetics(player, char)
+	end)
 	player.CharacterAdded:Connect(function(char)
 		local hum = char:WaitForChild("Humanoid")
 		task.spawn(applyCosmetics, player, char)
+		-- El avatar llega en dos tiempos: el cuerpo definitivo puede reemplazar al torso y la ropa se pierde. Se revisa unos
+		-- segundos (CharacterAppearanceLoaded, abajo, no siempre llega despues del ultimo cambio).
+		task.spawn(function()
+			for _ = 1, 8 do
+				task.wait(1)
+				if player.Character ~= char or not char.Parent then
+					return
+				end
+				if (PlayerService.Worn(player, "Uniform") and not char:FindFirstChild("CosmeticUniform"))
+					or (PlayerService.Worn(player, "Hat") and not char:FindFirstChild("CosmeticCap")) then
+					applyCosmetics(player, char)
+				end
+			end
+		end)
 		applySpeed(player)
 		if spawnResolver then
 			local cf = spawnResolver(player)
