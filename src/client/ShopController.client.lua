@@ -344,7 +344,7 @@ local function refreshFriends()
 	if canRevive and inNight() and lastState and lastState.Caught then
 		for idStr in pairs(lastState.Caught) do
 			local target = Players:GetPlayerByUserId(tonumber(idStr) or 0)
-			if target and target ~= player then
+			if target and target ~= player and not target:GetAttribute("FriendRevived") then
 				wanted[idStr] = target
 			end
 		end

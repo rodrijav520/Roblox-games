@@ -205,7 +205,7 @@ end
 
 -- Pasa los cambios del perfil a lo que ya hay guardado (solo los campos marcados como cambiados).
 -- Monedas e impulsos van como diferencia: asi dos servidores (sala y partida) no se pisan.
-local function mergeInto(old, profile, delta, dirty, boosts, base)
+local function mergeInto(old, profile, delta, dirty, boosts, base, receipts)
 	old = if type(old) == "table" then old else {}
 	old.Version = DATA_VERSION
 	old.Coins = math.max(0, (tonumber(old.Coins) or 0) + delta)
@@ -255,7 +255,7 @@ local function mergeInto(old, profile, delta, dirty, boosts, base)
 	end
 	if dirty.Receipts then
 		old.Receipts = if type(old.Receipts) == "table" then old.Receipts else {}
-		for id, t in pairs(profile.Receipts) do
+		for id, t in pairs(receipts) do
 			old.Receipts[id] = t
 		end
 		-- Se guardan solo los mas nuevos
@@ -326,6 +326,38 @@ local function refundReveal(old)
 	return old
 end
 
+-- Si Roblox no respondio al entrar, se sigue intentando: lo guardado se suma a lo ganado mientras tanto.
+local function keepLoading(player, profile)
+	while player.Parent and profiles[player] == profile and not profile.Loaded do
+		task.wait(20)
+		local ok, data = pcall(function()
+			return dataStore:GetAsync(key(player))
+		end)
+		if ok and player.Parent and profiles[player] == profile then
+			local boosts, flags, best = copyMap(profile.Boosts), copyMap(profile.Flags), profile.BestNights
+			applySaved(profile, data)
+			profile.Coins = math.max(0, profile.Coins + profile.Pending)
+			for k, v in pairs(boosts) do
+				if k == "Coins2xUntil" or k == "ParkourDay" then
+					profile.Boosts[k] = math.max(profile.Boosts[k], v)
+				else
+					profile.Boosts[k] += v
+				end
+			end
+			for k, v in pairs(flags) do
+				profile.Flags[k] = profile.Flags[k] or v
+			end
+			profile.BestNights = math.max(profile.BestNights, best)
+			profile.Loaded = true
+			replicateFlags(player)
+			player:SetAttribute("BestNights", profile.BestNights)
+			PlayerService.RefreshAppearance(player)
+			fireLoaded(player)
+			PlayerService.SaveSoon(player)
+		end
+	end
+end
+
 local function loadProfile(player)
 	local profile = newProfile()
 	profiles[player] = profile
@@ -350,6 +382,7 @@ local function loadProfile(player)
 			profile.Loaded = true
 		else
 			warn("No se pudo cargar el perfil de " .. player.Name .. ": " .. tostring(data))
+			task.spawn(keepLoading, player, profile)
 		end
 	end
 	if not player.Parent or profiles[player] ~= profile then
@@ -387,11 +420,13 @@ local function flush(player)
 	local delta = profile.Pending
 	local dirty = profile.Dirty
 	local boosts = copyMap(profile.Boosts)
-	local base = profile.BoostsBase
+	-- Copia, como lo demas: un recibo que entre mientras se guarda no puede escribirse sin su entrega
+	local receipts = copyMap(profile.Receipts)
+	local base = copyMap(profile.BoostsBase)
 	profile.Dirty = {}
 	local ok, result = retry(3, function()
 		return dataStore:UpdateAsync(key(player), function(old)
-			return mergeInto(old, profile, delta, dirty, boosts, base)
+			return mergeInto(old, profile, delta, dirty, boosts, base, receipts)
 		end)
 	end)
 	profile.Saving = false
@@ -1565,10 +1600,18 @@ task.spawn(function()
 	end
 end)
 
+-- Guardados de quien ya se fue: el servidor no se cierra hasta que terminen
+local leaving = 0
+
 Players.PlayerRemoving:Connect(function(player)
 	bookOpen[player] = nil
 	debugWear[player] = nil
-	flush(player)
+	leaving += 1
+	local ok, saved = pcall(flush, player)
+	if not (ok and saved) then
+		pcall(flush, player)
+	end
+	leaving -= 1
 	profiles[player] = nil
 	inMatch[player] = nil
 	caught[player] = nil
@@ -1582,6 +1625,10 @@ end)
 game:BindToClose(function()
 	-- Todos a la vez, para no pasarse del tiempo que da Roblox al cerrar
 	PlayerService.FlushForTeleport(Players:GetPlayers())
+	local started = os.clock()
+	while leaving > 0 and os.clock() - started < 25 do
+		task.wait(0.1)
+	end
 end)
 
 return PlayerService

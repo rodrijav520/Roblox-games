@@ -538,6 +538,7 @@ local function tryReviveFriend(buyer, target)
 	profile.Boosts.FriendRevives -= 1
 	profile.Dirty.Boosts = true
 	friendRevived[target] = true
+	target:SetAttribute("FriendRevived", true) -- el cliente ya no ofrece revivirlo
 	closeOffer(target)
 	notify(target, buyer.DisplayName .. " brought you back!")
 	notify(buyer, "You revived " .. target.DisplayName .. ".")
@@ -687,9 +688,24 @@ end
 
 MarketplaceService.PromptGamePassPurchaseFinished:Connect(function(player, passId, wasPurchased)
 	local key = passKeyById[passId]
-	if key and wasPurchased then
-		grantPass(player, key, true)
+	if not key or not wasPurchased then
+		return
 	end
+	-- La senal sola no basta: se confirma con Roblox que el pase es suyo
+	for attempt = 1, 6 do
+		local ok, owns = pcall(function()
+			return MarketplaceService:UserOwnsGamePassAsync(player.UserId, passId)
+		end)
+		if not player.Parent then
+			return
+		end
+		if (ok and owns == true) or RunService:IsStudio() then
+			grantPass(player, key, true)
+			return
+		end
+		task.wait(attempt)
+	end
+	warn("Pase sin confirmar: " .. key .. " de " .. player.Name .. " (se vuelve a consultar al entrar)")
 end)
 
 MarketplaceService.PromptProductPurchaseFinished:Connect(function(userId, productId, isPurchased)
@@ -1009,6 +1025,9 @@ end
 function MonetizationService.OnNightStart(night)
 	nightActive = true
 	usedExtraLife, friendRevived, cameraUses, growled = {}, {}, {}, {}
+	for _, p in ipairs(Players:GetPlayers()) do
+		p:SetAttribute("FriendRevived", nil)
+	end
 	incoming = nil
 	seenAt = {}
 	magnifier = {}
@@ -1111,6 +1130,15 @@ ShopActionEvent.OnServerEvent:Connect(function(player, action, arg, arg2)
 			return
 		end
 		if not nightActive or not PlayerService.IsCaught(target) then
+			notify(player, "Nobody to revive right now.")
+			return
+		end
+		-- Las mismas reglas de la entrega, antes de cobrar
+		if friendRevived[target] then
+			notify(player, target.DisplayName .. " was already revived tonight.")
+			return
+		end
+		if not PlayerService.InMatch(target) or not PlayerService.InMatch(player) or PlayerService.IsCaught(player) then
 			notify(player, "Nobody to revive right now.")
 			return
 		end
