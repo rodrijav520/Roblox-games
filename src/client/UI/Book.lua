@@ -696,7 +696,9 @@ function Book:Layout(Z)
 	self.NoResults.Position = UDim2.new(0, 10, 0, sh + 18)
 	self.NoResults.TextSize = if c then 14 else Common.TEXT.Body
 	if c then
-		self.NeighborGridLayout.CellSize = UDim2.new(1 / 2, -4, 0, 140)
+		-- Que la primera fila entre completa, con su nombre
+		local room = Z.H - 8 - (head + foot) - (sh + 16) - 14
+		self.NeighborGridLayout.CellSize = UDim2.new(1 / 2, -4, 0, math.clamp(room, 96, 140))
 		self.NeighborGridLayout.CellPadding = UDim2.new(0, 2, 0, 0)
 		self.AnomalyGridLayout.CellSize = UDim2.new(0.25, -8, 0, 98)
 		self.AnomalyGridLayout.CellPadding = UDim2.new(0, 6, 0, 6)
