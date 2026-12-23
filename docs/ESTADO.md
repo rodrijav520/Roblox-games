@@ -9,6 +9,7 @@
 - **Servidor:** máximo 20 jugadores (antes 50).
 - **Ventas activas:** 3 pases y 5 productos. El paquete de 5,000 sigue fuera.
 - **Ícono y miniatura** nuevos en `docs/arte/`: el mismo vecino dos veces en la ventanilla. Se subieron desde Studio: Archivo > Administrar audiencia.
+- **Tres miniaturas más** en `docs/miniaturas/` (1920x1080, sin subir): Tall Tomas detrás de un vecino en la ventanilla, Tomas entrando por la cortina y Peekaboo Pete en el cuarto frío como grabación de cámara. Hechas con IA (fal.ai) a partir de capturas del juego; el título se puso aparte.
 - **Siguiente paso:** probar con 2 y 3 jugadores, y hacer una compra real barata.
 
 ## Clasificación
