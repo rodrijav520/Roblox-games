@@ -1,6 +1,6 @@
 # Monetización de Don't Trust the Neighbors
 
-## Estado: creados el 22 de diciembre de 2026, fuera de venta
+## Estado: a la venta desde el 23 de diciembre de 2026 (menos Coins5000)
 
 | Clave | Id | Precio | Tipo |
 |---|---|---|---|
@@ -16,7 +16,7 @@
 
 Los ids ya están en `Config.Monetization`. Un **pase** se compra una vez y dura para siempre; un **producto** se puede comprar muchas veces. No se pueden borrar, solo quitar de la venta. Para venderlos: Creator Dashboard > el juego > Monetización, o pedirlo a Claude. Roblox entrega al creador cerca del 70 %.
 
-**Fuera de venta.** El servidor pregunta a Roblox (`GetProductInfoAsync`, campo `IsForSale`) al arrancar y cada 5 minutos. Lo que no está a la venta sale apagado con "Coming soon" y no abre ninguna ventana; al ponerlo a la venta se enciende solo. En la consola del servidor queda una línea por cambio: `[Tienda] VIP: a la venta`.
+**Detección.** El servidor pregunta a Roblox (`GetProductInfoAsync`, campo `IsForSale`) al arrancar y cada 5 minutos. Lo que no está a la venta sale apagado con "Coming soon" y no abre ninguna ventana; al ponerlo a la venta se enciende solo. En la consola del servidor queda una línea por cambio: `[Tienda] VIP: a la venta`.
 
 El premio diario "Reveal" ya no existe.
 

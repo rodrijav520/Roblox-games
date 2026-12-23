@@ -4,10 +4,26 @@
 
 ## En qué quedamos
 
-- **Ronda 11 lista en Studio y en GitHub, sin publicar** (23 de diciembre). La publicada sigue siendo la ronda 10 (versión 42).
-- **Siguiente paso:** publicarla y probarla con 1, 2 y 3 jugadores.
-- **Ventas:** los 6 productos y 3 pases siguen fuera de venta en Roblox. El menú los muestra como "Próximamente" y se encienden solos al ponerlos a la venta.
-- **Audiencia:** solo el dueño, colaboradores y evaluadores invitados. Se cambia en Studio: Archivo > Administrar audiencia.
+- **Ronda 11 publicada y juego abierto al público** (23 de diciembre, versión 63). Respaldo: versión 42 (ronda 10).
+- **Quién puede entrar:** jugadores de 16 años o más con edad comprobada. Para bajar a menores, ver "Clasificación".
+- **Servidor:** máximo 20 jugadores (antes 50).
+- **Ventas activas:** 3 pases y 5 productos. El paquete de 5,000 sigue fuera.
+- **Ícono y miniatura** nuevos en `docs/arte/`: el mismo vecino dos veces en la ventanilla. Se subieron desde Studio: Archivo > Administrar audiencia.
+- **Siguiente paso:** probar con 2 y 3 jugadores, y hacer una compra real barata.
+
+## Clasificación
+
+El cuestionario se contesta con lo más fuerte que un jugador puede ver, y mentir puede costar la cuenta. Hoy no sostiene "leve": hay un susto a pantalla completa al ser atrapado, persecuciones, susurros y monstruos con bocas deformes. Lo que habría que suavizar está listado por el revisor: quitar el susto y los susurros, monstruos caricaturescos, menos apariciones y textos sin amenazas.
+
+"Leve" y "moderada" se diferencian en los niños de 5 a 8. Para llegar a cualquier menor de 16 Roblox pide además: identidad verificada y verificación en dos pasos del dueño, Roblox Plus o Premium por 2 meses seguidos (o 1,000 Robux reembolsables), el cuestionario completo y 100 jugadores muy activos en 60 días.
+
+## Cierre antes de abrir al público
+
+**Corregido.** Cierre del servidor sin esperar el guardado de quien acaba de salir; recibo que podía guardarse sin su entrega; Revive a Friend que cobraba aunque ya no se pudiera revivir; pase que se daba sin confirmarlo con Roblox; perfil que no volvía a cargar si Roblox fallaba al entrar; partida jugada encima del lobby si fallaba el viaje; jugadores encerrados al terminar. Refrigerador nuevo (el de catálogo salía a media altura y negro). Dos anomalías quedaban tapadas por los letreros del fondo.
+
+**Probado.** 39 de 39 anomalías aparecen, se reportan y se quitan. Noches 3 a 5 con el reloj adelantado, final y regreso al lobby. En el juego publicado: entrar, tienda, votación y **viaje al servidor privado**.
+
+**Aprendido.** `require` desde la herramienta de Studio usa una copia aparte del módulo: los saldos leídos así no son los del juego. Un clic simulado en Roblox Player se registra al siguiente movimiento del mouse. Roblox pide que las imágenes sean de uso libre si el ícono se cambia por API; desde Studio no.
 
 ## Ronda 11: qué se hizo (comentarios de la prueba individual)
 
@@ -31,7 +47,7 @@
 
 **Probado en Studio con 1 jugador:** linterna, música de Tomas, cuaderno y monstruos en celular emulado, menú, pedidos (60 clientes simulados, ninguno fuera de su página), parkour (7 checkpoints, barquillas y tobogán con física; los saltos uno a uno solo por cálculo), aviso de anomalía en la noche 1, barrotes que se doblan, chaleco y gorra.
 
-**Falta probar:** 2 y 3 jugadores, noches 2 a 5 completas, las 39 anomalías una por una con la guía nueva, el tutorial, oír la música y compras reales.
+**Falta probar:** 2 y 3 jugadores, noches completas sin adelantar el reloj, el tutorial, oír la música y compras reales.
 
 **Solo en Studio:** `Assets.Shop11`, `Assets.Products.<Id>R9`, `Assets.Wear` (chalecos verde y azul con textura nueva; las viejas en `ServerStorage.Ronda11.WearR10`) y `ServerStorage.Ronda11`. Detalle en `docs/ASSETS.md`.
 
@@ -80,8 +96,9 @@
 ## Pendiente
 
 - [ ] Prueba real con 2 a 4 jugadores: voto de modo, espera del grupo, cuaderno compartido, dificultad.
-- [ ] Prueba publicada: viaje a servidor privado, guardado de monedas y récord, compras.
-- [ ] Poner a la venta los pases y productos después de esa prueba.
+- [x] Viaje a servidor privado en el juego publicado.
+- [x] Pases y productos a la venta.
+- [ ] Prueba publicada: guardado del récord y una compra real.
 - [ ] Segunda parte del aspecto: forma del cuerpo de los vecinos, cajas de las góndolas, fachada, pisos y paredes con materiales propios.
 - [ ] Avatar propio para Creaky Carla (hoy usa el de Tomas oscurecido, que se ve bien). Faltan referencias.
 - [ ] Voz para los favores de los Copycats (hoy solo texto).
