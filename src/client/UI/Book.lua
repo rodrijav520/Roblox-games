@@ -695,8 +695,9 @@ function Book:Layout(Z)
 		self.Right.Position, self.Right.Size = UDim2.new(0.415, 0, 0, head), UDim2.new(0.57, 0, 1, -(head + foot))
 	end
 	for _, area in ipairs({self.AnomalyArea, self.Monsters.Frame, self.RulesArea, self.WidePage}) do
+		-- Estas hojas no usan las flechas de pagina: llegan hasta abajo
 		area.Position = UDim2.new(0.015, 0, 0, head)
-		area.Size = UDim2.new(0.97, 0, 1, -(head + foot))
+		area.Size = UDim2.new(0.97, 0, 1, -(head + 10))
 	end
 	self.Monsters.Layout(c)
 	-- Foto a la izquierda y ficha a la derecha. La foto guarda su proporcion (440x560) y llena el alto que hay.
@@ -891,33 +892,16 @@ local function frame(cam, photo, model, kind, big)
 	return refit
 end
 
--- Laminas que Roblox no pudo bajar: esas fotos se dibujan en vivo. Se piden en cuanto carga el juego, no al abrir.
-local failedSheets = {}
-local sheetsFailed = Instance.new("BindableEvent")
+-- Las laminas se piden en cuanto carga el juego, no al abrir el cuaderno. El estado que devuelve PreloadAsync no es de fiar
+-- (da Failure en imagenes que si se ven): si una foto no aparecio lo dice su propio IsLoaded (ver FillPage).
 task.spawn(function()
 	local pending = {BookArt.PageLeft, BookArt.PageRight, BookArt.PageWide, BookArt.Leather, BookArt.Photo, BookArt.Clip}
 	for _, id in ipairs(BookArt.Sheets) do
 		table.insert(pending, id)
 	end
-	for attempt = 1, 4 do
-		local missing = {}
-		ContentProvider:PreloadAsync(pending, function(id, status)
-			if status ~= Enum.AssetFetchStatus.Success then
-				table.insert(missing, id)
-			end
-		end)
-		if #missing == 0 then
-			return
-		end
-		pending = missing
-		task.wait(2 * attempt)
-	end
-	warn("Cuaderno: no cargaron " .. #pending .. " imagenes; las fotos se dibujan en vivo")
-	for _, id in ipairs(pending) do
-		failedSheets[id] = true
-	end
-	sheetsFailed:Fire()
+	ContentProvider:PreloadAsync(pending)
 end)
+local failedSheets = {} -- [lamina] = true: paso el tiempo y el telefono no la mostro; esas fotos se dibujan en vivo
 
 -- Pone la foto del vecino en un marco. Sin foto en BookArt (o si no cargo), dibuja su modelo en vivo.
 -- Devuelve la funcion que reencuadra el modelo (nil con foto).
@@ -1003,16 +987,6 @@ function Book:BuildPortraits()
 	end
 	self:ApplyFilter()
 	self:Select(self.Selected)
-	-- Si alguna lamina no se pudo bajar, se rehacen las fotos con el modelo
-	local function redraw()
-		for i, n in ipairs(deps.Config.Neighbors) do
-			if failedSheets[BookArt.FaceSheet(n.Id)] then
-				self:SetPrint(self.Cards[i].Print, n, false)
-			end
-		end
-		self.BigRefit = self:SetPrint(self.Big, deps.Config.Neighbors[self.Selected], true)
-	end
-	sheetsFailed.Event:Connect(redraw)
 end
 
 -- Muestra solo los vecinos cuyo nombre contiene el texto buscado
@@ -1140,10 +1114,18 @@ function Book:FillPage(n)
 	-- Ultimo respaldo: la lamina bajo pero el telefono no la pudo mostrar
 	self.FillId = (self.FillId or 0) + 1
 	local fillId = self.FillId
-	task.delay(4, function()
+	task.delay(8, function()
 		if self.FillId == fillId and self.Root.Visible and self.Right.Visible and not self.Big.Image.IsLoaded
 			and not self.Big.Image:FindFirstChild("Live") then
+			local sheet = BookArt.FaceSheet(n.Id)
+			warn("Cuaderno: no se ve la lamina " .. tostring(sheet) .. "; sus fotos se dibujan en vivo")
+			failedSheets[sheet or ""] = true
 			self.BigRefit = self:DrawLive(self.Big, n, true)
+			for i, other in ipairs(self.Deps.Config.Neighbors) do
+				if BookArt.FaceSheet(other.Id) == sheet and self.Cards[i] then
+					self:SetPrint(self.Cards[i].Print, other, false)
+				end
+			end
 		end
 	end)
 	self.Big.Caption.Text = n.Name

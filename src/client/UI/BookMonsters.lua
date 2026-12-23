@@ -82,15 +82,15 @@ function BookMonsters.new(root, config)
 			o.Card.Size = UDim2.new(1 / n, -(if i == 1 then pad else gap / 2) - (if i == n then pad else gap / 2), 1, -(foot + pad))
 			local m = if c then 6 else 14
 			-- Celular: apenas hay 150 px de alto. Foto chica en la esquina, nombre al lado y el resto para el texto.
-			local pw = if c then 32 else 118
+			local pw = if c then 46 else 118
 			local ph = math.floor(pw * 560 / 440)
 			o.Print.Position, o.Print.Size = UDim2.fromOffset(if c then 3 else 10, if c then 1 else 10), UDim2.fromOffset(pw, ph)
 			local x = pw + (if c then 9 else 22)
 			local top
 			if c then
-				o.Name.Position, o.Name.Size = UDim2.fromOffset(x, 2), UDim2.new(1, -x - 4, 0, 22)
-				o.Head1.Position, o.Head1.Size = UDim2.fromOffset(x, 26), UDim2.new(1, -x - 4, 0, 15)
-				top = 43
+				o.Name.Position, o.Name.Size = UDim2.fromOffset(x, 6), UDim2.new(1, -x - 4, 0, 26)
+				o.Head1.Position, o.Head1.Size = UDim2.fromOffset(x, 40), UDim2.new(1, -x - 4, 0, 16)
+				top = 63
 			else
 				o.Name.Position, o.Name.Size = UDim2.fromOffset(x, 14), UDim2.new(1, -x - 10, 0, 84)
 				o.Head1.Position, o.Head1.Size = UDim2.fromOffset(x, 118), UDim2.new(1, -x - 10, 0, 20)
