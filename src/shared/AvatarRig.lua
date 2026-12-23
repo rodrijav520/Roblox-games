@@ -18,6 +18,9 @@
 -- AnimationConstraint (C0 no existe) se publica el giro en atributos "Joint_<nombre>" del modelo y MonsterClient lo
 -- aplica en Transform, asi que esos modelos necesitan la etiqueta "Monster".
 
+local PhysicsService = game:GetService("PhysicsService")
+local RunService = game:GetService("RunService")
+
 local AvatarRig = {}
 
 -- Animaciones de Roblox (paquete Zombie: caminar arrastrado y brazos caidos). Si alguna no carga se usa la de siempre.
@@ -139,6 +142,24 @@ function AvatarRig.Stretch(model, part, k)
 	end
 end
 
+-- Un Humanoid vuelve a encender el choque del torso y la cabeza aunque CanCollide sea false: el monstruo quedaba atorado
+-- bajo el piso al salir de un estante y, de pie, flotaba. Con su propio grupo no choca con nada.
+local GROUP = "Monsters"
+local groupReady = false
+local function ensureGroup()
+	if groupReady or not RunService:IsServer() then
+		return groupReady
+	end
+	if not PhysicsService:IsCollisionGroupRegistered(GROUP) then
+		PhysicsService:RegisterCollisionGroup(GROUP)
+	end
+	for _, info in ipairs(PhysicsService:GetRegisteredCollisionGroups()) do
+		PhysicsService:CollisionGroupSetCollidable(GROUP, info.name, false)
+	end
+	groupReady = true
+	return true
+end
+
 function AvatarRig.Build(asset, opts)
 	opts = opts or {}
 	local model = asset:Clone()
@@ -166,8 +187,12 @@ function AvatarRig.Build(asset, opts)
 			model:ScaleTo(model:GetScale() * (height / size.Y))
 		end)
 	end
+	local grouped = ensureGroup()
 	for _, d in ipairs(model:GetDescendants()) do
 		if d:IsA("BasePart") then
+			if grouped then
+				d.CollisionGroup = GROUP
+			end
 			d.CanCollide = false
 			d.CanQuery = false
 			d.CanTouch = false
