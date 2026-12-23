@@ -54,7 +54,7 @@ local ENDING_TITLES = {Keys = "The Real Keys", Lost = "Her Voice", Count = "The 
 -- Que detalle del Copycat estaba mal (para el resumen)
 local WHY = {
 	Shirt = "the shirt", Pants = "the pants", Glasses = "the glasses", Hat = "the hat", Pet = "the pet",
-	Order = "the order", FakeOrder = "the order", Request = "asking for a favor", Owes = "the debt",
+	Order = "the order", FakeOrder = "the order", Request = "the favor they asked for", Owes = "the debt",
 }
 
 local state = {

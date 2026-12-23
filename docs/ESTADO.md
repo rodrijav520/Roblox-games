@@ -4,10 +4,32 @@
 
 ## En qué quedamos
 
-- **Ronda 10 publicada** el 23 de diciembre (versión 42 del place, scripts del commit `68ef0d9`). Para volver atrás: versión 25, la ronda 9.
-- Probada en Studio con 1 jugador: libro, nombre del cliente, chalecos y gorras, quitarse la ropa, entradas de Pete, Carla y Tomas, música, parkour (caída, checkpoints, meta) y celular emulado. Un revisor encontró 7 fallos en el código y se corrigieron.
-- **Siguiente paso:** probarla con 1, 2 y 3 jugadores y ajustar el ritmo.
+- **Ronda 11 lista en Studio y en GitHub, sin publicar** (23 de diciembre). La publicada sigue siendo la ronda 10 (versión 42).
+- **Siguiente paso:** publicarla y probarla con 1, 2 y 3 jugadores.
+- **Ventas:** los 6 productos y 3 pases siguen fuera de venta en Roblox. El menú los muestra como "Próximamente" y se encienden solos al ponerlos a la venta.
 - **Audiencia:** solo el dueño, colaboradores y evaluadores invitados. Se cambia en Studio: Archivo > Administrar audiencia.
+
+## Ronda 11: qué se hizo (comentarios de la prueba individual)
+
+**Fallos corregidos.** Linterna: en los avatares con articulaciones nuevas el brazo no se levantaba y la luz iba al piso; ahora usa la animación de sostener y la luz va aparte, hacia donde mira la cámara. Música: sonaba unas 6 veces más bajo de lo necesario; ahora entra con un golpe y también hay suspenso cuando un monstruo solo se asoma. Fotos del cuaderno: 50 imágenes sueltas pasaron a 4 láminas (`BookArt.Set`), con dibujo en vivo si una no carga.
+
+**Monedas.** Una partida rápida deja unas 230 a 260 (antes 500 a 700). La cuenta está en `docs/MONETIZATION.md`. Se quitó el paquete de 5,000. El parkour paga 40 una vez al día.
+
+**Menú de compras.** Provisiones de una noche, mejoras, mascotas, títulos, gorras y linternas nuevas (hasta una arcoíris). La tienda física no cambió de tamaño.
+
+**Pedidos.** Cada vecino tiene dos productos en su página y solo pide uno o ambos. Copycat = apariencia o deuda distinta, algo que no se vende, o pide entrar o un favor.
+
+**Anomalías.** Noche 1: aviso con la zona, camino, flecha y contorno. Noche 2: aviso y flecha. Desde la 3: contorno tenue de cerca. Niveles en `Config.AnomalyHints`.
+
+**Cuaderno.** Pestaña de monstruos: qué hace cada uno, cómo se va y dónde estar a salvo.
+
+**Parkour.** 48 pasos (antes 37), 7 checkpoints: troncos nevados, barquillas que se mecen y un tobogán de hielo.
+
+**HUD.** Rediseñado como placas y comandas de papel, en la misma línea de los botones de Roblox.
+
+**Texturas.** Góndolas con empaques impresos, productos realistas en los estantes, cajas de cartón, ventana con barrotes de hierro, vidrio sucio y cortina de láminas, retrato de Ms. Alice, chalecos y gorra con costuras.
+
+**Solo en Studio:** `Assets.Shop11`, `Assets.Products.<Id>R9`, `Assets.Wear` (texturas nuevas; las viejas en `ServerStorage.Ronda11.WearR10`) y `ServerStorage.Ronda11`. Detalle en `docs/ASSETS.md`.
 
 ## Ronda 10: qué se hizo (comentarios de la primera prueba con amigos)
 
@@ -58,12 +80,12 @@
 - [ ] Poner a la venta los pases y productos después de esa prueba.
 - [ ] Segunda parte del aspecto: forma del cuerpo de los vecinos, cajas de las góndolas, fachada, pisos y paredes con materiales propios.
 - [ ] Avatar propio para Creaky Carla (hoy usa el de Tomas oscurecido, que se ve bien). Faltan referencias.
+- [ ] Voz para los favores de los Copycats (hoy solo texto).
 - [ ] Iconos de los 9 pases y productos (hoy usan el de Roblox).
 - [ ] Voces para las líneas nuevas: 2 de la cinemática inicial, 6 de la final y los 4 vecinos nuevos.
 - [ ] La voz de la cinemática inicial en español todavía dice "tiendita de la esquina". Cambiarla al grabar las voces que faltan.
 - [ ] Parkour: la segunda mitad (la vuelta a la plaza) solo está comprobada por cálculo.
 - [ ] Oír la música de persecución con audio de verdad: en Studio solo se comprobó que carga y suena.
-- [ ] Usar los productos realistas en los estantes.
 - [ ] Jugar completas las 5 noches y varias de infinito para ajustar el ritmo.
 
 ## Errores conocidos
@@ -112,6 +134,10 @@ Place `96932212060485`, experiencia `10791468333`, dueño `baitman0218`, Team Cr
 | 22 dic | El nombre del cliente se ve en pantalla; tocarlo abre su página |
 | 22 dic | El parkour da 40 monedas |
 | 23 dic | La tienda se llama **Alice's 24/7**, igual en todos los idiomas |
+| 23 dic | Las anomalías se guían en las noches 1 y 2; después, contorno tenue |
+| 23 dic | Los vecinos solo piden lo de su página (dos productos). Anula lo decidido el 22: pedir otro producto confundía |
+| 23 dic | La tienda física no se agranda |
+| 23 dic | Una partida rápida deja unas 240 monedas; sin paquete de 5,000 |
 
 ## Qué gusta y qué no
 
@@ -142,6 +168,13 @@ Place `96932212060485`, experiencia `10791468333`, dueño `baitman0218`, Team Cr
 - Para revisar una animación, tomar fotos seguidas con una cámara que siga al personaje. A ojo no se veía que estaba bajo el piso.
 - Fotografiar modelos sobre fondo magenta en Studio y recortarlos da iconos realistas gratis.
 - Si algo es pista del juego, comprobar que se vea de frente.
+
+- Un celular no alcanza a mostrar decenas de imágenes sueltas: juntar iconos y fotos en láminas de 1024.
+- `PlaybackLoudness` dice qué tan fuerte viene grabada una pista; comparar antes de poner el volumen.
+- Los avatares nuevos no traen `Motor6D`: mover brazos con animaciones, no con `C0`.
+- Roblox limita las subidas de texturas PBR por hora; si falla, usar el modelo con textura simple.
+- El generador de materiales de Studio falla desde diciembre de 2026; el de modelos sí funciona.
+- Studio puede cerrarse por el controlador de video ("Device removed"). Con Team Create no se pierde lo guardado.
 
 - Para publicar: con Studio al frente, Alt+P. El menú Archivo se cierra si se captura la pantalla.
 

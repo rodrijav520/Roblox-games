@@ -1,5 +1,17 @@
 # Modelos de la Creator Store y generados
 
+## Ronda 11
+
+| Nombre | Origen | Uso |
+|---|---|---|
+| `Assets.Shop11.CanTomato`, `CanCorn`, `CanPeas`, `PastaBlue`, `PastaRed`, `Cereal`, `Crackers`, `JuiceGrape`, `JuiceApple` | Generados en Studio | Góndolas. Un `MeshPart` cada uno; el atributo `Turn` son los grados para que el frente mire a -Z |
+| `Assets.Shop11.BoxClosed`, `BoxOpen` | Generados | Cajas de los estantes y la bodega |
+| `Assets.Shop11.IronBar` | Generado | Barrotes de la ventanilla. Cada barrote debe ser una sola pieza alta: `MonsterNav` los dobla |
+| `Assets.Products.<Id>R9` | Los de `ServerStorage.Ronda10` acomodados | Estantes (menos pan, galletas y donas, que siguen con sus piezas) |
+| `Assets.Wear.*` | Los mismos moldes con textura nueva | Las anteriores están en `ServerStorage.Ronda11.WearR10` |
+
+**Imágenes propias:** cortina 107983741369385, polvo del vidrio 104507653707268 y las láminas de `src/shared/BookArt.lua`. Los iconos de la lámina 2 son fotos de modelos generados.
+
 ## Ronda 10
 
 | Nombre | Origen | Uso |
