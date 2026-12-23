@@ -4,11 +4,28 @@
 
 ## En qué quedamos
 
-- **Ronda 9 publicada** el 22 de diciembre (versión 25 del place, commit `a4ea6e8`). Para volver atrás: versión "Antes de la ronda 9" en el historial.
-- **Audiencia:** hoy solo entran el dueño, los colaboradores y los evaluadores invitados, y los evaluadores menores de 16 no tienen acceso. No está lanzado al público. Se cambia en Studio: Archivo > Administrar audiencia.
-- Probada con 1 jugador en computadora y en celular emulado (800x360): lobby, elección de modo, carta, cliente, cuaderno, los tres monstruos, recibo, noches 4 y 5 con cinemática final y 4 noches de infinito (saltando el tiempo). Sin errores de scripts. Tres revisores independientes: 14 hallazgos, 13 corregidos (falta grabar dos frases).
-- Pases y productos ya creados en Roblox, **fuera de venta**.
-- **Siguiente paso:** probarla publicada con 1, 2 y 3 jugadores, juntar comentarios y corregir. Después, aprobar el estilo visual.
+- **Ronda 10 terminada y guardada en Studio, sin publicar.** Lo publicado sigue siendo la ronda 9 (versión 25).
+- Probada en Studio con 1 jugador: libro, nombre del cliente, chalecos y gorras, quitarse la ropa, entradas de Pete, Carla y Tomas, música, parkour (caída, checkpoints, meta) y celular emulado. Un revisor encontró 7 fallos en el código y se corrigieron.
+- **Siguiente paso:** publicar, elegir el nombre de la tienda y seguir con el ritmo para 1, 2 y 3 jugadores.
+- **Audiencia:** solo el dueño, colaboradores y evaluadores invitados. Se cambia en Studio: Archivo > Administrar audiencia.
+
+## Ronda 10: qué se hizo (comentarios de la primera prueba con amigos)
+
+**Libro.** Papel, cuero, clip y fotos de verdad. Las fotos se toman dentro del juego con el mismo vecino que llega a la ventanilla. Ilustraciones de ropa, mascotas, productos y dinero. Letra Merriweather y Kalam, más grande. Las hojas dan vuelta.
+
+**Vecinos.** Las caras ya no salen blancas. Las manos salían del color de la camisa y la cadera también: corregido con texturas de tela y piel. Lentes oscuros y sombreros que sí se ven, porque son pistas. Perro, gato y perico realistas.
+
+**Nombre del cliente** junto al pedido. Tocarlo abre su página.
+
+**Ropa.** Tres chalecos y una gorra con forma real, que se ajustan a cada avatar. El botón pasa a "Quitar" cuando algo está puesto. La tienda muestra fotos. El perro guardián es un cachorro de verdad.
+
+**Monstruos.** Chocaban con el piso: al salir de un estante quedaban atrapados debajo y de pie flotaban. Ya no chocan con nada. Carla gatea de verdad; Pete camina distinto a Tomas. Las entradas ya no frenan entre un paso y otro. Los avisos dicen cómo hacer que se vayan, con cuenta de segundos (Carla) o porcentaje de luz (Tomas). Carla se va tras 10 s de silencio (antes 14).
+
+**Música y ambiente** propios de cada monstruo: música, tono de color y niebla; la lluvia baja.
+
+**Parkour.** Sube la torre y luego da la vuelta por encima de toda la plaza. 6 checkpoints, letrero para bajarse en cada uno y premio de 40 monedas.
+
+**Solo en Studio:** `Assets.Wear`, `Assets.Cloth`, `Assets.PetsReal` y `ServerStorage.Ronda10` (12 productos realistas, listos para usarse en los estantes). Detalle en `docs/ASSETS.md`.
 
 ## Ronda 9: qué se hizo
 
@@ -39,11 +56,14 @@
 - [ ] Prueba real con 2 a 4 jugadores: voto de modo, espera del grupo, cuaderno compartido, dificultad.
 - [ ] Prueba publicada: viaje a servidor privado, guardado de monedas y récord, compras.
 - [ ] Poner a la venta los pases y productos después de esa prueba.
-- [ ] Segunda parte del aspecto: vecinos, cajas de las góndolas, fachada, pisos y paredes con materiales propios.
+- [ ] Segunda parte del aspecto: forma del cuerpo de los vecinos, cajas de las góndolas, fachada, pisos y paredes con materiales propios.
 - [ ] Avatar propio para Creaky Carla (hoy usa el de Tomas oscurecido, que se ve bien). Faltan referencias.
 - [ ] Iconos de los 9 pases y productos (hoy usan el de Roblox).
 - [ ] Voces para las líneas nuevas: 2 de la cinemática inicial, 6 de la final y los 4 vecinos nuevos.
-- [ ] Parkour: subirlo de verdad; los saltos solo están comprobados por cálculo.
+- [ ] Nombre de la tienda: "Tiendita de Alice" no gusta. Hay opciones propuestas; falta elegir.
+- [ ] Parkour: la segunda mitad (la vuelta a la plaza) solo está comprobada por cálculo.
+- [ ] Oír la música de persecución con audio de verdad: en Studio solo se comprobó que carga y suena.
+- [ ] Usar los productos realistas en los estantes.
 - [ ] Jugar completas las 5 noches y varias de infinito para ajustar el ritmo.
 
 ## Errores conocidos
@@ -89,12 +109,14 @@ Place `96932212060485`, experiencia `10791468333`, dueño `baitman0218`, Team Cr
 | 22 dic | Pedir otro producto de la tienda ya no es pista de Copycat |
 | 22 dic | En los estantes van cajas con etiqueta; los modelos muy detallados se pierden a esa distancia |
 | 22 dic | Se trabaja por turnos, nunca los dos a la vez |
+| 22 dic | El nombre del cliente se ve en pantalla; tocarlo abre su página |
+| 22 dic | El parkour da 40 monedas |
 
 ## Qué gusta y qué no
 
-**Gusta:** las flechas hacia el producto, el tiempo que da cada cliente, el tamaño de la tienda, el nivel de miedo actual, la idea del cuaderno.
+**Gusta:** el lobby y las mecánicas del parkour, la entrada de Tomas, que en celular se lea todo, las flechas hacia el producto, el tiempo que da cada cliente, el tamaño de la tienda, el nivel de miedo actual, la idea del cuaderno.
 
-**No gusta:** pantalla llena de letras, pantalla muy oscura en celular, objetos que parecen bloques, texturas planas, carteles de texto negro sobre blanco, el reloj, el brillo de las anomalías, los nombres de los monstruos, que un monstruo aparezca de la nada, que todo se sienta predecible.
+**No gusta:** iconos hechos con círculos y rectángulos, letra pequeña, ropa que es un cubo, no poder quitarse algo comprado, no saber cómo se va un monstruo, el nombre "Tiendita", pantalla llena de letras, pantalla muy oscura en celular, objetos que parecen bloques, texturas planas, carteles de texto negro sobre blanco, el reloj, el brillo de las anomalías, los nombres de los monstruos, que un monstruo aparezca de la nada, que todo se sienta predecible.
 
 ## Lo que aprendimos (sirve para los próximos juegos)
 
@@ -112,6 +134,13 @@ Place `96932212060485`, experiencia `10791468333`, dueño `baitman0218`, Team Cr
 - El material Glass tapa los carteles (`SurfaceGui`) que tiene detrás.
 - Dos piezas en el mismo plano parpadean: separarlas unas centésimas.
 - Un revisor independiente encontró fallos que la prueba a mano no mostró. Vale la pena siempre.
+
+- Un `Humanoid` vuelve a encender la colisión del torso y la cabeza aunque `CanCollide` sea false. Usar un grupo de colisión.
+- Un `Humanoid` sin `SurfaceAppearance` pinta cada extremidad de un solo color. Sin `Humanoid`, la cara con textura sale blanca.
+- Los giros mandados por atributos llegan a unos 20 por segundo: el cliente tiene que suavizarlos.
+- Para revisar una animación, tomar fotos seguidas con una cámara que siga al personaje. A ojo no se veía que estaba bajo el piso.
+- Fotografiar modelos sobre fondo magenta en Studio y recortarlos da iconos realistas gratis.
+- Si algo es pista del juego, comprobar que se vea de frente.
 
 ## Historial
 
