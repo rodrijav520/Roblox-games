@@ -3093,7 +3093,7 @@ end
 
 -- Rotulo grande de neon (la pieza "Sign" va en Store; el neon parpadea apenas con FacadeNeon.client.lua)
 local sign = part(store, "Sign", Vector3.new(19, 2.8, 0.45), Vector3.new(0, 10.55, FZ - 0.5), Color3.fromRGB(18, 22, 26), {Material = Enum.Material.Metal, CanCollide = false, CanQuery = false})
-local signLabel, signGui = surfaceText(sign, Enum.NormalId.Front, "ALICE'S CORNER STORE", Color3.fromRGB(18, 22, 26), Color3.fromRGB(255, 232, 188), SIGN_FONT)
+local signLabel, signGui = surfaceText(sign, Enum.NormalId.Front, "ALICE'S 24/7", Color3.fromRGB(18, 22, 26), Color3.fromRGB(255, 232, 188), SIGN_FONT)
 set(signGui, "LightInfluence", 0)
 set(signGui, "Brightness", 1.5)
 signLabel.BackgroundTransparency = 1

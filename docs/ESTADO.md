@@ -60,7 +60,7 @@
 - [ ] Avatar propio para Creaky Carla (hoy usa el de Tomas oscurecido, que se ve bien). Faltan referencias.
 - [ ] Iconos de los 9 pases y productos (hoy usan el de Roblox).
 - [ ] Voces para las líneas nuevas: 2 de la cinemática inicial, 6 de la final y los 4 vecinos nuevos.
-- [ ] Nombre de la tienda: "Tiendita de Alice" no gusta. Hay opciones propuestas; falta elegir.
+- [ ] La voz de la cinemática inicial en español todavía dice "tiendita de la esquina". Cambiarla al grabar las voces que faltan.
 - [ ] Parkour: la segunda mitad (la vuelta a la plaza) solo está comprobada por cálculo.
 - [ ] Oír la música de persecución con audio de verdad: en Studio solo se comprobó que carga y suena.
 - [ ] Usar los productos realistas en los estantes.
@@ -111,6 +111,7 @@ Place `96932212060485`, experiencia `10791468333`, dueño `baitman0218`, Team Cr
 | 22 dic | Se trabaja por turnos, nunca los dos a la vez |
 | 22 dic | El nombre del cliente se ve en pantalla; tocarlo abre su página |
 | 22 dic | El parkour da 40 monedas |
+| 23 dic | La tienda se llama **Alice's 24/7**, igual en todos los idiomas |
 
 ## Qué gusta y qué no
 

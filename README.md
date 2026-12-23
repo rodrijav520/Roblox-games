@@ -1,4 +1,4 @@
-# Don't Trust the Neighbors (Tiendita de Noche)
+# Don't Trust the Neighbors
 
 Terror suave cooperativo para Roblox, 1 a 4 jugadores. Turno de noche en una tienda de barrio.
 

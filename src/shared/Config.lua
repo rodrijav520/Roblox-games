@@ -20,7 +20,7 @@ Config.Lobby = {
 	Size = Vector3.new(200, 0, 150),
 	Radius = 140,
 	Slides = {
-		{Title = "MS. ALICE'S CORNER STORE", Body = "Ms. Alice has handed you the keys to her little corner store. Just for a few nights."},
+		{Title = "ALICE'S 24/7", Body = "Ms. Alice has handed you the keys to her little corner store. Just for a few nights."},
 		{Title = "THE NEIGHBORS", Body = "After dark, the neighbors come to the window to buy something. You know every one of them."},
 		{Title = "THE COPYCATS", Body = "Some of them are not who they say they are. A shirt, a hat, a pet. One detail is always off."},
 		{Title = "THE OLD NEIGHBORS", Body = "Tomas, Pete and Carla lived on this street too. Sell to a Copycat and one of them gets in."},

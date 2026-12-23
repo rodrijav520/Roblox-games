@@ -510,14 +510,13 @@ local ES = {
 	["Fuse box"] = "Caja de fusibles",
 
 	-- Lobby: pantalla, letreros y aros
-	["ALICE'S CORNER STORE"] = "TIENDITA DE ALICE",
+	["ALICE'S 24/7"] = "ALICE'S 24/7", -- nombre propio: igual en todos los idiomas
 	["OPEN"] = "ABIERTO",
 	["DUO"] = "DÚO", ["TRIO"] = "TRÍO", ["SQUAD"] = "ESCUADRA",
 	["WAITING"] = "ESPERANDO", ["IN PROGRESS"] = "EN CURSO", ["READY"] = "LISTO",
 	["HOW TO PLAY"] = "CÓMO JUGAR",
 	["Stand on a ring with your group to start the night shift."] = "Párate en un aro con tu grupo para empezar el turno de noche.",
-	["MS. ALICE'S CORNER STORE"] = "LA TIENDITA DE LA SRA. ALICE",
-	["Ms. Alice has handed you the keys to her little corner store. Just for a few nights."] = "La Sra. Alice te dio las llaves de su tiendita. Solo por unas noches.",
+	["Ms. Alice has handed you the keys to her little corner store. Just for a few nights."] = "La Sra. Alice te dio las llaves de su tienda. Solo por unas noches.",
 	["THE NEIGHBORS"] = "LOS VECINOS",
 	["After dark, the neighbors come to the window to buy something. You know every one of them."] = "Al caer la noche, los vecinos llegan a la ventanilla a comprar algo. Los conoces a todos.",
 	["THE COPYCATS"] = "LOS COPYCATS",
@@ -821,7 +820,7 @@ local ES = {
 	["One cold night they came knocking, and nobody answered."] = "Una noche fría tocaron la puerta y nadie contestó.",
 	["Since then, Ms. Alice leaves the light on, so they stay outside."] = "Desde entonces, la Sra. Alice deja la luz encendida para que no entren.",
 	["Tonight, every neighbor at the window got an answer."] = "Esta noche, cada vecino en la ventanilla tuvo respuesta.",
-	["Sleep well. The little store will keep its light on."] = "Duerme bien. La tiendita dejará su luz encendida.",
+	["Sleep well. The little store will keep its light on."] = "Duerme bien. La tienda dejará su luz encendida.",
 	["Leave the light on."] = "Deja la luz encendida.",
 	["Our street, a long time ago"] = "Nuestra calle, hace mucho tiempo",
 	["You made it to morning.\nThe light stayed on, so they stayed outside.\n\n- Alice"] = "Llegaste a la mañana.\nLa luz siguió encendida y se quedaron afuera.\n\n- Alice",
