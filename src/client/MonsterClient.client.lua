@@ -401,10 +401,17 @@ RunService.PreSimulation:Connect(function(dt)
 					gait = gaitOffsets(m.Phase, crawl * amount, prone * amount)
 				end
 			end
+			-- A cuatro patas la animacion de pie estorba (dejaba un brazo en alto): se apaga y manda la postura
+			local calm = math.clamp(crawl + prone, 0, 1)
+			m.Calm = (m.Calm or calm) + (calm - (m.Calm or calm)) * k
+			local quiet = m.Calm * 0.94
 			-- Con la animacion frenada por distancia, Transform no se recalcula y el giro se acumularia
 			if not animator.EvaluationThrottled then
 				local joints = jointsOf(model)
 				for name, joint in pairs(joints) do
+					if quiet > 0.01 then
+						joint.Transform = joint.Transform:Lerp(CFrame.identity, quiet)
+					end
 					local offset, step = m.Now[name], gait and gait[name]
 					if offset and step then
 						joint.Transform = offset * step * joint.Transform

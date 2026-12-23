@@ -187,6 +187,14 @@ end
 -- Perro guardian (pase Guard Dog)
 ---------------------------------------------------------------------
 local function buildPet()
+	-- El cachorro de Assets.PetsReal (pivote a 1 stud del piso, mira a -Z). Si falta, el de piezas.
+	local assets = ReplicatedStorage:FindFirstChild("Assets")
+	local real = assets and assets:FindFirstChild("PetsReal") and assets.PetsReal:FindFirstChild("Puppy")
+	if real then
+		local puppy = real:Clone()
+		puppy.Name = "GuardDog"
+		return puppy
+	end
 	local model = Instance.new("Model")
 	model.Name = "GuardDog"
 	local fur = Color3.fromRGB(176, 136, 92)
@@ -251,13 +259,17 @@ local function startPet(player)
 					pet.Model:PivotTo(goal)
 					placed = true
 				else
-					pet.Model:PivotTo(current:Lerp(goal, 0.22))
+					-- Trota: brinca un poco mientras avanza
+					local moving = (current.Position - goal.Position) * Vector3.new(1, 0, 1)
+					local hop = if moving.Magnitude > 0.4 then math.abs(math.sin(os.clock() * 11)) * 0.22 else 0
+					local at = current:Lerp(goal, 0.13)
+					pet.Model:PivotTo(CFrame.new(at.X, floorY + hop, at.Z) * at.Rotation)
 				end
 				pet.Model.Parent = workspace
 			else
 				pet.Model.Parent = nil
 			end
-			task.wait(0.1)
+			task.wait(0.05)
 		end
 		removePet(player)
 	end)

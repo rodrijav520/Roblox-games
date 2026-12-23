@@ -1274,8 +1274,11 @@ local function applyCosmetics(player, char)
 			local drop = if lower then lower.Size.Y * 0.55 else 0 -- el borde llega a la cintura
 			local thick = clothesThickness(char)
 			local height = torso.Size.Y + drop + 0.12
+			-- Hasta donde empiezan los brazos: hay torsos con forma cuya medida es mas angosta que los hombros
+			local shoulder = torso:FindFirstChild("LeftShoulderRigAttachment")
+			local width = math.max(torso.Size.X, if shoulder then math.abs(shoulder.Position.X) * 2 else 0)
 			wear(char, torso, vest, "CosmeticUniform",
-				Vector3.new(torso.Size.X * 1.07 + thick, height, torso.Size.Z * 1.22 + thick),
+				Vector3.new(width + 0.14 + thick, height, torso.Size.Z + 0.52 + thick),
 				torso.CFrame * CFrame.new(0, (0.12 - drop) / 2, 0))
 		end
 	end

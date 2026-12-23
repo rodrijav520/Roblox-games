@@ -1205,7 +1205,7 @@ function ENTER.Vent(actor, entry, fix)
 	MonsterNav.Path(actor, standing, {Crouch = 0.8}, {
 		{At = standing, T = 0.14, Pose = {Crouch = 1, Cower = 0.15}, Still = true},
 		{At = standing, T = 0.25, Pose = {Crouch = 0.95}, Still = true},
-		{At = standing, T = 0.65, Pose = {}, Still = true},
+		{At = standing, T = 0.65, Pose = actor.Stance or {}, Still = true},
 	})
 	return land, dir
 end
