@@ -7,7 +7,8 @@
 --   * Un jugador quieto no queda atrapado aunque le pase al lado: a menos de 2.5 studs se oye su respiracion
 --     1.2 s y se aparta.
 --   * Se distrae con ruidos del mundo: telefono, radio, tele (ListenerService.Hear(pos, amount)).
---   * Cruje al moverse, para ubicarla de oido. Se va al acabar su tiempo o si no oye nada 14 s seguidos.
+--   * Cruje al moverse, para ubicarla de oido. Se va al acabar su tiempo o si no oye nada 10 s seguidos
+--     (el modelo lleva el atributo QuietLeft con los segundos que faltan).
 
 local RunService = game:GetService("RunService")
 local CollectionService = game:GetService("CollectionService")
@@ -34,7 +35,8 @@ local MOVING_NOISE = 0.15      -- con mas que esto un jugador no esta quieto
 local CATCH_DISTANCE = 3.2
 local SNIFF_DISTANCE = 2.5
 local SNIFF_TIME = 1.2
-local SILENCE_LIMIT = 14
+local SILENCE_LIMIT = 10       -- segundos sin oir nada para que se vaya (la interfaz muestra la cuenta)
+local ACCEL = 5                -- que tan rapido alcanza la velocidad que quiere
 local ENTRY_KINDS = {"Vent", "Shelf"}
 
 local function flat(v)
@@ -132,6 +134,7 @@ function ListenerService.Run(opts)
 		end,
 		Anchor = anchor,
 		Stop = stopped,
+		Stance = {Crawl = 1}, -- siempre anda a cuatro patas
 	}
 	local fix = MonsterNav.NewFix()
 	local result = "timeout"
@@ -155,6 +158,9 @@ function ListenerService.Run(opts)
 		local giveUpAt = 0
 		local tiltGoal, nextTilt = 0.2, 0
 		local nextCreak, stride = 0, 0
+		local vel = Vector3.zero       -- arranca y frena de a poco
+		local crawl, crawlGoal = 1, 1
+		local shownQuiet = nil
 		local noPlayersFor = 0
 		breath = Sounds.Loop("BagBreath", anchor(), {Volume = 0.2, PlaybackSpeed = 1.3})
 
@@ -224,11 +230,11 @@ function ListenerService.Run(opts)
 
 			local step = Vector3.zero
 			local look = heading
-			local crawl = 0.75
+			crawlGoal = 1
 			if sniffing then
 				-- Quieta, la cabeza pegada a quien sea
 				look = flat(sniffing.Root.Position) - pos
-				crawl = 0.6
+				crawlGoal = 0.9
 				tiltGoal = 0.5
 				nav:Idle(pos)
 				if now >= sniffing.Until then
@@ -240,7 +246,7 @@ function ListenerService.Run(opts)
 				end
 			elseif now < idleUntil then
 				-- Escucha: se detiene, ladea la cabeza y olfatea
-				crawl = 0.5
+				crawlGoal = 0.8 -- se alza un poco para escuchar
 				nav:Idle(pos)
 				if now >= nextTilt then
 					nextTilt = now + 0.6 + math.random() * 0.8
@@ -261,7 +267,6 @@ function ListenerService.Run(opts)
 					if dir.Magnitude > 0.05 then
 						look = dir
 					end
-					crawl = if rushing then 1 else 0.75
 					tiltGoal = 0
 				end
 			else
@@ -273,9 +278,17 @@ function ListenerService.Run(opts)
 				giveUpAt = now + 4
 			end
 
+			crawl += (crawlGoal - crawl) * math.min(1, dt * 4)
+			vel = vel:Lerp(step / math.max(dt, 1 / 240), 1 - math.exp(-dt * ACCEL))
 			local before = pos
-			pos = nav:Step(pos, step)
-			local speedNow = (pos - before).Magnitude / math.max(dt, 1 / 240)
+			pos = nav:Step(pos, vel * dt)
+			vel = (pos - before) / math.max(dt, 1 / 240)
+			local speedNow = vel.Magnitude
+			local quietLeft = math.max(0, math.ceil(SILENCE_LIMIT - (now - lastHeard)))
+			if quietLeft ~= shownQuiet then
+				shownQuiet = quietLeft
+				model:SetAttribute("QuietLeft", quietLeft)
+			end
 			if look.Magnitude > 0.05 then
 				local goal = look.Unit
 				local blended = heading:Lerp(goal, math.min(1, dt * 6))
@@ -314,7 +327,7 @@ function ListenerService.Run(opts)
 		end
 		Sounds.Play("DoorOpen", anchor(), {Volume = 0.45, PlaybackSpeed = 1.4, Duration = 1})
 		MonsterNav.Leave(actor, pos, heading, fix, {
-			Speed = speed * 1.2, Kinds = ENTRY_KINDS, Pose = {Crawl = 0.85},
+			Speed = speed * 1.2, Kinds = ENTRY_KINDS, Pose = {Crawl = 1},
 		})
 	end)
 

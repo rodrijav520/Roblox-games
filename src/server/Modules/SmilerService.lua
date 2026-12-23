@@ -517,7 +517,10 @@ local function sceneDoor(ctx)
 	laugh(actor.Anchor(), 0.45, 0.7)
 	StoreService.Flicker(3)
 	MonsterNav.Hold(actor, MonsterNav.Face(peek, toShop), 1.8)
-	MonsterNav.Move(actor, MonsterNav.Face(peek, toShop), MonsterNav.Face(out, toShop), 2.0, {From = {Crouch = 0.3}, To = {}})
+	MonsterNav.Path(actor, MonsterNav.Face(peek, toShop), {}, {
+		{At = MonsterNav.Face(peek:Lerp(out, 0.4), toShop), T = 0.7, Pose = {Crouch = 0.35}},
+		{At = MonsterNav.Face(out, toShop), T = 1.0, Pose = {}},
+	})
 	return out, toShop
 end
 

@@ -121,9 +121,9 @@ Config.Chores = {
 
 -- Nombres que ve el jugador. Por dentro los ids no cambian (MrBag, Smiler, Listener).
 Config.Monsters = {
-	MrBag = {Name = "Tall Tomas", Hint = "Hide and shut the door, or hold your light on him."},
-	Smiler = {Name = "Peekaboo Pete", Hint = "Keep looking at it. Fix the fuse box."},
-	Listener = {Name = "Creaky Carla", Hint = "It can't see. Stand still."},
+	MrBag = {Name = "Tall Tomas", Hint = "Hold your light on him until he runs. No battery? Hide and shut the door."},
+	Smiler = {Name = "Peekaboo Pete", Hint = "He only moves when nobody looks. Fix the fuse box and he leaves."},
+	Listener = {Name = "Creaky Carla", Hint = "She can't see you, only hear you. Stand still and she leaves on her own."},
 }
 function Config.MonsterName(kind)
 	local m = Config.Monsters[kind]

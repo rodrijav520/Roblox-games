@@ -577,29 +577,56 @@ end
 ---------------------------------------------------------------------
 -- Ropa por color: camisa, pantalon, piel, zapatos
 ---------------------------------------------------------------------
+-- Tela, mezclilla o piel de cada pieza (ReplicatedStorage.Assets.Cloth, un SurfaceAppearance por tipo).
+-- Ademas de verse mejor, es necesario: sin SurfaceAppearance, un Humanoid pinta cada extremidad completa de un solo
+-- color y las manos salian del color de la camisa y la cadera tambien.
+local warnedCloth = false
+local function wearTexture(part, kind, color)
+	local old = part:FindFirstChildOfClass("SurfaceAppearance")
+	if old then
+		old:Destroy()
+	end
+	local assets = ReplicatedStorage:FindFirstChild("Assets")
+	local folder = assets and assets:FindFirstChild("Cloth")
+	local source = folder and folder:FindFirstChild(kind)
+	if not source then
+		if not warnedCloth then
+			warnedCloth = true
+			warn("[NeighborRig] falta Assets.Cloth." .. kind .. ": la ropa se vera lisa y con colores mezclados")
+		end
+		return
+	end
+	local surface = source:Clone()
+	surface.Color = color
+	surface.Parent = part
+end
+
 local function applyOutfit(model, look, style)
 	local skin = look.Skin or Color3.fromRGB(200, 150, 110)
 	local shirt = Config.Colors[look.Shirt] or Color3.new(1, 1, 1)
 	local pants = Config.Colors[look.Pants] or Color3.new(0.2, 0.2, 0.2)
 	local shirtDark = darker(shirt, 0.22)
 
-	local function paint(name, color)
+	local function paint(name, color, cloth)
 		local p = model:FindFirstChild(name)
 		if p then
 			p.Color = color
+			if cloth then
+				wearTexture(p, cloth, color)
+			end
 		end
 	end
 	paint("Head", skin)
-	paint("UpperTorso", shirt)
-	paint("LowerTorso", pants)
-	local sleeve = if style.Sleeves == "Long" then shirt else skin
+	paint("UpperTorso", shirt, "Shirt")
+	paint("LowerTorso", pants, "Pants")
+	local long = style.Sleeves == "Long"
 	for _, side in ipairs({"Left", "Right"}) do
-		paint(side .. "UpperArm", shirt)
-		paint(side .. "LowerArm", sleeve)
-		paint(side .. "Hand", skin)
-		paint(side .. "UpperLeg", pants)
-		paint(side .. "LowerLeg", pants)
-		paint(side .. "Foot", SHOE)
+		paint(side .. "UpperArm", shirt, "Shirt")
+		paint(side .. "LowerArm", if long then shirt else skin, if long then "Shirt" else "Skin")
+		paint(side .. "Hand", skin, "Skin")
+		paint(side .. "UpperLeg", pants, "Pants")
+		paint(side .. "LowerLeg", pants, "Pants")
+		paint(side .. "Foot", SHOE, "Pants")
 	end
 	for _, d in ipairs(model:GetChildren()) do
 		if d.Name == "Collar" then
@@ -620,10 +647,25 @@ local function attachPet(model, kind)
 	local hrp = model.PrimaryPart
 	local height = model:GetAttribute("RootHeight") or 3
 	local parts, placement, seg = CharacterBuilder.CreatePet(kind)
+	-- Animales con forma y pelo de verdad (Assets.PetsReal: miran a -Z, patas en y = 0). Sin ellos quedan los de piezas.
+	local assets = ReplicatedStorage:FindFirstChild("Assets")
+	local folder = assets and assets:FindFirstChild("PetsReal")
+	local real = folder and folder:FindFirstChild(kind)
+	if real then
+		for _, p in ipairs(parts) do
+			p:Destroy()
+		end
+		parts = {}
+		for _, p in ipairs(real:GetChildren()) do
+			if p:IsA("BasePart") then
+				table.insert(parts, p:Clone())
+			end
+		end
+	end
 	if kind == "Bird" then
 		local shoulder = model:GetAttribute("Shoulder")
 		if typeof(shoulder) == "Vector3" then
-			placement = CFrame.new(shoulder)
+			placement = CFrame.new(shoulder - Vector3.new(0, if real then 0.22 else 0, 0))
 		end
 	end
 	local feetFrame = hrp.CFrame * CFrame.new(0, -height, 0)
@@ -990,7 +1032,7 @@ function NeighborRig.Create(look, isCopycat)
 end
 
 ---------------------------------------------------------------------
--- Retratos para el cuaderno: ReplicatedStorage.NeighborPortraits/<Id> (modelos anclados, sin Humanoid ni scripts)
+-- Retratos para el cuaderno: ReplicatedStorage.NeighborPortraits/<Id> (modelos anclados, sin scripts)
 ---------------------------------------------------------------------
 local PORTRAIT_FOLDER = "NeighborPortraits"
 local portraitsBuilt = {}
@@ -1018,8 +1060,8 @@ local function buildPortrait(neighbor, style, template, folder)
 	for _, d in ipairs(model:GetDescendants()) do
 		if d:IsA("BasePart") then
 			d.Anchored = true
-		elseif d:IsA("BaseScript") or d:IsA("Animator") or d:IsA("Humanoid") then
-			d:Destroy()
+		elseif d:IsA("BaseScript") or d:IsA("Animator") then
+			d:Destroy() -- el Humanoid se queda: sin el, la cara se dibuja blanca y no del color de la piel
 		elseif d:IsA("WeldConstraint") then
 			d.Enabled = false
 		end

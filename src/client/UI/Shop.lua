@@ -7,6 +7,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared:WaitForChild("Config"))
+local BookArt = require(Shared:WaitForChild("BookArt"))
 local Common = require(script.Parent:WaitForChild("Common"))
 
 local make, corner, stroke, label = Common.make, Common.corner, Common.stroke, Common.label
@@ -22,6 +23,7 @@ local BTN = Color3.fromRGB(78, 84, 100)
 local BTN_ROBUX = Color3.fromRGB(46, 112, 72)
 local BTN_OFF = Color3.fromRGB(52, 52, 58)
 local BTN_ON = Color3.fromRGB(120, 92, 52)
+local BTN_OFF_WEAR = Color3.fromRGB(128, 60, 52)
 
 local Daily = {}
 Daily.__index = Daily
@@ -29,7 +31,6 @@ Daily.__index = Daily
 local TABS = {"Robux", "Coins", "Cosmetics"}
 local SLOT_TITLES = {FlashColor = "Flashlight colors", Hat = "Caps", Uniform = "Uniforms"}
 local SLOT_NONE = {FlashColor = "Default", Hat = "None", Uniform = "None"}
-local SLOT_NONE_NAME = {FlashColor = "Classic Flashlight", Hat = "No cap", Uniform = "Default clothes"}
 
 local function formatTime(seconds)
 	seconds = math.max(0, math.floor(seconds))
@@ -195,8 +196,16 @@ local function row(parent, props)
 	local btnW = if c then 104 else 130
 	local f = make("Frame", {Size = UDim2.new(1, -8, 0, if c then 56 else 64), BackgroundColor3 = ROW, BorderSizePixel = 0, LayoutOrder = nextOrder(), ZIndex = 22}, parent)
 	corner(f, 8)
-	local left = 12
-	if props.Swatch then
+	local left, descLeft = 12, 12
+	if props.Picture then
+		-- Foto de la prenda (las gorras se tinen con su color)
+		local size = if c then 48 else 56
+		local plate = make("Frame", {Size = UDim2.fromOffset(size, size), Position = UDim2.new(0, 4, 0.5, -size // 2), BackgroundColor3 = Color3.fromRGB(62, 64, 78), BorderSizePixel = 0, ZIndex = 23}, f)
+		corner(plate, 6)
+		make("ImageLabel", {Size = UDim2.new(1, -6, 1, -6), Position = UDim2.fromOffset(3, 3), BackgroundTransparency = 1, Image = props.Picture, ImageColor3 = props.PictureTint or Color3.new(1, 1, 1), ScaleType = Enum.ScaleType.Fit, ZIndex = 24}, plate)
+		left = size + 14
+		descLeft = left
+	elseif props.Swatch then
 		local sw = make("Frame", {Size = UDim2.new(0, 18, 0, 18), Position = UDim2.new(0, 12, 0, if c then 6 else 8), BackgroundColor3 = props.Swatch, BorderSizePixel = 0, ZIndex = 23}, f)
 		corner(sw, 9)
 		left = 38
@@ -204,7 +213,7 @@ local function row(parent, props)
 	local nameH = if c then 20 else 22
 	local nameLabel = label(f, {Size = UDim2.new(1, -(left + btnW + 20), 0, nameH), Position = UDim2.new(0, left, 0, if c then 4 else 5), Text = props.Name, Font = Common.UI_BOLD, TextSize = if c then 15 else 17, TextXAlignment = Enum.TextXAlignment.Left, TextWrapped = false, ZIndex = 23})
 	Common.fit(nameLabel, 12, if c then 15 else 17)
-	local descLabel = label(f, {Size = UDim2.new(1, -(12 + btnW + 20), 0, if c then 26 else 32), Position = UDim2.new(0, 12, 0, if c then 25 else 28), Text = props.Desc or "", TextSize = if c then 12 else 13, TextColor3 = MUTED, TextXAlignment = Enum.TextXAlignment.Left, TextYAlignment = Enum.TextYAlignment.Top, ZIndex = 23})
+	local descLabel = label(f, {Size = UDim2.new(1, -(descLeft + btnW + 20), 0, if c then 26 else 32), Position = UDim2.new(0, descLeft, 0, if c then 25 else 28), Text = props.Desc or "", TextSize = if c then 12 else 13, TextColor3 = MUTED, TextXAlignment = Enum.TextXAlignment.Left, TextYAlignment = Enum.TextYAlignment.Top, ZIndex = 23})
 	Common.fit(descLabel, 12, if c then 12 else 13)
 	local b = Common.button(f, props.Button, props.Color or BTN, {AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -8, 0.5, 0), Size = UDim2.new(0, btnW, 0, if c then 44 else 42), TextSize = if c then 14 else 15, ZIndex = 23})
 	Common.fit(b, 12, if c then 14 else 15)
@@ -289,22 +298,16 @@ function Shop:RenderCosmetics(data)
 	for _, slot in ipairs({"FlashColor", "Hat", "Uniform"}) do
 		sectionTitle(self.List, SLOT_TITLES[slot])
 		local equipped = (data.Equipped and data.Equipped[slot]) or SLOT_NONE[slot]
-		row(self.List, {
-			Name = SLOT_NONE_NAME[slot],
-			Desc = "No extra cost.",
-			Button = if equipped == SLOT_NONE[slot] then "Equipped" else "Equip",
-			Color = BTN,
-			Enabled = equipped ~= SLOT_NONE[slot],
-			OnClick = function()
-				send("Equip", slot, SLOT_NONE[slot])
-			end,
-		})
 		for _, item in ipairs(Config.Shop.Cosmetics) do
 			if item.Slot == slot then
 				local owned = (data.Owned and data.Owned[item.Id]) or (item.Pass and data.Passes and data.Passes[item.Pass])
 				local text, enabled, color, click = "", true, BTN, nil
 				if equipped == item.Id then
-					text, enabled = "Equipped", false
+					-- El mismo boton lo quita
+					text, color = "Take off", BTN_OFF_WEAR
+					click = function()
+						send("Equip", slot, SLOT_NONE[slot])
+					end
 				elseif owned then
 					text = "Equip"
 					click = function()
@@ -318,7 +321,7 @@ function Shop:RenderCosmetics(data)
 						send("BuyItem", item.Id)
 					end
 				end
-				row(self.List, {Name = item.Name, Desc = if item.Pass then ("Comes with the " .. item.Pass .. " pass.") else "", Button = text, Color = color, Enabled = enabled, Swatch = item.Color, OnClick = click})
+				row(self.List, {Name = item.Name, Desc = if equipped == item.Id then "You're wearing it." elseif item.Pass then ("Comes with the " .. item.Pass .. " pass.") else "", Picture = BookArt.Shop[item.Id] or (if slot == "Hat" then BookArt.Shop.Cap else nil), PictureTint = if slot == "Hat" then item.Color else nil, Button = text, Color = color, Enabled = enabled, Swatch = item.Color, OnClick = click})
 			end
 		end
 	end

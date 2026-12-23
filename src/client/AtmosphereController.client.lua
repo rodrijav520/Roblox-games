@@ -99,6 +99,53 @@ tensionGrade.Parent = Lighting
 ---------------------------------------------------------------------
 local chasing = false
 local inNight = false
+local monsterKind = nil -- "MrBag" | "Smiler" | "Listener" mientras hay uno adentro
+
+---------------------------------------------------------------------
+-- Musica y clima de cada monstruo: entra con un golpe corto, crece cuando se acerca y se va despacio cuando se va.
+-- Tint/Saturation = color de la pantalla; Haze = cuanto mas niebla; Duck = cuanto se callan lluvia y viento.
+-- La de Carla va baja a proposito: hay que oirla crujir.
+---------------------------------------------------------------------
+local MOODS = {
+	MrBag = {Music = "ChaseTomas", Tint = Color3.fromRGB(255, 214, 206), Saturation = -0.08, Haze = 1.35, Duck = 0.45, Far = 0.6},
+	Smiler = {Music = "ChasePete", Tint = Color3.fromRGB(212, 236, 222), Saturation = -0.3, Haze = 1.5, Duck = 0.35, Far = 0.65},
+	Listener = {Music = "ChaseCarla", Tint = Color3.fromRGB(210, 218, 244), Saturation = -0.34, Haze = 1.6, Duck = 0.2, Far = 0.75},
+}
+local music = {}      -- [kind] = {Sound, Level}
+local mood = 0        -- 0 a 1: cuanto pesa el clima del monstruo
+local moodTint = Color3.new(1, 1, 1)
+local moodSaturation, moodHaze, moodDuck = 0, 1, 1
+
+local function updateMood(dt, closeness)
+	local current = monsterKind and MOODS[monsterKind]
+	if current then
+		local entry = music[monsterKind]
+		if not entry then
+			local sound = Sounds.Loop(current.Music, nil, {Volume = 0})
+			entry = {Sound = sound, Level = 0}
+			music[monsterKind] = entry
+		end
+		local k = math.min(1, dt * 1.6)
+		moodTint = moodTint:Lerp(current.Tint, k)
+		moodSaturation += (current.Saturation - moodSaturation) * k
+		moodHaze += (current.Haze - moodHaze) * k
+		moodDuck += (current.Duck - moodDuck) * k
+	end
+	mood += ((if current then 1 else 0) - mood) * math.min(1, dt * (if current then 1.6 else 0.7))
+	for kind, entry in pairs(music) do
+		local goal = if kind == monsterKind then MOODS[kind].Far + (1 - MOODS[kind].Far) * closeness else 0
+		-- Sube en un segundo, baja en unos tres
+		entry.Level += (goal - entry.Level) * math.min(1, dt * (if goal > entry.Level then 2.2 else 0.8))
+		if goal == 0 and entry.Level < 0.01 then
+			if entry.Sound then
+				entry.Sound:Destroy()
+			end
+			music[kind] = nil
+		elseif entry.Sound then
+			entry.Sound.Volume = Sounds.List[MOODS[kind].Music].Volume * entry.Level
+		end
+	end
+end
 
 -- En el lobby la niebla de la tienda deja todo negro: se aclara mientras dure
 local nightAtmo = Lighting:FindFirstChild("NightAtmosphere")
@@ -130,6 +177,7 @@ local weatherNow = {Rain = 1, Density = 1, Haze = 1}
 Remotes.State.OnClientEvent:Connect(function(state)
 	inNight = state.Phase == "Night"
 	chasing = inNight and state.Chase == true
+	monsterKind = if inNight then state.Monster or (if chasing then "MrBag" else nil) else nil
 	weather = state.Weather
 end)
 
@@ -140,10 +188,11 @@ task.spawn(function()
 			weatherNow[key] = weatherNow[key] + (value - weatherNow[key]) * 0.15
 		end
 		if nightAtmo and not inLobbyLook and storeLook.Density and storeLook.Haze then
-			nightAtmo.Density = math.clamp(storeLook.Density * weatherNow.Density, 0, 1)
-			nightAtmo.Haze = math.clamp(storeLook.Haze * weatherNow.Haze, 0, 10)
+			-- Haze se nota afuera; adentro la densidad sube muy poco para que se siga viendo en celular
+			nightAtmo.Density = math.clamp(storeLook.Density * weatherNow.Density * (1 + 0.12 * mood), 0, 1)
+			nightAtmo.Haze = math.clamp(storeLook.Haze * weatherNow.Haze * (1 + (moodHaze - 1) * mood), 0, 10)
 		end
-		task.wait(0.5)
+		task.wait(if mood > 0.02 and mood < 0.98 then 0.1 else 0.5)
 	end
 end)
 
@@ -219,10 +268,12 @@ RunService.RenderStepped:Connect(function(dt)
 	for _, f in ipairs(edges) do
 		f.BackgroundTransparency = 1 - v
 	end
-	tensionGrade.Saturation = -tension * 0.22 + dark * 0.12
+	updateMood(dt, tension)
+	tensionGrade.Saturation = -tension * 0.22 + dark * 0.12 + moodSaturation * mood
 	tensionGrade.Contrast = tension * 0.1 * (1 - dark)
 	tensionGrade.Brightness = dark * 0.04
-	tensionGrade.TintColor = Color3.new(1, 1, 1):Lerp(TENSE_TINT, tension * (1 - 0.5 * dark))
+	-- Con un monstruo adentro manda su color; sin el, el rojizo de siempre
+	tensionGrade.TintColor = Color3.new(1, 1, 1):Lerp(TENSE_TINT, tension * (1 - 0.5 * dark)):Lerp(moodTint, mood)
 	updateAmbient()
 
 	if tension > 0.15 and not heartbeat then
@@ -240,17 +291,18 @@ RunService.RenderStepped:Connect(function(dt)
 	-- Capas de ambiente: suben con la tension, se callan en los silencios; los zumbidos se cortan con HumCut y sin luz
 	hush = hush + (hushGoal - hush) * math.min(1, dt * 1.8)
 	local hum = if os.clock() < humCutUntil then 0 else hush
+	local duck = 1 + (moodDuck - 1) * mood -- la lluvia y el viento dejan lugar a la musica
 	if rainSound then
-		rainSound.Volume = 0.35 * weatherNow.Rain * (0.4 + 0.6 * hush)
+		rainSound.Volume = 0.35 * weatherNow.Rain * (0.4 + 0.6 * hush) * duck
 	end
 	if windSound then
-		windSound.Volume = (0.2 + tension * 0.14) * hush
+		windSound.Volume = (0.2 + tension * 0.14) * hush * duck
 	end
 	if droneSound then
-		droneSound.Volume = (0.25 + tension * 0.1) * hum
+		droneSound.Volume = (0.25 + tension * 0.1) * hum * duck
 	end
 	if deepSound then
-		deepSound.Volume = tension * 0.5 * hum
+		deepSound.Volume = tension * 0.5 * hum * (1 - 0.5 * mood)
 	end
 	if buzz then
 		buzz.Volume = if lampOn then 0.18 * hum else 0

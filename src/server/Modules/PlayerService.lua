@@ -1166,30 +1166,65 @@ function PlayerService.Respawn(player)
 end
 
 ---------------------------------------------------------------------
--- Cosmeticos: gorra, uniforme y etiqueta VIP (piezas soldadas al personaje)
+-- Cosmeticos: gorra, uniforme y etiqueta VIP
+-- Las prendas son modelos de ReplicatedStorage.Assets.Wear (MeshPart mirando hacia -Z), escaladas al cuerpo de cada
+-- avatar y soldadas. Las gorras comparten el modelo "Cap" y se tinen con el color del articulo.
 ---------------------------------------------------------------------
-local function accessoryPart(char, name, size, color, cf, shape)
-	local p = Instance.new("Part")
-	p.Name = name
-	p.Size = size
-	p.Color = color
-	p.Material = Enum.Material.Fabric
-	p.Shape = shape or Enum.PartType.Block
-	p.CanCollide = false
-	p.CanQuery = false
-	p.CanTouch = false
-	p.Massless = true
-	p.CastShadow = false
-	p.CFrame = cf
-	p.Parent = char
-	return p
+local function wearModel(name)
+	local assets = ReplicatedStorage:FindFirstChild("Assets")
+	local folder = assets and assets:FindFirstChild("Wear")
+	local source = folder and folder:FindFirstChild(name)
+	if not source then
+		warn("[PlayerService] falta el modelo Assets.Wear." .. name)
+		return nil
+	end
+	return source:Clone()
 end
 
-local function weld(a, b)
+local function wear(char, base, part, name, size, cf)
+	part.Name = name
+	part.Size = size
+	part.Anchored = false
+	part.CanCollide = false
+	part.CanQuery = false
+	part.CanTouch = false
+	part.Massless = true
+	part.CFrame = cf
 	local w = Instance.new("WeldConstraint")
-	w.Part0 = a
-	w.Part1 = b
-	w.Parent = b
+	w.Part0 = base
+	w.Part1 = part
+	w.Parent = part
+	part.Parent = char
+end
+
+-- El avatar trae sombrero o ropa por capas: el sombrero se esconde bajo la gorra y el chaleco se hace mas holgado
+local function hideHats(char, hide)
+	for _, a in ipairs(char:GetChildren()) do
+		if a:IsA("Accessory") and a.AccessoryType == Enum.AccessoryType.Hat then
+			local handle = a:FindFirstChild("Handle")
+			if handle and hide and handle.Transparency < 1 then
+				handle:SetAttribute("UnderCap", handle.Transparency)
+				handle.Transparency = 1
+			elseif handle and not hide and handle:GetAttribute("UnderCap") then
+				handle.Transparency = handle:GetAttribute("UnderCap")
+				handle:SetAttribute("UnderCap", nil)
+			end
+		end
+	end
+end
+
+local THICK_CLOTHES = {
+	[Enum.AccessoryType.Jacket] = 0.34, [Enum.AccessoryType.Sweater] = 0.3, [Enum.AccessoryType.Shirt] = 0.18,
+	[Enum.AccessoryType.TShirt] = 0.14, [Enum.AccessoryType.DressSkirt] = 0.12,
+}
+local function clothesThickness(char)
+	local most = 0
+	for _, a in ipairs(char:GetChildren()) do
+		if a:IsA("Accessory") and a:FindFirstChildWhichIsA("WrapLayer", true) then
+			most = math.max(most, THICK_CLOTHES[a.AccessoryType] or 0)
+		end
+	end
+	return most
 end
 
 local function applyCosmetics(player, char)
@@ -1197,7 +1232,7 @@ local function applyCosmetics(player, char)
 	if not profile then
 		return
 	end
-	for _, name in ipairs({"CosmeticCap", "CosmeticVisor", "CosmeticUniform", "VipTag"}) do
+	for _, name in ipairs({"CosmeticCap", "CosmeticUniform", "VipTag"}) do
 		local old = char:FindFirstChild(name)
 		if old then
 			old:Destroy()
@@ -1206,19 +1241,35 @@ local function applyCosmetics(player, char)
 	local head = char:WaitForChild("Head", 5)
 	local torso = char:WaitForChild("UpperTorso", 2) or char:FindFirstChild("Torso")
 	local hat = Config.Shop.Items[profile.Equipped.Hat]
-	if head and hat and hat.Slot == "Hat" and profile.Owned[hat.Id] then
-		-- Cilindro con el eje hacia arriba y una visera al frente
-		local crown = accessoryPart(char, "CosmeticCap", Vector3.new(0.5, 1.15, 1.15), hat.Color,
-			head.CFrame * CFrame.new(0, 0.6, 0) * CFrame.Angles(0, 0, math.pi / 2), Enum.PartType.Cylinder)
-		local visor = accessoryPart(char, "CosmeticVisor", Vector3.new(1.0, 0.12, 0.6), hat.Color,
-			head.CFrame * CFrame.new(0, 0.42, -0.75))
-		weld(head, crown)
-		weld(head, visor)
+	local wearsCap = head ~= nil and hat ~= nil and hat.Slot == "Hat" and profile.Owned[hat.Id] == true
+	hideHats(char, wearsCap)
+	if wearsCap then
+		local cap = wearModel("Cap")
+		if cap then
+			local tint = cap:FindFirstChildOfClass("SurfaceAppearance")
+			if tint then
+				tint.Color = hat.Color
+			end
+			-- Mas ancha que la cabeza para que el pelo quede adentro; la visera sale hacia el frente
+			local natural = cap.Size
+			local k = head.Size.X * 1.2 / natural.X
+			local size = natural * k
+			local top = head.Size.Y / 2
+			wear(char, head, cap, "CosmeticCap", size, head.CFrame * CFrame.new(0, top + size.Y * 0.08, -(size.Z - head.Size.Z * 1.16) / 2))
+		end
 	end
 	local uniform = Config.Shop.Items[profile.Equipped.Uniform]
 	if torso and uniform and uniform.Slot == "Uniform" and profile.Owned[uniform.Id] then
-		local vest = accessoryPart(char, "CosmeticUniform", torso.Size + Vector3.new(0.08, 0.02, 0.08), uniform.Color, torso.CFrame)
-		weld(torso, vest)
+		local vest = wearModel(uniform.Id)
+		if vest then
+			local lower = char:FindFirstChild("LowerTorso")
+			local drop = if lower then lower.Size.Y * 0.55 else 0 -- el borde llega a la cintura
+			local thick = clothesThickness(char)
+			local height = torso.Size.Y + drop + 0.12
+			wear(char, torso, vest, "CosmeticUniform",
+				Vector3.new(torso.Size.X * 1.07 + thick, height, torso.Size.Z * 1.22 + thick),
+				torso.CFrame * CFrame.new(0, (0.12 - drop) / 2, 0))
+		end
 	end
 	if head and profile.Passes.VIP then
 		local tag = Instance.new("BillboardGui")

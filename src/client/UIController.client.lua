@@ -19,6 +19,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local UserInputService = game:GetService("UserInputService")
 local TweenService = game:GetService("TweenService")
 local RunService = game:GetService("RunService")
+local CollectionService = game:GetService("CollectionService")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared:WaitForChild("Config"))
@@ -192,14 +193,20 @@ make("UIListLayout", {
 	Padding = UDim.new(0, 3),
 }, orderRoot)
 
+local orderHeader = make("Frame", {
+	Name = "Header",
+	Size = UDim2.new(1, 0, 0, 30),
+	BackgroundTransparency = 1,
+	LayoutOrder = 1,
+}, orderRoot)
+
 -- Pestana para plegar el pedido (queda una lengueta con la paciencia). El area de toque es mas alta que el dibujo.
 local orderTab = make("TextButton", {
 	Name = "OrderTab",
 	Size = UDim2.new(0, 96, 0, 30),
 	BackgroundTransparency = 1,
 	Text = "",
-	LayoutOrder = 1,
-}, orderRoot)
+}, orderHeader)
 local tabPill = make("Frame", {
 	AnchorPoint = Vector2.new(0, 1),
 	Position = UDim2.new(0, 0, 1, 0),
@@ -209,6 +216,39 @@ local tabPill = make("Frame", {
 	BorderSizePixel = 0,
 }, orderTab)
 corner(tabPill, 6)
+-- Quien esta en la ventanilla: su nombre, al lado de la lengueta. Tocarlo abre su pagina del cuaderno.
+local nameTag = make("TextButton", {
+	Name = "CustomerName",
+	AnchorPoint = Vector2.new(1, 1),
+	Position = UDim2.fromScale(1, 1),
+	Size = UDim2.new(0, 220, 1, 0),
+	BackgroundTransparency = 1,
+	Text = "",
+}, orderHeader)
+local namePill = make("Frame", {
+	AnchorPoint = Vector2.new(1, 1),
+	Position = UDim2.fromScale(1, 1),
+	Size = UDim2.new(1, 0, 1, 0),
+	BackgroundColor3 = Common.PAPER,
+	BorderSizePixel = 0,
+}, nameTag)
+corner(namePill, 5)
+Common.stroke(namePill, Color3.fromRGB(96, 66, 36), 1.5, 0.2)
+make("UIGradient", {Rotation = 90, Color = ColorSequence.new(Color3.new(1, 1, 1), Color3.fromRGB(224, 212, 186))}, namePill)
+local nameText = label(namePill, {
+	Size = UDim2.new(1, -40, 1, 0),
+	Position = UDim2.new(0, 10, 0, 0),
+	FontFace = Font.new("rbxasset://fonts/families/Merriweather.json", Enum.FontWeight.Bold),
+	TextColor3 = Common.INK,
+	TextXAlignment = Enum.TextXAlignment.Left,
+	TextWrapped = false,
+})
+Common.fit(nameText, 12, 19)
+nameText.TextTruncate = Enum.TextTruncate.AtEnd
+local nameIcon = Common.icon(namePill, "book", 18, Color3.fromRGB(110, 74, 40))
+nameIcon.AnchorPoint = Vector2.new(1, 0.5)
+nameIcon.Position = UDim2.new(1, -8, 0.5, 0)
+
 local orderTabText = label(tabPill, {
 	Size = UDim2.new(1, -8, 1, -5),
 	Position = UDim2.new(0, 4, 0, 0),
@@ -627,6 +667,15 @@ local function toggleBook()
 		Remotes.Book:FireServer(true)
 	end
 end
+nameTag.Activated:Connect(function()
+	-- Con el cuaderno cerrado: lo abre ya en la pagina de quien esta en la ventanilla
+	local customer = lastState and lastState.Customer
+	if customer and not book:IsOpen() then
+		book:SetTab("Neighbors")
+		book:SelectByName(tostring(customer.Name))
+		toggleBook()
+	end
+end)
 local function canReport()
 	local st = lastState
 	return st ~= nil and st.Phase == "Night" and not (st.Caught and st.Caught[myId])
@@ -969,29 +1018,43 @@ local function setDoorHighlights(on)
 	end
 end
 
+-- Lo que falta para que se vaya: segundos de silencio (Carla) o cuanta luz le has dado (Tomas). nil = nada que contar
+local function monsterProgress(kind)
+	for _, model in ipairs(CollectionService:GetTagged("Monster")) do
+		if model:GetAttribute("Kind") == kind and model:GetAttribute("MonsterRun") then
+			if kind == "Listener" then
+				local left = model:GetAttribute("QuietLeft")
+				return left and string.format("%d s", left) or nil
+			elseif kind == "MrBag" then
+				local light = model:GetAttribute("LightExposure") or 0
+				return if light > 0.03 then string.format("%d%%", math.floor(light * 100 + 0.5)) else nil
+			end
+		end
+	end
+	return nil
+end
+
 local function monsterItem(kind, chasing, batteryLeft, serverHint)
 	local name = Config.MonsterName(kind)
 	local data = Config.Monsters[kind]
-	local title, short
+	local title = string.format("%s is inside!", name)
+	local short
 	if kind == "Smiler" then
-		title = string.format("%s is inside!", name)
-		short = string.format("%s: look at him and fix the fuse box.", name)
+		short = string.format("%s: don't look away. Fix the fuse box.", name)
 	elseif kind == "Listener" then
-		title = string.format("%s is inside!", name)
-		short = string.format("%s: stand still.", name)
+		short = string.format("%s: stand still and she leaves.", name)
 	else
-		title = if chasing then string.format("%s is after you!", name) else string.format("%s is inside!", name)
-		if batteryLeft <= 0 then
-			short = string.format("%s: no light left. Hide!", name)
-		elseif chasing then
-			short = string.format("%s is after you! Hide or use your light.", name)
-		else
-			short = string.format("%s: hide or use your light.", name)
+		if chasing then
+			title = string.format("%s is after you!", name)
 		end
+		short = if batteryLeft <= 0
+			then string.format("%s: no light left. Hide!", name)
+			else string.format("%s: light on him until he runs, or hide.", name)
 	end
-	return {Priority = "danger", Topic = kind, Text = title, Sub = serverHint or (data and data.Hint), Short = short}
+	return {Priority = "danger", Topic = kind, Text = title, Sub = serverHint or (data and data.Hint), Short = short, Chip = monsterProgress(kind)}
 end
 
+local monsterNow = nil -- argumentos del aviso en pantalla, para refrescar la cuenta entre estados del servidor
 local function updateMonster(st)
 	local caught = st.Caught and st.Caught[myId]
 	local kind = st.Monster
@@ -999,14 +1062,25 @@ local function updateMonster(st)
 		kind = "MrBag"
 	end
 	if st.Phase ~= "Night" or kind == nil or caught then
+		monsterNow = nil
 		notice:Set("Monster", nil)
 		setDoorHighlights(false)
 		return
 	end
 	local battery = (st.Battery and st.Battery[myId]) or 100
-	notice:Set("Monster", monsterItem(kind, st.Chase == true, battery, st.MonsterHint))
+	monsterNow = {kind, st.Chase == true, battery, st.MonsterHint}
+	notice:Set("Monster", monsterItem(table.unpack(monsterNow, 1, 4)))
 	setDoorHighlights(st.Chase == true and kind == "MrBag")
 end
+
+task.spawn(function()
+	while true do
+		task.wait(0.2)
+		if monsterNow then
+			notice:Set("Monster", monsterItem(table.unpack(monsterNow, 1, 4)))
+		end
+	end
+end)
 
 ---------------------------------------------------------------------
 -- Objetivo: otros scripts dejan en el jugador ObjectiveText (ingles) y ObjectiveDist (studs)
@@ -1142,7 +1216,13 @@ local function applyZones(Z)
 	local pad = if Z.Compact then 5 else 8
 	orderRoot.Position = UDim2.new(0.5, 0, 1, -Z.Bottom)
 	orderRoot.Size = UDim2.new(0, Z.OrderW, 0, 0)
-	orderTab.Size = UDim2.new(0, if Z.Compact then 96 else 112, 0, if Z.Compact then 36 else 30)
+	local headH = if Z.Compact then 36 else 34
+	local tabW = if Z.Compact then 84 else 112
+	orderHeader.Size = UDim2.new(1, 0, 0, headH)
+	orderTab.Size = UDim2.new(0, tabW, 1, 0)
+	nameTag.Size = UDim2.new(0, math.min(Z.OrderW - tabW - 8, if Z.Compact then 210 else 270), 1, 0)
+	namePill.Size = UDim2.new(1, 0, 0, if Z.Compact then 26 else 32)
+	maxSize(nameText, if Z.Compact then 15 else 19)
 	panelPad.PaddingTop, panelPad.PaddingBottom = UDim.new(0, pad), UDim.new(0, pad)
 	panelPad.PaddingLeft, panelPad.PaddingRight = UDim.new(0, pad + 2), UDim.new(0, pad + 2)
 	local btnArea = Z.OrderBtnW * 2 + 6
@@ -1368,6 +1448,7 @@ Remotes.State.OnClientEvent:Connect(function(state)
 			applyCollapse()
 		end
 		shownLine = customer.Line
+		nameText.Text = tostring(customer.Name or "")
 		orderRoot.Visible = true
 		sellButton.Text = customer.SellText or "Sell"
 		patienceTarget = customer.Patience or 1

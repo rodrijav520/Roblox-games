@@ -23,6 +23,11 @@ local AvatarRig = require(script.Parent:WaitForChild("AvatarRig"))
 local SmilerModel = {}
 
 local AVATAR_HEIGHT = 9.0
+-- Paquete Vampire de Roblox: camina deslizandose, distinto de Tomas (que arrastra los pies)
+local ANIMS = {
+	Walk = "rbxassetid://1083473930", Run = "rbxassetid://1083462077",
+	Idle = "rbxassetid://1083445855", Air = "rbxassetid://1083443587",
+}
 local SKIN = Color3.fromRGB(198, 200, 198)
 local SKIN_DARK = Color3.fromRGB(150, 153, 152)
 local SKIN_LIGHT = Color3.fromRGB(214, 216, 212)
@@ -307,7 +312,7 @@ local function deform(model, rig, asset)
 end
 
 local function buildAvatar(asset, preview)
-	local model, rig = AvatarRig.Build(asset, {Name = "TheSmiler", Height = AVATAR_HEIGHT})
+	local model, rig = AvatarRig.Build(asset, {Name = "TheSmiler", Height = AVATAR_HEIGHT, Anims = ANIMS})
 	local ok, err = pcall(function()
 		tintBody(model)
 		if not preview then
@@ -544,7 +549,8 @@ function SmilerModel.Pose(rig, root, state)
 		end
 		-- Encorvado, con el cuerpo apenas ladeado; los tics y el temblor van en el cuello
 		st.Tilt = (state.Tilt or 0) * 0.5
-		st.Lean = (state.Lean or 0) + 0.26
+		-- Al avanzar se echa hacia adelante; quieto, apenas encorvado
+		st.Lean = (state.Lean or 0) + 0.16 + 0.2 * math.clamp(state.Walk or 0, 0, 1)
 		st.Agitation = 0.25 + (state.Agitation or 0) * 0.5
 		local yaw, pitch, roll = headExtras(rig, root, rig.HeadY or 7.6, state)
 		st.Head = {pitch, yaw, roll}

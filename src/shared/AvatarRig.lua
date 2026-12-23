@@ -210,6 +210,7 @@ function AvatarRig.Build(asset, opts)
 		WalkNominal = tonumber(asset:GetAttribute("WalkNominal")) or opts.WalkNominal or WALK_NOMINAL,
 		RunNominal = tonumber(asset:GetAttribute("RunNominal")) or opts.RunNominal or RUN_NOMINAL,
 		IdleSpeed = opts.IdleSpeed or 0.4,
+		Anims = opts.Anims or ANIM,
 		Yaw = 0,
 		Pitch = 0,
 		Roll = 0,
@@ -249,6 +250,8 @@ function AvatarRig.Build(asset, opts)
 			table.insert(rig.Parts, {Part = d, BaseTransparency = d.Transparency})
 		end
 	end
+	local shoulder = rig.Joints.LeftShoulder
+	rig.ClientGait = shoulder ~= nil and not shoulder.Motor
 	local neck = rig.Joints.Neck
 	rig.Neck = if neck and neck.Motor then neck.Joint else nil
 	if not neck or not rig.Joints.Waist then
@@ -394,7 +397,7 @@ local function ensureTracks(rig)
 		animator.Parent = hum
 	end
 	rig.Animator = animator
-	for name, id in pairs(ANIM) do
+	for name, id in pairs(rig.Anims) do
 		local track = loadTrack(rig, name, id)
 		if track then
 			-- Si no carga (id malo o sin permiso) se cambia por la animacion de siempre en cuanto se nota
@@ -449,7 +452,7 @@ local function driveAnimations(rig, state)
 	local walkW = moving - runW
 	-- Con una postura encima (encogido, gateando...) la animacion pesa menos para que la postura se lea
 	local w = weights(rig.P)
-	local keep = 1 - math.max(w.Prone * 0.85, w.Crawl * 0.5, w.Reach * 0.8, w.Cower * 0.6, w.Crouch * 0.4)
+	local keep = 1 - math.max(w.Prone * 0.9, w.Crawl * 0.92, w.Reach * 0.8, w.Cower * 0.6, w.Crouch * 0.4)
 	setTrack(rig, "Walk", math.max(0.01, walkW * keep), if frozen then 0 else sign * math.clamp(n / rig.WalkNominal, 0.35, 1.8))
 	setTrack(rig, "Run", math.max(0.01, runW * keep), if frozen then 0 else sign * math.clamp(n / rig.RunNominal, 0.5, 1.6))
 	setTrack(rig, "Idle", math.max(0.01, (1 - moving) * (1 - air) * keep), if frozen then 0 else rig.IdleSpeed + ag * 0.8)
@@ -512,11 +515,22 @@ local function procedural(rig, root, state, t, dt)
 	end
 end
 
+local function publishGait(rig, name, weight)
+	local value = math.floor(weight * 20 + 0.5) / 20
+	if rig[name] ~= value then
+		rig[name] = value
+		rig.Model:SetAttribute(name, value)
+	end
+end
+
 local function applyJoints(rig, state, t)
 	local w = weights(rig.P)
-	-- Al gatear o arrastrarse los brazos se turnan
+	-- Al gatear o arrastrarse brazos y piernas se turnan. Con AnimationConstraint lo anima cada cliente (MonsterClient)
 	local gait = 0
-	if math.abs(state.Speed or 0) > 0.5 then
+	if rig.ClientGait then
+		publishGait(rig, "GaitCrawl", w.Crawl)
+		publishGait(rig, "GaitProne", w.Prone)
+	elseif math.abs(state.Speed or 0) > 0.5 then
 		gait = math.sin(t * 7) * 0.35 * math.max(w.Crawl, w.Prone)
 	end
 	local extra = state.Head

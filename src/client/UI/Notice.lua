@@ -2,6 +2,7 @@
 -- Lugar en Studio: StarterPlayer > StarterPlayerScripts > UI > Notice
 -- "Una sola voz": el unico hueco de mensajes del juego (arriba al centro, debajo del HUD). Nunca hay dos carteles.
 --   Prioridad: peligro > objetivo > aviso. Maximo 2 lineas.
+--   Chip = dato corto a la derecha (metros, segundos, porcentaje).
 --   Con peligro, la segunda linea la ocupa el aviso nuevo, el objetivo o la explicacion (en ese orden).
 --   Un objetivo nuevo se queda unos segundos; despues los avisos cortos pueden pasar por delante y el objetivo vuelve.
 --   La primera vez que sale un tema (Topic) se explica completo; despues queda la version corta con su icono.
@@ -207,12 +208,12 @@ function Notice:Compose()
 		if act and string.find(act.Text, " inside", 1, true) then
 			self.Active, act = nil, nil
 		end
-		local chip = nil
+		local chip = danger.Chip
 		local usesAct = false
 		if act then
 			second, usesAct = act.Text, true
 		elseif goal and not second then
-			second, chip = goal.Text, goal.Chip
+			second, chip = goal.Text, chip or goal.Chip
 		end
 		return {Line1 = first, Line2 = second, Chip = chip, Icon = "danger", Style = "danger"}, danger, usesAct
 	end

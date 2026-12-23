@@ -7,7 +7,8 @@
 --   * Guia de la caja de fusibles cuando hay que restaurar la luz: linea en el piso, flecha en el borde de la pantalla
 --     y un brillo leve en la caja. Sin carteles propios: el objetivo se publica en los atributos del Player
 --     "ObjectiveText" y "ObjectiveDist" y lo muestra UIController.
---   * Posturas de monstruos con AnimationConstraint (ver AvatarRig): aplica los giros de los atributos "Joint_*".
+--   * Posturas de monstruos con AnimationConstraint (ver AvatarRig): suaviza los giros de los atributos "Joint_*" (llegan
+--     a unas 20 veces por segundo) y anima aqui mismo, a los cuadros de cada pantalla, el paso al gatear y arrastrarse.
 
 local Players = game:GetService("Players")
 local CollectionService = game:GetService("CollectionService")
@@ -339,17 +340,76 @@ local function jointsOf(model)
 	return joints
 end
 
-RunService.PreSimulation:Connect(function()
+local SMOOTH = 13          -- que tan rapido alcanza la postura que manda el servidor
+local CRAWL_STRIDE = 4.6   -- studs que avanza en un ciclo completo gateando
+local PRONE_STRIDE = 3.2   -- y arrastrandose
+local motion = setmetatable({}, {__mode = "k"}) -- [modelo] = {Now = {[nombre] = CFrame}, Phase, Pos, Speed}
+
+-- Giros extra del paso: la mano de un lado avanza con la rodilla del otro, y el cuerpo se mece con ellas
+local function gaitOffsets(phase, crawl, prone)
+	local s, c = math.sin(phase), math.cos(phase)
+	local liftL, liftR = math.max(0, c), math.max(0, -c) -- el brazo que va hacia adelante se despega del piso
+	local arm, bend = 0.5 * crawl + 0.42 * prone, 0.55 * crawl + 0.75 * prone
+	local leg, knee = 0.46 * crawl + 0.2 * prone, 0.5 * crawl + 0.35 * prone
+	return {
+		LeftShoulder = CFrame.Angles(s * arm, 0, liftL * 0.14 * (crawl + prone)),
+		RightShoulder = CFrame.Angles(-s * arm, 0, -liftR * 0.14 * (crawl + prone)),
+		LeftElbow = CFrame.Angles(liftL * bend, 0, 0),
+		RightElbow = CFrame.Angles(liftR * bend, 0, 0),
+		LeftHip = CFrame.Angles(-s * leg, 0, 0),
+		RightHip = CFrame.Angles(s * leg, 0, 0),
+		LeftKnee = CFrame.Angles(-liftR * knee, 0, 0),
+		RightKnee = CFrame.Angles(-liftL * knee, 0, 0),
+		Waist = CFrame.Angles(math.sin(phase * 2) * 0.03, s * 0.13, s * 0.09),
+		Neck = CFrame.Angles(-math.sin(phase * 2) * 0.03, -s * 0.1, -s * 0.06),
+	}
+end
+
+RunService.PreSimulation:Connect(function(dt)
 	for _, model in ipairs(CollectionService:GetTagged("Monster")) do
 		local humanoid = model:FindFirstChildOfClass("Humanoid")
 		local animator = humanoid and humanoid:FindFirstChildOfClass("Animator")
-		-- Con la animacion frenada por distancia, Transform no se recalcula y el giro se acumularia
-		if animator and not animator.EvaluationThrottled then
+		local root = model.PrimaryPart
+		if animator and root then
+			local m = motion[model]
+			if not m then
+				m = {Now = {}, Phase = 0, Pos = root.Position, Speed = 0}
+				motion[model] = m
+			end
+			local k = 1 - math.exp(-dt * SMOOTH)
 			for name, offset in pairs(model:GetAttributes()) do
 				if string.sub(name, 1, 6) == "Joint_" then
-					local joint = jointsOf(model)[string.sub(name, 7)]
-					if joint then
-						joint.Transform = offset * joint.Transform
+					local joint = string.sub(name, 7)
+					local now = m.Now[joint]
+					m.Now[joint] = if now then now:Lerp(offset, k) else offset
+				end
+			end
+			-- El paso va con lo que de verdad avanza el cuerpo, asi manos y rodillas no patinan
+			local moved = root.Position - m.Pos
+			m.Pos = root.Position
+			local speed = Vector3.new(moved.X, 0, moved.Z).Magnitude / math.max(dt, 1 / 240)
+			if speed < 60 then -- mas que eso es un cambio de lugar, no un paso
+				m.Speed += (speed - m.Speed) * math.min(1, dt * 8)
+			end
+			local crawl, prone = model:GetAttribute("GaitCrawl") or 0, model:GetAttribute("GaitProne") or 0
+			local gait = nil
+			if crawl + prone > 0.02 then
+				local stride = if prone > crawl then PRONE_STRIDE else CRAWL_STRIDE
+				m.Phase = (m.Phase + m.Speed / stride * math.pi * 2 * dt) % (math.pi * 2)
+				local amount = math.clamp(m.Speed / 2.5, 0, 1)
+				if amount > 0.02 then
+					gait = gaitOffsets(m.Phase, crawl * amount, prone * amount)
+				end
+			end
+			-- Con la animacion frenada por distancia, Transform no se recalcula y el giro se acumularia
+			if not animator.EvaluationThrottled then
+				local joints = jointsOf(model)
+				for name, joint in pairs(joints) do
+					local offset, step = m.Now[name], gait and gait[name]
+					if offset and step then
+						joint.Transform = offset * step * joint.Transform
+					elseif offset or step then
+						joint.Transform = (offset or step) * joint.Transform
 					end
 				end
 			end

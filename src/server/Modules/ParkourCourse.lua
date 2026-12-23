@@ -1,6 +1,7 @@
 -- ParkourCourse (ModuleScript)
 -- Lugar en Studio: ServerScriptService > Modules > ParkourCourse
--- Parkour navideno del lobby: dos carriles que se unen y una espiral ancha alrededor de una torre, con 5 checkpoints.
+-- Parkour navideno del lobby: dos carriles que se unen, una espiral alrededor de una torre y, desde arriba, una vuelta
+-- por encima de toda la plaza hasta la meta en la esquina opuesta. 6 checkpoints.
 -- El servidor arma las piezas y lleva checkpoints, caidas y la meta. Lo que se mueve, gira o se hunde lo anima cada
 -- cliente (LobbyController) a partir de atributos: no cuesta red. Validate() comprueba que no haya atajos ni saltos
 -- imposibles; si se cambia una fila, correrla (en Studio corre sola al construir).
@@ -26,14 +27,16 @@ PIT.X1 = PIT.X0 + 72
 PIT.Z1 = PIT.Z0 + 54
 ParkourCourse.Pit = PIT
 
-local TOWER = {X = 23.5, Z = 27, Height = 86}   -- centro de la espiral (coordenadas del foso)
+local TOWER = {X = 23.5, Z = 27, Height = 44}   -- centro de la espiral (coordenadas del foso)
+local TOUR_FROM = 17            -- desde este paso el recorrido sale de la torre y cruza la plaza
+local TOUR_Y = 20               -- fuera del foso, por encima de esta altura solo se puede estar en la vuelta
 local FALL_Y = -1               -- por debajo de esta altura dentro del foso = caida (parado en el fondo se esta a ~-3)
-local REWARD = 10               -- monedas por terminar, una vez por jugador y servidor
+local REWARD = 40               -- monedas por terminar, una vez por jugador y servidor
 local THICK = 1.2
 local BAR_TOP = 1.25            -- altura que gana quien se para sobre una barra giratoria
 local WALL_TOP = 11
 
--- Una fila por plataforma. X, Z = centro dentro del foso (0..72, 0..54); Y = altura de la cara de arriba.
+-- Una fila por plataforma. X, Z = centro desde la esquina del foso (el foso es 0..72, 0..54; la vuelta sale de ahi); Y = altura de la cara de arriba.
 -- Stage = paso del recorrido (los dos carriles comparten paso). MX, MZ = vaiven; FX, FZ = empuje de la cinta;
 -- Spin = giro (rad/s); Bar = barra.
 local PLATFORMS = {
@@ -56,27 +59,27 @@ local PLATFORMS = {
 	{Id = "P15", Stage = 15, Kind = "Gift", X = 10.6, Y = 32.5, Z = 14.4, SX = 5.5, SZ = 5.5},
 	{Id = "P16", Stage = 16, Kind = "Conveyor", X = 24.3, Y = 34, Z = 9, SX = 9, SZ = 9, FX = 1.7, FZ = -5.8},
 	{Id = "CP3", Stage = 17, Kind = "Check", Check = 3, X = 40.3, Y = 36, Z = 20.4, SX = 10, SZ = 10},
-	{Id = "P18", Stage = 18, Kind = "Wall", X = 37.9, Y = 38, Z = 37.9, SX = 11, SZ = 11, WallAxis = "X"},
-	{Id = "P19", Stage = 19, Kind = "Ice", X = 21.9, Y = 40, Z = 44.9, SX = 6.5, SZ = 6.5},
-	{Id = "P20", Stage = 20, Kind = "Beam", X = 9, Y = 41.5, Z = 37.7, SX = 11, SZ = 3.4, Spin = 0.7},
-	{Id = "P21", Stage = 21, Kind = "Snow", X = 5.6, Y = 44, Z = 25.1, SX = 5.5, SZ = 5.5},
-	{Id = "P22", Stage = 22, Kind = "Move", X = 12.6, Y = 46, Z = 12.7, SX = 6, SZ = 6, MX = 1.7, MZ = -1.3, Period = 4.2},
-	{Id = "P23", Stage = 23, Kind = "Candy", X = 25.5, Y = 49, Z = 9.1, SX = 5.5, SZ = 5.5},
-	{Id = "CP4", Stage = 24, Kind = "Check", Check = 4, X = 40, Y = 50.5, Z = 19.8, SX = 10, SZ = 10},
-	{Id = "P25", Stage = 25, Kind = "Sink", X = 39.5, Y = 52.5, Z = 35.2, SX = 6, SZ = 6},
-	{Id = "P26", Stage = 26, Kind = "Sink", X = 26.9, Y = 54.5, Z = 44.7, SX = 6, SZ = 6},
-	{Id = "P27", Stage = 27, Kind = "Ice", X = 13.3, Y = 56.5, Z = 41.9, SX = 6, SZ = 6},
-	{Id = "P28", Stage = 28, Kind = "Move", X = 5.7, Y = 58.5, Z = 29.9, SX = 5.5, SZ = 5.5, MX = -3.9, MZ = 0.6, Period = 4},
-	{Id = "P29", Stage = 29, Kind = "Conveyor", X = 9.7, Y = 60.5, Z = 15.4, SX = 9, SZ = 9, FX = 0, FZ = -6},
-	{Id = "P30", Stage = 30, Kind = "Sink", X = 23.6, Y = 62, Z = 9, SX = 6, SZ = 6},
-	{Id = "CP5", Stage = 31, Kind = "Check", Check = 5, X = 38.6, Y = 65.5, Z = 17.2, SX = 10, SZ = 10},
-	{Id = "P32", Stage = 32, Kind = "Spinner", X = 39.7, Y = 67, Z = 34.8, SX = 10, SZ = 10, Bar = 1.9},
-	{Id = "P33", Stage = 33, Kind = "Move", X = 25.7, Y = 69.5, Z = 44.9, SX = 5, SZ = 5, MX = -2.4, MZ = 0.3, Period = 3.8},
-	{Id = "P34", Stage = 34, Kind = "Ice", X = 12.4, Y = 71.5, Z = 41.2, SX = 5.5, SZ = 5.5},
-	{Id = "P35", Stage = 35, Kind = "Sink", X = 5.7, Y = 73, Z = 29.4, SX = 5.5, SZ = 5.5},
-	{Id = "P36", Stage = 36, Kind = "Beam", X = 8.8, Y = 75, Z = 16.5, SX = 11, SZ = 3.2, Spin = -0.9},
-	{Id = "P37", Stage = 37, Kind = "Move", X = 22, Y = 77, Z = 9.1, SX = 5.5, SZ = 5.5, MX = 2.2, MZ = -0.2, Period = 3.6},
-	{Id = "FIN", Stage = 38, Kind = "Finish", X = 37.6, Y = 78.5, Z = 15.8, SX = 11, SZ = 11},
+	-- Desde aqui sale de la torre y da la vuelta por encima de toda la plaza: al norte, al este y de regreso al sur
+	{Id = "P18", Stage = 18, Kind = "Wall", X = 49, Y = 37.5, Z = 2.9, SX = 11, SZ = 11, WallAxis = "X"},
+	{Id = "P19", Stage = 19, Kind = "Ice", X = 46, Y = 39, Z = -12.6, SX = 6.5, SZ = 6.5},
+	{Id = "P20", Stage = 20, Kind = "Move", X = 47, Y = 40, Z = -25.4, SX = 6, SZ = 6, MX = 3.5, MZ = 0, Period = 4.4},
+	{Id = "P21", Stage = 21, Kind = "Beam", X = 45, Y = 41.5, Z = -38.2, SX = 11, SZ = 3.4, Spin = 0.7},
+	{Id = "CP4", Stage = 22, Kind = "Check", Check = 4, X = 43, Y = 43, Z = -54, SX = 10, SZ = 10},
+	{Id = "P23", Stage = 23, Kind = "Conveyor", X = 57, Y = 44.5, Z = -59, SX = 9, SZ = 9, FX = 1, FZ = 5},
+	{Id = "P24", Stage = 24, Kind = "Gift", X = 71, Y = 46, Z = -57, SX = 5.5, SZ = 5.5},
+	{Id = "P25", Stage = 25, Kind = "Sink", X = 83.6, Y = 47.5, Z = -62, SX = 6, SZ = 6},
+	{Id = "P26", Stage = 26, Kind = "Ice", X = 96.4, Y = 49, Z = -60, SX = 6, SZ = 6},
+	{Id = "P27", Stage = 27, Kind = "Move", X = 108.6, Y = 50, Z = -60, SX = 6, SZ = 6, MX = 0, MZ = 3.5, Period = 4.2},
+	{Id = "CP5", Stage = 28, Kind = "Check", Check = 5, X = 123.2, Y = 51.5, Z = -60, SX = 10, SZ = 10},
+	{Id = "P29", Stage = 29, Kind = "Spinner", X = 140.2, Y = 53, Z = -61, SX = 10, SZ = 10, Bar = 1.6},
+	{Id = "P30", Stage = 30, Kind = "Snow", X = 155, Y = 55, Z = -58, SX = 5.5, SZ = 5.5},
+	{Id = "P31", Stage = 31, Kind = "Candy", X = 167.6, Y = 57, Z = -53, SX = 6, SZ = 6},
+	{Id = "CP6", Stage = 32, Kind = "Check", Check = 6, X = 172, Y = 58.5, Z = -38.2, SX = 10, SZ = 10},
+	{Id = "P33", Stage = 33, Kind = "Sink", X = 170, Y = 60, Z = -23.4, SX = 6, SZ = 6},
+	{Id = "P34", Stage = 34, Kind = "Beam", X = 172, Y = 61.5, Z = -10.6, SX = 11, SZ = 3.4, Spin = -0.8},
+	{Id = "P35", Stage = 35, Kind = "Ice", X = 171, Y = 63, Z = 2.4, SX = 6, SZ = 6},
+	{Id = "P36", Stage = 36, Kind = "Move", X = 171, Y = 64, Z = 14.4, SX = 5.5, SZ = 5.5, MX = 3.4, MZ = 0, Period = 3.8},
+	{Id = "FIN", Stage = 37, Kind = "Finish", X = 170, Y = 65.5, Z = 29, SX = 11, SZ = 11},
 }
 ParkourCourse.Platforms = PLATFORMS
 
@@ -603,7 +606,7 @@ local function buildTower(m)
 	local star = kit.ball(m, "TowerStar", 3, CFrame.new(world(TOWER.X, top + 2.4, TOWER.Z)), GOLD, {Material = Enum.Material.Neon})
 	kit.lightAt(m, "TowerLight", star.Position, GOLD, 30, 1, false)
 	-- Luces por la espiral: sin ellas los saltos de arriba no se ven (sin sombra, pocas y de buen alcance)
-	for k = 0, 4 do
+	for k = 0, 2 do
 		local ang = k * 2.4
 		kit.lightAt(m, "SpiralLight", world(TOWER.X + math.cos(ang) * 7, 8 + k * 15, TOWER.Z + math.sin(ang) * 7), Color3.fromRGB(255, 222, 176), 34, 1.6, false)
 	end
@@ -613,6 +616,16 @@ local function buildTower(m)
 		if d.Stage <= 3 then
 			-- Carriles y primer checkpoint: patas hasta el fondo del foso
 			beamBetween(m, world(d.X, -PIT.Depth, d.Z), world(d.X, d.Y - THICK, d.Z), 0.8, wood)
+		elseif d.Stage > TOUR_FROM then
+			-- La vuelta va colgada en el aire: una estrella encendida debajo de cada una marca el camino de noche
+			if not d.MX and not d.Spin then
+				local under = world(d.X, d.Y - THICK, d.Z)
+				kit.part(m, "Rope", Vector3.new(0.12, 2.6, 0.12), CFrame.new(under - Vector3.new(0, 1.3, 0)), wood, {CastShadow = false})
+				kit.ball(m, "HangingStar", 0.9, CFrame.new(under - Vector3.new(0, 2.9, 0)), GOLD, {Material = Enum.Material.Neon})
+			end
+			if d.Check or d.Kind == "Finish" or d.Kind == "Gift" then
+				kit.lightAt(m, "TourLight", world(d.X, d.Y + 9, d.Z), Color3.fromRGB(255, 222, 176), 36, 1.5, false)
+			end
 		elseif not d.MX then
 			beamBetween(m, world(TOWER.X, d.Y - 3.5, TOWER.Z), world(d.X, d.Y - THICK - 0.3, d.Z), 0.45, wood)
 		end
@@ -637,7 +650,7 @@ local function buildEntrance(m)
 		return CFrame.lookAt(p, p + Vector3.new(1, 0, 0))
 	end
 	kit.signPart(m, "ParkourSign", Vector3.new(15, 3.2, 0.5), facingEast(12.4), "PARKOUR", GOLD)
-	kit.signPart(m, "ParkourHint", Vector3.new(17, 1.5, 0.4), facingEast(9.8), "Climb to the top. Blocks marked ! fall.", Color3.fromRGB(235, 240, 250))
+	kit.signPart(m, "ParkourHint", Vector3.new(17, 1.5, 0.4), facingEast(9.8), "Up the tower and around the plaza. Blocks marked ! fall.", Color3.fromRGB(235, 240, 250))
 	kit.lightAt(m, "SignGlow", ORIGIN + Vector3.new(x + 5, 9, mid), Color3.fromRGB(255, 214, 150), 18, 0.9, false)
 end
 
@@ -646,6 +659,8 @@ end
 ---------------------------------------------------------------------
 local reached = {}     -- [player] = indice del ultimo checkpoint (nil = la salida)
 local rewarded = {}    -- [player] = true si ya cobro las monedas en este servidor
+local onTour = {}      -- [player] = os.clock() de la ultima vez que estuvo arriba, en la vuelta
+local returned = {}    -- [player] = os.clock() de la ultima vez que se le devolvio a un checkpoint
 local onFinish = {}    -- [player] = true mientras sigue parado en la meta (premiar una sola vez por llegada)
 
 local function notify(player, text)
@@ -704,6 +719,7 @@ local function sendBack(player, char, root)
 		from = ORIGIN + Vector3.new(PIT.X1 + 3, 3.4, (PIT.Z0 + PIT.Z1) / 2 + (if player.UserId % 2 == 0 then -8 else 8))
 		look = from - Vector3.new(10, 0, 0)
 	end
+	returned[player] = os.clock()
 	char:PivotTo(CFrame.lookAt(from, look))
 	root.AssemblyLinearVelocity = Vector3.zero
 	root.AssemblyAngularVelocity = Vector3.zero
@@ -722,8 +738,28 @@ local function step(player)
 		return
 	end
 	local rel = root.Position - ORIGIN
+	-- Arriba, en la vuelta por la plaza
+	local up = rel.Y > TOUR_Y and math.abs(rel.X) < HALF_X and math.abs(rel.Z) < HALF_Z
+	if up then
+		onTour[player] = os.clock()
+	-- Se cayo de la vuelta a la plaza: regresa a su checkpoint. Si salta apenas lo devolvieron, es que quiere bajarse.
+	elseif onTour[player] and (reached[player] or 0) >= 3 and rel.Y < 12
+		and (rel.X < PIT.X0 or rel.X > PIT.X1 or rel.Z < PIT.Z0 or rel.Z > PIT.Z1) then
+		local fell = os.clock() - onTour[player] < 4
+		local leaving = os.clock() - (returned[player] or -10) < 3
+		onTour[player] = nil
+		onFinish[player] = nil
+		if fell and not leaving then
+			sendBack(player, char, root)
+		else
+			reached[player] = nil
+		end
+		return
+	end
 	-- Fuera de la zona: se olvida el progreso (los que juegan una partida estan lejos y caen aqui)
-	if rel.X < PIT.X0 - 4 or rel.X > PIT.X1 + 10 or rel.Z < PIT.Z0 - 4 or rel.Z > PIT.Z1 + 4 then
+	if up then
+		-- sigue en el recorrido
+	elseif rel.X < PIT.X0 - 4 or rel.X > PIT.X1 + 10 or rel.Z < PIT.Z0 - 4 or rel.Z > PIT.Z1 + 4 then
 		reached[player] = nil
 		onFinish[player] = nil
 		return
@@ -779,6 +815,8 @@ function ParkourCourse.Build(root, helpers)
 			reached[player] = nil
 			rewarded[player] = nil
 			onFinish[player] = nil
+			onTour[player] = nil
+			returned[player] = nil
 		end)
 	end
 	task.spawn(function()

@@ -1,5 +1,22 @@
 # Modelos de la Creator Store y generados
 
+## Ronda 10
+
+| Nombre | Origen | Uso |
+|---|---|---|
+| `Assets.Wear.VestGreen` | Generado en Studio, 79314848348774 | Chaleco de empleado |
+| `Assets.Wear.VestNavy` | El mismo molde con textura nueva (103988484063966) | Uniforme de noche |
+| `Assets.Wear.VestOrange` | Generado, 137974073942269 | Chaleco reflectante |
+| `Assets.Wear.Cap` | Generado, 129331560266677 | Las cuatro gorras; se tiñe con `SurfaceAppearance.Color` |
+| `Assets.Cloth.Shirt`, `Pants`, `Skin` | Texturas propias | Tela, mezclilla y piel de los vecinos |
+| `Assets.PetsReal.Dog`, `Cat`, `Bird` | `Pets.Dog` y `Pets.Bird` acomodados; gato generado, 100234929815798 | Mascotas de los vecinos |
+
+`PlayerService` escala la ropa al cuerpo de cada avatar: un `MeshPart` por prenda, mirando hacia -Z.
+
+**`Assets.Cloth` no es solo adorno.** Sin `SurfaceAppearance`, un `Humanoid` pinta cada extremidad completa de un solo color: las manos salían del color de la camisa y la cadera también.
+
+**Imágenes del cuaderno** (`src/shared/BookArt.lua`): papel, cuero, marco, clip e ilustraciones son nuestras. Las fotos de los vecinos se toman en Play con `NeighborRig.Create`, en un cuarto aparte con dos focos, y se suben con `upload_image` (acepta solo direcciones http: se sirve la carpeta con `python -m http.server` en 127.0.0.1). Si cambia el aspecto de un vecino hay que repetir su foto.
+
 ## Ronda 9
 
 | Nombre | Origen | Piezas |

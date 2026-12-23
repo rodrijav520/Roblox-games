@@ -719,6 +719,58 @@ function MonsterNav.Move(actor, from, to, seconds, o)
 	end
 end
 
+-- Recorrido continuo por varios puntos: pasa por cada uno sin frenar (Move si frena a cero en cada tramo, y encadenarlos
+-- se veia a tirones). keys = {{At = CFrame, T = segundos desde el anterior, Pose, Still, Fall (cae: la altura acelera)}}
+function MonsterNav.Path(actor, from, pose, keys)
+	local scale = if actor.Stop() then 0.5 else 1
+	local n = #keys
+	local points, times, poses = {[0] = from}, {[0] = 0}, {[0] = pose or {}}
+	for i, key in ipairs(keys) do
+		points[i], times[i], poses[i] = key.At, times[i - 1] + math.max(key.T * scale, 0.05), key.Pose or {}
+	end
+	-- Velocidad al pasar por cada punto (Catmull-Rom); parte y llega quieto
+	local vel = {[0] = Vector3.zero, [n] = Vector3.zero}
+	for i = 1, n - 1 do
+		local v = (points[i + 1].Position - points[i - 1].Position) / (times[i + 1] - times[i - 1])
+		if keys[i].Fall or keys[i + 1].Fall then
+			v = flat(v)
+		end
+		vel[i] = v
+	end
+	local started = os.clock()
+	local lastT, lastP, speed, i = started, from.Position, 0, 1
+	while true do
+		local now = os.clock()
+		local t = math.min(now - started, times[n])
+		while i < n and t > times[i] do
+			i += 1
+		end
+		local span = times[i] - times[i - 1]
+		local a = math.clamp((t - times[i - 1]) / span, 0, 1)
+		local a2, a3 = a * a, a * a * a
+		local p0, p1 = points[i - 1], points[i]
+		local pos = p0.Position * (2 * a3 - 3 * a2 + 1) + vel[i - 1] * span * (a3 - 2 * a2 + a)
+			+ p1.Position * (3 * a2 - 2 * a3) + vel[i] * span * (a3 - a2)
+		if keys[i].Fall then
+			pos = Vector3.new(pos.X, p0.Position.Y + (p1.Position.Y - p0.Position.Y) * a2, pos.Z)
+		end
+		local k = a2 * (3 - 2 * a)
+		local dt = math.max(now - lastT, 1 / 240)
+		speed += (flat(pos - lastP).Magnitude / dt - speed) * math.min(1, dt * 8)
+		lastT, lastP = now, pos
+		local st = blend(poses[i - 1], poses[i], k)
+		st.Time = now
+		st.Speed = if keys[i].Still then 0 else speed
+		st.Walk = math.clamp(st.Speed / 6, 0, 1)
+		st.Agitation = 0.7
+		actor.Pose(p0.Rotation:Lerp(p1.Rotation, k) + pos, st)
+		if t >= times[n] then
+			return
+		end
+		RunService.Heartbeat:Wait()
+	end
+end
+
 -- Se queda en cf (respirando) unos segundos con la postura dada
 function MonsterNav.Hold(actor, cf, seconds, pose)
 	if actor.Stop() then
@@ -1029,11 +1081,14 @@ local function climbThrough(actor, a, b, barrier, sillY)
 	local edge = a + dir * math.max(0, at - 0.8)
 	local mid = a + dir * math.min(whole.Magnitude, at + 1.1)
 	local low = Vector3.new(0, sillY, 0)
-	MonsterNav.Move(actor, face(a, dir), face(edge, dir), math.clamp((edge - a).Magnitude / 5, 0.4, 1.2), {To = {Crouch = 0.7}})
-	MonsterNav.Move(actor, face(edge, dir), face(edge + low * 0.4, dir), 0.6, {From = {Crouch = 0.7}, To = {Crouch = 0.6, StepL = 1}, Still = true})
-	MonsterNav.Move(actor, face(edge + low * 0.4, dir), face(mid + low, dir), 0.8, {From = {Crouch = 0.6, StepL = 1}, To = {Crawl = 0.85, StepR = 0.7}})
-	MonsterNav.Move(actor, face(mid + low, dir), face(flat(b), dir), 0.55, {Ease = "in", From = {Crawl = 0.85, StepR = 0.7}, To = {Crouch = 0.9}})
-	MonsterNav.Move(actor, face(flat(b), dir), face(flat(b), dir), 0.35, {From = {Crouch = 0.9}, To = {}, Still = true})
+	local beyond = a + dir * math.min(whole.Magnitude, at + 2.2)
+	MonsterNav.Path(actor, face(a, dir), {}, {
+		{At = face(edge, dir), T = math.clamp((edge - a).Magnitude / 5, 0.4, 1.2), Pose = {Crouch = 0.6}},
+		{At = face(edge + low * 0.45, dir), T = 0.45, Pose = {Crouch = 0.7, StepL = 1, Reach = 0.25}, Still = true},
+		{At = face(mid + low, dir), T = 0.6, Pose = {Crawl = 0.85, StepR = 0.6}},
+		{At = face(beyond:Lerp(b, 0.35), dir), T = 0.5, Pose = {Crouch = 1, Reach = 0.2}, Fall = true},
+		{At = face(b, dir), T = 0.55, Pose = {}},
+	})
 end
 
 -- El vidrio de la ventana lateral y la ventanilla (por donde hay que pasar)
@@ -1132,14 +1187,26 @@ function ENTER.Vent(actor, entry, fix)
 	appearAt(actor, hidden, {Reach = 1})
 	dropCover(entry.Model:FindFirstChild("Cover", true), fix, actor)
 	StoreService.Flicker(8)
-	MonsterNav.Move(actor, hidden, hanging, 1.7, {From = {Reach = 1}, To = {Reach = 1}, Still = true})
+	-- Baja a jalones: se asoma, se detiene un instante y sigue
+	local half = hidden:Lerp(hanging, 0.55)
+	MonsterNav.Path(actor, hidden, {Reach = 1}, {
+		{At = half, T = 0.8, Pose = {Reach = 1}, Still = true},
+		{At = half * CFrame.new(0, 0.15, 0), T = 0.25, Pose = {Reach = 0.8}, Still = true},
+		{At = hanging, T = 0.75, Pose = {Reach = 0.9}, Still = true},
+	})
 	Sounds.Play("Whisper", actor.Anchor())
-	MonsterNav.Hold(actor, hanging, 0.7, {Reach = 0.8})
-	-- Se suelta, gira en el aire y cae agachado
+	MonsterNav.Hold(actor, hanging, 0.6, {Reach = 0.8})
+	-- Se suelta, gira en el aire, cae agachado, se hunde con el golpe y se levanta
 	local standing = face(land, dir)
-	MonsterNav.Move(actor, hanging, standing, 0.8, {Ease = "in", From = {Reach = 0.8, Air = 1}, To = {Crouch = 1}, Still = true})
+	MonsterNav.Path(actor, hanging, {Reach = 0.8}, {
+		{At = standing, T = 0.55, Pose = {Crouch = 0.8, Air = 0.4}, Still = true, Fall = true},
+	})
 	Sounds.Play("Footstep", actor.Anchor(), {Volume = 0.7, PlaybackSpeed = 0.45})
-	MonsterNav.Move(actor, standing, standing, 0.7, {From = {Crouch = 1}, To = {}, Still = true})
+	MonsterNav.Path(actor, standing, {Crouch = 0.8}, {
+		{At = standing, T = 0.14, Pose = {Crouch = 1, Cower = 0.15}, Still = true},
+		{At = standing, T = 0.25, Pose = {Crouch = 0.95}, Still = true},
+		{At = standing, T = 0.65, Pose = {}, Still = true},
+	})
 	return land, dir
 end
 
@@ -1172,13 +1239,19 @@ function ENTER.Shelf(actor, entry)
 	local hidden, hand = face(under + SUNK, dir), face(under + dir * 1.4, dir)
 	appearAt(actor, hidden, {Prone = 1}) -- metido debajo del estante
 	Sounds.Play("BagRustle", actor.Anchor(), {Volume = 0.5, PlaybackSpeed = 0.7})
-	-- Primero sale una mano, luego la cabeza, y se arrastra afuera
-	MonsterNav.Move(actor, hidden, hand, 1.1, {From = {Prone = 1}, To = {Prone = 1}})
-	MonsterNav.Hold(actor, hand, 0.6, {Prone = 1})
+	-- Primero sale una mano, luego la cabeza, y se arrastra afuera a brazadas; al final se incorpora sin detenerse
+	MonsterNav.Move(actor, hidden, hand, 1.0, {From = {Prone = 1}, To = {Prone = 1}})
+	MonsterNav.Hold(actor, hand, 0.45, {Prone = 1})
 	Sounds.Play("DoorOpen", actor.Anchor(), {Volume = 0.4, PlaybackSpeed = 1.7, Duration = 0.8})
-	local drag = face(out - dir * 3, dir)
-	MonsterNav.Move(actor, hand, drag, 1.5, {From = {Prone = 1}, To = {Prone = 1}})
-	MonsterNav.Move(actor, drag, face(out, dir), 0.9, {From = {Prone = 1}, To = {Crouch = 0.5}})
+	local start, drag = hand.Position, out - dir * 3
+	MonsterNav.Path(actor, hand, {Prone = 1}, {
+		{At = face(start:Lerp(drag, 0.36), dir), T = 0.42, Pose = {Prone = 1}},
+		{At = face(start:Lerp(drag, 0.44), dir), T = 0.22, Pose = {Prone = 1}},
+		{At = face(start:Lerp(drag, 0.8), dir), T = 0.42, Pose = {Prone = 1}},
+		{At = face(start:Lerp(drag, 0.88), dir), T = 0.2, Pose = {Prone = 0.95}},
+		{At = face(out - dir * 1.2, dir), T = 0.5, Pose = {Crawl = 0.9}},
+		{At = face(out, dir), T = 0.55, Pose = actor.Stance or {}},
+	})
 	return out, dir
 end
 
@@ -1217,11 +1290,16 @@ function EXIT.Vent(actor, entry, fix, pos)
 	MonsterNav.Move(actor, face(pos, dir), face(land, dir), 0.3)
 	dropCover(entry.Model:FindFirstChild("Cover", true), fix, actor)
 	-- Se agacha, salta a la boca del ducto y sube las piernas al final
-	MonsterNav.Move(actor, face(land, dir), face(land, dir), 0.35, {From = {}, To = {Crouch = 1, Reach = 1}, Still = true})
+	MonsterNav.Move(actor, face(land, dir), face(land, dir), 0.35, {From = actor.Stance, To = {Crouch = 1, Reach = 1}, Still = true})
 	local hang = face(land + Vector3.new(0, ceiling - HEIGHT * 0.75, 0), dir)
-	MonsterNav.Move(actor, face(land, dir), hang, 0.5, {From = {Crouch = 1, Reach = 1}, To = {Reach = 1}, Still = true})
-	Sounds.Play("VentRattle", actor.Anchor(), {Volume = 0.6})
-	MonsterNav.Move(actor, hang, face(land + Vector3.new(0, ceiling + 2, 0), dir), 1.0, {From = {Reach = 1}, To = {Crawl = 0.8, Reach = 1}, Still = true})
+	task.delay(0.45, function()
+		Sounds.Play("VentRattle", actor.Anchor(), {Volume = 0.6})
+	end)
+	MonsterNav.Path(actor, face(land, dir), {Crouch = 1, Reach = 1}, {
+		{At = hang, T = 0.45, Pose = {Reach = 1}, Still = true},
+		{At = hang * CFrame.new(0, 0.5, 0), T = 0.25, Pose = {Reach = 1, Crouch = 0.3}, Still = true},
+		{At = face(land + Vector3.new(0, ceiling + 2, 0), dir), T = 0.75, Pose = {Crawl = 0.8, Reach = 1}, Still = true},
+	})
 end
 
 function EXIT.FrontShutter(actor, entry, fix, pos)
@@ -1237,7 +1315,7 @@ function EXIT.Shelf(actor, entry, _, pos)
 	local under, out = flat(entry.Outside), flat(entry.Inside)
 	local dir = flat(under - out).Unit
 	pos = flat(pos)
-	MonsterNav.Move(actor, face(pos, dir), face(out, dir), 0.3, {From = {}, To = {Crawl = 1}})
+	MonsterNav.Move(actor, face(pos, dir), face(out, dir), 0.3, {From = actor.Stance or {}, To = {Crawl = 1}})
 	MonsterNav.Move(actor, face(out, dir), face(out, dir), 0.4, {From = {Crawl = 1}, To = {Prone = 1}, Still = true})
 	-- Se arrastra de cabeza hasta que no queda nada afuera (los pies pasan la punta de la gondola)
 	local tip = out + dir * 3.5
