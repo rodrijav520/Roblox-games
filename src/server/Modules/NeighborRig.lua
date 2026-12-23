@@ -40,7 +40,8 @@ local HAIR = {
 	Pal = 63690008, Brown = 62234425, Blonde = 376526888, Charmer = 376548738, LongRed = 2956239660,
 	BraidedBlack = 7193454569, BraidedBrown = 9244150641, Beautiful = 16630147, DownToEarth = 1772336109,
 }
-local GLASSES = {Reading = 4197739997, Nerd = 11884330, ThinRound = 12014310349, Vintage = 4143016822}
+local GLASSES = {Reading = 4197739997, Nerd = 11884330, ThinRound = 12014310349}
+-- Solo armazones oscuros: los dorados finos no se notaban y los lentes son una pista
 local HATS = {Cap = 607702162, RedCap = 48474313, BlackTrendy = 4904891637, WhiteTrendy = 4904907858, Beanie = 5945411921}
 local BEARD = {Stubble = 4995497755, Full = 6351051364}
 
@@ -53,31 +54,31 @@ local STYLES = {
 	MrTony = {Body = "Man", Face = "Man", Hair = HAIR.Brown, Glasses = GLASSES.Nerd, Hat = HATS.RedCap, Beard = BEARD.Stubble, Sleeves = "Short"},
 	MrsMartha = {Body = "Woman", Face = "Woman", Hair = HAIR.Beautiful, Glasses = GLASSES.Reading, Hat = HATS.Beanie, Sleeves = "Long"},
 	Louie = {Body = "Man", Face = "Man", Hair = HAIR.Pal, Glasses = GLASSES.ThinRound, Hat = HATS.Cap, Sleeves = "Short", Scale = 0.97},
-	MrsRose = {Body = "Woman", Face = "Woman", Hair = HAIR.LongRed, Glasses = GLASSES.Vintage, Hat = HATS.Beanie, Sleeves = "Short"},
+	MrsRose = {Body = "Woman", Face = "Woman", Hair = HAIR.LongRed, Glasses = GLASSES.Reading, Hat = HATS.Beanie, Sleeves = "Short"},
 	MrJoe = {Body = "Man", Face = "Man", Hair = HAIR.Charmer, Glasses = GLASSES.ThinRound, Hat = HATS.BlackTrendy, Beard = BEARD.Full, Sleeves = "Long", Scale = 1.03},
 	MissJune = {Body = "CityWoman", Face = "Woman", Hair = HAIR.BraidedBrown, Glasses = GLASSES.ThinRound, Hat = HATS.WhiteTrendy, Sleeves = "Short", Scale = 0.98},
 	Ned = {Body = "Man", Face = "Man", Hair = HAIR.Blonde, Glasses = GLASSES.Nerd, Hat = HATS.Cap, Sleeves = "Short"},
 	MrsTheresa = {Body = "Woman", Face = "Woman", Hair = HAIR.BraidedBlack, Glasses = GLASSES.Reading, Hat = HATS.Beanie, Sleeves = "Long"},
 	MrBob = {Body = "Man", Face = "Man", Hair = HAIR.Brown, Glasses = GLASSES.Nerd, Hat = HATS.BlackTrendy, Beard = BEARD.Stubble, Sleeves = "Short"},
 	Penny = {Body = "Woman", Face = "Woman", Hair = HAIR.DownToEarth, Glasses = GLASSES.Nerd, Hat = HATS.WhiteTrendy, Sleeves = "Short", Scale = 0.98},
-	ProfRay = {Body = "Man", Face = "Man", Hair = HAIR.Pal, Glasses = GLASSES.Vintage, Hat = HATS.Beanie, Beard = BEARD.Full, Sleeves = "Long"},
+	ProfRay = {Body = "Man", Face = "Man", Hair = HAIR.Pal, Glasses = GLASSES.Reading, Hat = HATS.Beanie, Beard = BEARD.Full, Sleeves = "Long"},
 	-- Grandpa Gus: mas bajo, de pelo gris
-	GrandpaGus = {Body = "Man", Face = "Man", Hair = HAIR.Brown, HairTint = GRAY_HAIR, Glasses = GLASSES.Vintage, Hat = HATS.Cap, Sleeves = "Long", Scale = 0.95},
+	GrandpaGus = {Body = "Man", Face = "Man", Hair = HAIR.Brown, HairTint = GRAY_HAIR, Glasses = GLASSES.Reading, Hat = HATS.Cap, Sleeves = "Long", Scale = 0.95},
 	-- Ronda 7: ocho vecinos mas. Mismos ids de catalogo, combinados distinto y con HairTint para cambiar el color de pelo.
 	-- Bald = sin pelo (solo barba o gorra).
-	MsDiana = {Body = "Woman", Face = "Woman", Hair = HAIR.Beautiful, HairTint = Color3.fromRGB(42, 30, 24), Glasses = GLASSES.ThinRound, Hat = HATS.WhiteTrendy, Sleeves = "Short"},
+	MsDiana = {Body = "Woman", Face = "Woman", Hair = HAIR.Beautiful, HairTint = Color3.fromRGB(42, 30, 24), Glasses = GLASSES.Nerd, Hat = HATS.WhiteTrendy, Sleeves = "Short"},
 	MrHank = {Body = "Man", Face = "Man", Bald = true, Glasses = GLASSES.Reading, Hat = HATS.Cap, Beard = BEARD.Full, Sleeves = "Long", Scale = 1.06},
 	Lily = {Body = "CityWoman", Face = "Woman", Hair = HAIR.DownToEarth, HairTint = Color3.fromRGB(214, 170, 96), Glasses = GLASSES.Nerd, Hat = HATS.Beanie, Sleeves = "Short", Scale = 0.96},
 	Sam = {Body = "Man", Face = "Man", Hair = HAIR.Blonde, HairTint = Color3.fromRGB(172, 88, 46), Glasses = GLASSES.Nerd, Hat = HATS.Cap, Sleeves = "Short", Scale = 0.88},
-	MrsChen = {Body = "Woman", Face = "Woman", Hair = HAIR.LongRed, HairTint = Color3.fromRGB(22, 20, 22), Glasses = GLASSES.Vintage, Hat = HATS.Beanie, Sleeves = "Long", Scale = 0.97},
+	MrsChen = {Body = "Woman", Face = "Woman", Hair = HAIR.LongRed, HairTint = Color3.fromRGB(22, 20, 22), Glasses = GLASSES.Reading, Hat = HATS.Beanie, Sleeves = "Long", Scale = 0.97},
 	DrPatel = {Body = "Man", Face = "Man", Hair = HAIR.Charmer, HairTint = Color3.fromRGB(28, 24, 22), Glasses = GLASSES.Reading, Hat = HATS.BlackTrendy, Sleeves = "Long", Scale = 1.02},
 	MrOmar = {Body = "Man", Face = "Man", Hair = HAIR.Pal, HairTint = Color3.fromRGB(34, 28, 24), Glasses = GLASSES.ThinRound, Hat = HATS.BlackTrendy, Beard = BEARD.Stubble, Sleeves = "Short"},
-	GrannyMae = {Body = "Woman", Face = "Woman", Hair = HAIR.DownToEarth, HairTint = Color3.fromRGB(228, 228, 228), Glasses = GLASSES.Vintage, Hat = HATS.Beanie, Sleeves = "Long", Scale = 0.92},
+	GrannyMae = {Body = "Woman", Face = "Woman", Hair = HAIR.DownToEarth, HairTint = Color3.fromRGB(228, 228, 228), Glasses = GLASSES.Reading, Hat = HATS.Beanie, Sleeves = "Long", Scale = 0.92},
 	-- Ronda 9: cuatro vecinos mas, con los mismos ids de catalogo combinados distinto
 	MrFrank = {Body = "Man", Face = "Man", Hair = HAIR.Charmer, HairTint = Color3.fromRGB(202, 198, 190), Glasses = GLASSES.Reading, Hat = HATS.RedCap, Beard = BEARD.Stubble, Sleeves = "Long", Scale = 0.99},
 	NurseKim = {Body = "CityWoman", Face = "Woman", Hair = HAIR.BraidedBlack, HairTint = Color3.fromRGB(96, 40, 30), Glasses = GLASSES.ThinRound, Hat = HATS.WhiteTrendy, Sleeves = "Short"},
 	Rico = {Body = "Man", Face = "Man", Hair = HAIR.Blonde, HairTint = Color3.fromRGB(40, 30, 24), Glasses = GLASSES.Nerd, Hat = HATS.Beanie, Sleeves = "Short", Scale = 0.91},
-	MrsDolores = {Body = "Woman", Face = "Woman", Hair = HAIR.Brown, HairTint = Color3.fromRGB(128, 62, 48), Glasses = GLASSES.Vintage, Hat = HATS.BlackTrendy, Sleeves = "Long", Scale = 0.94},
+	MrsDolores = {Body = "Woman", Face = "Woman", Hair = HAIR.Brown, HairTint = Color3.fromRGB(128, 62, 48), Glasses = GLASSES.Reading, Hat = HATS.BlackTrendy, Sleeves = "Long", Scale = 0.94},
 	-- Ms. Alice (la visita final de la noche 5): chal, falda larga y moño gris
 	Licha = {Body = "Woman", Face = "Woman", Hair = HAIR.Beautiful, HairTint = GRAY_HAIR, Glasses = GLASSES.Reading, Hat = HATS.Beanie, Sleeves = "Long", Scale = 0.96, IsAlice = true},
 }
