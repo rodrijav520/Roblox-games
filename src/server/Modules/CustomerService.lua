@@ -55,6 +55,8 @@ local function applyChange(fake, neighbor, change)
 		fake.Pet = pickOther(Config.Pets, neighbor.Pet)
 	elseif change == "FakeOrder" then
 		fake.FakeOrderName = R.Pick(Config.FakeProducts)
+	elseif change == "Request" then
+		fake.Request = R.Pick(Config.CopycatRequests)
 	elseif change == "Owes" then
 		-- Debe mas o, si ya debia algo, a veces debe menos
 		local step = R.Int(1, 4) * 5
@@ -67,24 +69,17 @@ local function applyChange(fake, neighbor, change)
 end
 
 -- Cambios que se ven a simple vista y cambios dificiles (para las noches avanzadas).
--- Pedir otro producto de la tienda NO es pista: los vecinos de verdad tambien varian (ver pickOrder). Solo delata
--- pedir algo que la tienda no vende (FakeOrder).
-local CLEAR_CHANGES = {"Shirt", "Hat", "Glasses", "Pet", "FakeOrder"}
+-- El pedido delata de dos formas: algo que la tienda no vende (FakeOrder) o pedir entrar o un favor (Request).
+local CLEAR_CHANGES = {"Shirt", "Hat", "Glasses", "Pet", "FakeOrder", "Request"}
 local SUBTLE_CHANGES = {"Owes", "Pants"}
 
--- Con que frecuencia un vecino pide lo de siempre; las demas veces pide otra cosa que si se vende.
--- Vale igual para reales y Copycats, asi el pedido no dice quien es quien.
-local USUAL_CHANCE = 0.65
-
+-- Uno de los dos productos de su pagina (Order u Order2). Nadie pide otra cosa que si se venda: seria confuso.
+local FIRST_CHANCE = 0.6
 local function pickOrder(neighbor)
-	if R.Chance(USUAL_CHANCE) then
+	if not neighbor.Order2 or R.Chance(FIRST_CHANCE) then
 		return neighbor.Order
 	end
-	local ids = {}
-	for _, p in ipairs(Config.Products) do
-		table.insert(ids, p.Id)
-	end
-	return pickOther(ids, neighbor.Order)
+	return neighbor.Order2
 end
 
 local shuffled = R.Shuffle
@@ -500,21 +495,9 @@ function CustomerService.RefuseLine(visit)
 	return set.Huh
 end
 
--- Segundo producto de un pedido doble: uno comun, de preferencia de otro lugar de la tienda
--- (Cooler, Storeroom, Shelf) para que el grupo se reparta
-local function pickSecondItem(firstId)
-	local first = firstId and Config.GetProduct(firstId)
-	local otherPlace, any = {}, {}
-	for _, p in ipairs(Config.Products) do
-		if p.Id ~= firstId then
-			table.insert(any, p.Id)
-			if not first or p.Location ~= first.Location then
-				table.insert(otherPlace, p.Id)
-			end
-		end
-	end
-	local pool = if #otherPlace > 0 then otherPlace else any
-	return R.Pick(pool)
+-- Segundo producto de un pedido doble: el otro de su pagina
+local function pickSecondItem(neighbor, firstId)
+	return if firstId == neighbor.Order2 then neighbor.Order else neighbor.Order2 or neighbor.Order
 end
 
 local function newVisitRecord(neighbor, look, isCopycat, rig)
@@ -571,9 +554,9 @@ function CustomerService.NewVisit(nightParams)
 	local forceDouble = CustomerService.ForceDouble
 	CustomerService.ForceDouble = false
 	if forceDouble or R.Chance(nightParams.DoubleOrderChance or 0) then
-		local secondId = pickSecondItem(items[1].Id)
+		local secondId = pickSecondItem(neighbor, items[1].Id)
 		local second = Config.GetProduct(secondId)
-		if second then
+		if second and second.Id ~= items[1].Id then
 			table.insert(items, {Id = second.Id, Name = second.Name, Location = second.Location})
 			if R.Chance(0.5) then
 				items[1], items[2] = items[2], items[1]
@@ -595,6 +578,7 @@ function CustomerService.NewVisit(nightParams)
 	visit.Delivered = {}
 	visit.HasFake = hasFake
 	visit.FakeName = fakeName
+	visit.Request = look.Request          -- lo que pide de mas un Copycat (GameManager lo hace decir)
 	visit.OrderId = items[1].Id          -- compatibilidad: primer producto (nil si es un pedido raro)
 	visit.OrderName = orderName
 	visit.DecisionTime = Config.DecisionTime + (if #items > 1 then Config.DoubleOrderExtraTime else 0)

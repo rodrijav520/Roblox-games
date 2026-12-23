@@ -36,7 +36,7 @@ local ROWS = {
 	{Key = "Glasses", Title = "Glasses"},
 	{Key = "Hat", Title = "Hat"},
 	{Key = "Pet", Title = "Pet"},
-	{Key = "Buys", Title = "Usually buys"},
+	{Key = "Buys", Title = "Buys"},
 	{Key = "Owes", Title = "Owes"},
 }
 
@@ -147,6 +147,26 @@ local function makeIcon(parent, z)
 		image.ImageColor3 = tint or Color3.new(1, 1, 1)
 		image.ImageTransparency = if faded then 0.72 else 0
 		shadow.ImageTransparency = if faded then 1 else 0.72
+	end
+	-- Dos dibujos en el mismo lugar (lo que compra): uno arriba a la izquierda y otro abajo a la derecha
+	local second = nil
+	function icon.SetPair(a, b)
+		icon.Set(a)
+		if not second then
+			second = make("ImageLabel", {
+				Name = "Second",
+				Position = UDim2.fromScale(0.42, 0.36),
+				Size = UDim2.fromScale(0.64, 0.64),
+				BackgroundTransparency = 1,
+				ScaleType = Enum.ScaleType.Fit,
+				ZIndex = z + 2,
+			}, holder)
+		end
+		second.Visible = b ~= nil and BookArt.Set(second, b)
+		local size = if second.Visible then 0.64 else 1
+		for _, o in ipairs({image, shadow}) do
+			o.Size = UDim2.fromScale(size, size)
+		end
 	end
 	return icon
 end
@@ -1121,7 +1141,7 @@ function Book:FillPage(n)
 		end
 	end)
 	self.Big.Caption.Text = n.Name
-	local product = config.GetProduct(n.Order)
+	local product, other = config.GetProduct(n.Order), config.GetProduct(n.Order2)
 	local owes = n.Owes or 0
 	local pet = n.Pet or "None"
 	local colors, rows = config.Colors, self.Rows
@@ -1135,8 +1155,8 @@ function Book:FillPage(n)
 	rows.Hat.Icon.Set("Hat", HAT_TINT, not n.Hat)
 	rows.Pet.Value.Text = pet
 	rows.Pet.Icon.Set(if BookArt.Has(pet) then pet else "Dog", nil, pet == "None")
-	rows.Buys.Value.Text = product and product.Name or n.Order
-	rows.Buys.Icon.Set(n.Order)
+	rows.Buys.Value.Text = if product and other then product.Name .. " and " .. other.Name elseif product then product.Name else n.Order
+	rows.Buys.Icon.SetPair(n.Order, n.Order2)
 	rows.Owes.Value.Text = if owes > 0 then "$" .. tostring(owes) else "Nothing"
 	rows.Owes.Icon.Set("Money", nil, owes <= 0)
 end

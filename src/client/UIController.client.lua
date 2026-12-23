@@ -459,9 +459,16 @@ for i = 1, 3 do
 	end
 	image:GetPropertyChangedSignal("IsLoaded"):Connect(showBlank)
 	image:GetPropertyChangedSignal("Image"):Connect(showBlank)
-	local check, setDone = Common.checkbox(photo, 16, 9)
-	check.AnchorPoint = Vector2.new(1, 1)
-	check.Position = UDim2.new(1, 4, 1, 1)
+	-- La marca solo sale al entregar, centrada y con la foto apagada: antes la casilla vacia tapaba el producto
+	local check, paintDone = Common.checkbox(photo, 20, 9)
+	check.AnchorPoint = Vector2.new(0.5, 0.5)
+	check.Position = UDim2.fromScale(0.5, 0.5)
+	check.Visible = false
+	local function setDone(done)
+		check.Visible = done == true
+		image.ImageTransparency = if done then 0.6 else 0
+		paintDone(done)
+	end
 	local name = label(row, {
 		Font = Common.UI_BOLD,
 		TextColor3 = Common.INK,
@@ -602,8 +609,11 @@ local function tonightRules()
 	return table.concat(lines, "\n") .. "\n\n"
 end
 
+-- Como distinguir a un Copycat, en una frase por linea (Locale traduce renglon por renglon)
+local TRUST = "WHO TO TRUST\nReal neighbors only buy what is on their page: one of the two things, or both.\nReal neighbors never ask to come in and never ask for favors.\nIf anything doesn't match the page, it's a Copycat.\nIf they want something we don't sell, it's a Copycat."
+
 local function fullRules()
-	return tonightRules() .. RULES.Text .. "\n\n" .. flashlightHelp() .. "\n\n" .. controlsHelp()
+	return tonightRules() .. TRUST .. "\n\n" .. RULES.Text .. "\n\n" .. flashlightHelp() .. "\n\n" .. controlsHelp()
 end
 
 local mobile = nil

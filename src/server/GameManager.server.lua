@@ -54,7 +54,7 @@ local ENDING_TITLES = {Keys = "The Real Keys", Lost = "Her Voice", Count = "The 
 -- Que detalle del Copycat estaba mal (para el resumen)
 local WHY = {
 	Shirt = "the shirt", Pants = "the pants", Glasses = "the glasses", Hat = "the hat", Pet = "the pet",
-	Order = "the order", FakeOrder = "the order", Owes = "the debt",
+	Order = "the order", FakeOrder = "the order", Request = "asking for a favor", Owes = "the debt",
 }
 
 local state = {
@@ -721,7 +721,8 @@ local function customerLoop(id)
 		local last = arrivedAt
 		-- A veces el vecino comenta algo raro que ve en la tienda (una pista, una sola vez). AnomalyRemark ya deja
 		-- pasar solo a 6 de cada 10 vecinos: con esta mitad queda en ~30% de las visitas
-		local remarkAt = if not visit.IsLicha and R.Chance(0.5) then R.Number(8, 16) else nil
+		local remarkAt = if not visit.IsLicha and not visit.Request and R.Chance(0.5) then R.Number(8, 16) else nil
+		local requestAt = if visit.Request then arrivedAt + 6 else nil
 		while stillRunning(id) and not visit.Decided and remaining > 0 do
 			task.wait(0.2)
 			local now = os.clock()
@@ -735,6 +736,13 @@ local function customerLoop(id)
 				clued = true
 				CustomerService.Say(visit, visit.Clue)
 				customer.Aside = visit.Clue
+				broadcast()
+			end
+			-- El Copycat que pide entrar o un favor lo dice despues del saludo y lo repite, por si nadie lo leyo
+			if customer and requestAt and now >= requestAt and not chaseActive then
+				requestAt = now + 15
+				CustomerService.Say(visit, visit.Request)
+				customer.Aside = visit.Request
 				broadcast()
 			end
 			if customer and remarkAt and now - arrivedAt >= remarkAt and not complained and not chaseActive then
