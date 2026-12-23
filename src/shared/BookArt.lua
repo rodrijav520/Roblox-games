@@ -22,7 +22,7 @@ BookArt.Tape = "rbxassetid://109467771077631"
 ---------------------------------------------------------------------
 local FACES = {"rbxassetid://119490404644909", "rbxassetid://100523773657913"} -- 4 x 3 fotos de 256x298
 local ICONS = "rbxassetid://127129209131722" -- 5 x 5 iconos de 204
-local ICONS2 = "rbxassetid://96921968677669" -- igual, para el HUD y los articulos de la ronda 11
+local ICONS2 = "rbxassetid://131244933484923" -- igual, para el HUD y los articulos de la ronda 11
 BookArt.Sheets = {FACES[1], FACES[2], ICONS, ICONS2}
 
 -- {lamina, columna, fila}

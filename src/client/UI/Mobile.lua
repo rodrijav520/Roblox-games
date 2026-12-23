@@ -163,7 +163,7 @@ function Mobile:Layout(Z)
 	self.Column.Position = UDim2.new(1, -Z.Margin, 0, Z.ColTop)
 	self.Column.Size = UDim2.fromOffset(Z.ColW, 0)
 	self.List.Padding = UDim.new(0, Z.BtnGap)
-	local iconSize = if Z.Compact then 24 else 32
+	local iconSize = if Z.Compact then 28 else 38
 	for _, part in pairs(self.Parts) do
 		part.Button.Size = UDim2.fromOffset(Z.ColW, Z.BtnH)
 		part.Icon.Size = UDim2.fromOffset(iconSize, iconSize)

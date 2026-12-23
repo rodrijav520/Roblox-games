@@ -36,9 +36,14 @@ local ROWS = {
 	{Key = "Glasses", Title = "Glasses"},
 	{Key = "Hat", Title = "Hat"},
 	{Key = "Pet", Title = "Pet"},
-	{Key = "Buys", Title = "Buys"},
+	{Key = "Buys", Title = "Buys", Tall = 1.7}, -- dos productos, uno por renglon
 	{Key = "Owes", Title = "Owes"},
 }
+
+local ROWS_TOTAL = 0
+for _, def in ipairs(ROWS) do
+	ROWS_TOTAL += def.Tall or 1
+end
 
 local function yesNo(v)
 	return if v then "Yes" else "No"
@@ -202,6 +207,7 @@ function Book.new(gui, deps)
 	-- Encabezado: pestanas, contadores y cerrar
 	local function tab(text, x)
 		local b = button(root, text, Common.PAPER_DARK, {
+			Name = "Tab" .. text,
 			Size = UDim2.new(0, 124, 0, 36),
 			Position = UDim2.new(0, x, 0, 6),
 			FontFace = PRINT_BOLD,
@@ -385,7 +391,7 @@ function Book.new(gui, deps)
 	self.Rows = {}
 	for i, def in ipairs(ROWS) do
 		local row = make("Frame", {
-			Size = UDim2.fromScale(1, 1 / #ROWS),
+			Size = UDim2.fromScale(1, (def.Tall or 1) / ROWS_TOTAL),
 			BackgroundTransparency = 1,
 			LayoutOrder = i,
 			ZIndex = 15,
@@ -699,7 +705,7 @@ function Book:Layout(Z)
 	for _, row in pairs(self.Rows) do
 		local title, value = row.Title, row.Value
 		-- El icono nunca es mas alto que su renglon
-		local rowH = (self.Right.AbsoluteSize.Y / math.max(Z.Scale, 0.01) - (if c then 8 else 28)) / #ROWS
+		local rowH = (self.Right.AbsoluteSize.Y / math.max(Z.Scale, 0.01) - (if c then 8 else 28)) / ROWS_TOTAL
 		local icon = math.clamp(math.floor(rowH - 4), 26, if c then 36 else 66)
 		row.Icon.Holder.Size = UDim2.fromOffset(icon, icon)
 		row.Icon.Holder.Position = UDim2.new(0, if c then 2 else 6, 0.5, 0)
@@ -1155,7 +1161,7 @@ function Book:FillPage(n)
 	rows.Hat.Icon.Set("Hat", HAT_TINT, not n.Hat)
 	rows.Pet.Value.Text = pet
 	rows.Pet.Icon.Set(if BookArt.Has(pet) then pet else "Dog", nil, pet == "None")
-	rows.Buys.Value.Text = if product and other then product.Name .. " and " .. other.Name elseif product then product.Name else n.Order
+	rows.Buys.Value.Text = if product and other then product.Name .. "\n" .. other.Name elseif product then product.Name else n.Order
 	rows.Buys.Icon.SetPair(n.Order, n.Order2)
 	rows.Owes.Value.Text = if owes > 0 then "$" .. tostring(owes) else "Nothing"
 	rows.Owes.Icon.Set("Money", nil, owes <= 0)

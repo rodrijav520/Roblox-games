@@ -421,6 +421,11 @@ lensButton.Activated:Connect(function()
 end)
 
 function updatePerks()
+	-- El titulo propio tapa la ventanilla: en la noche solo lo ven los demas
+	local tag = player.Character and player.Character:FindFirstChild("HeadTag")
+	if tag and tag:IsA("BillboardGui") then
+		tag.Enabled = not inNight()
+	end
 	local free = inNight() and not bookOpen()
 	cameraButton.Visible = free and (data and data.CameraLeft or 0) > 0
 	local uses = data and data.MagnifierLeft or 0

@@ -137,7 +137,7 @@ function Common.Zones(vp)
 		Z.SideW, Z.SideBtnH = 112, 46
 		Z.ChoreW = 200
 		Z.FontHud, Z.FontNotice, Z.FontRow, Z.FontSmall, Z.FontButton, Z.FontBody = 17, 14, 14, 12, 14, 14
-		Z.OrderW = math.clamp(w * 0.55, 360, 440)
+		Z.OrderW = math.clamp(w * 0.6, 360, 450)
 		Z.OrderHead, Z.OrderTile, Z.OrderBtnW, Z.OrderBtnH = 32, 40, 70, 56
 		Z.SpecW, Z.SpecH = math.clamp(w * 0.46, 300, 420), 46
 		Z.Bottom = 4
