@@ -73,7 +73,7 @@ end
 local ART = {
 	Slats = "rbxassetid://107983741369385",      -- lamina galvanizada: 4 laminas por mosaico
 	Grime = "rbxassetid://104507653707268",      -- polvo y chorros del vidrio (transparente)
-	Alice = "@ALICE@",      -- retrato de la duena
+	Alice = "rbxassetid://127043405796408",      -- retrato de la duena
 }
 
 -- Modelos de la ronda 11 (ReplicatedStorage.Assets.Shop11): cada uno es un MeshPart que mira hacia -Z.
