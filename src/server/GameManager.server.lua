@@ -1543,17 +1543,25 @@ elseif role ~= "Lobby" then
 	CustomerService.Prepare() -- mientras llega el grupo se van armando los vecinos
 	local info = LobbyService.IncomingMatch(30, if role == "Orphan" then 1 else nil)
 	waitForGroup(info)
-	while true do
-		for _, player in ipairs(Players:GetPlayers()) do
-			PlayerService.SetInMatch(player, true)
-			PlayerService.Respawn(player)
+	for _, player in ipairs(Players:GetPlayers()) do
+		PlayerService.SetInMatch(player, true)
+		PlayerService.Respawn(player)
+	end
+	runMatch(info.Mode, info.GameMode)
+	PlayerService.FlushForTeleport(Players:GetPlayers())
+	-- Todos a la sala. A quien le falle el viaje se le vuelve a mandar; nadie se queda encerrado aqui.
+	for _ = 1, 5 do
+		LobbyService.ReturnToLobby(Players:GetPlayers())
+		local deadline = os.clock() + 20
+		while #Players:GetPlayers() > 0 and os.clock() < deadline do
+			task.wait(1)
 		end
-		runMatch(info.Mode, info.GameMode)
-		PlayerService.FlushForTeleport(Players:GetPlayers())
-		if LobbyService.ReturnToLobby(Players:GetPlayers()) then
+		if #Players:GetPlayers() == 0 then
 			break
 		end
-		task.wait(5)
+	end
+	for _, player in ipairs(Players:GetPlayers()) do
+		player:Kick("The night is over and your progress is saved. Join again to keep playing.")
 	end
 else
 	LobbyService.Build()
@@ -1585,7 +1593,16 @@ else
 
 		PlayerService.FlushForTeleport(group)
 		if not LobbyService.TeleportToMatch(group, mode, gameMode) then
-			-- En Studio (o si fallo el viaje) la partida se juega en este servidor
+			if LobbyService.CanTeleport() then
+				-- Publicado: nunca se juega encima de la sala, donde hay mas gente
+				for _, player in ipairs(group) do
+					if player.Parent then
+						Remotes.Notify:FireClient(player, "The trip to the store failed. Step on a pad to try again.")
+					end
+				end
+				continue
+			end
+			-- En Studio la partida se juega en este servidor
 			LobbyService.SetBusy(true)
 			PlayerService.ClearMatch()
 			for _, player in ipairs(group) do

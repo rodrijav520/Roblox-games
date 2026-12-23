@@ -514,6 +514,7 @@ local ES = {
 	["Daily reward active: extra flashlight battery tonight."] = "Recompensa diaria activa: batería extra en la linterna esta noche.",
 	["You can use an Extra Life when Tall Tomas catches you. It is saved for later."] = "Puedes usar una Vida extra cuando Tall Tomas te atrape. Queda guardada para después.",
 	["Nobody to revive right now."] = "No hay a quién revivir ahora.",
+	["The trip to the store failed. Step on a pad to try again."] = "No se pudo viajar a la tienda. Párate en un aro para intentarlo de nuevo.",
 
 	-- Prompts de la tienda y el lobby
 	["Grab"] = "Agarrar",

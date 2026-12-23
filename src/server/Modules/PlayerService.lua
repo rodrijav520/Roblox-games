@@ -295,6 +295,13 @@ local function retry(attempts, fn)
 end
 
 -- Flags como atributos del jugador (para que el cliente los lea sin pedir nada)
+local function spawnCharacter(player)
+	local ok, err = pcall(player.LoadCharacter, player)
+	if not ok and player.Parent then
+		warn("No se pudo cargar el personaje de " .. player.Name .. ": " .. tostring(err))
+	end
+end
+
 local function replicateFlags(player)
 	local profile = profiles[player]
 	if not profile then
@@ -1219,7 +1226,7 @@ function PlayerService.Revive(player)
 		root.AssemblyLinearVelocity = Vector3.zero
 	else
 		-- Sin personaje vivo: se vuelve a cargar y el resolvedor lo pone en la tienda
-		player:LoadCharacter()
+		spawnCharacter(player)
 	end
 	return true
 end
@@ -1236,7 +1243,7 @@ function PlayerService.ReviveAll()
 	for player in pairs(caught) do
 		caught[player] = nil
 		if player.Parent then
-			player:LoadCharacter()
+			spawnCharacter(player)
 		end
 	end
 	shielded = {}
@@ -1298,7 +1305,7 @@ end
 function PlayerService.Respawn(player)
 	if player.Parent then
 		caught[player] = nil
-		player:LoadCharacter()
+		spawnCharacter(player)
 	end
 end
 
@@ -1580,11 +1587,11 @@ local function onPlayerAdded(player)
 		hum.Died:Connect(function()
 			task.wait(3)
 			if player.Parent and not caught[player] then
-				player:LoadCharacter()
+				spawnCharacter(player)
 			end
 		end)
 	end)
-	player:LoadCharacter()
+	spawnCharacter(player)
 end
 
 Players.PlayerAdded:Connect(onPlayerAdded)

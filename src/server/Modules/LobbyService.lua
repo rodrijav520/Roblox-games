@@ -1187,10 +1187,31 @@ local function hookEvents()
 	if vote then
 		vote.OnServerEvent:Connect(onVote)
 	end
-	TeleportService.TeleportInitFailed:Connect(function(player)
+	-- A uno le fallo el viaje cuando los demas ya iban: se reintenta con las mismas opciones (el mismo servidor)
+	local failures = {}
+	TeleportService.TeleportInitFailed:Connect(function(player, result, _, placeId, options)
+		if result == Enum.TeleportResult.IsTeleporting then
+			return
+		end
+		failures[player] = (failures[player] or 0) + 1
+		if failures[player] <= 3 and options and taken[player] then
+			taken[player] = os.clock() + 40
+			task.wait(2 * failures[player])
+			if player.Parent and pcall(function()
+				TeleportService:TeleportAsync(placeId, {player}, options)
+			end) then
+				return
+			end
+		end
+		failures[player] = nil
 		taken[player] = nil
+		local note = getRemote("Notify")
+		if note and player.Parent then
+			note:FireClient(player, "The trip to the store failed. Step on a pad to try again.")
+		end
 	end)
 	Players.PlayerRemoving:Connect(function(player)
+		failures[player] = nil
 		taken[player] = nil
 		voteLimit[player] = nil
 	end)
@@ -1431,7 +1452,7 @@ function LobbyService.RedirectOrphans()
 	return true
 end
 
--- Manda al grupo a un servidor reservado. Devuelve true si el viaje empezo (false = se juega aqui).
+-- Manda al grupo a un servidor reservado. Devuelve true si el viaje empezo.
 function LobbyService.TeleportToMatch(group, players, gameMode)
 	local members = stillHere(group)
 	local function release()
@@ -1446,11 +1467,16 @@ function LobbyService.TeleportToMatch(group, players, gameMode)
 	if #members == 0 then
 		return true
 	end
-	local ids = {}
-	for _, p in ipairs(members) do
-		table.insert(ids, p.UserId)
-	end
 	local ok = retry("TeleportAsync", 3, function()
+		-- Si alguien se fue entre intentos, se viaja sin esa persona
+		members = stillHere(members)
+		if #members == 0 then
+			return
+		end
+		local ids = {}
+		for _, p in ipairs(members) do
+			table.insert(ids, p.UserId)
+		end
 		local options = Instance.new("TeleportOptions")
 		options.ReservedServerId = HttpService:GenerateGUID(false)
 		options:SetTeleportData({Mode = players, GameMode = gameMode, UserIds = ids})
@@ -1463,7 +1489,7 @@ function LobbyService.TeleportToMatch(group, players, gameMode)
 		end
 	else
 		release()
-		warn("No se pudo viajar a la partida, se juega aqui")
+		warn("No se pudo viajar a la partida")
 	end
 	return ok
 end
@@ -1514,6 +1540,10 @@ function LobbyService.ReturnToLobby(group)
 		return true
 	end
 	local ok = retry("Volver a la sala", 3, function()
+		members = stillHere(members)
+		if #members == 0 then
+			return
+		end
 		TeleportService:TeleportAsync(lobbyPlaceId(), members)
 	end)
 	if not ok then
