@@ -1,12 +1,12 @@
 # Estado del juego
 
-Última actualización: 22 de diciembre de 2026. Se actualiza al cerrar cada turno (reglas en `CLAUDE.md`).
+Última actualización: 23 de diciembre de 2026. Se actualiza al cerrar cada turno (reglas en `CLAUDE.md`).
 
 ## En qué quedamos
 
-- **Ronda 10 terminada y guardada en Studio, sin publicar.** Lo publicado sigue siendo la ronda 9 (versión 25).
+- **Ronda 10 publicada** el 23 de diciembre (versión 42 del place, scripts del commit `68ef0d9`). Para volver atrás: versión 25, la ronda 9.
 - Probada en Studio con 1 jugador: libro, nombre del cliente, chalecos y gorras, quitarse la ropa, entradas de Pete, Carla y Tomas, música, parkour (caída, checkpoints, meta) y celular emulado. Un revisor encontró 7 fallos en el código y se corrigieron.
-- **Siguiente paso:** publicar, elegir el nombre de la tienda y seguir con el ritmo para 1, 2 y 3 jugadores.
+- **Siguiente paso:** probarla con 1, 2 y 3 jugadores y ajustar el ritmo.
 - **Audiencia:** solo el dueño, colaboradores y evaluadores invitados. Se cambia en Studio: Archivo > Administrar audiencia.
 
 ## Ronda 10: qué se hizo (comentarios de la primera prueba con amigos)
@@ -142,6 +142,8 @@ Place `96932212060485`, experiencia `10791468333`, dueño `baitman0218`, Team Cr
 - Para revisar una animación, tomar fotos seguidas con una cámara que siga al personaje. A ojo no se veía que estaba bajo el piso.
 - Fotografiar modelos sobre fondo magenta en Studio y recortarlos da iconos realistas gratis.
 - Si algo es pista del juego, comprobar que se vea de frente.
+
+- Para publicar: con Studio al frente, Alt+P. El menú Archivo se cierra si se captura la pantalla.
 
 ## Historial
 
