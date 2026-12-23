@@ -29,7 +29,11 @@
 
 **Texturas.** Góndolas con empaques impresos, productos realistas en los estantes, cajas de cartón, ventana con barrotes de hierro, vidrio sucio y cortina de láminas, retrato de Ms. Alice, chalecos y gorra con costuras.
 
-**Solo en Studio:** `Assets.Shop11`, `Assets.Products.<Id>R9`, `Assets.Wear` (texturas nuevas; las viejas en `ServerStorage.Ronda11.WearR10`) y `ServerStorage.Ronda11`. Detalle en `docs/ASSETS.md`.
+**Probado en Studio con 1 jugador:** linterna, música de Tomas, cuaderno y monstruos en celular emulado, menú, pedidos (60 clientes simulados, ninguno fuera de su página), parkour (7 checkpoints, barquillas y tobogán con física; los saltos uno a uno solo por cálculo), aviso de anomalía en la noche 1, barrotes que se doblan, chaleco y gorra.
+
+**Falta probar:** 2 y 3 jugadores, noches 2 a 5 completas, las 39 anomalías una por una con la guía nueva, el tutorial, oír la música y compras reales.
+
+**Solo en Studio:** `Assets.Shop11`, `Assets.Products.<Id>R9`, `Assets.Wear` (chalecos verde y azul con textura nueva; las viejas en `ServerStorage.Ronda11.WearR10`) y `ServerStorage.Ronda11`. Detalle en `docs/ASSETS.md`.
 
 ## Ronda 10: qué se hizo (comentarios de la primera prueba con amigos)
 
@@ -174,6 +178,9 @@ Place `96932212060485`, experiencia `10791468333`, dueño `baitman0218`, Team Cr
 - Los avatares nuevos no traen `Motor6D`: mover brazos con animaciones, no con `C0`.
 - Roblox limita las subidas de texturas PBR por hora; si falla, usar el modelo con textura simple.
 - El generador de materiales de Studio falla desde diciembre de 2026; el de modelos sí funciona.
+- `PreloadAsync` puede decir Failure en imágenes que sí se ven: mirar `IsLoaded` del ImageLabel.
+- La ropa se pone antes de que termine de cargar el avatar y se pierde: revisar unos segundos después.
+- Blender sin ventana (`blender -b -P script.py`) hace 20 iconos 3D en un minuto y se suben como una sola lámina.
 - Studio puede cerrarse por el controlador de video ("Device removed"). Con Team Create no se pierde lo guardado.
 
 - Para publicar: con Studio al frente, Alt+P. El menú Archivo se cierra si se captura la pantalla.

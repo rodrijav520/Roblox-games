@@ -8,9 +8,9 @@
 | `Assets.Shop11.BoxClosed`, `BoxOpen` | Generados | Cajas de los estantes y la bodega |
 | `Assets.Shop11.IronBar` | Generado | Barrotes de la ventanilla. Cada barrote debe ser una sola pieza alta: `MonsterNav` los dobla |
 | `Assets.Products.<Id>R9` | Los de `ServerStorage.Ronda10` acomodados | Estantes (menos pan, galletas y donas, que siguen con sus piezas) |
-| `Assets.Wear.*` | Los mismos moldes con textura nueva | Las anteriores están en `ServerStorage.Ronda11.WearR10` |
+| `Assets.Wear.VestGreen`, `VestNavy` | Los mismos moldes con textura nueva | Las anteriores están en `ServerStorage.Ronda11.WearR10` |
 
-**Imágenes propias:** cortina 107983741369385, polvo del vidrio 104507653707268 y las láminas de `src/shared/BookArt.lua`. Los iconos de la lámina 2 son fotos de modelos generados.
+**Imágenes propias:** cortina 107983741369385, polvo del vidrio 104507653707268 y las láminas de `src/shared/BookArt.lua`. Los iconos de la lámina 2 se modelaron en Blender; las fotos de los monstruos se tomaron dentro del juego. Caja de cartón 101730019074795, retrato de Alice 127043405796408.
 
 ## Ronda 10
 
