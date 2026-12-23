@@ -2,71 +2,34 @@
 -- Lugar en Studio: StarterPlayer > StarterPlayerScripts > UI > Report
 -- Modo reporte: con R aparece la mira, se resalta lo que esta bajo el mouse y con un clic se reporta.
 -- El resaltado no dice si es una anomalia o no: solo marca el objeto apuntado.
+-- La mira si avisa que hay algo cerca: se pone celeste y late mas rapido mientras mas cerca (atributo AnomalyNear, que
+-- deja AnomalyHints). No dice que objeto es.
+-- La instruccion sale por el hueco unico de mensajes (UI/Notice); se cancela con el mismo boton de reportar.
 
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 local UserInputService = game:GetService("UserInputService")
+local GuiService = game:GetService("GuiService")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Common = require(script.Parent:WaitForChild("Common"))
-local make, label = Common.make, Common.label
+local make = Common.make
+local HINTS = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Config")).AnomalyHints
 
 local Report = {}
 Report.__index = Report
 
 local MAX_DISTANCE = 90
 local BIG_PART = 28 -- piezas mas grandes que esto (paredes, piso) no se resaltan
+local CROSS_COLOR = Color3.fromRGB(240, 226, 200)
 
--- deps: {Remotes, Sounds, OnStart, OnStop, OnMiss, OnSubmit(instancia)}
+-- deps: {Notice, Remotes, Sounds, OnStart, OnStop, OnMiss, OnSubmit(instancia)}
 function Report.new(gui, deps)
 	local self = setmetatable({}, Report)
 	self.Deps = deps
 	self.Active = false
 
-	-- La barra ocupa el hueco de avisos (justo debajo del HUD) mientras dura el modo reporte
-	local bar = make("Frame", {
-		Name = "ReportBar",
-		AnchorPoint = Vector2.new(0.5, 0),
-		Position = UDim2.new(0.5, 0, 0, 32),
-		Size = UDim2.new(0, 440, 0, 32),
-		BackgroundColor3 = Color3.fromRGB(18, 14, 14),
-		BackgroundTransparency = 0.1,
-		Visible = false,
-		ZIndex = 25,
-	}, gui)
-	Common.corner(bar, 10)
-	Common.stroke(bar, Color3.fromRGB(200, 60, 50), 2, 0.1)
-	self.Title = label(bar, {
-		Font = Common.UI_BOLD,
-		TextColor3 = Color3.fromRGB(255, 120, 100),
-		TextXAlignment = Enum.TextXAlignment.Left,
-		TextWrapped = false,
-		Text = "REPORT MODE",
-		ZIndex = 26,
-	})
-	Common.fit(self.Title, 10, 18)
-	self.Hint = label(bar, {
-		Font = Common.UI,
-		TextColor3 = Color3.fromRGB(235, 230, 220),
-		TextXAlignment = Enum.TextXAlignment.Left,
-		Text = "Click the thing that changed. Press R or Esc to cancel.",
-		ZIndex = 26,
-	})
-	Common.fit(self.Hint, 9, 15)
-	self.Cancel = Common.button(bar, "CANCEL", Color3.fromRGB(110, 40, 32), {
-		AnchorPoint = Vector2.new(1, 0.5),
-		ZIndex = 27,
-		TextWrapped = false,
-	})
-	Common.fit(self.Cancel, 9, 15)
-	self.Cancel.Activated:Connect(function()
-		self:Stop()
-	end)
-	self.Bar = bar
-	Common.OnLayout(function(Z)
-		self:Layout(Z)
-	end)
-
-	-- Mira al centro, para cuando el mouse esta fijo (primera persona o shift lock)
+	-- Mira: un aro hueco. Va al centro con el mouse fijo (primera persona o shift lock) y en celular; si no, sigue al mouse.
 	local cross = make("Frame", {
 		Name = "Crosshair",
 		AnchorPoint = Vector2.new(0.5, 0.5),
@@ -76,9 +39,11 @@ function Report.new(gui, deps)
 		Visible = false,
 		ZIndex = 25,
 	}, gui)
-	Common.corner(cross, 8)
-	Common.stroke(cross, Color3.fromRGB(255, 120, 100), 2, 0)
+	Common.corner(cross, 40)
 	self.Cross = cross
+	self.CrossStroke = Common.stroke(cross, CROSS_COLOR, 2, 0)
+	self.Gui = gui
+	self.Beat = 0
 
 	local highlight = Instance.new("Highlight")
 	highlight.Name = "ReportHover"
@@ -90,7 +55,7 @@ function Report.new(gui, deps)
 	highlight.Enabled = false
 	self.Highlight = highlight
 
-	RunService.RenderStepped:Connect(function()
+	RunService.RenderStepped:Connect(function(dt)
 		if not self.Active then
 			return
 		end
@@ -98,7 +63,7 @@ function Report.new(gui, deps)
 		if highlight.Parent ~= cam then
 			highlight.Parent = cam
 		end
-		cross.Visible = UserInputService.MouseBehavior == Enum.MouseBehavior.LockCenter
+		self:UpdateCross(dt)
 		local result
 		if self.TouchPoint then
 			result = self:Cast(self.TouchPoint, false)
@@ -154,27 +119,49 @@ function Report.new(gui, deps)
 	return self
 end
 
--- Acomoda la barra segun la zona: una sola linea en celular, dos en PC
-function Report:Layout(Z)
-	local bar = self.Bar
-	bar.Position = UDim2.new(0.5, 0, 0, Z.SlotY)
-	local cancelW = if Z.Compact then 74 else 104
-	if Z.Compact then
-		bar.Size = UDim2.new(0, Z.SlotMaxW, 0, 30)
-		self.Title.Size = UDim2.new(0, 96, 1, -6)
-		self.Title.Position = UDim2.new(0, 10, 0, 3)
-		self.Hint.Size = UDim2.new(1, -(96 + cancelW + 26), 1, -6)
-		self.Hint.Position = UDim2.new(0, 108, 0, 3)
-		self.Cancel.Size = UDim2.new(0, cancelW, 0, 24)
-	else
-		bar.Size = UDim2.new(0, Z.SlotMaxW, 0, 54)
-		self.Title.Size = UDim2.new(1, -(cancelW + 28), 0, 22)
-		self.Title.Position = UDim2.new(0, 12, 0, 5)
-		self.Hint.Size = UDim2.new(1, -(cancelW + 28), 0, 20)
-		self.Hint.Position = UDim2.new(0, 12, 0, 28)
-		self.Cancel.Size = UDim2.new(0, cancelW, 0, 34)
+-- Instruccion en el hueco unico de mensajes; chip = que tan cerca hay algo (o nil)
+function Report:ShowNotice(chip)
+	self.Chip = chip
+	self.Deps.Notice:Set("Report", {
+		Id = "Report", -- el chip cambia sin que cuente como mensaje nuevo
+		Priority = "goal",
+		Rank = 40,
+		Icon = "report",
+		Text = Common.Pick("Click the thing that changed. R to cancel.", "Tap the thing that changed."),
+		Chip = chip,
+	})
+end
+
+-- Lugar, color y latido de la mira segun lo cerca que este una anomalia
+function Report:UpdateCross(dt)
+	local cross, stroke = self.Cross, self.CrossStroke
+	local dist = tonumber(Players.LocalPlayer:GetAttribute("AnomalyNear"))
+	local heat = if dist then 1 - math.clamp((dist - 2) / (HINTS.ReportNear - 2), 0, 1) else 0
+	local touch = Common.IsTouchUI()
+
+	local place = UDim2.fromScale(0.5, 0.5)
+	if not touch and UserInputService.MouseBehavior ~= Enum.MouseBehavior.LockCenter then
+		local scale = self.Gui:FindFirstChildOfClass("UIScale")
+		local mouse = UserInputService:GetMouseLocation() - GuiService:GetGuiInset() - self.Gui.AbsolutePosition
+		mouse /= if scale then math.max(scale.Scale, 0.01) else 1
+		place = UDim2.fromOffset(mouse.X, mouse.Y)
 	end
-	self.Cancel.Position = UDim2.new(1, -8, 0.5, 0)
+	cross.Position = place
+	cross.Visible = dist ~= nil or not touch -- en celular solo sale si hay algo cerca
+
+	-- De 0.8 a 2.6 latidos por segundo; con movimiento reducido solo cambia de color y tamano
+	self.Beat = (self.Beat + dt * (0.8 + 1.8 * heat)) % 1
+	local beat = if dist and not GuiService.ReducedMotionEnabled then 0.5 + 0.5 * math.cos(self.Beat * math.pi * 2) else 0
+	local size = if dist then 24 + 6 * heat + 8 * beat else 18
+	cross.Size = UDim2.fromOffset(size, size)
+	stroke.Color = if dist then HINTS.Color else CROSS_COLOR
+	stroke.Thickness = if dist then 2.5 + heat else 2
+	stroke.Transparency = if dist then 0.1 else 0.25
+
+	local chip = if not dist then nil elseif dist <= HINTS.ReportVeryNear then "Very close" else "Nearby"
+	if chip ~= self.Chip then
+		self:ShowNotice(chip)
+	end
 end
 
 -- Dispara el reporte sobre lo que hay en ese punto de la pantalla
@@ -208,6 +195,10 @@ function Report:Cast(screenPoint, withInset)
 	if char then
 		table.insert(exclude, char)
 	end
+	local blocks = workspace:FindFirstChild("Store") and workspace.Store:FindFirstChild("HeadBlocks")
+	if blocks then
+		table.insert(exclude, blocks)
+	end
 	params.FilterDescendantsInstances = exclude
 	return workspace:Raycast(ray.Origin, ray.Direction * MAX_DISTANCE, params)
 end
@@ -239,8 +230,8 @@ function Report:Start()
 		return
 	end
 	self.Active = true
-	self.Hint.Text = Common.Pick("Click the thing that changed. Press R or Esc to cancel.", "Tap the thing that changed.")
-	self.Bar.Visible = true
+	self.Beat = 0
+	self:ShowNotice(nil)
 	if self.Deps.OnStart then
 		self.Deps.OnStart()
 	end
@@ -252,7 +243,7 @@ function Report:Stop()
 	end
 	self.Active = false
 	self.TouchInput, self.TouchStart, self.TouchPoint = nil, nil, nil
-	self.Bar.Visible = false
+	self.Deps.Notice:Set("Report", nil)
 	self.Cross.Visible = false
 	self.Highlight.Enabled = false
 	self.Highlight.Adornee = nil

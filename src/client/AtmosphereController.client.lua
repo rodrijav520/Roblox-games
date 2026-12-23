@@ -1,13 +1,19 @@
 -- AtmosphereController (LocalScript)
 -- Lugar en Studio: StarterPlayer > StarterPlayerScripts > AtmosphereController
 -- Tension del lado del cliente: sonidos de ambiente, viñeta, colores que se apagan, latidos y temblor
--- de camara cuando The Hollow Man anda cerca, respiracion de la camara en reposo, luces de la calle y de la
+-- de camara cuando un monstruo anda cerca, respiracion de la camara en reposo, luces de la calle y de la
 -- tienda que fallan, la tele sin señal y relampagos con trueno.
+--
+-- Lo que escucha de otros:
+--   * atributo "Tension" del jugador (0 a 1, lo escribe MonsterClient): unico efecto de tension de color y sonido
+--   * atributo "Lightning" del workspace: un rayo ahora (StoreService.Blackout)
+--   * atributo "HumCut" del workspace: el zumbido de la tienda se corta medio segundo (cambio en la tienda)
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local Lighting = game:GetService("Lighting")
+local UserInputService = game:GetService("UserInputService")
 
 local Sounds = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Sounds"))
 local Remotes = ReplicatedStorage:WaitForChild("Remotes")
@@ -15,14 +21,17 @@ local Remotes = ReplicatedStorage:WaitForChild("Remotes")
 local player = Players.LocalPlayer
 
 ---------------------------------------------------------------------
--- Sonidos de ambiente
+-- Sonidos de ambiente (sus volumenes se escriben en un solo lugar, en el RenderStepped de abajo)
 ---------------------------------------------------------------------
 local rainSound = Sounds.Loop("Rain")
-Sounds.Loop("Wind")
-Sounds.Loop("AmbientDrone")
+local windSound = Sounds.Loop("Wind")
+local droneSound = Sounds.Loop("AmbientDrone")
+-- Capa grave que solo aparece cuando sube la tension
+local deepSound = Sounds.Loop("AmbientDrone", nil, {PlaybackSpeed = 0.55, Volume = 0})
 
 local buzz = nil
 local lampLight = nil
+local tubeHum, tubeLight = nil, nil -- el zumbido del tubo viejo (se arma mas abajo)
 task.spawn(function()
 	local store = workspace:WaitForChild("Store", 30)
 	local lamp = store and store:WaitForChild("Lamp", 10)
@@ -32,21 +41,30 @@ task.spawn(function()
 	end
 end)
 
+-- Silencios (todo el ambiente casi se calla) y corte del zumbido
+local hush, hushGoal = 1, 1
+local humCutUntil = 0
+workspace:GetAttributeChangedSignal("HumCut"):Connect(function()
+	humCutUntil = os.clock() + 0.5
+end)
+
 ---------------------------------------------------------------------
--- Viñeta (bordes oscuros hechos con Frames y degradados, sin imagenes)
+-- Viñeta (bordes oscuros hechos con Frames y degradados, sin imagenes). Cubre TODA la pantalla, tambien
+-- los lados de los celulares con muesca.
 ---------------------------------------------------------------------
 local vignetteGui = Instance.new("ScreenGui")
 vignetteGui.Name = "Vignette"
 vignetteGui.IgnoreGuiInset = true
+vignetteGui.ScreenInsets = Enum.ScreenInsets.None
+vignetteGui.ClipToDeviceSafeArea = false
+vignetteGui.SafeAreaCompatibility = Enum.SafeAreaCompatibility.None
 vignetteGui.ResetOnSpawn = false
 vignetteGui.DisplayOrder = -5
 vignetteGui.Parent = player:WaitForChild("PlayerGui")
 
 local edges = {}
-local function edge(size, position, rotation)
+local function edge(rotation)
 	local f = Instance.new("Frame")
-	f.Size = size
-	f.Position = position
 	f.BackgroundColor3 = Color3.new(0, 0, 0)
 	f.BorderSizePixel = 0
 	f.BackgroundTransparency = 1
@@ -56,11 +74,21 @@ local function edge(size, position, rotation)
 	g.Transparency = NumberSequence.new({NumberSequenceKeypoint.new(0, 0), NumberSequenceKeypoint.new(1, 1)})
 	g.Parent = f
 	table.insert(edges, f)
+	return f
 end
-edge(UDim2.new(1, 0, 0.32, 0), UDim2.new(0, 0, 0, 0), 90)
-edge(UDim2.new(1, 0, 0.32, 0), UDim2.new(0, 0, 0.68, 0), 270)
-edge(UDim2.new(0.28, 0, 1, 0), UDim2.new(0, 0, 0, 0), 0)
-edge(UDim2.new(0.28, 0, 1, 0), UDim2.new(0.72, 0, 0, 0), 180)
+local topEdge, bottomEdge, leftEdge, rightEdge = edge(90), edge(270), edge(0), edge(180)
+
+-- En pantalla tactil los bordes son mas angostos: la pantalla es chica y tiene que verse el juego
+local function shapeVignette()
+	local touch = UserInputService.PreferredInput == Enum.PreferredInput.Touch
+	local h, w = if touch then 0.22 else 0.32, if touch then 0.16 else 0.28
+	topEdge.Size, topEdge.Position = UDim2.fromScale(1, h), UDim2.fromScale(0, 0)
+	bottomEdge.Size, bottomEdge.Position = UDim2.fromScale(1, h), UDim2.fromScale(0, 1 - h)
+	leftEdge.Size, leftEdge.Position = UDim2.fromScale(w, 1), UDim2.fromScale(0, 0)
+	rightEdge.Size, rightEdge.Position = UDim2.fromScale(w, 1), UDim2.fromScale(1 - w, 0)
+end
+shapeVignette()
+UserInputService:GetPropertyChangedSignal("PreferredInput"):Connect(shapeVignette)
 
 local tensionGrade = Instance.new("ColorCorrectionEffect")
 tensionGrade.Name = "TensionGrade"
@@ -71,6 +99,76 @@ tensionGrade.Parent = Lighting
 ---------------------------------------------------------------------
 local chasing = false
 local inNight = false
+local monsterKind = nil -- "MrBag" | "Smiler" | "Listener" mientras hay uno adentro
+
+---------------------------------------------------------------------
+-- Musica y clima de cada monstruo: entra con un golpe corto, crece cuando se acerca y se va despacio cuando se va.
+-- Tint/Saturation = color de la pantalla; Haze = cuanto mas niebla; Duck = cuanto se callan lluvia y viento.
+-- La de Carla va baja a proposito: hay que oirla crujir.
+---------------------------------------------------------------------
+local MOODS = {
+	MrBag = {Music = "ChaseTomas", Tint = Color3.fromRGB(255, 206, 196), Saturation = -0.08, Haze = 1.35, Duck = 0.25, Far = 0.75},
+	Smiler = {Music = "ChasePete", Tint = Color3.fromRGB(206, 236, 218), Saturation = -0.3, Haze = 1.5, Duck = 0.22, Far = 0.75},
+	Listener = {Music = "ChaseCarla", Tint = Color3.fromRGB(204, 214, 246), Saturation = -0.34, Haze = 1.6, Duck = 0.18, Far = 0.8},
+	-- Un monstruo se asoma y no entra: suspenso a medio volumen y casi sin color
+	Lurk = {Music = "Lurk", Tint = Color3.fromRGB(232, 230, 244), Saturation = -0.12, Haze = 1.15, Duck = 0.5, Far = 0.55},
+}
+local LURK_HOLD = 7     -- segundos que sigue el suspenso despues de que se deja de sentir
+local lurkUntil, lurkFrom = 0, 0
+local music = {}      -- [kind] = {Sound, Level}
+local mood = 0        -- 0 a 1: cuanto pesa el clima del monstruo
+local moodTint = Color3.new(1, 1, 1)
+local moodSaturation, moodHaze, moodDuck = 0, 1, 1
+
+local lastKind = nil
+local function updateMood(dt, closeness)
+	-- Aparicion de lejos: MonsterClient sube "Tension" cuando hay uno cerca o a la vista
+	local felt = player:GetAttribute("Tension")
+	if inNight and monsterKind == nil and os.clock() > lurkFrom and type(felt) == "number" and felt > 0.12 then
+		lurkUntil = os.clock() + LURK_HOLD
+	end
+	local kind = monsterKind or (if inNight and os.clock() < lurkUntil then "Lurk" else nil)
+	if monsterKind and lastKind ~= monsterKind then
+		-- Golpe de entrada: se sabe que algo empezo aunque no se mire la pantalla
+		Sounds.Play("Stinger", nil, {Volume = 0.7, Duration = 3.5})
+		lurkUntil = 0
+	end
+	if lastKind and not monsterKind then
+		lurkFrom = os.clock() + 6 -- acaba de irse: que baje la musica, no que empiece la de suspenso
+	end
+	lastKind = monsterKind
+	local current = kind and MOODS[kind]
+	if current then
+		local entry = music[kind]
+		if not entry then
+			local sound = Sounds.Loop(current.Music, nil, {Volume = 0})
+			if sound then
+				sound.TimePosition = Sounds.List[current.Music].Start or 0
+			end
+			entry = {Sound = sound, Level = 0}
+			music[kind] = entry
+		end
+		local k = math.min(1, dt * 1.6)
+		moodTint = moodTint:Lerp(current.Tint, k)
+		moodSaturation += (current.Saturation - moodSaturation) * k
+		moodHaze += (current.Haze - moodHaze) * k
+		moodDuck += (current.Duck - moodDuck) * k
+	end
+	mood += ((if current then 1 else 0) - mood) * math.min(1, dt * (if current then 1.6 else 0.7))
+	for id, entry in pairs(music) do
+		local goal = if id == kind then MOODS[id].Far + (1 - MOODS[id].Far) * closeness else 0
+		-- Sube en un segundo, baja en unos tres
+		entry.Level += (goal - entry.Level) * math.min(1, dt * (if goal > entry.Level then 2.2 else 0.8))
+		if goal == 0 and entry.Level < 0.01 then
+			if entry.Sound then
+				entry.Sound:Destroy()
+			end
+			music[id] = nil
+		elseif entry.Sound then
+			entry.Sound.Volume = Sounds.List[MOODS[id].Music].Volume * entry.Level
+		end
+	end
+end
 
 -- En el lobby la niebla de la tienda deja todo negro: se aclara mientras dure
 local nightAtmo = Lighting:FindFirstChild("NightAtmosphere")
@@ -83,7 +181,6 @@ local inLobbyLook = false
 local function setLobbyLook(on)
 	if on == inLobbyLook then return end
 	inLobbyLook = on
-	Lighting.Ambient = on and Color3.fromRGB(78, 84, 108) or storeLook.Ambient
 	if nightAtmo then
 		nightAtmo.Density = on and 0.12 or storeLook.Density
 		nightAtmo.Haze = on and 0.4 or storeLook.Haze
@@ -103,6 +200,7 @@ local weatherNow = {Rain = 1, Density = 1, Haze = 1}
 Remotes.State.OnClientEvent:Connect(function(state)
 	inNight = state.Phase == "Night"
 	chasing = inNight and state.Chase == true
+	monsterKind = if inNight then state.Monster or (if chasing then "MrBag" else nil) else nil
 	weather = state.Weather
 end)
 
@@ -112,16 +210,12 @@ task.spawn(function()
 		for key, value in pairs(goal) do
 			weatherNow[key] = weatherNow[key] + (value - weatherNow[key]) * 0.15
 		end
-		pcall(function()
-			if rainSound then
-				rainSound.Volume = 0.35 * weatherNow.Rain
-			end
-			if nightAtmo and not inLobbyLook and storeLook.Density and storeLook.Haze then
-				nightAtmo.Density = math.clamp(storeLook.Density * weatherNow.Density, 0, 1)
-				nightAtmo.Haze = math.clamp(storeLook.Haze * weatherNow.Haze, 0, 10)
-			end
-		end)
-		task.wait(0.5)
+		if nightAtmo and not inLobbyLook and storeLook.Density and storeLook.Haze then
+			-- Haze se nota afuera; adentro la densidad sube muy poco para que se siga viendo en celular
+			nightAtmo.Density = math.clamp(storeLook.Density * weatherNow.Density * (1 + 0.12 * mood), 0, 1)
+			nightAtmo.Haze = math.clamp(storeLook.Haze * weatherNow.Haze * (1 + (moodHaze - 1) * mood), 0, 10)
+		end
+		task.wait(if mood > 0.02 and mood < 0.98 then 0.1 else 0.5)
 	end
 end)
 
@@ -139,15 +233,35 @@ task.spawn(function()
 end)
 
 ---------------------------------------------------------------------
--- Tension: sube durante la persecucion y mientras mas cerca esta The Hollow Man
+-- Tension: el unico efecto de color del juego. Sube con la persecucion, con lo cerca que este Tall Tomas y con
+-- lo que escriba MonsterClient en el atributo "Tension". En apagon o persecucion se oscurece MENOS y se quita
+-- menos color (en un celular ya no se veia nada).
 ---------------------------------------------------------------------
 local tension = 0
+local dark = 0  -- 0 a 1: la tienda esta a oscuras (apagon) o en penumbra (persecucion)
+local flash = 0 -- destello de relampago ahora mismo
 local heartbeat = nil
-local TENSE_TINT = Color3.fromRGB(235, 205, 205)
+local TENSE_TINT = Color3.fromRGB(240, 218, 218)
+local LOBBY_AMBIENT = Color3.fromRGB(78, 84, 108)
+local FLASH_AMBIENT = Color3.fromRGB(95, 105, 140)
+local ambientNow = nil
 
 local function flatDistance(a, b)
 	local d = a - b
 	return Vector3.new(d.X, 0, d.Z).Magnitude
+end
+
+local function updateAmbient()
+	local goal = LOBBY_AMBIENT
+	if not inLobbyLook then
+		local touch = UserInputService.PreferredInput == Enum.PreferredInput.Touch
+		local lifted = if touch then Color3.fromRGB(46, 48, 66) else Color3.fromRGB(32, 34, 48)
+		goal = storeLook.Ambient:Lerp(lifted, dark):Lerp(FLASH_AMBIENT, flash * 0.7)
+	end
+	if goal ~= ambientNow then
+		ambientNow = goal
+		Lighting.Ambient = goal
+	end
 end
 
 RunService.RenderStepped:Connect(function(dt)
@@ -162,16 +276,28 @@ RunService.RenderStepped:Connect(function(dt)
 		local near = math.clamp(1 - (dist - 4) / 30, 0, 1)
 		target = math.max(target, 0.35 + 0.65 * near)
 	end
+	local outside = player:GetAttribute("Tension")
+	if type(outside) == "number" then
+		target = math.max(target, math.clamp(outside, 0, 1))
+	end
 
 	tension = tension + (target - tension) * math.min(1, dt * 2.5)
 
-	local v = 0.3 + tension * 0.6
+	local lampOn = lampLight == nil or lampLight.Enabled
+	local darkGoal = if inNight and not inLobbyLook and (chasing or not lampOn) then 1 else 0
+	dark = dark + (darkGoal - dark) * math.min(1, dt * 4)
+
+	local v = (0.24 + tension * 0.34) * (1 - 0.45 * dark)
 	for _, f in ipairs(edges) do
 		f.BackgroundTransparency = 1 - v
 	end
-	tensionGrade.Saturation = -tension * 0.6
-	tensionGrade.Contrast = tension * 0.25
-	tensionGrade.TintColor = Color3.new(1, 1, 1):Lerp(TENSE_TINT, tension)
+	updateMood(dt, tension)
+	tensionGrade.Saturation = -tension * 0.22 + dark * 0.12 + moodSaturation * mood
+	tensionGrade.Contrast = tension * 0.1 * (1 - dark)
+	tensionGrade.Brightness = dark * 0.04
+	-- Con un monstruo adentro manda su color; sin el, el rojizo de siempre
+	tensionGrade.TintColor = Color3.new(1, 1, 1):Lerp(TENSE_TINT, tension * (1 - 0.5 * dark)):Lerp(moodTint, mood)
+	updateAmbient()
 
 	if tension > 0.15 and not heartbeat then
 		heartbeat = Sounds.Loop("Heartbeat")
@@ -185,9 +311,93 @@ RunService.RenderStepped:Connect(function(dt)
 		end
 	end
 
-	-- El zumbido de la lampara se calla cuando la luz se apaga
-	if buzz and lampLight then
-		buzz.Volume = if lampLight.Enabled then 0.18 else 0
+	-- Capas de ambiente: suben con la tension, se callan en los silencios; los zumbidos se cortan con HumCut y sin luz
+	hush = hush + (hushGoal - hush) * math.min(1, dt * 1.8)
+	local hum = if os.clock() < humCutUntil then 0 else hush
+	local duck = 1 + (moodDuck - 1) * mood -- la lluvia y el viento dejan lugar a la musica
+	if rainSound then
+		rainSound.Volume = 0.35 * weatherNow.Rain * (0.4 + 0.6 * hush) * duck
+	end
+	if windSound then
+		windSound.Volume = (0.2 + tension * 0.14) * hush * duck
+	end
+	if droneSound then
+		droneSound.Volume = (0.25 + tension * 0.1) * hum * duck
+	end
+	if deepSound then
+		deepSound.Volume = tension * 0.5 * hum * (1 - 0.5 * mood)
+	end
+	if buzz then
+		buzz.Volume = if lampOn then 0.18 * hum else 0
+	end
+	if tubeHum and tubeLight then
+		tubeHum.Volume = if tubeLight.Enabled then 0.07 * hum else 0
+	end
+end)
+
+---------------------------------------------------------------------
+-- Suspenso: silencios de vez en cuando y crujidos lejanos (afuera de las paredes, para no confundirlos con
+-- los sonidos de lo que cambio adentro)
+---------------------------------------------------------------------
+local CREAKS = {
+	{Sound = "DoorOpen", Speed = 0.55, Volume = 0.2},
+	{Sound = "MetalScreech", Speed = 0.42, Volume = 0.08},
+	{Sound = "VentRattle", Speed = 0.6, Volume = 0.16},
+	{Sound = "Footstep", Speed = 0.6, Volume = 0.35, Times = 3},
+	{Sound = "Knock", Speed = 0.45, Volume = 0.15},
+}
+local FAR_POINTS = {
+	Vector3.new(-37, 6, 4), Vector3.new(37, 6, 2), Vector3.new(0, 16, 32), Vector3.new(-20, 14, -30), Vector3.new(26, 14, -28),
+}
+local farParts = {}
+for i, pos in ipairs(FAR_POINTS) do
+	local p = Instance.new("Part")
+	p.Name = "FarSound" .. i
+	p.Anchored = true
+	p.CanCollide = false
+	p.CanQuery = false
+	p.CanTouch = false
+	p.Transparency = 1
+	p.Size = Vector3.new(0.2, 0.2, 0.2)
+	p.Position = pos
+	p.Parent = workspace
+	farParts[i] = p
+end
+
+local function creak()
+	local c = CREAKS[math.random(1, #CREAKS)]
+	local at = farParts[math.random(1, #farParts)]
+	for i = 1, c.Times or 1 do
+		local s = Sounds.Play(c.Sound, at, {Volume = c.Volume, PlaybackSpeed = c.Speed * (0.92 + math.random() * 0.16)})
+		if s then
+			s.RollOffMinDistance = 18
+			s.RollOffMaxDistance = 110
+		end
+		if i < (c.Times or 1) then
+			task.wait(0.55)
+		end
+	end
+end
+
+task.spawn(function()
+	while true do
+		task.wait(12 + math.random() * 16)
+		if inNight and not inLobbyLook and not chasing then
+			creak()
+		end
+	end
+end)
+
+task.spawn(function()
+	while true do
+		task.wait(55 + math.random() * 70)
+		if inNight and not inLobbyLook and not chasing then
+			hushGoal = 0.1
+			task.wait(2 + math.random() * 1.5)
+			creak() -- en pleno silencio
+			task.wait(1.5 + math.random() * 1.5)
+			hushGoal = 1
+		end
 	end
 end)
 
@@ -258,7 +468,8 @@ task.spawn(function()
 	local dim = localDimmer(light)
 	local onColor = tube.Color
 	local offColor = Color3.fromRGB(70, 74, 80)
-	local hum = Sounds.Loop("LampBuzz", tube, {Volume = 0.07, PlaybackSpeed = 1.15})
+	tubeLight = light
+	tubeHum = Sounds.Loop("LampBuzz", tube, {Volume = 0.07, PlaybackSpeed = 1.15})
 	while tube.Parent do
 		task.wait(2 + math.random() * 6)
 		local serverOn = light.Enabled and tube.Material == Enum.Material.Neon
@@ -276,54 +487,6 @@ task.spawn(function()
 			end
 			dim(1)
 		end
-		if hum then
-			hum.Volume = if light.Enabled then 0.07 else 0
-		end
-	end
-end)
-
--- Tele sin señal: estatica que cambia y una franja que baja. Se apaga con las luces.
-task.spawn(function()
-	local store = workspace:WaitForChild("Store", 30)
-	local clutter = store and store:WaitForChild("Clutter", 10)
-	local tv = clutter and clutter:WaitForChild("WallTV", 10)
-	local screen = tv and tv:WaitForChild("Screen", 10)
-	local static = screen and screen:FindFirstChild("Static")
-	local lightsFolder = store and store:FindFirstChild("Lights")
-	local glowPart = lightsFolder and lightsFolder:FindFirstChild("TVGlow")
-	local glow = glowPart and glowPart:FindFirstChildOfClass("PointLight")
-	if not static then
-		return
-	end
-	local cells, roll = {}, static:FindFirstChild("Roll")
-	for _, f in ipairs(static:GetChildren()) do
-		if f:IsA("Frame") and f.Name == "N" then
-			table.insert(cells, f)
-		end
-	end
-	local dim = if glow then localDimmer(glow) else nil
-	local rollY = 0
-	while static.Parent do
-		local on = glow == nil or glow.Enabled
-		static.Enabled = on
-		if on then
-			local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
-			local near = root == nil or (root.Position - screen.Position).Magnitude < 60
-			if near then
-				for _, f in ipairs(cells) do
-					local g = 0.15 + math.random() * 0.75
-					f.BackgroundColor3 = Color3.new(g, g, g * 1.06)
-				end
-				rollY = (rollY + 0.035) % 1.1
-				if roll then
-					roll.Position = UDim2.fromScale(0, rollY - 0.08)
-				end
-				if dim then
-					dim(0.75 + math.random() * 0.5)
-				end
-			end
-		end
-		task.wait(0.07)
 	end
 end)
 
@@ -358,9 +521,18 @@ local flashes = {
 	flashLight("LightningSide", Vector3.new(-48, 24, -8), Vector3.new(-15, 0, 1)),
 }
 
-local function lightning()
+-- forced: el rayo del apagon (StoreService.Blackout), fuerte y con el trueno encima
+local striking = false
+local pendingStrike = false -- el rayo del apagon llego con otro cayendo: cae en cuanto termine
+local function lightning(forced)
+	if striking then
+		-- Ya hay uno cayendo (si se encimaran, se guardaria como "normal" la luz del destello)
+		pendingStrike = pendingStrike or forced == true
+		return
+	end
+	striking = true
 	local outdoor, brightness = Lighting.OutdoorAmbient, Lighting.Brightness
-	local strong = math.random() < 0.6
+	local strong = forced or math.random() < 0.6
 	local pulses = if strong then {1, 0, 0.7, 0.25, 0} else {0.55, 0}
 	for _, k in ipairs(pulses) do
 		for _, l in ipairs(flashes) do
@@ -369,6 +541,7 @@ local function lightning()
 		end
 		Lighting.OutdoorAmbient = outdoor:Lerp(Color3.fromRGB(170, 185, 230), k * 0.8)
 		Lighting.Brightness = brightness + k * 1.6
+		flash = k
 		task.wait(if k > 0 then 0.05 + math.random() * 0.06 else 0.07 + math.random() * 0.1)
 	end
 	for _, l in ipairs(flashes) do
@@ -376,17 +549,30 @@ local function lightning()
 	end
 	Lighting.OutdoorAmbient = outdoor
 	Lighting.Brightness = brightness
+	flash = 0
+	striking = false
+	if pendingStrike then
+		pendingStrike = false
+		task.delay(0.1, lightning, true)
+	end
 	-- El trueno llega despues; mientras mas cerca el rayo, antes y mas fuerte
-	task.wait(if strong then 0.3 + math.random() * 0.8 else 1.2 + math.random() * 1.5)
-	Sounds.Play("Thunder", nil, {Volume = if strong then 0.75 else 0.45, PlaybackSpeed = 0.9 + math.random() * 0.2})
+	task.wait(if forced then 0.15 elseif strong then 0.3 + math.random() * 0.8 else 1.2 + math.random() * 1.5)
+	Sounds.Play("Thunder", nil, {Volume = if forced then 0.9 elseif strong then 0.75 else 0.45, PlaybackSpeed = 0.9 + math.random() * 0.2})
 end
+
+workspace:GetAttributeChangedSignal("Lightning"):Connect(function()
+	if not inLobbyLook then
+		lightning(true)
+	end
+end)
 
 task.spawn(function()
 	task.wait(20 + math.random() * 20)
 	while true do
 		if inNight then
 			lightning()
-			task.wait(35 + math.random() * 55)
+			-- Con lluvia fuerte truena mas seguido
+			task.wait((35 + math.random() * 55) * (if weather == "Heavy" then 0.6 else 1))
 		else
 			task.wait(5)
 		end

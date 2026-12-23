@@ -12,7 +12,8 @@
 --   rig:SetAtWindow(bool)      al llegar a la ventanilla saluda y se queda esperando
 --   rig:SetPetVisible(bool)    la mascota solo se ve en la repisa de la ventanilla
 --   rig:Destroy()
---   NeighborRig.Init()         precalienta bundles, plantillas y retratos (ReplicatedStorage.NeighborPortraits)
+--   NeighborRig.Init()         precalienta bundles, plantillas y retratos (ReplicatedStorage.NeighborPortraits).
+--                              Solo lo llama el servidor que va a jugar (CustomerService.Prepare): la sala no arma modelos.
 
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
@@ -39,8 +40,10 @@ local HAIR = {
 	Pal = 63690008, Brown = 62234425, Blonde = 376526888, Charmer = 376548738, LongRed = 2956239660,
 	BraidedBlack = 7193454569, BraidedBrown = 9244150641, Beautiful = 16630147, DownToEarth = 1772336109,
 }
-local GLASSES = {Reading = 4197739997, Nerd = 11884330, ThinRound = 12014310349, Vintage = 4143016822}
-local HATS = {Cap = 607702162, RedCap = 48474313, BlackTrendy = 4904891637, WhiteTrendy = 4904907858, Beanie = 5945411921}
+local GLASSES = {Reading = 4197739997, Nerd = 11884330, ThinRound = 12014310349}
+-- Las gorras de beisbol se pierden bajo el pelo: Cap solo para quien no tiene (Mr. Hank)
+-- Solo armazones oscuros: los dorados finos no se notaban y los lentes son una pista
+local HATS = {Cap = 607702162, BlackTrendy = 4904891637, WhiteTrendy = 4904907858, Beanie = 5945411921}
 local BEARD = {Stubble = 4995497755, Full = 6351051364}
 
 local GRAY_HAIR = Color3.fromRGB(190, 190, 190)
@@ -49,29 +52,34 @@ local GRAY_HAIR = Color3.fromRGB(190, 190, 190)
 -- Glasses y Hat se usan tanto para el vecino real como para el Copycat al que se le agrega ese detalle.
 -- Sleeves: "Long" = brazos del color de la camisa, "Short" = antebrazos de piel.
 local STYLES = {
-	MrTony = {Body = "Man", Face = "Man", Hair = HAIR.Brown, Glasses = GLASSES.Nerd, Hat = HATS.RedCap, Beard = BEARD.Stubble, Sleeves = "Short"},
+	MrTony = {Body = "Man", Face = "Man", Hair = HAIR.Brown, Glasses = GLASSES.Nerd, Hat = HATS.BlackTrendy, Beard = BEARD.Stubble, Sleeves = "Short"},
 	MrsMartha = {Body = "Woman", Face = "Woman", Hair = HAIR.Beautiful, Glasses = GLASSES.Reading, Hat = HATS.Beanie, Sleeves = "Long"},
-	Louie = {Body = "Man", Face = "Man", Hair = HAIR.Pal, Glasses = GLASSES.ThinRound, Hat = HATS.Cap, Sleeves = "Short", Scale = 0.97},
-	MrsRose = {Body = "Woman", Face = "Woman", Hair = HAIR.LongRed, Glasses = GLASSES.Vintage, Hat = HATS.Beanie, Sleeves = "Short"},
+	Louie = {Body = "Man", Face = "Man", Hair = HAIR.Pal, Glasses = GLASSES.ThinRound, Hat = HATS.Beanie, Sleeves = "Short", Scale = 0.97},
+	MrsRose = {Body = "Woman", Face = "Woman", Hair = HAIR.LongRed, Glasses = GLASSES.Reading, Hat = HATS.Beanie, Sleeves = "Short"},
 	MrJoe = {Body = "Man", Face = "Man", Hair = HAIR.Charmer, Glasses = GLASSES.ThinRound, Hat = HATS.BlackTrendy, Beard = BEARD.Full, Sleeves = "Long", Scale = 1.03},
 	MissJune = {Body = "CityWoman", Face = "Woman", Hair = HAIR.BraidedBrown, Glasses = GLASSES.ThinRound, Hat = HATS.WhiteTrendy, Sleeves = "Short", Scale = 0.98},
-	Ned = {Body = "Man", Face = "Man", Hair = HAIR.Blonde, Glasses = GLASSES.Nerd, Hat = HATS.Cap, Sleeves = "Short"},
+	Ned = {Body = "Man", Face = "Man", Hair = HAIR.Blonde, Glasses = GLASSES.Nerd, Hat = HATS.Beanie, Sleeves = "Short"},
 	MrsTheresa = {Body = "Woman", Face = "Woman", Hair = HAIR.BraidedBlack, Glasses = GLASSES.Reading, Hat = HATS.Beanie, Sleeves = "Long"},
 	MrBob = {Body = "Man", Face = "Man", Hair = HAIR.Brown, Glasses = GLASSES.Nerd, Hat = HATS.BlackTrendy, Beard = BEARD.Stubble, Sleeves = "Short"},
 	Penny = {Body = "Woman", Face = "Woman", Hair = HAIR.DownToEarth, Glasses = GLASSES.Nerd, Hat = HATS.WhiteTrendy, Sleeves = "Short", Scale = 0.98},
-	ProfRay = {Body = "Man", Face = "Man", Hair = HAIR.Pal, Glasses = GLASSES.Vintage, Hat = HATS.Beanie, Beard = BEARD.Full, Sleeves = "Long"},
+	ProfRay = {Body = "Man", Face = "Man", Hair = HAIR.Pal, Glasses = GLASSES.Reading, Hat = HATS.Beanie, Beard = BEARD.Full, Sleeves = "Long"},
 	-- Grandpa Gus: mas bajo, de pelo gris
-	GrandpaGus = {Body = "Man", Face = "Man", Hair = HAIR.Brown, HairTint = GRAY_HAIR, Glasses = GLASSES.Vintage, Hat = HATS.Cap, Sleeves = "Long", Scale = 0.95},
+	GrandpaGus = {Body = "Man", Face = "Man", Hair = HAIR.Brown, HairTint = GRAY_HAIR, Glasses = GLASSES.Reading, Hat = HATS.BlackTrendy, Sleeves = "Long", Scale = 0.95},
 	-- Ronda 7: ocho vecinos mas. Mismos ids de catalogo, combinados distinto y con HairTint para cambiar el color de pelo.
 	-- Bald = sin pelo (solo barba o gorra).
-	MsDiana = {Body = "Woman", Face = "Woman", Hair = HAIR.Beautiful, HairTint = Color3.fromRGB(42, 30, 24), Glasses = GLASSES.ThinRound, Hat = HATS.WhiteTrendy, Sleeves = "Short"},
+	MsDiana = {Body = "Woman", Face = "Woman", Hair = HAIR.Beautiful, HairTint = Color3.fromRGB(42, 30, 24), Glasses = GLASSES.Nerd, Hat = HATS.WhiteTrendy, Sleeves = "Short"},
 	MrHank = {Body = "Man", Face = "Man", Bald = true, Glasses = GLASSES.Reading, Hat = HATS.Cap, Beard = BEARD.Full, Sleeves = "Long", Scale = 1.06},
 	Lily = {Body = "CityWoman", Face = "Woman", Hair = HAIR.DownToEarth, HairTint = Color3.fromRGB(214, 170, 96), Glasses = GLASSES.Nerd, Hat = HATS.Beanie, Sleeves = "Short", Scale = 0.96},
-	Sam = {Body = "Man", Face = "Man", Hair = HAIR.Blonde, HairTint = Color3.fromRGB(172, 88, 46), Glasses = GLASSES.Nerd, Hat = HATS.Cap, Sleeves = "Short", Scale = 0.88},
-	MrsChen = {Body = "Woman", Face = "Woman", Hair = HAIR.LongRed, HairTint = Color3.fromRGB(22, 20, 22), Glasses = GLASSES.Vintage, Hat = HATS.Beanie, Sleeves = "Long", Scale = 0.97},
+	Sam = {Body = "Man", Face = "Man", Hair = HAIR.Blonde, HairTint = Color3.fromRGB(172, 88, 46), Glasses = GLASSES.Nerd, Hat = HATS.BlackTrendy, Sleeves = "Short", Scale = 0.88},
+	MrsChen = {Body = "Woman", Face = "Woman", Hair = HAIR.LongRed, HairTint = Color3.fromRGB(22, 20, 22), Glasses = GLASSES.Reading, Hat = HATS.Beanie, Sleeves = "Long", Scale = 0.97},
 	DrPatel = {Body = "Man", Face = "Man", Hair = HAIR.Charmer, HairTint = Color3.fromRGB(28, 24, 22), Glasses = GLASSES.Reading, Hat = HATS.BlackTrendy, Sleeves = "Long", Scale = 1.02},
 	MrOmar = {Body = "Man", Face = "Man", Hair = HAIR.Pal, HairTint = Color3.fromRGB(34, 28, 24), Glasses = GLASSES.ThinRound, Hat = HATS.BlackTrendy, Beard = BEARD.Stubble, Sleeves = "Short"},
-	GrannyMae = {Body = "Woman", Face = "Woman", Hair = HAIR.DownToEarth, HairTint = Color3.fromRGB(228, 228, 228), Glasses = GLASSES.Vintage, Hat = HATS.Beanie, Sleeves = "Long", Scale = 0.92},
+	GrannyMae = {Body = "Woman", Face = "Woman", Hair = HAIR.DownToEarth, HairTint = Color3.fromRGB(228, 228, 228), Glasses = GLASSES.Reading, Hat = HATS.Beanie, Sleeves = "Long", Scale = 0.92},
+	-- Ronda 9: cuatro vecinos mas, con los mismos ids de catalogo combinados distinto
+	MrFrank = {Body = "Man", Face = "Man", Hair = HAIR.Charmer, HairTint = Color3.fromRGB(202, 198, 190), Glasses = GLASSES.Reading, Hat = HATS.WhiteTrendy, Beard = BEARD.Stubble, Sleeves = "Long", Scale = 0.99},
+	NurseKim = {Body = "CityWoman", Face = "Woman", Hair = HAIR.BraidedBlack, HairTint = Color3.fromRGB(96, 40, 30), Glasses = GLASSES.ThinRound, Hat = HATS.WhiteTrendy, Sleeves = "Short"},
+	Rico = {Body = "Man", Face = "Man", Hair = HAIR.Blonde, HairTint = Color3.fromRGB(40, 30, 24), Glasses = GLASSES.Nerd, Hat = HATS.Beanie, Sleeves = "Short", Scale = 0.91},
+	MrsDolores = {Body = "Woman", Face = "Woman", Hair = HAIR.Brown, HairTint = Color3.fromRGB(128, 62, 48), Glasses = GLASSES.Reading, Hat = HATS.BlackTrendy, Sleeves = "Long", Scale = 0.94},
 	-- Ms. Alice (la visita final de la noche 5): chal, falda larga y moño gris
 	Licha = {Body = "Woman", Face = "Woman", Hair = HAIR.Beautiful, HairTint = GRAY_HAIR, Glasses = GLASSES.Reading, Hat = HATS.Beanie, Sleeves = "Long", Scale = 0.96, IsAlice = true},
 }
@@ -571,29 +579,56 @@ end
 ---------------------------------------------------------------------
 -- Ropa por color: camisa, pantalon, piel, zapatos
 ---------------------------------------------------------------------
+-- Tela, mezclilla o piel de cada pieza (ReplicatedStorage.Assets.Cloth, un SurfaceAppearance por tipo).
+-- Ademas de verse mejor, es necesario: sin SurfaceAppearance, un Humanoid pinta cada extremidad completa de un solo
+-- color y las manos salian del color de la camisa y la cadera tambien.
+local warnedCloth = false
+local function wearTexture(part, kind, color)
+	local old = part:FindFirstChildOfClass("SurfaceAppearance")
+	if old then
+		old:Destroy()
+	end
+	local assets = ReplicatedStorage:FindFirstChild("Assets")
+	local folder = assets and assets:FindFirstChild("Cloth")
+	local source = folder and folder:FindFirstChild(kind)
+	if not source then
+		if not warnedCloth then
+			warnedCloth = true
+			warn("[NeighborRig] falta Assets.Cloth." .. kind .. ": la ropa se vera lisa y con colores mezclados")
+		end
+		return
+	end
+	local surface = source:Clone()
+	surface.Color = color
+	surface.Parent = part
+end
+
 local function applyOutfit(model, look, style)
 	local skin = look.Skin or Color3.fromRGB(200, 150, 110)
 	local shirt = Config.Colors[look.Shirt] or Color3.new(1, 1, 1)
 	local pants = Config.Colors[look.Pants] or Color3.new(0.2, 0.2, 0.2)
 	local shirtDark = darker(shirt, 0.22)
 
-	local function paint(name, color)
+	local function paint(name, color, cloth)
 		local p = model:FindFirstChild(name)
 		if p then
 			p.Color = color
+			if cloth then
+				wearTexture(p, cloth, color)
+			end
 		end
 	end
 	paint("Head", skin)
-	paint("UpperTorso", shirt)
-	paint("LowerTorso", pants)
-	local sleeve = if style.Sleeves == "Long" then shirt else skin
+	paint("UpperTorso", shirt, "Shirt")
+	paint("LowerTorso", pants, "Pants")
+	local long = style.Sleeves == "Long"
 	for _, side in ipairs({"Left", "Right"}) do
-		paint(side .. "UpperArm", shirt)
-		paint(side .. "LowerArm", sleeve)
-		paint(side .. "Hand", skin)
-		paint(side .. "UpperLeg", pants)
-		paint(side .. "LowerLeg", pants)
-		paint(side .. "Foot", SHOE)
+		paint(side .. "UpperArm", shirt, "Shirt")
+		paint(side .. "LowerArm", if long then shirt else skin, if long then "Shirt" else "Skin")
+		paint(side .. "Hand", skin, "Skin")
+		paint(side .. "UpperLeg", pants, "Pants")
+		paint(side .. "LowerLeg", pants, "Pants")
+		paint(side .. "Foot", SHOE, "Pants")
 	end
 	for _, d in ipairs(model:GetChildren()) do
 		if d.Name == "Collar" then
@@ -614,10 +649,25 @@ local function attachPet(model, kind)
 	local hrp = model.PrimaryPart
 	local height = model:GetAttribute("RootHeight") or 3
 	local parts, placement, seg = CharacterBuilder.CreatePet(kind)
+	-- Animales con forma y pelo de verdad (Assets.PetsReal: miran a -Z, patas en y = 0). Sin ellos quedan los de piezas.
+	local assets = ReplicatedStorage:FindFirstChild("Assets")
+	local folder = assets and assets:FindFirstChild("PetsReal")
+	local real = folder and folder:FindFirstChild(kind)
+	if real then
+		for _, p in ipairs(parts) do
+			p:Destroy()
+		end
+		parts = {}
+		for _, p in ipairs(real:GetChildren()) do
+			if p:IsA("BasePart") then
+				table.insert(parts, p:Clone())
+			end
+		end
+	end
 	if kind == "Bird" then
 		local shoulder = model:GetAttribute("Shoulder")
 		if typeof(shoulder) == "Vector3" then
-			placement = CFrame.new(shoulder)
+			placement = CFrame.new(shoulder - Vector3.new(0, if real then 0.22 else 0, 0))
 		end
 	end
 	local feetFrame = hrp.CFrame * CFrame.new(0, -height, 0)
@@ -984,7 +1034,7 @@ function NeighborRig.Create(look, isCopycat)
 end
 
 ---------------------------------------------------------------------
--- Retratos para el cuaderno: ReplicatedStorage.NeighborPortraits/<Id> (modelos anclados, sin Humanoid ni scripts)
+-- Retratos para el cuaderno: ReplicatedStorage.NeighborPortraits/<Id> (modelos anclados, sin scripts)
 ---------------------------------------------------------------------
 local PORTRAIT_FOLDER = "NeighborPortraits"
 local portraitsBuilt = {}
@@ -1012,8 +1062,8 @@ local function buildPortrait(neighbor, style, template, folder)
 	for _, d in ipairs(model:GetDescendants()) do
 		if d:IsA("BasePart") then
 			d.Anchored = true
-		elseif d:IsA("BaseScript") or d:IsA("Animator") or d:IsA("Humanoid") then
-			d:Destroy()
+		elseif d:IsA("BaseScript") or d:IsA("Animator") then
+			d:Destroy() -- el Humanoid se queda: sin el, la cara se dibuja blanca y no del color de la piel
 		elseif d:IsA("WeldConstraint") then
 			d.Enabled = false
 		end

@@ -47,6 +47,7 @@ function Letter.new(gui, deps)
 		ZIndex = 30,
 	}, gui)
 	self.Backdrop = backdrop
+	Common.Bleed(backdrop)
 
 	local paper = make("Frame", {
 		Name = "Paper",
@@ -73,7 +74,7 @@ function Letter.new(gui, deps)
 		TextXAlignment = Enum.TextXAlignment.Left,
 		ZIndex = 33,
 	})
-	Common.fit(self.Title, 18, 32)
+	Common.fit(self.Title, 16, 32)
 	self.Line = make("Frame", {
 		Size = UDim2.new(0.6, 0, 0, 2),
 		Position = UDim2.new(0.34, 0, 0, 62),
@@ -192,23 +193,23 @@ function Letter:Layout(Z)
 		maxSizeOf(self.Title, 22)
 		self.Line.Position = UDim2.new(0.34, 0, 0, 38)
 		self.Scroll.Position = UDim2.new(0.34, 0, 0, 44)
-		self.Scroll.Size = UDim2.new(0.62, 0, 1, -(44 + 104))
+		self.Scroll.Size = UDim2.new(0.62, 0, 1, -(44 + 118))
 		self.Body.TextSize = 14
 		self.Body.LineHeight = 1.08
 		self.Footer.Size = UDim2.new(0.62, 0, 0, 34)
-		self.Footer.Position = UDim2.new(0.34, 0, 1, -100)
+		self.Footer.Position = UDim2.new(0.34, 0, 1, -112)
 		self.Footer.TextSize = 12
 		self.ReadyStatus.Size = UDim2.new(0.62, 0, 0, 18)
-		self.ReadyStatus.Position = UDim2.new(0.34, 0, 1, -64)
+		self.ReadyStatus.Position = UDim2.new(0.34, 0, 1, -72)
 		self.ReadyStatus.TextSize = 13
-		self.ReadyButton.Size = UDim2.new(0, 150, 0, 34)
-		self.ReadyButton.Position = UDim2.new(0.34, 0, 1, -42)
+		self.ReadyButton.Size = UDim2.new(0, 160, 0, 44)
+		self.ReadyButton.Position = UDim2.new(0.34, 0, 1, -50)
 		self.ReadyButton.TextSize = 16
-		self.CloseButton.Size = UDim2.new(0, 100, 0, 34)
-		self.CloseButton.Position = UDim2.new(1, -112, 1, -42)
+		self.CloseButton.Size = UDim2.new(0, 100, 0, 44)
+		self.CloseButton.Position = UDim2.new(1, -112, 1, -50)
 		self.CloseButton.TextSize = 15
-		self.ListenButton.Size = UDim2.new(0, 84, 0, 26)
-		self.ListenButton.Position = UDim2.new(1, -10, 0, 6)
+		self.ListenButton.Size = UDim2.new(0, 84, 0, 40)
+		self.ListenButton.Position = UDim2.new(1, -10, 0, 2)
 		self.ListenButton.TextSize = 13
 	else
 		self.Paper.Size = UDim2.new(0.72, 0, 0.84, 0)

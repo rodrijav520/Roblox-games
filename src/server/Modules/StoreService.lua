@@ -35,7 +35,8 @@ local held = {} -- [player] = {productId, ...} (hasta Config.MaxHeld, el mas vie
 ---------------------------------------------------------------------
 -- onGrab(player, product, dropped): dropped es el producto que solto por llevar las manos llenas (o nil)
 -- canGrab(player): opcional, devuelve false si ese jugador no puede agarrar ahora (espectador, fuera de la partida)
-function StoreService.SetupProducts(onGrab, canGrab)
+-- limitOf(player): opcional, cuantos puede llevar (mejora Deep Pockets); si no, Config.MaxHeld
+function StoreService.SetupProducts(onGrab, canGrab, limitOf)
 	local folder = store:WaitForChild("Products")
 	for _, product in ipairs(Config.Products) do
 		local part = folder:FindFirstChild(product.Id)
@@ -60,7 +61,7 @@ function StoreService.SetupProducts(onGrab, canGrab)
 					return
 				end
 				local dropped = nil
-				if #list >= (Config.MaxHeld or 2) then
+				if #list >= (if limitOf then limitOf(player) else Config.MaxHeld) then
 					dropped = table.remove(list, 1)
 				end
 				table.insert(list, product.Id)
@@ -137,6 +138,27 @@ local function lampLight()
 	return lamp:FindFirstChildOfClass("PointLight")
 end
 
+-- Brillo normal de cada luz de la tienda. Se anota al arrancar, antes de que nadie atenue nada: asi quien
+-- restaura (SetDim, apagones, The Smiler) nunca toma por normal un brillo ya atenuado.
+local baseBrightness = {}
+function StoreService.BaseBrightness(light)
+	local b = baseBrightness[light]
+	if b == nil then
+		b = light.Brightness
+		baseBrightness[light] = b
+	end
+	return b
+end
+
+local lampBaseColor = lamp.Color
+for _, root in ipairs({lamp, store:FindFirstChild("Lights")}) do
+	for _, inst in ipairs(root:GetDescendants()) do
+		if inst:IsA("Light") then
+			StoreService.BaseBrightness(inst)
+		end
+	end
+end
+
 -- Todas las luces de adentro: la lampara principal y las que esten en Store.Lights
 local lightCache, lightCacheTime = nil, 0
 local function storeLights()
@@ -153,7 +175,7 @@ local function storeLights()
 			Light = light,
 			Part = part,
 			Neon = part ~= nil and part.Material == Enum.Material.Neon,
-			Brightness = light.Brightness,
+			Brightness = StoreService.BaseBrightness(light),
 			On = true,
 		}
 		table.insert(list, e)
@@ -187,7 +209,9 @@ local function setOn(e, on)
 end
 
 local lightsOut = false
-local haunted = {} -- [entry] = true mientras The Hollow Man esta cerca
+local dimmed = false -- penumbra porque hay un monstruo adentro (SetDim)
+local softDim = false
+local haunted = {} -- [entry] = true mientras un monstruo esta cerca
 local lightsOutToken = 0
 
 function StoreService.Flicker(times)
@@ -243,12 +267,108 @@ function StoreService.LightsOut(seconds)
 	end)
 end
 
--- Mientras The Hollow Man esta adentro la tienda queda en penumbra (asi se nota la linterna)
-function StoreService.SetDim(on)
-	for _, e in ipairs(storeLights()) do
-		e.Light.Brightness = if on then e.Brightness * 0.3 else e.Brightness
+-- Rayo y apagon corto que vuelve solo (con parpadeo). El cliente ve la luz por las ventanas y oye el trueno
+-- al cambiar el atributo "Lightning" del workspace (AtmosphereController). Con un monstruo adentro o con la luz
+-- ya apagada solo cae el rayo: no se le suma oscuridad a nadie. Devuelve true si apago las luces.
+local strikes = 0
+function StoreService.Blackout(seconds)
+	strikes += 1
+	workspace:SetAttribute("Lightning", strikes)
+	if (dimmed and not softDim) or lightsOut then
+		return false
 	end
-	lamp.Color = if on then Color3.fromRGB(120, 115, 100) else Color3.fromRGB(255, 250, 230)
+	local duration = math.clamp(tonumber(seconds) or 3, 2, 4)
+	lightsOut = true
+	-- Si despues llega otro apagon (LightsOut), ese manda y este se olvida
+	lightsOutToken += 1
+	local token = lightsOutToken
+
+	local function switch(on)
+		for _, e in ipairs(storeLights()) do
+			if not (on and haunted[e]) then
+				setOn(e, on)
+			end
+		end
+	end
+
+	task.spawn(function()
+		task.wait(0.35) -- primero el rayo, luego se va la luz
+		if token ~= lightsOutToken then
+			return
+		end
+		Sounds.Play("LightZap", lamp, {PlaybackSpeed = 0.7})
+		switch(false)
+		task.wait(duration)
+		-- Vuelve titilando
+		for _, step in ipairs({{true, 0.09}, {false, 0.14}, {true, 0.06}, {false, 0.22}}) do
+			if token ~= lightsOutToken then
+				return
+			end
+			switch(step[1])
+			task.wait(step[2])
+		end
+		if token ~= lightsOutToken then
+			return
+		end
+		lightsOut = false
+		switch(true)
+	end)
+	return true
+end
+
+-- Toque de la lampara mas cercana a pos (2 o 3 parpadeos cortos): pista sutil de que ahi cambio algo
+local tapRandom = Random.new()
+function StoreService.LampTap(pos)
+	if lightsOut then
+		return
+	end
+	local best, bestDist = nil, math.huge
+	for _, e in ipairs(storeLights()) do
+		local part = e.Part
+		-- Solo lamparas que se ven (no los resplandores invisibles, el letrero de salida ni las tiras del refri)
+		if part and e.On and not haunted[e] and part.Transparency < 0.5 and part.Name ~= "ExitSign" and string.sub(part.Name, 1, 6) ~= "Fridge" then
+			local dist = (part.Position - pos).Magnitude
+			if dist < bestDist then
+				best, bestDist = e, dist
+			end
+		end
+	end
+	if not best then
+		return
+	end
+	task.spawn(function()
+		for _ = 1, tapRandom:NextInteger(2, 3) do
+			-- Si entretanto hay apagon o monstruo, ellos quedan a cargo de esta luz
+			if lightsOut or haunted[best] then
+				return
+			end
+			setOn(best, false)
+			task.wait(0.06)
+			if lightsOut or haunted[best] then
+				return
+			end
+			setOn(best, true)
+			task.wait(0.11)
+		end
+	end)
+end
+
+-- El zumbido de la tienda se corta medio segundo (lo hace cada cliente al cambiar el atributo "HumCut")
+local humCuts = 0
+function StoreService.CutHum()
+	humCuts += 1
+	workspace:SetAttribute("HumCut", humCuts)
+end
+
+-- Mientras hay un monstruo adentro la tienda queda en penumbra (asi se nota la linterna)
+-- soft = penumbra de una regla de la noche: no cuenta como "hay un monstruo" para Blackout
+function StoreService.SetDim(on, soft)
+	dimmed = on == true
+	softDim = on == true and soft == true
+	for _, e in ipairs(storeLights()) do
+		e.Light.Brightness = if on then e.Brightness * 0.5 else e.Brightness
+	end
+	lamp.Color = if on then Color3.fromRGB(120, 115, 100) else lampBaseColor
 end
 
 -- Las luces cerca de The Hollow Man parpadean o se mueren; al alejarse vuelven. pos = nil restaura todo.
@@ -267,7 +387,7 @@ function StoreService.HauntLights(pos, radius)
 			-- Mas cerca = mas tiempo apagada
 			if math.random() < 0.12 then
 				local on = math.random() > 0.35 + closeness * 0.55
-				if on ~= e.On then
+				if on ~= e.On and not (on and lightsOut) then
 					setOn(e, on)
 					if not on and math.random() < 0.3 then
 						Sounds.Play("LightZap", e.Part, {Volume = 0.3})
@@ -349,6 +469,11 @@ function StoreService.OpenAllDoors()
 	for name in pairs(doorInfo) do
 		setDoor(name, true)
 	end
+end
+
+-- Abre o cierra la puerta de un cuarto ("Bodega" | "Cooler") como si la hubiera movido alguien
+function StoreService.SetDoor(roomName, open)
+	setDoor(roomName, open == true)
 end
 
 function StoreService.IsDoorOpen(roomName)
@@ -477,6 +602,12 @@ local secondHand = clockModel:FindFirstChild("SecondHand")
 -- Centro del reloj con el frente (-Z) hacia quien lo mira (el mapa pone la cara 0.07 adelante y girada 90 grados)
 local clockCenter = clockFace and (clockFace.CFrame * CFrame.Angles(0, math.rad(-90), 0) * CFrame.new(0, 0, 0.07))
 
+-- Minutos (0 a 719) que marcan ahora las agujas; las anomalias del reloj arrancan desde ahi
+local clockMinutes = 600
+function StoreService.ClockMinutes()
+	return clockMinutes
+end
+
 -- text: "H:MM". Con el reloj congelado (anomalia) no se mueve, salvo con force.
 function StoreService.SetWallClock(text, force)
 	if not force and clockModel:GetAttribute("Frozen") then
@@ -487,6 +618,7 @@ function StoreService.SetWallClock(text, force)
 	if not (h and m and clockCenter and hourHand and minuteHand) then
 		return
 	end
+	clockMinutes = (h % 12) * 60 + m
 	-- Girar sobre +Z del centro se ve en sentido del reloj para quien lo mira
 	local hourAngle = ((h % 12) + m / 60) / 12 * math.pi * 2
 	local minuteAngle = (m / 60) * math.pi * 2

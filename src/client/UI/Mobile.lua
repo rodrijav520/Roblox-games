@@ -1,8 +1,8 @@
 -- Mobile (ModuleScript)
 -- Lugar en Studio: StarterPlayer > StarterPlayerScripts > UI > Mobile
--- Columna de botones del borde derecho (Libro, Reportar, Linterna y la bateria debajo), igual en PC y en celular.
--- Los textos no se parten: una sola linea con TextScaled y limites. En celular los botones son chicos y quedan arriba,
--- lejos del boton de salto (abajo a la derecha); el joystick (abajo a la izquierda) queda libre.
+-- Columna de botones arriba a la derecha (Libro, Reportar, Linterna con la bateria dentro), igual en PC y en celular.
+-- Cada boton: placa con filo de laton, icono y una palabra corta. En celular miden al menos 44 puntos reales y quedan arriba, lejos del
+-- salto (abajo a la derecha); el joystick (abajo a la izquierda) queda libre. En PC muestran la tecla en la esquina.
 -- El tamano sale de Common.Z (zonas de pantalla).
 
 local Common = require(script.Parent:WaitForChild("Common"))
@@ -11,42 +11,68 @@ local make, label = Common.make, Common.label
 local Mobile = {}
 Mobile.__index = Mobile
 
--- Se deja por compatibilidad: la escala ahora la calcula Common
-function Mobile.ComputeScale(viewport, touch)
-	return Common.ComputeScale(viewport, touch or Common.IsCompact(viewport))
-end
+local ACTIVE = Color3.fromRGB(78, 56, 24) -- placa entibiada: cuaderno abierto o linterna prendida
+local SEGMENTS = 5
+local CHARGE = Color3.fromRGB(240, 212, 132)
+local CHARGE_LOW = Color3.fromRGB(232, 104, 82)
 
-local COLORS = {
-	Book = {Off = Color3.fromRGB(110, 84, 46), On = Color3.fromRGB(160, 120, 60)},
-	Report = {Off = Color3.fromRGB(70, 80, 120), On = Color3.fromRGB(190, 70, 60)},
-	Light = {Off = Color3.fromRGB(110, 104, 60), On = Color3.fromRGB(200, 170, 60)},
-	Rules = {Off = Color3.fromRGB(96, 84, 62), On = Color3.fromRGB(96, 84, 62)},
-}
-
-local function pill(parent, text, color, order)
+local function iconButton(parent, kind, word, key, order)
 	local b = make("TextButton", {
-		Size = UDim2.new(1, 0, 0, 36),
-		BackgroundColor3 = color,
-		BackgroundTransparency = 0.1,
-		AutoButtonColor = true,
+		Name = word,
+		Size = UDim2.fromOffset(68, 50),
 		Text = "",
 		LayoutOrder = order,
 		ZIndex = 20,
 	}, parent)
-	Common.corner(b, 9)
-	Common.stroke(b, Color3.fromRGB(235, 225, 200), 2, 0.35)
-	local t = label(b, {
-		Size = UDim2.new(1, -8, 1, -6),
-		Position = UDim2.new(0, 4, 0, 3),
+	local plate = Common.enamel(b, Common.PLATE)
+	local face = plate.Face
+	face.BackgroundTransparency = Common.PLATE_ALPHA
+	local icon = Common.icon(face, kind, 24)
+	icon.AnchorPoint = Vector2.new(0.5, 0)
+	icon.Position = UDim2.new(0.5, 0, 0, 4)
+	local t = label(face, {
+		Size = UDim2.new(1, -4, 0, 14),
+		Position = UDim2.new(0, 2, 1, -21),
 		Font = Common.UI_BOLD,
-		Text = text,
+		TextColor3 = Common.CREAM,
+		TextSize = Common.MIN_TEXT,
+		Text = word,
 		TextWrapped = false,
 		TextXAlignment = Enum.TextXAlignment.Center,
 		TextYAlignment = Enum.TextYAlignment.Center,
-		ZIndex = 21,
+		ZIndex = 23,
 	})
-	Common.fit(t, 9, 17)
-	return b, t
+	-- Tecla en PC, dibujada como teclita
+	local cap = nil
+	if key then
+		cap = make("Frame", {
+			Name = "Key",
+			AnchorPoint = Vector2.new(1, 0),
+			Position = UDim2.new(1, -4, 0, 4),
+			Size = UDim2.fromOffset(18, 18),
+			BackgroundColor3 = Common.CREAM,
+			BorderSizePixel = 0,
+			ZIndex = 23,
+		}, face)
+		Common.corner(cap, 4)
+		label(cap, {
+			Size = UDim2.fromScale(1, 1),
+			Font = Common.UI_BOLD,
+			TextSize = Common.MIN_TEXT,
+			TextColor3 = Common.INK,
+			Text = key,
+			TextWrapped = false,
+			ZIndex = 24,
+		})
+	end
+	return {Button = b, Face = face, Stroke = plate.Stroke, Icon = icon, Text = t, Key = cap}
+end
+
+-- Color de la placa y del filo segun el estado
+local function paint(part, active, color)
+	part.Face.BackgroundColor3 = if active then color else Common.PLATE
+	part.Stroke.Color = if active then Common.BRASS_LIVE else Common.BRASS
+	part.Stroke.Transparency = if active then 0 else Common.BRASS_ALPHA
 end
 
 -- deps: {OnBook, OnReport, OnLight, OnRules}
@@ -55,8 +81,8 @@ function Mobile.new(gui, deps)
 	local column = make("Frame", {
 		Name = "ActionButtons",
 		AnchorPoint = Vector2.new(1, 0),
-		Position = UDim2.new(1, -8, 0, 8),
-		Size = UDim2.new(0, 64, 0, 0),
+		Position = UDim2.new(1, -8, 0, 4),
+		Size = UDim2.fromOffset(58, 0),
 		AutomaticSize = Enum.AutomaticSize.Y,
 		BackgroundTransparency = 1,
 		Visible = false,
@@ -66,48 +92,43 @@ function Mobile.new(gui, deps)
 		FillDirection = Enum.FillDirection.Vertical,
 		HorizontalAlignment = Enum.HorizontalAlignment.Center,
 		SortOrder = Enum.SortOrder.LayoutOrder,
-		Padding = UDim.new(0, 5),
+		Padding = UDim.new(0, 4),
 	}, column)
 	self.Column = column
 	self.Flags = {}
 
-	self.Book, self.BookText = pill(column, "BOOK", COLORS.Book.Off, 1)
-	self.Report, self.ReportText = pill(column, "REPORT", COLORS.Report.Off, 2)
-	self.Light, self.LightText = pill(column, "LIGHT", COLORS.Light.Off, 3)
-
-	-- Bateria bajo el boton de la linterna
-	local back = make("Frame", {
-		Size = UDim2.new(1, 0, 0, 14),
-		BackgroundColor3 = Common.DARK,
-		BackgroundTransparency = 0.15,
-		BorderSizePixel = 0,
-		LayoutOrder = 4,
-		ZIndex = 20,
-	}, column)
-	Common.corner(back, 5)
-	self.BatteryFill = make("Frame", {
-		Size = UDim2.new(1, 0, 1, 0),
-		BackgroundColor3 = Color3.fromRGB(250, 220, 90),
-		BorderSizePixel = 0,
-		ZIndex = 21,
-	}, back)
-	Common.corner(self.BatteryFill, 5)
-	self.BatteryText = label(back, {
-		Size = UDim2.new(1, 0, 1, 0),
-		Font = Common.UI_BOLD,
-		Text = "100%",
-		TextWrapped = false,
-		TextXAlignment = Enum.TextXAlignment.Center,
-		TextYAlignment = Enum.TextYAlignment.Center,
-		TextStrokeTransparency = 0.5,
-		ZIndex = 22,
-	})
-	Common.fit(self.BatteryText, 8, 13)
-	self.BatteryBack = back
-
+	local bookPart = iconButton(column, "book", "Book", "Q", 1)
+	local reportPart = iconButton(column, "report", "Report", "R", 2)
+	local lightPart = iconButton(column, "light", "Light", "F", 3)
 	-- Reglas: solo en PC (en celular estan en la pestana del cuaderno)
-	self.Rules = pill(column, "Rules", COLORS.Rules.Off, 5)
+	local rulesPart = iconButton(column, "task", "Rules", nil, 4)
+	self.Parts = {Book = bookPart, Report = reportPart, Light = lightPart, Rules = rulesPart}
+	self.Book, self.BookText = bookPart.Button, bookPart.Text
+	self.Report, self.ReportText = reportPart.Button, reportPart.Text
+	self.Light, self.LightText = lightPart.Button, lightPart.Text
+	self.Rules = rulesPart.Button
 	self.Rules.Visible = false
+
+	-- Bateria: cinco segmentos dentro del boton de la linterna
+	local cells = make("Frame", {
+		Name = "Battery",
+		Size = UDim2.new(1, -16, 0, 4),
+		Position = UDim2.new(0, 8, 1, -7),
+		BackgroundTransparency = 1,
+		ZIndex = 23,
+	}, lightPart.Face)
+	self.Cells = {}
+	for i = 1, SEGMENTS do
+		local cell = make("Frame", {
+			Position = UDim2.new((i - 1) / SEGMENTS, 1, 0, 0),
+			Size = UDim2.new(1 / SEGMENTS, -2, 1, 0),
+			BackgroundColor3 = CHARGE,
+			BorderSizePixel = 0,
+			ZIndex = 23,
+		}, cells)
+		Common.corner(cell, 1)
+		self.Cells[i] = cell
+	end
 
 	self.Book.Activated:Connect(function()
 		if deps.OnBook then
@@ -140,26 +161,28 @@ end
 -- Tamano y lugar segun la zona de la columna
 function Mobile:Layout(Z)
 	self.Column.Position = UDim2.new(1, -Z.Margin, 0, Z.ColTop)
-	self.Column.Size = UDim2.new(0, Z.ColW, 0, 0)
+	self.Column.Size = UDim2.fromOffset(Z.ColW, 0)
 	self.List.Padding = UDim.new(0, Z.BtnGap)
-	for _, b in ipairs({self.Book, self.Report, self.Light}) do
-		b.Size = UDim2.new(1, 0, 0, Z.BtnH)
+	local iconSize = if Z.Compact then 28 else 38
+	for _, part in pairs(self.Parts) do
+		part.Button.Size = UDim2.fromOffset(Z.ColW, Z.BtnH)
+		part.Icon.Size = UDim2.fromOffset(iconSize, iconSize)
+		part.Text.TextSize = if Z.Compact then Common.MIN_TEXT else 14
+		if part.Key then
+			part.Key.Visible = not Z.Compact
+		end
 	end
-	self.Rules.Size = UDim2.new(1, 0, 0, math.floor(Z.BtnH * 0.8))
-	self.BatteryBack.Size = UDim2.new(1, 0, 0, Z.BatH)
 	self:SetState(self.Info)
 	self:ApplyVisible()
 end
 
 function Mobile:ApplyVisible()
-	local Z = Common.Z
 	local flags = self.Flags
 	self.Column.Visible = self.Shown == true
 	self.Book.Visible = flags.Book == true
 	self.Report.Visible = flags.Report == true
 	self.Light.Visible = flags.Light == true
-	self.BatteryBack.Visible = flags.Light == true
-	self.Rules.Visible = flags.Rules == true and not Z.Compact
+	self.Rules.Visible = flags.Rules == true and not Common.Z.Compact
 end
 
 -- show: mostrar la columna; flags: {Book, Report, Light, Rules} cuales botones aparecen
@@ -170,26 +193,26 @@ function Mobile:SetVisible(show, flags)
 end
 
 -- info: {LightOn, Battery (0-100), ReportActive, BookOpen}
--- Los textos se escriben siempre en ingles; en PC llevan la tecla, en celular son una palabra corta
+-- Los textos se escriben siempre en ingles (LocalizeController los traduce)
 function Mobile:SetState(info)
 	self.Info = info
-	local pc = not Common.Z.Compact
 	local battery = math.clamp(info.Battery or 100, 0, 100)
-	self.BatteryFill.Size = UDim2.new(battery / 100, 0, 1, 0)
-	self.BatteryFill.BackgroundColor3 = if battery <= 25 then Color3.fromRGB(225, 85, 70) else Color3.fromRGB(250, 220, 90)
-	self.BatteryText.Text = string.format("%d%%", battery)
-	self.Light.BackgroundColor3 = if info.LightOn then COLORS.Light.On else COLORS.Light.Off
-	self.Report.BackgroundColor3 = if info.ReportActive then COLORS.Report.On else COLORS.Report.Off
-	self.Book.BackgroundColor3 = if info.BookOpen then COLORS.Book.On else COLORS.Book.Off
-	if pc then
-		self.LightText.Text = if battery <= 0 then "No battery" else "Flashlight (F)"
-		self.ReportText.Text = if info.ReportActive then "Cancel (R)" else "Report (R)"
-		self.BookText.Text = if info.BookOpen then "Close (Q)" else "Tab Book (Q)"
-	else
-		self.LightText.Text = if battery <= 0 then "EMPTY" else "LIGHT"
-		self.ReportText.Text = if info.ReportActive then "CANCEL" else "REPORT"
-		self.BookText.Text = if info.BookOpen then "CLOSE" else "BOOK"
+	local lit = math.ceil(battery / 100 * SEGMENTS)
+	for i, cell in ipairs(self.Cells) do
+		cell.BackgroundColor3 = if i > lit then Common.PLATE_LOW elseif battery <= 25 then CHARGE_LOW else CHARGE
 	end
+	local empty = battery <= 0
+	paint(self.Parts.Light, info.LightOn == true and not empty, ACTIVE)
+	paint(self.Parts.Report, info.ReportActive == true, Common.ENAMEL_RED)
+	paint(self.Parts.Book, info.BookOpen == true, ACTIVE)
+	if self.Empty ~= empty then
+		self.Empty = empty
+		Common.dimIcon(self.Parts.Light.Icon, empty)
+		self.LightText.TextColor3 = if empty then Color3.fromRGB(240, 150, 130) else Common.CREAM
+	end
+	self.LightText.Text = if empty then "Empty" else "Light"
+	self.ReportText.Text = if info.ReportActive then "Cancel" else "Report"
+	self.BookText.Text = if info.BookOpen then "Close" else "Book"
 end
 
 return Mobile

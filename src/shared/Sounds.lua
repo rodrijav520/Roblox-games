@@ -18,6 +18,14 @@ Sounds.List = {
 	-- Lobby: viento frio (mismo audio que Wind, mas fuerte) y caja musical navideña (APM)
 	LobbyWind = {Id = "rbxassetid://9113732233", Volume = 0.45, Looped = true},
 	LobbyMusic = {Id = "rbxassetid://117654061589364", Volume = 0.22, Looped = true},
+	-- Musica de cada monstruo mientras esta adentro (APM, licencia de Roblox). La mezcla AtmosphereController.
+	-- Estan grabadas bajito (su nivel medio es de unos 100 sobre 1000): con volumen menor a 1 no se oyen en un celular.
+	-- Start = segundo donde entra con fuerza.
+	ChaseTomas = {Id = "rbxassetid://1846059805", Volume = 2.2, Looped = true, Start = 3},    -- "No Escape A"
+	ChasePete = {Id = "rbxassetid://1846266539", Volume = 2.6, Looped = true, Start = 22},    -- "Lurk In The Dark"
+	ChaseCarla = {Id = "rbxassetid://9044407196", Volume = 1.8, Looped = true, Start = 2},    -- "Back to the Shadows 60A"
+	-- Suspenso cuando un monstruo solo se asoma (no entro)
+	Lurk = {Id = "rbxassetid://1846048839", Volume = 1.4, Looped = true, Start = 1},          -- "Mistrust"
 	-- The Smiler: estatica mientras se mueve, risa y el interruptor de la caja de fusibles
 	SmilerStatic = {Id = "rbxassetid://133315589251772", Volume = 0.45, Looped = true, Range = 45},
 	SmilerLaugh = {Id = "rbxassetid://7491116690", Volume = 0.6, Range = 45, Duration = 3},

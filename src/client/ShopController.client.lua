@@ -1,12 +1,14 @@
 -- ShopController (LocalScript)
 -- Lugar en Studio: StarterPlayer > StarterPlayerScripts > ShopController
 -- Menu lateral del lobby (Shop, Daily reward, Get 2x Coins), ventana de la tienda, recompensa diaria,
--- ofrecimiento de vida extra al ser atrapado, "Revive a Friend" y las ventajas de la noche (V = Reveal, C = camara).
+-- ofrecimiento de vida extra al ser atrapado, "Revive a Friend", la camara de la puerta (C) y la lupa (V): solo un
+-- icono, y solo cuando se tienen. Tambien acorta las tareas con la mejora Quick Hands. Todo se esconde durante las cinematicas.
 -- Todo el texto va en ingles.
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local UserInputService = game:GetService("UserInputService")
+local ProximityPromptService = game:GetService("ProximityPromptService")
 local RunService = game:GetService("RunService")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
@@ -24,6 +26,7 @@ local make, corner, stroke, label = Common.make, Common.corner, Common.stroke, C
 
 local GOLD = Color3.fromRGB(255, 215, 90)
 local DARK = Color3.fromRGB(24, 26, 34)
+local LEATHER = Color3.fromRGB(74, 46, 30)
 local BTN = Color3.fromRGB(78, 84, 100)
 local BTN_ROBUX = Color3.fromRGB(46, 112, 72)
 
@@ -60,7 +63,7 @@ local autoOpened = false
 local function nearLobby()
 	local char = player.Character
 	local root = char and char:FindFirstChild("HumanoidRootPart")
-	return root ~= nil and (root.Position - Config.Lobby.Origin).Magnitude < 90
+	return root ~= nil and (root.Position - Config.Lobby.Origin).Magnitude < Config.Lobby.Radius
 end
 
 local function phase()
@@ -84,6 +87,18 @@ local function amCaught()
 	return lastState ~= nil and lastState.Caught ~= nil and lastState.Caught[myId] == true and phase() == "Night"
 end
 
+-- Quien te atrapo, para el titulo del ofrecimiento de vida extra
+local caughtBy = "MrBag"
+Remotes:WaitForChild("Scare").OnClientEvent:Connect(function(kind, who)
+	if kind == "caught" then
+		caughtBy = who or "MrBag"
+	end
+end)
+
+local function inCinematic()
+	return player:GetAttribute("InCinematic") == true
+end
+
 ---------------------------------------------------------------------
 -- Menu lateral
 ---------------------------------------------------------------------
@@ -96,17 +111,16 @@ local menu = make("Frame", {
 local menuList = make("UIListLayout", {Padding = UDim.new(0, 8), SortOrder = Enum.SortOrder.LayoutOrder, HorizontalAlignment = Enum.HorizontalAlignment.Left}, menu)
 
 local function menuButton(text, order)
-	local b = Common.button(menu, text, DARK, {Size = UDim2.new(0, 64, 0, 58), TextSize = 14, LayoutOrder = order})
-	b.BackgroundTransparency = 0.1
-	stroke(b, Color3.fromRGB(110, 96, 70), 2, 0.2)
-	Common.fit(b, 9, 16)
+	local b = Common.button(menu, text, LEATHER, {Size = UDim2.new(0, 64, 0, 58), TextSize = 14, TextColor3 = Color3.fromRGB(246, 234, 206), LayoutOrder = order})
+	stroke(b, Color3.fromRGB(206, 152, 52), 2, 0.2)
+	Common.fit(b, 12, 16)
 	return b
 end
 
 local shopButton = menuButton("SHOP", 1)
 local dailyButton = menuButton("DAILY", 2)
 local boostButton = Common.button(menu, "Get 2x Coins", Color3.fromRGB(150, 112, 30), {Size = UDim2.new(0, 124, 0, 46), TextSize = 16, LayoutOrder = 3})
-Common.fit(boostButton, 9, 16)
+Common.fit(boostButton, 12, 16)
 stroke(boostButton, GOLD, 2, 0.1)
 
 local dot = make("Frame", {
@@ -125,7 +139,7 @@ shopButton.MouseButton1Click:Connect(function()
 	else
 		daily:Close()
 		send("RequestData")
-		shop:Open("Robux")
+		shop:Open()
 	end
 end)
 dailyButton.MouseButton1Click:Connect(function()
@@ -163,8 +177,7 @@ end
 ---------------------------------------------------------------------
 -- Datos del servidor
 ---------------------------------------------------------------------
-local perks -- se arma mas abajo
-local updatePerks
+local updatePerks -- se arma mas abajo
 
 Remotes:WaitForChild("ShopData").OnClientEvent:Connect(function(d)
 	data = d
@@ -189,7 +202,7 @@ end)
 Remotes:WaitForChild("OpenShop").OnClientEvent:Connect(function()
 	daily:Close()
 	send("RequestData")
-	shop:Open("Robux")
+	shop:Open()
 end)
 
 task.spawn(function()
@@ -218,18 +231,24 @@ local offerPanel = make("Frame", {
 corner(offerPanel, 12)
 stroke(offerPanel, Color3.fromRGB(150, 28, 24), 2, 0.1)
 make("UISizeConstraint", {MaxSize = Vector2.new(420, 170)}, offerPanel)
-local offerTitle = label(offerPanel, {Size = UDim2.new(1, -20, 0, 28), Position = UDim2.new(0, 10, 0, 8), Text = "The Hollow Man got you!", Font = Common.UI_BOLD, TextSize = 22, TextWrapped = false, ZIndex = 31})
-Common.fit(offerTitle, 11, 22)
+local offerTitle = label(offerPanel, {Size = UDim2.new(1, -20, 0, 28), Position = UDim2.new(0, 10, 0, 8), Text = "", Font = Common.UI_BOLD, TextSize = 22, TextWrapped = false, ZIndex = 31})
+Common.fit(offerTitle, 12, 22)
+-- La oferta llega antes que el aviso de quien te atrapo: cuando se sabe, se corrige el nombre
+Remotes.Scare.OnClientEvent:Connect(function(kind, who)
+	if kind == "caught" then
+		offerTitle.Text = string.format("%s got you!", Config.MonsterName(who or "MrBag"))
+	end
+end)
 local offerText = label(offerPanel, {Size = UDim2.new(1, -20, 0, 22), Position = UDim2.new(0, 10, 0, 38), Text = "Come back now with an Extra Life.", TextSize = 16, TextColor3 = Color3.fromRGB(200, 200, 208), TextWrapped = false, ZIndex = 31})
-Common.fit(offerText, 9, 16)
+Common.fit(offerText, 12, 16)
 local timerBack = make("Frame", {Size = UDim2.new(1, -24, 0, 6), Position = UDim2.new(0, 12, 0, 66), BackgroundColor3 = Color3.fromRGB(50, 50, 58), BorderSizePixel = 0, ZIndex = 31}, offerPanel)
 corner(timerBack, 3)
 local timerFill = make("Frame", {Size = UDim2.new(1, 0, 1, 0), BackgroundColor3 = Color3.fromRGB(200, 60, 50), BorderSizePixel = 0, ZIndex = 32}, timerBack)
 corner(timerFill, 3)
 local reviveButton = Common.button(offerPanel, "Revive now", BTN_ROBUX, {Size = UDim2.new(0.6, -16, 0, 44), Position = UDim2.new(0, 12, 1, -56), TextSize = 17, ZIndex = 31})
 local declineButton = Common.button(offerPanel, "No thanks", BTN, {Size = UDim2.new(0.4, -16, 0, 44), Position = UDim2.new(0.6, 4, 1, -56), TextSize = 16, ZIndex = 31})
-Common.fit(reviveButton, 9, 17)
-Common.fit(declineButton, 9, 16)
+Common.fit(reviveButton, 12, 17)
+Common.fit(declineButton, 12, 16)
 
 -- Cuando ya paso el ofrecimiento queda un boton chico mientras sigas atrapado
 local chip = Common.button(gui, "Extra Life", BTN_ROBUX, {
@@ -240,7 +259,7 @@ local chip = Common.button(gui, "Extra Life", BTN_ROBUX, {
 	Visible = false,
 	ZIndex = 30,
 })
-Common.fit(chip, 9, 16)
+Common.fit(chip, 12, 16)
 
 -- Vidas extra guardadas: el dato mas nuevo es ShopData; Offer trae el de cuando te atraparon
 local function credits()
@@ -271,6 +290,10 @@ local function pressRevive()
 	end
 end
 reviveButton.MouseButton1Click:Connect(pressRevive)
+-- Mientras se ofrece revivir no se muestra nada mas (UIController lee este atributo)
+offerPanel:GetPropertyChangedSignal("Visible"):Connect(function()
+	player:SetAttribute("OfferOpen", offerPanel.Visible)
+end)
 chip.MouseButton1Click:Connect(pressRevive)
 declineButton.MouseButton1Click:Connect(function()
 	offerPanel.Visible = false
@@ -282,6 +305,7 @@ Remotes:WaitForChild("Offer").OnClientEvent:Connect(function(o)
 		offerData = o
 		offerEnds = os.clock() + (o.Seconds or 8)
 		waitingPurchase = false
+		offerTitle.Text = string.format("%s got you!", Config.MonsterName(caughtBy))
 		offerText.Text = "Come back now with an Extra Life."
 		reviveButton.Text = offerButtonText()
 		offerPanel.Visible = true
@@ -295,34 +319,32 @@ end)
 ---------------------------------------------------------------------
 -- "Revive a Friend": un boton por companero atrapado
 ---------------------------------------------------------------------
--- Pila lateral (a la izquierda de la columna de botones del juego): ventajas arriba, revivir amigos abajo
-local sideStack = make("Frame", {
-	Name = "SideStack",
+-- A la izquierda de la columna de botones, mas abajo que el hueco de mensajes
+local friendBox = make("Frame", {
+	Name = "FriendRevive",
 	AnchorPoint = Vector2.new(1, 0),
-	Position = UDim2.new(1, -90, 0, 8),
+	Position = UDim2.new(1, -90, 0, 90),
 	Size = UDim2.new(0, 112, 0, 0),
 	AutomaticSize = Enum.AutomaticSize.Y,
 	BackgroundTransparency = 1,
-}, gui)
-make("UIListLayout", {Padding = UDim.new(0, 6), SortOrder = Enum.SortOrder.LayoutOrder, HorizontalAlignment = Enum.HorizontalAlignment.Right}, sideStack)
-
-local friendBox = make("Frame", {
-	Name = "FriendRevive",
-	Size = UDim2.new(1, 0, 0, 0),
-	AutomaticSize = Enum.AutomaticSize.Y,
-	BackgroundTransparency = 1,
-	LayoutOrder = 2,
 	Visible = false,
-}, sideStack)
-make("UIListLayout", {Padding = UDim.new(0, 4), SortOrder = Enum.SortOrder.LayoutOrder}, friendBox)
+}, gui)
+make("UIListLayout", {Padding = UDim.new(0, 4), SortOrder = Enum.SortOrder.LayoutOrder, HorizontalAlignment = Enum.HorizontalAlignment.Right}, friendBox)
 local friendButtons = {}
+
+-- El cuaderno ocupa casi toda la pantalla: nada se dibuja encima
+local function bookOpen()
+	return lastState ~= nil and lastState.BookOpen ~= nil and lastState.BookOpen[myId] == true
+end
 
 local function refreshFriends()
 	local wanted = {}
-	if inNight() and lastState and lastState.Caught then
+	-- Sin revivires guardados y sin poder comprarlos, el boton no serviria de nada
+	local canRevive = data ~= nil and ((data.Boosts and data.Boosts.FriendRevives or 0) > 0 or (data.Buyable and data.Buyable.ReviveFriend) == true)
+	if canRevive and inNight() and lastState and lastState.Caught then
 		for idStr in pairs(lastState.Caught) do
 			local target = Players:GetPlayerByUserId(tonumber(idStr) or 0)
-			if target and target ~= player then
+			if target and target ~= player and not target:GetAttribute("FriendRevived") then
 				wanted[idStr] = target
 			end
 		end
@@ -336,8 +358,8 @@ local function refreshFriends()
 	for idStr, target in pairs(wanted) do
 		local b = friendButtons[idStr]
 		if not b then
-			b = Common.button(friendBox, "", Color3.fromRGB(110, 54, 48), {Size = UDim2.new(1, 0, 0, Common.Z.SideBtnH + 4), TextSize = 14, ZIndex = 20})
-			Common.fit(b, 9, 15)
+			b = Common.button(friendBox, "", Color3.fromRGB(110, 54, 48), {Size = UDim2.new(1, 0, 0, Common.Z.SideBtnH), TextSize = 14, ZIndex = 20})
+			Common.fit(b, 12, 15)
 			b.MouseButton1Click:Connect(function()
 				send("ReviveFriend", target.UserId)
 			end)
@@ -347,49 +369,94 @@ local function refreshFriends()
 		local price = data and data.Prices and data.Prices.ReviveFriend
 		b.Text = if have > 0 then ("Revive " .. target.DisplayName .. " (" .. have .. " left)") else ("Revive " .. target.DisplayName .. (price and ("  R$ " .. price) or ""))
 	end
-	friendBox.Visible = next(friendButtons) ~= nil
+	friendBox.Visible = next(friendButtons) ~= nil and not bookOpen()
 end
 
 ---------------------------------------------------------------------
--- Ventajas de la noche: Reveal (V) y camara de la puerta (C)
+-- Camara de la puerta (C): un icono a la izquierda del boton del libro, solo cuando se tiene y quedan usos
 ---------------------------------------------------------------------
-perks = make("Frame", {
-	Name = "Perks",
-	Size = UDim2.new(1, 0, 0, 0),
-	AutomaticSize = Enum.AutomaticSize.Y,
-	BackgroundTransparency = 1,
-	LayoutOrder = 1,
+local cameraButton = make("TextButton", {
+	Name = "GateCamera",
+	AnchorPoint = Vector2.new(1, 0),
+	Position = UDim2.new(1, -70, 0, 4),
+	Size = UDim2.fromOffset(46, 46),
+	BackgroundColor3 = Color3.fromRGB(46, 72, 92),
+	BackgroundTransparency = 0.18,
+	Text = "",
 	Visible = false,
-}, sideStack)
-make("UIListLayout", {Padding = UDim.new(0, 4), SortOrder = Enum.SortOrder.LayoutOrder}, perks)
-local revealButton = Common.button(perks, "Reveal (V)", Color3.fromRGB(70, 60, 100), {Size = UDim2.new(1, 0, 0, 36), TextSize = 15, LayoutOrder = 1})
-local cameraButton = Common.button(perks, "Gate Camera (C)", Color3.fromRGB(50, 80, 100), {Size = UDim2.new(1, 0, 0, 36), TextSize = 15, LayoutOrder = 2})
-Common.fit(revealButton, 9, 15)
-Common.fit(cameraButton, 9, 15)
-revealButton.MouseButton1Click:Connect(function()
-	send("Reveal")
-end)
-cameraButton.MouseButton1Click:Connect(function()
+	ZIndex = 20,
+}, gui)
+corner(cameraButton, 10)
+stroke(cameraButton, Color3.fromRGB(235, 225, 200), 1.5, 0.55)
+local cameraIcon = Common.icon(cameraButton, "camera", 26)
+cameraIcon.AnchorPoint = Vector2.new(0.5, 0.5)
+cameraIcon.Position = UDim2.fromScale(0.5, 0.5)
+cameraButton.Activated:Connect(function()
 	send("Camera")
 end)
 
+---------------------------------------------------------------------
+-- Lupa (V): al lado de la camara, con los usos que quedan
+---------------------------------------------------------------------
+local lensButton = make("TextButton", {
+	Name = "Magnifier",
+	AnchorPoint = Vector2.new(1, 0),
+	Position = UDim2.new(1, -122, 0, 4),
+	Size = UDim2.fromOffset(46, 46),
+	BackgroundColor3 = Color3.fromRGB(116, 78, 26),
+	BackgroundTransparency = 0.18,
+	Text = "",
+	Visible = false,
+	ZIndex = 20,
+}, gui)
+corner(lensButton, 10)
+stroke(lensButton, Color3.fromRGB(255, 215, 90), 1.5, 0.35)
+local lensIcon = Common.icon(lensButton, "report", 34, GOLD)
+lensIcon.AnchorPoint = Vector2.new(0.5, 0.5)
+lensIcon.Position = UDim2.fromScale(0.5, 0.5)
+local lensCount = label(lensButton, {AnchorPoint = Vector2.new(1, 1), Position = UDim2.new(1, 4, 1, 4), Size = UDim2.fromOffset(20, 20), BackgroundTransparency = 0, BackgroundColor3 = Color3.fromRGB(142, 34, 26), Font = Common.UI_BOLD, TextSize = 13, TextWrapped = false, ZIndex = 30})
+corner(lensCount, 10)
+lensButton.Activated:Connect(function()
+	send("Magnifier")
+end)
+
 function updatePerks()
-	local reveal = data and data.Boosts and data.Boosts.Reveal or 0
-	local cam = data and data.CameraLeft or 0
-	revealButton.Visible = reveal > 0
-	revealButton.Text = "Reveal (V) x" .. reveal
-	cameraButton.Visible = cam > 0
-	perks.Visible = inNight() and (reveal > 0 or cam > 0)
+	-- El titulo propio tapa la ventanilla: en la noche solo lo ven los demas
+	local tag = player.Character and player.Character:FindFirstChild("HeadTag")
+	if tag and tag:IsA("BillboardGui") then
+		tag.Enabled = not inNight()
+	end
+	local free = inNight() and not bookOpen()
+	cameraButton.Visible = free and (data and data.CameraLeft or 0) > 0
+	local uses = data and data.MagnifierLeft or 0
+	lensButton.Visible = free and uses > 0
+	lensCount.Text = tostring(uses)
+	-- Sin camara, la lupa ocupa su lugar
+	local side = Common.Z.Margin + Common.Z.ColW + 6
+	-- En celular va debajo de la camara: al lado taparia los avisos del centro
+	local shift = if cameraButton.Visible then Common.Z.BtnH + 6 else 0
+	lensButton.Position = if Common.Z.Compact
+		then UDim2.new(1, -side, 0, Common.Z.ColTop + shift)
+		else UDim2.new(1, -(side + shift), 0, Common.Z.ColTop)
+	lensButton.Size = UDim2.fromOffset(Common.Z.BtnH, Common.Z.BtnH)
 end
 
+-- Quick Hands: cada quien acorta su propio boton de mantener (el servidor sigue decidiendo si la tarea cuenta)
+ProximityPromptService.PromptShown:Connect(function(prompt)
+	if prompt.Name == "ChorePrompt" and data and data.Owned and data.Owned.QuickHands and not prompt:GetAttribute("Quick") then
+		prompt:SetAttribute("Quick", true)
+		prompt.HoldDuration *= Config.Monetization.QuickHands
+	end
+end)
+
 UserInputService.InputBegan:Connect(function(input, processed)
-	if processed or not inNight() then
+	if processed or not inNight() or inCinematic() then
 		return
 	end
-	if input.KeyCode == Enum.KeyCode.V and revealButton.Visible then
-		send("Reveal")
-	elseif input.KeyCode == Enum.KeyCode.C and cameraButton.Visible then
+	if input.KeyCode == Enum.KeyCode.C and cameraButton.Visible then
 		send("Camera")
+	elseif input.KeyCode == Enum.KeyCode.V and lensButton.Visible then
+		send("Magnifier")
 	end
 end)
 
@@ -447,10 +514,16 @@ player.CharacterAdded:Connect(function()
 	refreshMenu()
 end)
 
+local function applyCinematic()
+	screen.Enabled = not inCinematic()
+end
+player:GetAttributeChangedSignal("InCinematic"):Connect(applyCinematic)
+applyCinematic()
+
 ---------------------------------------------------------------------
 -- Acomodo segun la pantalla (mismas zonas que GameUI)
 --   menu: PC a la izquierda al medio; celular arriba a la izquierda (el joystick queda libre)
---   pila lateral: a la izquierda de la columna de botones del juego
+--   camara: a la izquierda de la columna de botones; revivir amigos: debajo de ella
 --   oferta de vida extra y boton "Extra Life": abajo al centro, justo encima de la barra de espectador
 ---------------------------------------------------------------------
 local function layout()
@@ -467,11 +540,11 @@ local function layout()
 	-- Menu del lobby
 	if c then
 		menu.Position = UDim2.new(0, Z.Margin, 0, Z.Margin)
-		menu.Size = UDim2.new(0, 104, 0, 112)
+		menu.Size = UDim2.new(0, 104, 0, 142)
 		menuList.Padding = UDim.new(0, 5)
-		shopButton.Size = UDim2.new(0, 104, 0, 34)
-		dailyButton.Size = UDim2.new(0, 104, 0, 34)
-		boostButton.Size = UDim2.new(0, 104, 0, 34)
+		shopButton.Size = UDim2.new(0, 104, 0, 44)
+		dailyButton.Size = UDim2.new(0, 104, 0, 44)
+		boostButton.Size = UDim2.new(0, 104, 0, 44)
 	else
 		menu.Position = UDim2.new(0, 10, 0.5, -95)
 		menu.Size = UDim2.new(0, 124, 0, 190)
@@ -482,13 +555,15 @@ local function layout()
 	end
 	boostButton.TextSize = if c then 13 else 16
 
-	-- Pila lateral
-	sideStack.Position = UDim2.new(1, -(Z.Margin + Z.ColW + 8), 0, Z.ColTop)
-	sideStack.Size = UDim2.new(0, Z.SideW, 0, 0)
-	revealButton.Size = UDim2.new(1, 0, 0, Z.SideBtnH)
-	cameraButton.Size = UDim2.new(1, 0, 0, Z.SideBtnH)
+	-- Camara y revivir
+	local side = Z.Margin + Z.ColW + 6
+	cameraButton.Position = UDim2.new(1, -side, 0, Z.ColTop)
+	cameraButton.Size = UDim2.fromOffset(Z.BtnH, Z.BtnH)
+	updatePerks()
+	friendBox.Position = UDim2.new(1, -side, 0, if Z.Compact then Z.ColTop + (Z.BtnH + 6) * 2 else Z.SlotY + 56)
+	friendBox.Size = UDim2.new(0, Z.SideW, 0, 0)
 	for _, b in pairs(friendButtons) do
-		b.Size = UDim2.new(1, 0, 0, Z.SideBtnH + 4)
+		b.Size = UDim2.new(1, 0, 0, Z.SideBtnH)
 	end
 
 	-- Oferta de vida extra (encima de la barra de espectador)
@@ -496,15 +571,15 @@ local function layout()
 	offerPanel.Position = UDim2.new(0.5, 0, 1, -above)
 	chip.Position = UDim2.new(0.5, 0, 1, -above)
 	if c then
-		offerPanel.Size = UDim2.new(0, math.min(360, Z.W - 2 * (Z.ColW + 24)), 0, 98)
-		offerTitle.Position, offerTitle.Size = UDim2.new(0, 10, 0, 5), UDim2.new(1, -20, 0, 22)
-		offerText.Position, offerText.Size = UDim2.new(0, 10, 0, 28), UDim2.new(1, -20, 0, 16)
-		timerBack.Position = UDim2.new(0, 12, 0, 47)
-		reviveButton.Size = UDim2.new(0.6, -16, 0, 34)
-		reviveButton.Position = UDim2.new(0, 12, 1, -42)
-		declineButton.Size = UDim2.new(0.4, -16, 0, 34)
-		declineButton.Position = UDim2.new(0.6, 4, 1, -42)
-		chip.Size = UDim2.new(0, 190, 0, 30)
+		offerPanel.Size = UDim2.new(0, math.min(360, Z.W - 2 * (Z.ColW + 24)), 0, 108)
+		offerTitle.Position, offerTitle.Size = UDim2.new(0, 10, 0, 4), UDim2.new(1, -20, 0, 22)
+		offerText.Position, offerText.Size = UDim2.new(0, 10, 0, 27), UDim2.new(1, -20, 0, 18)
+		timerBack.Position = UDim2.new(0, 12, 0, 49)
+		reviveButton.Size = UDim2.new(0.6, -16, 0, 44)
+		reviveButton.Position = UDim2.new(0, 12, 1, -50)
+		declineButton.Size = UDim2.new(0.4, -16, 0, 44)
+		declineButton.Position = UDim2.new(0.6, 4, 1, -50)
+		chip.Size = UDim2.new(0, 190, 0, 44)
 	else
 		offerPanel.Size = UDim2.new(0, 380, 0, 150)
 		offerTitle.Position, offerTitle.Size = UDim2.new(0, 10, 0, 8), UDim2.new(1, -20, 0, 28)
@@ -519,11 +594,6 @@ local function layout()
 end
 
 screen:GetPropertyChangedSignal("AbsoluteSize"):Connect(layout)
-UserInputService:GetPropertyChangedSignal("KeyboardEnabled"):Connect(layout)
-UserInputService.LastInputTypeChanged:Connect(function(t)
-	if t == Enum.UserInputType.Touch or t == Enum.UserInputType.Keyboard then
-		layout()
-	end
-end)
+Common.OnInputKindChanged(layout)
 layout()
 refreshMenu()

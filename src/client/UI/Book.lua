@@ -1,106 +1,179 @@
 -- Book (ModuleScript)
 -- Lugar en Studio: StarterPlayer > StarterPlayerScripts > UI > Book
--- El cuaderno de cuentas: pagina grande por vecino (retrato, ficha con iconos), busqueda por nombre, flechas,
--- pestana de anomalias descubiertas y una pagina de reglas. Lo abre una sola persona a la vez (el servidor decide).
+-- El cuaderno de cuentas: tapas de cuero, papel viejo, una pagina por vecino (foto y ficha ilustrada), busqueda por
+-- nombre, flechas y pestanas de anomalias descubiertas, monstruos (UI/BookMonsters) y reglas. Todos pueden tenerlo abierto a la vez.
+-- La pestana roja lleva a la pagina del vecino que esta en la ventanilla.
+-- Las imagenes estan en Shared/BookArt. Un vecino sin foto se dibuja en vivo con su modelo.
+-- Como tapa la pantalla (y el hueco de mensajes), los peligros salen en su cabecera (SetAlert).
 -- Funciona con mouse y con toque; el texto usa TextScaled con limites para leerse en celular.
 
 local UserInputService = game:GetService("UserInputService")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local TweenService = game:GetService("TweenService")
+local GuiService = game:GetService("GuiService")
+local ContentProvider = game:GetService("ContentProvider")
 
 local Common = require(script.Parent:WaitForChild("Common"))
+local BookArt = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("BookArt"))
+local BookMonsters = require(script.Parent:WaitForChild("BookMonsters"))
 local make, label, button = Common.make, Common.label, Common.button
 
 local Book = {}
 Book.__index = Book
 
-local LEATHER = Color3.fromRGB(58, 38, 26)
 local PAPER_LINE = Color3.fromRGB(110, 90, 62)
+local INK = Color3.fromRGB(34, 25, 18)
+local INK_SOFT = Color3.fromRGB(92, 68, 46)
+-- Letra del cuaderno: Merriweather para los datos (se lee de un vistazo) y Kalam en negrita para lo escrito a mano
+local PRINT = Font.new("rbxasset://fonts/families/Merriweather.json", Enum.FontWeight.Regular)
+local PRINT_BOLD = Font.new("rbxasset://fonts/families/Merriweather.json", Enum.FontWeight.Bold)
+local HAND_BOLD = Font.new("rbxasset://fonts/families/Kalam.json", Enum.FontWeight.Bold)
+local HAT_TINT = Color3.fromRGB(112, 78, 58)
+local FLIP_TIME = 0.24
 local ROWS = {
-	{Key = "Shirt", Title = "SHIRT", Icon = "Shirt"},
-	{Key = "Pants", Title = "PANTS", Icon = "Pants"},
-	{Key = "Glasses", Title = "GLASSES", Icon = "Glasses"},
-	{Key = "Hat", Title = "HAT", Icon = "Hat"},
-	{Key = "Pet", Title = "PET", Icon = "Pet"},
-	{Key = "Buys", Title = "ALWAYS BUYS", Icon = "Product"},
-	{Key = "Owes", Title = "OWES", Icon = "Debt"},
+	{Key = "Shirt", Title = "Shirt"},
+	{Key = "Pants", Title = "Pants"},
+	{Key = "Glasses", Title = "Glasses"},
+	{Key = "Hat", Title = "Hat"},
+	{Key = "Pet", Title = "Pet"},
+	{Key = "Buys", Title = "Buys", Tall = 1.7}, -- dos productos, uno por renglon
+	{Key = "Owes", Title = "Owes"},
 }
+
+local ROWS_TOTAL = 0
+for _, def in ipairs(ROWS) do
+	ROWS_TOTAL += def.Tall or 1
+end
 
 local function yesNo(v)
 	return if v then "Yes" else "No"
 end
 
-local function piece(parent, pos, size, color, round)
-	local f = make("Frame", {
-		Position = pos,
-		Size = size,
-		BackgroundColor3 = color,
-		BorderSizePixel = 0,
-		ZIndex = parent.ZIndex + 1,
-	}, parent)
-	if round then
-		Common.corner(f, 100)
+-- Imagen de fondo (papel, cuero)
+local function backdrop(parent, image, props)
+	local base = {
+		Name = "Art",
+		Size = UDim2.fromScale(1, 1),
+		BackgroundTransparency = 1,
+		Image = image,
+		ZIndex = parent.ZIndex,
+	}
+	for k, v in pairs(props or {}) do
+		base[k] = v
 	end
-	return f
+	return make("ImageLabel", base, parent)
 end
 
--- Iconos sencillos hechos con cuadros (sin imagenes). Devuelve {Holder, Tint = {piezas que cambian de color}}
-local function makeIcon(parent, kind, z)
-	local holder = make("CanvasGroup", {
-		Size = UDim2.new(0.12, 0, 0.84, 0),
-		Position = UDim2.new(0, 6, 0.5, 0),
+-- Foto impresa: marco blanco con sombra, la foto y el nombre escrito a mano debajo.
+-- Devuelve {Card, Image (la foto), Caption}. SetPrint pone la foto de un vecino.
+local HOLE = BookArt.PhotoHole
+local function photoPrint(parent, props)
+	local z = props.ZIndex
+	local card = make("ImageLabel", {
+		Name = props.Name,
+		Size = props.Size or UDim2.new(),
+		Position = props.Position or UDim2.new(),
+		Rotation = props.Rotation or 0,
+		LayoutOrder = props.LayoutOrder or 0,
+		BackgroundTransparency = 1,
+		Image = BookArt.Photo,
+		ZIndex = z,
+	}, parent)
+	local image = make("ImageLabel", {
+		Name = "Photo",
+		Position = UDim2.fromScale(HOLE.X, HOLE.Y),
+		Size = UDim2.fromScale(HOLE.W, HOLE.H),
+		BackgroundColor3 = Color3.fromRGB(116, 118, 118),
+		BorderSizePixel = 0,
+		ScaleType = Enum.ScaleType.Crop,
+		ZIndex = z + 1,
+	}, card)
+	-- Sombra suave hacia adentro, como una foto metida en su marco
+	local shade = make("Frame", {
+		Size = UDim2.fromScale(1, 1),
+		BackgroundColor3 = Color3.new(0, 0, 0),
+		BorderSizePixel = 0,
+		ZIndex = z + 3,
+	}, image)
+	make("UIGradient", {
+		Rotation = 90,
+		Transparency = NumberSequence.new({
+			NumberSequenceKeypoint.new(0, 0.72), NumberSequenceKeypoint.new(0.12, 1),
+			NumberSequenceKeypoint.new(0.8, 1), NumberSequenceKeypoint.new(1, 0.7),
+		}),
+	}, shade)
+	local caption = label(card, {
+		Name = "Caption",
+		Position = UDim2.fromScale(0.07, HOLE.CaptionY),
+		Size = UDim2.fromScale(0.86, HOLE.CaptionH),
+		FontFace = HAND_BOLD,
+		TextColor3 = INK,
+		TextXAlignment = Enum.TextXAlignment.Center,
+		TextYAlignment = Enum.TextYAlignment.Center,
+		Text = props.Caption or "",
+		ZIndex = z + 4,
+	})
+	Common.fit(caption, 12, props.CaptionSize or 20)
+	return {Card = card, Image = image, Caption = caption}
+end
+
+-- Icono de la ficha: una ilustracion con su sombra. Devuelve {Holder, Image}
+local function makeIcon(parent, z)
+	local holder = make("Frame", {
+		Name = "Icon",
 		AnchorPoint = Vector2.new(0, 0.5),
+		Position = UDim2.new(0, 4, 0.5, 0),
+		Size = UDim2.fromOffset(58, 58),
 		BackgroundTransparency = 1,
 		ZIndex = z,
 	}, parent)
-	make("UIAspectRatioConstraint", {AspectRatio = 1, AspectType = Enum.AspectType.FitWithinMaxSize}, holder)
-	make("UISizeConstraint", {MaxSize = Vector2.new(46, 46)}, holder)
-	local ink = Common.INK
-	local tint = {}
-	local function P(x, y, w, h, color, round)
-		local f = piece(holder, UDim2.new(x, 0, y, 0), UDim2.new(w, 0, h, 0), color or ink, round)
-		f.ZIndex = z + 1
-		return f
+	local shadow = make("ImageLabel", {
+		Name = "Shadow",
+		Size = UDim2.fromScale(1, 1),
+		Position = UDim2.new(0, 2, 0, 3),
+		BackgroundTransparency = 1,
+		ImageColor3 = Color3.fromRGB(60, 38, 18),
+		ImageTransparency = 0.72,
+		ScaleType = Enum.ScaleType.Fit,
+		ZIndex = z,
+	}, holder)
+	local image = make("ImageLabel", {
+		Name = "Image",
+		Size = UDim2.fromScale(1, 1),
+		BackgroundTransparency = 1,
+		ScaleType = Enum.ScaleType.Fit,
+		ZIndex = z + 1,
+	}, holder)
+	local icon = {Holder = holder}
+	-- faded = el vecino no lo tiene: queda como un dibujo tenue
+	function icon.Set(id, tint, faded)
+		BookArt.Set(image, id)
+		BookArt.Set(shadow, id)
+		image.ImageColor3 = tint or Color3.new(1, 1, 1)
+		image.ImageTransparency = if faded then 0.72 else 0
+		shadow.ImageTransparency = if faded then 1 else 0.72
 	end
-	if kind == "Shirt" then
-		table.insert(tint, P(0.26, 0.16, 0.48, 0.72))
-		table.insert(tint, P(0.04, 0.16, 0.26, 0.34))
-		table.insert(tint, P(0.70, 0.16, 0.26, 0.34))
-		P(0.40, 0.12, 0.20, 0.12, Common.PAPER)
-	elseif kind == "Pants" then
-		table.insert(tint, P(0.22, 0.08, 0.56, 0.22))
-		table.insert(tint, P(0.22, 0.08, 0.25, 0.84))
-		table.insert(tint, P(0.53, 0.08, 0.25, 0.84))
-	elseif kind == "Glasses" then
-		for _, x in ipairs({0.04, 0.54}) do
-			local ring = P(x, 0.28, 0.42, 0.42, ink, true)
-			ring.BackgroundTransparency = 1
-			Common.stroke(ring, ink, 3, 0)
+	-- Dos dibujos en el mismo lugar (lo que compra): uno arriba a la izquierda y otro abajo a la derecha
+	local second = nil
+	function icon.SetPair(a, b)
+		icon.Set(a)
+		if not second then
+			second = make("ImageLabel", {
+				Name = "Second",
+				Position = UDim2.fromScale(0.42, 0.36),
+				Size = UDim2.fromScale(0.64, 0.64),
+				BackgroundTransparency = 1,
+				ScaleType = Enum.ScaleType.Fit,
+				ZIndex = z + 2,
+			}, holder)
 		end
-		P(0.44, 0.45, 0.12, 0.07)
-	elseif kind == "Hat" then
-		P(0.04, 0.62, 0.92, 0.16)
-		P(0.24, 0.22, 0.52, 0.44)
-	elseif kind == "Pet" then
-		P(0.28, 0.48, 0.44, 0.38, ink, true)
-		P(0.10, 0.28, 0.2, 0.24, ink, true)
-		P(0.40, 0.14, 0.2, 0.26, ink, true)
-		P(0.70, 0.28, 0.2, 0.24, ink, true)
-	elseif kind == "Product" then
-		P(0.1, 0.26, 0.8, 0.6, Color3.fromRGB(150, 110, 60))
-		P(0.44, 0.26, 0.12, 0.6, Color3.fromRGB(210, 190, 140))
-	elseif kind == "Debt" then
-		local coin = P(0.08, 0.08, 0.84, 0.84, Color3.fromRGB(200, 160, 50), true)
-		local t = label(coin, {
-			Size = UDim2.new(1, 0, 1, 0),
-			Font = Common.UI_BOLD,
-			Text = "$",
-			TextColor3 = Common.INK,
-			TextXAlignment = Enum.TextXAlignment.Center,
-			TextYAlignment = Enum.TextYAlignment.Center,
-			ZIndex = z + 2,
-		})
-		Common.fit(t, 8, 26)
+		second.Visible = b ~= nil and BookArt.Set(second, b)
+		local size = if second.Visible then 0.64 else 1
+		for _, o in ipairs({image, shadow}) do
+			o.Size = UDim2.fromScale(size, size)
+		end
 	end
-	return {Holder = holder, Tint = tint}
+	return icon
 end
 
 -- deps: {Config, CharacterBuilder, Sounds, myId, OnClose, RulesText, PortraitSource (opcional)}
@@ -113,45 +186,81 @@ function Book.new(gui, deps)
 	self.Order = {}
 	self.Discovered = {Customers = {}, Anomalies = {}}
 
-	local root = make("Frame", {
+	local root = make("ImageLabel", {
 		Name = "Book",
 		AnchorPoint = Vector2.new(0.5, 0),
 		Position = UDim2.new(0.5, 0, 0, 56),
 		Size = UDim2.new(0.97, 0, 1, -64),
-		BackgroundColor3 = LEATHER,
-		BorderSizePixel = 0,
+		BackgroundTransparency = 1,
+		Image = BookArt.Leather,
+		ScaleType = Enum.ScaleType.Slice,
+		SliceCenter = Rect.new(64, 64, 448, 448),
+		SliceScale = 0.5,
+		Active = true,
 		Visible = false,
 		ZIndex = 10,
 	}, gui)
 	make("UISizeConstraint", {MaxSize = Vector2.new(1120, 700), MinSize = Vector2.new(360, 240)}, root)
-	Common.corner(root, 10)
-	Common.stroke(root, Color3.fromRGB(25, 16, 10), 3, 0)
 	self.Root = root
+	self.OpenScale = make("UIScale", {Scale = 1}, root)
 
 	-- Encabezado: pestanas, contadores y cerrar
 	local function tab(text, x)
 		local b = button(root, text, Common.PAPER_DARK, {
+			Name = "Tab" .. text,
 			Size = UDim2.new(0, 124, 0, 36),
 			Position = UDim2.new(0, x, 0, 6),
-			Font = Common.TYPE,
-			TextColor3 = Common.INK,
+			FontFace = PRINT_BOLD,
+			TextColor3 = INK,
 			ZIndex = 12,
 		})
+		make("UIGradient", {
+			Rotation = 90,
+			Color = ColorSequence.new(Color3.new(1, 1, 1), Color3.fromRGB(206, 194, 170)),
+		}, b)
 		Common.fit(b, 12, 17)
 		return b
 	end
 	self.TabNeighbors = tab("NEIGHBORS", 12)
 	self.TabAnomalies = tab("ANOMALIES", 142)
-	self.TabRules = tab("RULES", 272)
+	self.TabMonsters = tab("MONSTERS", 272)
+	self.TabRules = tab("RULES", 402)
 	self.Counters = label(root, {
 		Size = UDim2.new(1, -470, 0, 36),
 		Position = UDim2.new(0, 402, 0, 6),
-		Font = Common.TYPE,
-		TextColor3 = Color3.fromRGB(235, 220, 185),
+		FontFace = PRINT,
+		TextColor3 = Color3.fromRGB(240, 226, 194),
 		TextXAlignment = Enum.TextXAlignment.Right,
 		ZIndex = 12,
 	})
 	Common.fit(self.Counters, 11, 16)
+	self.Bookmark = button(root, "", Common.RED, {
+		Name = "AtWindow",
+		Font = Common.UI_BOLD,
+		Visible = false,
+		ZIndex = 13,
+	})
+	Common.fit(self.Bookmark, 12, 16)
+	Common.stroke(self.Bookmark, Color3.fromRGB(255, 214, 90), 2, 0)
+	self.Bookmark.Activated:Connect(function()
+		if self.WindowName then
+			self:SetTab("Neighbors")
+			self:SelectByName(self.WindowName)
+			deps.Sounds.Play("PageFlip")
+		end
+	end)
+	self.Alert = label(root, {
+		Name = "Alert",
+		BackgroundColor3 = Color3.fromRGB(150, 28, 24),
+		BackgroundTransparency = 0,
+		Font = Common.UI_BOLD,
+		TextColor3 = Color3.fromRGB(255, 236, 180),
+		TextXAlignment = Enum.TextXAlignment.Center,
+		Visible = false,
+		ZIndex = 14,
+	})
+	Common.corner(self.Alert, 8)
+	Common.fit(self.Alert, 12, 17)
 	local close = button(root, "X", Color3.fromRGB(130, 44, 34), {
 		Size = UDim2.new(0, 52, 0, 36),
 		Position = UDim2.new(1, -60, 0, 6),
@@ -166,7 +275,7 @@ function Book.new(gui, deps)
 	end)
 
 	-- Dos paginas con lomo
-	local function page(name, x, w, seed)
+	local function page(name, x, w, image)
 		local p = make("Frame", {
 			Name = name,
 			Position = UDim2.new(x, 0, 0, 50),
@@ -176,11 +285,11 @@ function Book.new(gui, deps)
 			ClipsDescendants = true,
 			ZIndex = 11,
 		}, root)
-		Common.agePaper(p, seed)
+		backdrop(p, image)
 		return p
 	end
-	self.Left = page("LeftPage", 0.015, 0.40, 21)
-	self.Right = page("RightPage", 0.425, 0.56, 22)
+	self.Left = page("LeftPage", 0.015, 0.40, BookArt.PageLeft)
+	self.Right = page("RightPage", 0.415, 0.57, BookArt.PageRight)
 
 	-- Pestana vecinos, pagina izquierda: busqueda y cuadricula
 	self.SearchBox = make("TextBox", {
@@ -190,11 +299,11 @@ function Book.new(gui, deps)
 		BackgroundColor3 = Color3.fromRGB(250, 246, 232),
 		BorderSizePixel = 0,
 		ClearTextOnFocus = false,
-		Font = Common.TYPE,
+		FontFace = PRINT,
 		TextSize = Common.TEXT.Body,
-		TextColor3 = Common.INK,
+		TextColor3 = INK,
 		PlaceholderText = "Search by name",
-		PlaceholderColor3 = Common.INK_SOFT,
+		PlaceholderColor3 = INK_SOFT,
 		Text = "",
 		TextXAlignment = Enum.TextXAlignment.Left,
 		ZIndex = 14,
@@ -209,14 +318,14 @@ function Book.new(gui, deps)
 		BackgroundTransparency = 1,
 		BorderSizePixel = 0,
 		ScrollBarThickness = 5,
-		ScrollBarImageColor3 = Common.INK_SOFT,
+		ScrollBarImageColor3 = INK_SOFT,
 		CanvasSize = UDim2.new(),
 		AutomaticCanvasSize = Enum.AutomaticSize.Y,
 		ScrollingDirection = Enum.ScrollingDirection.Y,
 		ZIndex = 13,
 	}, self.Left)
 	self.NeighborGridLayout = make("UIGridLayout", {
-		CellSize = UDim2.new(1 / 3, -8, 0, 112),
+		CellSize = UDim2.new(1 / 3, -4, 0, 176),
 		CellPadding = UDim2.new(0, 6, 0, 8),
 		SortOrder = Enum.SortOrder.LayoutOrder,
 	}, grid)
@@ -225,9 +334,9 @@ function Book.new(gui, deps)
 	self.NoResults = label(self.Left, {
 		Size = UDim2.new(1, -20, 0, 40),
 		Position = UDim2.new(0, 10, 0, 60),
-		Font = Common.HAND,
+		FontFace = HAND_BOLD,
 		TextSize = Common.TEXT.Body,
-		TextColor3 = Common.INK_SOFT,
+		TextColor3 = INK_SOFT,
 		Text = "No neighbor with that name.",
 		Visible = false,
 		ZIndex = 14,
@@ -242,100 +351,124 @@ function Book.new(gui, deps)
 		ZIndex = 13,
 	}, self.Right)
 	self.Detail = detail
-	local bigCard, bigPhoto, bigCam = Common.polaroid(detail, {
-		Name = "BigPhoto",
-		Size = UDim2.new(0.38, 0, 0.74, 0),
-		Position = UDim2.new(0.03, 0, 0.03, 0),
-		Rotation = -2,
-		Caption = "",
-		CaptionSize = Common.TEXT.Body,
-		CaptionHeight = 30,
-		PhotoColor = Color3.fromRGB(214, 204, 178),
-		Ambient = Color3.fromRGB(190, 190, 190),
-		Tint = Color3.fromRGB(245, 240, 230),
-		ZIndex = 14,
-	})
-	Common.tape(bigCard, UDim2.new(0.5, 0, 0, 0), 3, 17)
-	self.BigPhoto, self.BigCam = bigPhoto, bigCam
-	bigPhoto:GetPropertyChangedSignal("AbsoluteSize"):Connect(function()
+	local big = photoPrint(detail, {Name = "BigPhoto", Rotation = -1.5, CaptionSize = 34, ZIndex = 14})
+	self.Big = big
+	self.BigClip = make("ImageLabel", {
+		Name = "Clip",
+		AnchorPoint = Vector2.new(0.5, 0),
+		Position = UDim2.new(0.2, 0, 0, -8),
+		Size = UDim2.fromOffset(35, 75),
+		Rotation = 4,
+		BackgroundTransparency = 1,
+		Image = BookArt.Clip,
+		ZIndex = 20,
+	}, big.Card)
+	big.Image:GetPropertyChangedSignal("AbsoluteSize"):Connect(function()
 		if self.BigRefit then
 			self.BigRefit()
 		end
 	end)
-	self.BigCaption = bigCard.Caption
-	Common.fit(self.BigCaption, 11, 20)
 	self.Seen = label(detail, {
-		Size = UDim2.new(0.38, 0, 0.14, 0),
-		Position = UDim2.new(0.03, 0, 0.82, 0),
-		Font = Common.HAND,
-		TextColor3 = Common.RED,
+		Name = "Seen",
+		FontFace = HAND_BOLD,
+		TextColor3 = Color3.fromRGB(142, 34, 26),
 		TextXAlignment = Enum.TextXAlignment.Center,
-		TextYAlignment = Enum.TextYAlignment.Top,
+		TextYAlignment = Enum.TextYAlignment.Center,
 		ZIndex = 14,
 	})
-	Common.fit(self.Seen, 11, 18)
+	Common.fit(self.Seen, 12, 23)
 
 	local rowsArea = make("Frame", {
 		Name = "Rows",
-		Size = UDim2.new(0.54, 0, 0.94, 0),
-		Position = UDim2.new(0.44, 0, 0.03, 0),
 		BackgroundTransparency = 1,
 		ZIndex = 14,
 	}, detail)
+	self.RowsArea = rowsArea
 	make("UIListLayout", {
 		FillDirection = Enum.FillDirection.Vertical,
 		SortOrder = Enum.SortOrder.LayoutOrder,
-		Padding = UDim.new(0, 4),
 	}, rowsArea)
 	self.Rows = {}
 	for i, def in ipairs(ROWS) do
 		local row = make("Frame", {
-			Size = UDim2.new(1, 0, 1 / #ROWS, -4),
-			BackgroundColor3 = Common.PAPER_DARK,
-			BackgroundTransparency = 0.65,
-			BorderSizePixel = 0,
+			Size = UDim2.fromScale(1, (def.Tall or 1) / ROWS_TOTAL),
+			BackgroundTransparency = 1,
 			LayoutOrder = i,
 			ZIndex = 15,
 		}, rowsArea)
-		Common.corner(row, 6)
-		local icon = makeIcon(row, def.Icon, 16)
+		if i < #ROWS then
+			-- Renglon de la libreta
+			make("Frame", {
+				Name = "Rule",
+				AnchorPoint = Vector2.new(0, 1),
+				Position = UDim2.fromScale(0, 1),
+				Size = UDim2.new(1, 0, 0, 1),
+				BackgroundColor3 = Color3.fromRGB(120, 86, 48),
+				BackgroundTransparency = 0.55,
+				BorderSizePixel = 0,
+				ZIndex = 15,
+			}, row)
+		end
+		local icon = makeIcon(row, 16)
 		local title = label(row, {
-			Size = UDim2.new(0.8, -52, 0.34, 0),
-			Position = UDim2.new(0, 52, 0.04, 0),
-			Font = Common.TYPE,
-			TextColor3 = Common.INK_SOFT,
+			FontFace = PRINT,
+			TextColor3 = INK_SOFT,
 			TextXAlignment = Enum.TextXAlignment.Left,
+			TextWrapped = false,
 			Text = def.Title,
 			ZIndex = 16,
 		})
-		Common.fit(title, 8, 13)
+		Common.fit(title, 12, 16)
 		local value = label(row, {
-			Size = UDim2.new(0.8, -52, 0.6, 0),
-			Position = UDim2.new(0, 52, 0.36, 0),
-			Font = Common.TYPE,
-			TextColor3 = Common.INK,
+			FontFace = PRINT_BOLD,
+			TextColor3 = INK,
 			TextXAlignment = Enum.TextXAlignment.Left,
+			TextWrapped = false,
 			ZIndex = 16,
 		})
-		Common.fit(value, 11, 22)
-		self.Rows[def.Key] = {Value = value, Icon = icon}
+		Common.fit(value, 13, 28)
+		self.Rows[def.Key] = {Value = value, Icon = icon, Title = title}
 	end
+
+	-- Hoja que se da vuelta al cambiar de vecino (tapa la pagina derecha y se encoge hacia el lomo)
+	local flip = make("Frame", {
+		Name = "Flip",
+		Size = UDim2.fromScale(1, 1),
+		BackgroundColor3 = Common.PAPER,
+		BorderSizePixel = 0,
+		ClipsDescendants = true,
+		Visible = false,
+		ZIndex = 30,
+	}, self.Right)
+	backdrop(flip, BookArt.PageRight, {ZIndex = 30})
+	local flipShade = make("Frame", {
+		Size = UDim2.fromScale(1, 1),
+		BackgroundColor3 = Color3.fromRGB(40, 24, 10),
+		BackgroundTransparency = 0.45,
+		BorderSizePixel = 0,
+		ZIndex = 31,
+	}, flip)
+	make("UIGradient", {Transparency = NumberSequence.new(1, 0)}, flipShade)
+	self.Flip = flip
+
+	-- Papel de las pestanas de una sola hoja (queda quieto mientras el contenido se desliza)
+	self.WidePage = make("Frame", {Name = "WidePage", BackgroundColor3 = Common.PAPER, BorderSizePixel = 0, Visible = false, ZIndex = 14}, root)
+	backdrop(self.WidePage, BookArt.PageWide)
 
 	-- Pestana anomalias: tarjetas en una cuadricula con scroll
 	local anomalyArea = make("ScrollingFrame", {
 		Name = "Anomalies",
 		Position = UDim2.new(0.015, 0, 0, 50),
 		Size = UDim2.new(0.97, 0, 1, -104),
-		BackgroundColor3 = Common.PAPER,
+		BackgroundTransparency = 1,
 		BorderSizePixel = 0,
 		ScrollBarThickness = 6,
-		ScrollBarImageColor3 = Common.INK_SOFT,
+		ScrollBarImageColor3 = INK_SOFT,
 		CanvasSize = UDim2.new(),
 		AutomaticCanvasSize = Enum.AutomaticSize.Y,
 		Visible = false,
 		ZIndex = 15,
 	}, root)
-	Common.agePaper(anomalyArea, 23)
 	self.AnomalyGridLayout = make("UIGridLayout", {
 		CellSize = UDim2.new(0.2, -10, 0, 104),
 		CellPadding = UDim2.new(0, 8, 0, 8),
@@ -347,67 +480,71 @@ function Book.new(gui, deps)
 	for i, a in ipairs(deps.Config.Anomalies) do
 		local card = make("Frame", {
 			Name = a.Id,
-			BackgroundColor3 = Color3.fromRGB(244, 240, 230),
+			BackgroundColor3 = Color3.fromRGB(243, 238, 224),
 			BorderSizePixel = 0,
 			LayoutOrder = i,
 			ZIndex = 16,
 		}, anomalyArea)
-		Common.stroke(card, Color3.fromRGB(150, 140, 120), 1, 0.4)
+		Common.corner(card, 3)
+		Common.stroke(card, Color3.fromRGB(120, 92, 58), 1, 0.45)
 		local photo = make("Frame", {
 			Name = "Photo",
-			Size = UDim2.new(1, -10, 0.42, 0),
-			Position = UDim2.new(0, 5, 0, 5),
+			Size = UDim2.new(1, -12, 0.4, 0),
+			Position = UDim2.new(0, 6, 0, 6),
 			BackgroundColor3 = Color3.fromRGB(12, 12, 14),
 			BorderSizePixel = 0,
 			ZIndex = 17,
 		}, card)
+		make("UIGradient", {Rotation = 60, Color = ColorSequence.new(Color3.new(1, 1, 1), Color3.fromRGB(150, 150, 150))}, photo)
 		local stamp = label(photo, {
 			Size = UDim2.new(1, -6, 1, -6),
 			Position = UDim2.new(0, 3, 0, 3),
-			Font = Common.TYPE,
-			TextColor3 = Color3.fromRGB(90, 90, 90),
+			FontFace = PRINT_BOLD,
+			TextColor3 = Color3.fromRGB(110, 110, 110),
 			Text = "?",
 			TextXAlignment = Enum.TextXAlignment.Center,
 			TextYAlignment = Enum.TextYAlignment.Center,
 			ZIndex = 18,
 		})
-		Common.fit(stamp, 10, 22)
+		Common.fit(stamp, 12, 22)
 		local caption = label(card, {
-			Size = UDim2.new(1, -8, 0.5, -6),
-			Position = UDim2.new(0, 4, 0.46, 2),
-			Font = Common.HAND,
-			TextColor3 = Common.INK_SOFT,
-			TextYAlignment = Enum.TextYAlignment.Top,
+			Size = UDim2.new(1, -10, 0.6, -14),
+			Position = UDim2.new(0, 5, 0.4, 9),
+			FontFace = HAND_BOLD,
+			TextColor3 = INK_SOFT,
+			TextYAlignment = Enum.TextYAlignment.Center,
 			Text = "???",
 			ZIndex = 18,
 		})
-		Common.fit(caption, 11, 17)
+		Common.fit(caption, 12, 19)
 		self.AnomalyCards[a.Id] = {Photo = photo, Stamp = stamp, Caption = caption, Name = a.Name}
 	end
+
+	-- Pestana monstruos: que hace cada uno y como se va
+	self.Monsters = BookMonsters.new(root, deps.Config)
 
 	-- Pestana reglas
 	local rules = make("ScrollingFrame", {
 		Name = "Rules",
 		Position = UDim2.new(0.015, 0, 0, 50),
 		Size = UDim2.new(0.97, 0, 1, -104),
-		BackgroundColor3 = Common.PAPER,
+		BackgroundTransparency = 1,
 		BorderSizePixel = 0,
 		ScrollBarThickness = 6,
-		ScrollBarImageColor3 = Common.INK_SOFT,
+		ScrollBarImageColor3 = INK_SOFT,
 		CanvasSize = UDim2.new(),
 		AutomaticCanvasSize = Enum.AutomaticSize.Y,
 		Visible = false,
 		ZIndex = 15,
 	}, root)
-	Common.agePaper(rules, 24)
 	self.RulesBody = label(rules, {
 		Size = UDim2.new(1, -28, 0, 0),
 		Position = UDim2.new(0, 14, 0, 10),
 		AutomaticSize = Enum.AutomaticSize.Y,
-		Font = Common.TYPE,
+		FontFace = PRINT,
 		TextSize = Common.TEXT.Body,
-		LineHeight = 1.15,
-		TextColor3 = Common.INK,
+		LineHeight = 1.25,
+		TextColor3 = INK,
 		TextXAlignment = Enum.TextXAlignment.Left,
 		TextYAlignment = Enum.TextYAlignment.Top,
 		Text = deps.RulesText or "",
@@ -432,12 +569,12 @@ function Book.new(gui, deps)
 		Size = UDim2.new(1, -124, 1, -6),
 		Position = UDim2.new(0, 8, 0, 3),
 		Font = Common.UI_BOLD,
-		TextColor3 = Common.INK,
+		TextColor3 = INK,
 		TextXAlignment = Enum.TextXAlignment.Left,
 		ZIndex = 21,
 	})
 	Common.fit(self.CoachText, 10, 15)
-	self.CoachNext = button(coach, "Next", Color3.fromRGB(58, 84, 52), {
+	self.CoachNext = button(coach, "OK", Color3.fromRGB(58, 84, 52), {
 		Size = UDim2.new(0, 106, 0, 34),
 		Position = UDim2.new(1, -112, 0.5, -17),
 		TextSize = Common.TEXT.Small,
@@ -460,8 +597,8 @@ function Book.new(gui, deps)
 	self.PageLabel = label(root, {
 		Size = UDim2.new(0.56, -130, 0, 40),
 		Position = UDim2.new(0.425, 65, 1, -48),
-		Font = Common.TYPE,
-		TextColor3 = Color3.fromRGB(235, 220, 185),
+		FontFace = PRINT,
+		TextColor3 = Color3.fromRGB(240, 226, 194),
 		Text = "",
 		TextXAlignment = Enum.TextXAlignment.Center,
 		TextYAlignment = Enum.TextYAlignment.Center,
@@ -481,6 +618,9 @@ function Book.new(gui, deps)
 	self.TabAnomalies.Activated:Connect(function()
 		self:SetTab("Anomalies")
 	end)
+	self.TabMonsters.Activated:Connect(function()
+		self:SetTab("Monsters")
+	end)
 	self.TabRules.Activated:Connect(function()
 		self:SetTab("Rules")
 	end)
@@ -499,6 +639,10 @@ function Book.new(gui, deps)
 		end
 	end)
 
+	self.Right:GetPropertyChangedSignal("AbsoluteSize"):Connect(function()
+		self:LayoutDetail()
+	end)
+
 	self:SetTab("Neighbors")
 	Common.OnLayout(function(Z)
 		self:Layout(Z)
@@ -510,20 +654,21 @@ end
 -- y la letra es mas chica pero legible; PC: como siempre.
 function Book:Layout(Z)
 	local c = Z.Compact
-	local head = if c then 34 else 50
-	local foot = if c then 40 else 54
+	local head = if c then 48 else 50
+	local foot = if c then 48 else 54
 	local root = self.Root
 	if c then
 		root.Position = UDim2.new(0.5, 0, 0, 4)
-		root.Size = UDim2.new(1, -16, 1, -8)
+		root.Size = UDim2.new(1, -12, 1, -8)
 	else
 		root.Position = UDim2.new(0.5, 0, 0, 56)
 		root.Size = UDim2.new(0.97, 0, 1, -64)
 	end
-	-- Encabezado
-	local tabW, tabH, tabY = if c then 92 else 124, if c then 26 else 36, if c then 4 else 6
-	local gap = tabW + (if c then 6 else 6)
-	for i, b in ipairs({self.TabNeighbors, self.TabAnomalies, self.TabRules}) do
+	-- Encabezado (en celular los botones miden 44 para tocarlos sin fallar)
+	-- Cuatro pestanas: en pantallas angostas se encogen para dejar lugar a quien esta en la ventanilla y a la X
+	local tabW, tabH, tabY = if c then math.clamp(math.floor((Z.W - 250) / 4) - 4, 74, 94) else 118, if c then 42 else 36, if c then 3 else 6
+	local gap = tabW + (if c then 4 else 6)
+	for i, b in ipairs({self.TabNeighbors, self.TabAnomalies, self.TabMonsters, self.TabRules}) do
 		b.Size = UDim2.new(0, tabW, 0, tabH)
 		b.Position = UDim2.new(0, 8 + (i - 1) * gap, 0, tabY)
 		local k = b:FindFirstChildOfClass("UITextSizeConstraint")
@@ -531,26 +676,56 @@ function Book:Layout(Z)
 			k.MaxTextSize = if c then 14 else 17
 		end
 	end
-	local used = 8 + 3 * gap + 6
-	self.Counters.Size = UDim2.new(1, -(used + (if c then 56 else 66)), 0, tabH)
-	self.Counters.Position = UDim2.new(0, used, 0, tabY)
-	self.CloseButton.Size = UDim2.new(0, if c then 44 else 52, 0, tabH)
-	self.CloseButton.Position = UDim2.new(1, -(if c then 50 else 60), 0, tabY)
-	self.CloseButton.TextSize = if c then 16 else Common.TEXT.Large
+	local used = 8 + 4 * gap + 6
+	local closeW = if c then 54 else 52
+	local closeH = if c then 44 else 36
+	for _, o in ipairs({self.Counters, self.Bookmark, self.Alert}) do
+		o.Size = UDim2.new(1, -(used + closeW + 14), 0, tabH - (if o == self.Counters then 0 else 4))
+		o.Position = UDim2.new(0, used, 0, tabY + (if o == self.Counters then 0 else 2))
+	end
+	self.CloseButton.Size = UDim2.new(0, closeW, 0, closeH)
+	self.CloseButton.Position = UDim2.new(1, -(closeW + 6), 0, if c then 2 else tabY)
+	self.CloseButton.TextSize = if c then 18 else Common.TEXT.Large
 	-- Paginas
 	if c then
-		self.Left.Position, self.Left.Size = UDim2.new(0.012, 0, 0, head), UDim2.new(0.37, 0, 1, -(head + foot))
-		self.Right.Position, self.Right.Size = UDim2.new(0.39, 0, 0, head), UDim2.new(0.598, 0, 1, -(head + foot))
+		self.Left.Position, self.Left.Size = UDim2.new(0.014, 0, 0, head), UDim2.new(0.36, 0, 1, -(head + foot))
+		self.Right.Position, self.Right.Size = UDim2.new(0.374, 0, 0, head), UDim2.new(0.612, 0, 1, -(head + foot))
 	else
 		self.Left.Position, self.Left.Size = UDim2.new(0.015, 0, 0, head), UDim2.new(0.40, 0, 1, -(head + foot))
-		self.Right.Position, self.Right.Size = UDim2.new(0.425, 0, 0, head), UDim2.new(0.56, 0, 1, -(head + foot))
+		self.Right.Position, self.Right.Size = UDim2.new(0.415, 0, 0, head), UDim2.new(0.57, 0, 1, -(head + foot))
 	end
-	for _, area in ipairs({self.AnomalyArea, self.RulesArea}) do
+	for _, area in ipairs({self.AnomalyArea, self.Monsters.Frame, self.RulesArea, self.WidePage}) do
+		-- Estas hojas no usan las flechas de pagina: llegan hasta abajo
 		area.Position = UDim2.new(0.015, 0, 0, head)
-		area.Size = UDim2.new(0.97, 0, 1, -(head + foot))
+		area.Size = UDim2.new(0.97, 0, 1, -(head + 10))
+	end
+	self.Monsters.Layout(c)
+	-- Foto a la izquierda y ficha a la derecha. La foto guarda su proporcion (440x560) y llena el alto que hay.
+	self.CompactRows = c
+	self:LayoutDetail()
+	for _, row in pairs(self.Rows) do
+		local title, value = row.Title, row.Value
+		-- El icono nunca es mas alto que su renglon
+		local rowH = (self.Right.AbsoluteSize.Y / math.max(Z.Scale, 0.01) - (if c then 8 else 28)) / ROWS_TOTAL
+		local icon = math.clamp(math.floor(rowH - 4), 26, if c then 36 else 66)
+		row.Icon.Holder.Size = UDim2.fromOffset(icon, icon)
+		row.Icon.Holder.Position = UDim2.new(0, if c then 2 else 6, 0.5, 0)
+		local x = icon + (if c then 10 else 20)
+		if c then
+			-- Una sola linea: el nombre del dato y su valor
+			title.Position, title.Size = UDim2.new(0, x, 0, 0), UDim2.new(0.42, -x + 34, 1, 0)
+			value.Position, value.Size = UDim2.new(0.42, 36, 0, 0), UDim2.new(0.58, -40, 1, 0)
+		else
+			title.Position, title.Size = UDim2.new(0, x, 0.1, 0), UDim2.new(1, -x - 8, 0.28, 0)
+			value.Position, value.Size = UDim2.new(0, x, 0.38, 0), UDim2.new(1, -x - 8, 0.52, 0)
+		end
+		local k = value:FindFirstChildOfClass("UITextSizeConstraint")
+		if k then
+			k.MaxTextSize = if c then 18 else 28
+		end
 	end
 	-- Busqueda y cuadricula de vecinos
-	local sh = if c then 26 else 34
+	local sh = if c then 30 else 34
 	self.SearchBox.Size = UDim2.new(1, -16, 0, sh)
 	self.SearchBox.Position = UDim2.new(0, 8, 0, 6)
 	self.SearchBox.TextSize = if c then 14 else Common.TEXT.Body
@@ -559,32 +734,58 @@ function Book:Layout(Z)
 	self.NoResults.Position = UDim2.new(0, 10, 0, sh + 18)
 	self.NoResults.TextSize = if c then 14 else Common.TEXT.Body
 	if c then
-		self.NeighborGridLayout.CellSize = UDim2.new(1 / 3, -5, 0, 90)
-		self.NeighborGridLayout.CellPadding = UDim2.new(0, 4, 0, 5)
-		self.AnomalyGridLayout.CellSize = UDim2.new(0.25, -8, 0, 84)
+		-- Que la primera fila entre completa, con su nombre
+		local room = Z.H - 8 - (head + foot) - (sh + 16) - 14
+		self.NeighborGridLayout.CellSize = UDim2.new(1 / 2, -4, 0, math.clamp(room, 96, 140))
+		self.NeighborGridLayout.CellPadding = UDim2.new(0, 2, 0, 0)
+		self.AnomalyGridLayout.CellSize = UDim2.new(0.25, -8, 0, 98)
 		self.AnomalyGridLayout.CellPadding = UDim2.new(0, 6, 0, 6)
-		self.RulesBody.TextSize = 15
+		self.RulesBody.TextSize = 14
 	else
-		self.NeighborGridLayout.CellSize = UDim2.new(1 / 3, -8, 0, 112)
-		self.NeighborGridLayout.CellPadding = UDim2.new(0, 6, 0, 8)
-		self.AnomalyGridLayout.CellSize = UDim2.new(0.2, -10, 0, 104)
+		self.NeighborGridLayout.CellSize = UDim2.new(1 / 3, -4, 0, 176)
+		self.NeighborGridLayout.CellPadding = UDim2.new(0, 2, 0, 2)
+		self.AnomalyGridLayout.CellSize = UDim2.new(0.2, -10, 0, 124)
 		self.AnomalyGridLayout.CellPadding = UDim2.new(0, 8, 0, 8)
 		self.RulesBody.TextSize = Common.TEXT.Body
 	end
-	-- Pie: aviso del tutorial y flechas
-	local fh = if c then 32 else 40
-	self.Coach.Position = UDim2.new(0.012, 0, 1, -(fh + 6))
-	self.Coach.Size = UDim2.new(0.5, 0, 0, fh + 2)
-	self.CoachNext.Size = UDim2.new(0, if c then 84 else 106, 0, fh - 6)
-	self.CoachNext.Position = UDim2.new(1, -(if c then 90 else 112), 0.5, -(fh - 6) // 2)
-	self.CoachText.Size = UDim2.new(1, -(if c then 104 else 124), 1, -6)
-	local arrowW = if c then 48 else 60
+	-- Pie: aviso del tutorial (bajo la pagina izquierda) y flechas (bajo la derecha)
+	local fh = if c then 44 else 42
+	self.Coach.Position = UDim2.new(0.012, 0, 1, -(fh + 2))
+	self.Coach.Size = UDim2.new(if c then 0.37 else 0.40, 0, 0, fh)
+	self.CoachNext.Size = UDim2.new(0, if c then 68 else 96, 0, fh - 6)
+	self.CoachNext.Position = UDim2.new(1, -(if c then 72 else 102), 0.5, -(fh - 6) // 2)
+	self.CoachText.Size = UDim2.new(1, -(if c then 82 else 114), 1, -4)
+	self.CoachText.Position = UDim2.new(0, 8, 0, 2)
+	local arrowW = if c then 56 else 60
 	self.Prev.Size = UDim2.new(0, arrowW, 0, fh)
-	self.Prev.Position = UDim2.new(if c then 0.39 else 0.425, 0, 1, -(fh + 6))
+	self.Prev.Position = UDim2.new(if c then 0.374 else 0.415, 0, 1, -(fh + 2))
 	self.Next.Size = UDim2.new(0, arrowW, 0, fh)
-	self.Next.Position = UDim2.new(0.988, -arrowW, 1, -(fh + 6))
+	self.Next.Position = UDim2.new(0.988, -arrowW, 1, -(fh + 2))
 	self.PageLabel.Size = UDim2.new(if c then 0.598 else 0.56, -(arrowW * 2 + 10), 0, fh)
-	self.PageLabel.Position = UDim2.new(if c then 0.39 else 0.425, arrowW + 5, 1, -(fh + 6))
+	self.PageLabel.Position = UDim2.new(if c then 0.374 else 0.415, arrowW + 5, 1, -(fh + 2))
+end
+
+-- Foto grande y ficha: la foto usa todo el alto libre sin pasar del 42% del ancho; debajo, si ya vino a la ventanilla
+function Book:LayoutDetail()
+	local c = self.CompactRows
+	local size = self.Right.AbsoluteSize / math.max(Common.Z.Scale, 0.01)
+	if size.X < 60 or size.Y < 60 then
+		return
+	end
+	local seenH = if c then 22 else 40
+	local gutter = if c then 14 else 26 -- la sombra del lomo
+	local h = size.Y - seenH - (if c then 6 else 20)
+	local w = math.min(h * 440 / 560, size.X * (if c then 0.36 else 0.43))
+	h = w * 560 / 440
+	local top = math.max(if c then 0 else 6, (size.Y - seenH - h) / 2)
+	self.Big.Card.Size = UDim2.fromOffset(w, h)
+	self.Big.Card.Position = UDim2.fromOffset(gutter, top)
+	self.BigClip.Size = if c then UDim2.fromOffset(21, 45) else UDim2.fromOffset(35, 75)
+	self.Seen.Position = UDim2.fromOffset(gutter, top + h - (if c then 2 else 0))
+	self.Seen.Size = UDim2.fromOffset(w, seenH)
+	local x = gutter + w + (if c then 8 else 20)
+	self.RowsArea.Position = UDim2.new(0, x, 0, if c then 4 else 14)
+	self.RowsArea.Size = UDim2.new(1, -x - (if c then 8 else 18), 1, if c then -8 else -28)
 end
 
 -- Modelo para el retrato: PortraitSource si existe, si no el CharacterBuilder de siempre
@@ -691,6 +892,50 @@ local function frame(cam, photo, model, kind, big)
 	return refit
 end
 
+-- Las laminas se piden en cuanto carga el juego, no al abrir el cuaderno. El estado que devuelve PreloadAsync no es de fiar
+-- (da Failure en imagenes que si se ven): si una foto no aparecio lo dice su propio IsLoaded (ver FillPage).
+task.spawn(function()
+	local pending = {BookArt.PageLeft, BookArt.PageRight, BookArt.PageWide, BookArt.Leather, BookArt.Photo, BookArt.Clip}
+	for _, id in ipairs(BookArt.Sheets) do
+		table.insert(pending, id)
+	end
+	ContentProvider:PreloadAsync(pending)
+end)
+local failedSheets = {} -- [lamina] = true: paso el tiempo y el telefono no la mostro; esas fotos se dibujan en vivo
+
+-- Pone la foto del vecino en un marco. Sin foto en BookArt (o si no cargo), dibuja su modelo en vivo.
+-- Devuelve la funcion que reencuadra el modelo (nil con foto).
+function Book:SetPrint(print, n, big)
+	local old = print.Image:FindFirstChild("Live")
+	if old then
+		old:Destroy()
+	end
+	local sheet = BookArt.FaceSheet(n.Id)
+	if BookArt.Set(print.Image, n.Id) and not failedSheets[sheet] then
+		return nil
+	end
+	return self:DrawLive(print, n, big)
+end
+
+function Book:DrawLive(print, n, big)
+	local live = make("ViewportFrame", {
+		Name = "Live",
+		Size = UDim2.fromScale(1, 1),
+		BackgroundTransparency = 1,
+		Ambient = Color3.fromRGB(170, 170, 170),
+		LightColor = Color3.fromRGB(235, 230, 220),
+		LightDirection = Vector3.new(-0.4, -1, 0.5),
+		ZIndex = print.Image.ZIndex + 1,
+	}, print.Image)
+	local cam = make("Camera", {}, live)
+	live.CurrentCamera = cam
+	local model, kind = self:Portrait(n)
+	model.Parent = live
+	local refit = frame(cam, live, model, kind, big)
+	live:GetPropertyChangedSignal("AbsoluteSize"):Connect(refit)
+	return refit
+end
+
 function Book:BuildPortraits()
 	if self.Built then
 		return
@@ -698,23 +943,15 @@ function Book:BuildPortraits()
 	self.Built = true
 	local deps = self.Deps
 	for i, n in ipairs(deps.Config.Neighbors) do
-		local card, photo, cam = Common.polaroid(self.NeighborGrid, {
+		local print = photoPrint(self.NeighborGrid, {
 			Name = n.Id,
-			Size = UDim2.new(),
 			Caption = n.Name,
-			CaptionSize = Common.TEXT.Small,
-			CaptionHeight = 24,
-			PhotoColor = Color3.fromRGB(214, 204, 178),
-			Ambient = Color3.fromRGB(190, 190, 190),
-			Tint = Color3.fromRGB(245, 240, 230),
+			CaptionSize = 19,
 			LayoutOrder = i,
 			ZIndex = 14,
 		})
-		Common.fit(card.Caption, 9, 15)
-		local model, kind = self:Portrait(n)
-		model.Parent = photo
-		local refit = frame(cam, photo, model, kind, false)
-		photo:GetPropertyChangedSignal("AbsoluteSize"):Connect(refit)
+		local card = print.Card
+		self:SetPrint(print, n, false)
 		local hit = make("TextButton", {
 			Size = UDim2.new(1, 0, 1, 0),
 			BackgroundTransparency = 1,
@@ -725,7 +962,28 @@ function Book:BuildPortraits()
 			self:Select(i)
 			deps.Sounds.Play("PageFlip")
 		end)
-		self.Cards[i] = {Card = card, Caption = card.Caption}
+		-- Marco de la foto elegida
+		local frameLine = make("Frame", {
+			Name = "Selected",
+			Position = UDim2.fromScale(0.045, 0.036),
+			Size = UDim2.fromScale(0.91, 0.928),
+			BackgroundTransparency = 1,
+			Visible = false,
+			ZIndex = 19,
+		}, card)
+		Common.stroke(frameLine, Color3.fromRGB(176, 36, 28), 3, 0)
+		-- Cinta roja: este es el que esta en la ventanilla
+		local ribbon = make("Frame", {
+			Name = "Ribbon",
+			Size = UDim2.fromOffset(16, 34),
+			Position = UDim2.new(1, -34, 0, 2),
+			BackgroundColor3 = Common.RED,
+			BorderSizePixel = 0,
+			Visible = false,
+			ZIndex = 21,
+		}, card)
+		Common.stroke(ribbon, Color3.fromRGB(255, 214, 90), 2, 0)
+		self.Cards[i] = {Print = print, Card = card, Caption = print.Caption, Frame = frameLine, Ribbon = ribbon}
 	end
 	self:ApplyFilter()
 	self:Select(self.Selected)
@@ -773,6 +1031,42 @@ function Book:Step(dir)
 	self.Deps.Sounds.Play("PageFlip")
 end
 
+-- Da vuelta la hoja. dir 1 = siguiente (la hoja se encoge hacia el lomo), -1 = anterior (vuelve desde el lomo).
+-- change() cambia el contenido cuando la hoja lo tapa. Con movimiento reducido se cambia sin animar.
+function Book:Turn(dir, change)
+	local flip = self.Flip
+	self.TurnId = (self.TurnId or 0) + 1
+	local id = self.TurnId
+	if GuiService.ReducedMotionEnabled or not self.Root.Visible then
+		flip.Visible = false
+		change()
+		return
+	end
+	if dir > 0 then
+		change()
+		flip.Size = UDim2.fromScale(1, 1)
+		flip.Visible = true
+		local tween = TweenService:Create(flip, TweenInfo.new(FLIP_TIME, Enum.EasingStyle.Cubic, Enum.EasingDirection.InOut), {Size = UDim2.fromScale(0, 1)})
+		tween.Completed:Once(function()
+			if self.TurnId == id then
+				flip.Visible = false
+			end
+		end)
+		tween:Play()
+	else
+		flip.Size = UDim2.fromScale(0, 1)
+		flip.Visible = true
+		local tween = TweenService:Create(flip, TweenInfo.new(FLIP_TIME, Enum.EasingStyle.Cubic, Enum.EasingDirection.InOut), {Size = UDim2.fromScale(1, 1)})
+		tween.Completed:Once(function()
+			if self.TurnId == id then
+				change()
+				flip.Visible = false
+			end
+		end)
+		tween:Play()
+	end
+end
+
 function Book:Select(i)
 	local deps = self.Deps
 	local n = deps.Config.Neighbors[i]
@@ -781,12 +1075,7 @@ function Book:Select(i)
 	end
 	self.Selected = i
 	for j, c in ipairs(self.Cards) do
-		local stroke = c.Card:FindFirstChildOfClass("UIStroke")
-		if stroke then
-			stroke.Color = if j == i then Common.RED else Color3.fromRGB(150, 140, 120)
-			stroke.Thickness = if j == i then 3 else 1
-			stroke.Transparency = if j == i then 0 else 0.4
-		end
+		c.Frame.Visible = j == i
 	end
 	-- Con 20 vecinos la grilla hace scroll: lleva la pagina elegida a la vista
 	pcall(function()
@@ -802,39 +1091,92 @@ function Book:Select(i)
 			end
 		end
 	end)
-	Common.clearModels(self.BigPhoto)
-	local model, kind = self:Portrait(n)
-	model.Parent = self.BigPhoto
-	self.BigRefit = frame(self.BigCam, self.BigPhoto, model, kind, true)
-	self.BigCaption.Text = n.Name
-
-	local product = deps.Config.GetProduct(n.Order)
-	local values = {
-		Shirt = n.Shirt,
-		Pants = n.Pants,
-		Glasses = yesNo(n.Glasses),
-		Hat = yesNo(n.Hat),
-		Pet = n.Pet,
-		Buys = product and product.Name or n.Order,
-		Owes = if (n.Owes or 0) > 0 then "$" .. tostring(n.Owes) else "Nothing",
-	}
-	for key, row in pairs(self.Rows) do
-		row.Value.Text = values[key]
+	-- Mientras una hoja vuelve desde el lomo, lo ultimo elegido manda
+	local from = self.ShownPage
+	self.ShownPage = i
+	local function fill()
+		self:FillPage(deps.Config.Neighbors[self.Selected])
 	end
-	local colors = deps.Config.Colors
-	for _, p in ipairs(self.Rows.Shirt.Icon.Tint) do
-		p.BackgroundColor3 = colors[n.Shirt] or Color3.new(1, 1, 1)
+	if from == nil or from == i then
+		fill()
+	else
+		self:Turn(if i > from then 1 else -1, fill)
 	end
-	for _, p in ipairs(self.Rows.Pants.Icon.Tint) do
-		p.BackgroundColor3 = colors[n.Pants] or Color3.fromRGB(50, 50, 50)
-	end
-	-- Lo que no tiene se ve apagado
-	self.Rows.Glasses.Icon.Holder.GroupTransparency = if n.Glasses then 0 else 0.75
-	self.Rows.Hat.Icon.Holder.GroupTransparency = if n.Hat then 0 else 0.75
-	self.Rows.Pet.Icon.Holder.GroupTransparency = if n.Pet and n.Pet ~= "None" then 0 else 0.75
-	self.Rows.Owes.Icon.Holder.GroupTransparency = if (n.Owes or 0) > 0 then 0 else 0.6
 	self:RefreshSeen()
 	self:UpdatePageLabel()
+	self:CheckFound()
+end
+
+-- Foto y ficha de la pagina derecha
+function Book:FillPage(n)
+	local config = self.Deps.Config
+	self.BigRefit = self:SetPrint(self.Big, n, true)
+	-- Ultimo respaldo: la lamina bajo pero el telefono no la pudo mostrar
+	self.FillId = (self.FillId or 0) + 1
+	local fillId = self.FillId
+	task.delay(8, function()
+		if self.FillId == fillId and self.Root.Visible and self.Right.Visible and not self.Big.Image.IsLoaded
+			and not self.Big.Image:FindFirstChild("Live") then
+			local sheet = BookArt.FaceSheet(n.Id)
+			warn("Cuaderno: no se ve la lamina " .. tostring(sheet) .. "; sus fotos se dibujan en vivo")
+			failedSheets[sheet or ""] = true
+			self.BigRefit = self:DrawLive(self.Big, n, true)
+			for i, other in ipairs(self.Deps.Config.Neighbors) do
+				if BookArt.FaceSheet(other.Id) == sheet and self.Cards[i] then
+					self:SetPrint(self.Cards[i].Print, other, false)
+				end
+			end
+		end
+	end)
+	self.Big.Caption.Text = n.Name
+	local product, other = config.GetProduct(n.Order), config.GetProduct(n.Order2)
+	local owes = n.Owes or 0
+	local pet = n.Pet or "None"
+	local colors, rows = config.Colors, self.Rows
+	rows.Shirt.Value.Text = n.Shirt
+	rows.Shirt.Icon.Set("Shirt", colors[n.Shirt])
+	rows.Pants.Value.Text = n.Pants
+	rows.Pants.Icon.Set("Pants", colors[n.Pants])
+	rows.Glasses.Value.Text = yesNo(n.Glasses)
+	rows.Glasses.Icon.Set("Glasses", nil, not n.Glasses)
+	rows.Hat.Value.Text = yesNo(n.Hat)
+	rows.Hat.Icon.Set("Hat", HAT_TINT, not n.Hat)
+	rows.Pet.Value.Text = pet
+	rows.Pet.Icon.Set(if BookArt.Has(pet) then pet else "Dog", nil, pet == "None")
+	rows.Buys.Value.Text = if product and other then product.Name .. "\n" .. other.Name elseif product then product.Name else n.Order
+	rows.Buys.Icon.SetPair(n.Order, n.Order2)
+	rows.Owes.Value.Text = if owes > 0 then "$" .. tostring(owes) else "Nothing"
+	rows.Owes.Icon.Set("Money", nil, owes <= 0)
+end
+
+function Book:CheckFound()
+	self:RefreshHeader()
+end
+
+-- Cabecera: peligro > pestana de la ventanilla > contadores; y la cinta en la tarjeta del vecino
+function Book:RefreshHeader()
+	local alert = self.AlertText
+	self.Alert.Visible = alert ~= nil
+	self.Alert.Text = alert or ""
+	local marked = self.WindowName ~= nil and self.WindowHasPage == true
+	self.Bookmark.Visible = alert == nil and marked
+	if marked then
+		self.Bookmark.Text = string.format("At the window: %s", self.WindowName)
+	end
+	self.Counters.Visible = alert == nil and not marked
+	for i, n in ipairs(self.Deps.Config.Neighbors) do
+		local c = self.Cards[i]
+		if c and c.Ribbon then
+			c.Ribbon.Visible = marked and n.Name == self.WindowName
+		end
+	end
+end
+
+function Book:SetAlert(text)
+	if self.AlertText ~= text then
+		self.AlertText = text
+		self:RefreshHeader()
+	end
 end
 
 -- Abre la pagina de un vecino por su nombre (borra la busqueda para que se vea)
@@ -865,23 +1207,38 @@ function Book:SetTab(tab)
 	self.Left.Visible = neighbors
 	self.Right.Visible = neighbors
 	self.AnomalyArea.Visible = tab == "Anomalies"
+	self.Monsters.Frame.Visible = tab == "Monsters"
 	self.RulesArea.Visible = tab == "Rules"
+	self.WidePage.Visible = not neighbors
 	self.Prev.Visible = neighbors
 	self.Next.Visible = neighbors
 	self.PageLabel.Visible = neighbors
+	if neighbors then
+		self:CheckFound()
+	end
 	local function paint(b, on)
 		b.BackgroundColor3 = if on then Common.PAPER else Common.PAPER_DARK
 	end
 	paint(self.TabNeighbors, neighbors)
 	paint(self.TabAnomalies, tab == "Anomalies")
+	paint(self.TabMonsters, tab == "Monsters")
 	paint(self.TabRules, tab == "Rules")
 end
 
 function Book:SetOpen(open)
+	local was = self.Root.Visible
 	if open then
 		self:BuildPortraits()
 	end
 	self.Root.Visible = open
+	if open then
+		self:LayoutDetail()
+		self:CheckFound()
+		if not was and not GuiService.ReducedMotionEnabled then
+			self.OpenScale.Scale = 0.94
+			TweenService:Create(self.OpenScale, TweenInfo.new(0.22, Enum.EasingStyle.Quint, Enum.EasingDirection.Out), {Scale = 1}):Play()
+		end
+	end
 end
 
 function Book:IsOpen()
@@ -930,7 +1287,7 @@ function Book:Update(state)
 			card.Stamp.Text = if seen then string.upper(area or "STORE") else "?"
 			card.Stamp.TextColor3 = if seen then Color3.fromRGB(220, 200, 160) else Color3.fromRGB(90, 90, 90)
 			card.Caption.Text = if seen then card.Name else "???"
-			card.Caption.TextColor3 = if seen then Common.INK else Common.INK_SOFT
+			card.Caption.TextColor3 = if seen then INK else INK_SOFT
 		end
 	end
 	for i, n in ipairs(config.Neighbors) do
@@ -940,11 +1297,23 @@ function Book:Update(state)
 		end
 		local c = self.Cards[i]
 		if c then
-			c.Caption.TextColor3 = if seen then Common.INK else Common.INK_SOFT
+			c.Caption.TextColor3 = if seen then INK else INK_SOFT
 		end
 	end
 	self.Counters.Text = string.format("Anomalies %d/%d    Customers %d/%d", seenA, #config.Anomalies, seenC, #config.Neighbors)
 	self:RefreshSeen()
+	local window = state.Customer and state.Customer.Name or nil
+	if window ~= self.WindowName then
+		self.WindowName = window
+		self.WindowHasPage = false -- la visita final no tiene pagina
+		for _, n in ipairs(config.Neighbors) do
+			if n.Name == window then
+				self.WindowHasPage = true
+				break
+			end
+		end
+		self:CheckFound()
+	end
 end
 
 return Book

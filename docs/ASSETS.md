@@ -1,5 +1,48 @@
 # Modelos de la Creator Store y generados
 
+## Ronda 11
+
+| Nombre | Origen | Uso |
+|---|---|---|
+| `Assets.Shop11.CanTomato`, `CanCorn`, `CanPeas`, `PastaBlue`, `PastaRed`, `Cereal`, `Crackers`, `JuiceGrape`, `JuiceApple` | Generados en Studio | Góndolas. Un `MeshPart` cada uno; el atributo `Turn` son los grados para que el frente mire a -Z |
+| `Assets.Shop11.BoxClosed`, `BoxOpen` | Generados | Cajas de los estantes y la bodega |
+| `Assets.Shop11.IronBar` | Generado | Barrotes de la ventanilla. Cada barrote debe ser una sola pieza alta: `MonsterNav` los dobla |
+| `Assets.Products.<Id>R9` | Los de `ServerStorage.Ronda10` acomodados | Estantes (menos pan, galletas y donas, que siguen con sus piezas) |
+| `Assets.Wear.VestGreen`, `VestNavy` | Los mismos moldes con textura nueva | Las anteriores están en `ServerStorage.Ronda11.WearR10` |
+
+**Imágenes propias:** cortina 107983741369385, polvo del vidrio 104507653707268 y las láminas de `src/shared/BookArt.lua`. Los iconos de la lámina 2 se modelaron en Blender; las fotos de los monstruos se tomaron dentro del juego. Caja de cartón 101730019074795, retrato de Alice 127043405796408.
+
+## Ronda 10
+
+| Nombre | Origen | Uso |
+|---|---|---|
+| `Assets.Wear.VestGreen` | Generado en Studio, 79314848348774 | Chaleco de empleado |
+| `Assets.Wear.VestNavy` | El mismo molde con textura nueva (103988484063966) | Uniforme de noche |
+| `Assets.Wear.VestOrange` | Generado, 137974073942269 | Chaleco reflectante |
+| `Assets.Wear.Cap` | Generado, 129331560266677 | Las cuatro gorras; se tiñe con `SurfaceAppearance.Color` |
+| `Assets.Cloth.Shirt`, `Pants`, `Skin` | Texturas propias | Tela, mezclilla y piel de los vecinos |
+| `Assets.PetsReal.Dog`, `Cat`, `Bird` | `Pets.Dog` y `Pets.Bird` acomodados; gato generado, 100234929815798 | Mascotas de los vecinos |
+
+`PlayerService` escala la ropa al cuerpo de cada avatar: un `MeshPart` por prenda, mirando hacia -Z.
+
+**`Assets.Cloth` no es solo adorno.** Sin `SurfaceAppearance`, un `Humanoid` pinta cada extremidad completa de un solo color: las manos salían del color de la camisa y la cadera también.
+
+**Imágenes del cuaderno** (`src/shared/BookArt.lua`): papel, cuero, marco, clip e ilustraciones son nuestras. Las fotos de los vecinos se toman en Play con `NeighborRig.Create`, en un cuarto aparte con dos focos, y se suben con `upload_image` (acepta solo direcciones http: se sirve la carpeta con `python -m http.server` en 127.0.0.1). Si cambia el aspecto de un vecino hay que repetir su foto.
+
+## Ronda 9
+
+| Nombre | Origen | Piezas |
+|---|---|---|
+| `Assets.Lobby.TreeR9` | Creator Store 110886239599780 | 1 |
+| `Assets.Lobby.GiftR9` | Generado en Studio (modelo 93265675986534 más textura) | 1 |
+| `ServerStorage.Ronda9.CookiesR9` | Generado en Studio (91008718499255 más textura) | 1 |
+
+El mapa busca primero `Assets.Products.<Id>R9`. Ya no se usan los modelos viejos de Cookies, Donuts, CrunchyChips, Soup, Milk, BubbleSoda, Coffee y Bread.
+
+Creaky Carla usa el avatar de `MrBag` oscurecido y con los brazos más largos. Si algún día existe `Assets.Listener`, se usa ese. Se generaron dos avatares propios y se descartaron: parecían personas normales y no daban miedo.
+
+**Borrados del place:** `Building`, `Building2`, `Safe`, `Corkboard` y `MagazineRack` (mostraban una caja roja "OOF!"). Tampoco modelos con marcas reales.
+
 Viven dentro del place (`ReplicatedStorage.Assets`), no en el repo. El mapa y Mr. Bag los usan si existen; si faltan, se arman con piezas.
 
 ## Productos (`ReplicatedStorage.Assets.Products.<Id>`)

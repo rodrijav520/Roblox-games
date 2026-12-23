@@ -17,8 +17,11 @@ local CustomerService = {}
 
 local markers = workspace:WaitForChild("Store"):WaitForChild("Markers")
 
--- Precalienta los modelos R15 de los vecinos y sus retratos para el cuaderno (en segundo plano)
-NeighborRig.Init()
+-- Precalienta los modelos R15 de los vecinos y sus retratos para el cuaderno (en segundo plano). Solo lo pide el
+-- servidor que va a jugar (GameManager, al empezar la partida): la sala no arma modelos que no usa. Se puede repetir.
+function CustomerService.Prepare()
+	NeighborRig.Init()
+end
 
 local function copyTable(t)
 	local c = {}
@@ -50,14 +53,10 @@ local function applyChange(fake, neighbor, change)
 		fake.Hat = not neighbor.Hat
 	elseif change == "Pet" then
 		fake.Pet = pickOther(Config.Pets, neighbor.Pet)
-	elseif change == "Order" then
-		local ids = {}
-		for _, p in ipairs(Config.Products) do
-			table.insert(ids, p.Id)
-		end
-		fake.Order = pickOther(ids, neighbor.Order)
 	elseif change == "FakeOrder" then
 		fake.FakeOrderName = R.Pick(Config.FakeProducts)
+	elseif change == "Request" then
+		fake.Request = R.Pick(Config.CopycatRequests)
 	elseif change == "Owes" then
 		-- Debe mas o, si ya debia algo, a veces debe menos
 		local step = R.Int(1, 4) * 5
@@ -69,9 +68,19 @@ local function applyChange(fake, neighbor, change)
 	end
 end
 
--- Cambios que se ven a simple vista y cambios dificiles (para las noches avanzadas)
-local CLEAR_CHANGES = {"Shirt", "Hat", "Glasses", "Pet", "FakeOrder"}
-local SUBTLE_CHANGES = {"Owes", "Pants", "Order"}
+-- Cambios que se ven a simple vista y cambios dificiles (para las noches avanzadas).
+-- El pedido delata de dos formas: algo que la tienda no vende (FakeOrder) o pedir entrar o un favor (Request).
+local CLEAR_CHANGES = {"Shirt", "Hat", "Glasses", "Pet", "FakeOrder", "Request"}
+local SUBTLE_CHANGES = {"Owes", "Pants"}
+
+-- Uno de los dos productos de su pagina (Order u Order2). Nadie pide otra cosa que si se venda: seria confuso.
+local FIRST_CHANCE = 0.6
+local function pickOrder(neighbor)
+	if not neighbor.Order2 or R.Chance(FIRST_CHANCE) then
+		return neighbor.Order
+	end
+	return neighbor.Order2
+end
 
 local shuffled = R.Shuffle
 
@@ -93,29 +102,15 @@ local function rankedPool(list)
 end
 
 -- Cambia de 1 a 2 detalles del vecino para crear un Copycat.
--- subtleChance: probabilidad de que cada cambio sea de los dificiles (deuda, pantalon, pedido cambiado)
+-- subtleChance: probabilidad de que cada cambio sea de los dificiles (deuda, pantalon)
 local function makeCopycat(neighbor, howMany, subtleChance)
 	local fake = copyTable(neighbor)
 	local clear = rankedPool(CLEAR_CHANGES)
 	local subtle = rankedPool(SUBTLE_CHANGES)
 	local changes = {}
-	local function take(pool)
-		local change = table.remove(pool, 1)
-		-- Pedido raro y pedido cambiado no van juntos
-		if change == "FakeOrder" or change == "Order" then
-			local other = if change == "FakeOrder" then "Order" else "FakeOrder"
-			for _, p in ipairs({clear, subtle}) do
-				local idx = table.find(p, other)
-				if idx then
-					table.remove(p, idx)
-				end
-			end
-		end
-		return change
-	end
 	for _ = 1, howMany do
 		local pool = if (R.Chance(subtleChance or 0) and #subtle > 0) or #clear == 0 then subtle else clear
-		local change = take(pool)
+		local change = table.remove(pool, 1)
 		if change then
 			applyChange(fake, neighbor, change)
 			table.insert(changes, change)
@@ -378,14 +373,98 @@ local NEIGHBOR_LINES = {
 }
 -- END NEIGHBOR LINES
 
--- Si alguien agrega un vecino a Config sin guion de voz, dice esto (sin voz)
+-- Vecinos de la ronda 9: todavia sin voz grabada (falta pasarlos a tools/voice/lines.json para que entren arriba)
+local UNVOICED_LINES = {
+	MrFrank = {
+		Greet = {"Frank here. I carried mail for thirty years. My feet remember.", "Evening! Frank. No letters tonight, just me.", "It's Frank. I still walk my old route. Habit."},
+		Thanks = "Much obliged. I'll deliver myself home now.",
+		Huh = "Hey! It's Frank! Return to sender?!",
+	},
+	NurseKim = {
+		Greet = {"Hi, it's Kim. Long shift at the clinic. Please be quick.", "Kim here. I haven't sat down since lunch. Yesterday's lunch.", "Evening! Nurse Kim. You look pale. Or is that the light?"},
+		Thanks = "You're a lifesaver. And I would know.",
+		Huh = "Excuse me? It's Kim! I just want to go to bed!",
+	},
+	Rico = {
+		Greet = {"Yo, Rico here! I skated all the way. Fell twice.", "What's up? It's Rico. My mom thinks I'm asleep.", "Rico at the window! Nice pajamas. Oh, that's your uniform."},
+		Thanks = "Sweet, thanks! Catch you later!",
+		Huh = "Bro! It's Rico! Why are you shutting me out?",
+	},
+	MrsDolores = {
+		Greet = {"Dolores here, honey. I brought no cookies. I ate them.", "Good evening. It's Dolores. My bird never stops talking.", "It's Mrs. Dolores! Did you hear that noise? No? Good."},
+		Thanks = "Thank you, honey. Stay warm in there.",
+		Huh = "Honey, it's Dolores! Do you need new glasses?",
+	},
+}
+
+-- Lo que comenta un vecino sobre una anomalia activa (pista dicha; sin voz). Una frase por anomalia, sin decir el
+-- lugar cuando cambia de una vez a otra. Para las que no estan aqui se usa la frase de su zona (Config.AnomalyAreas).
+local ANOMALY_REMARKS = {
+	Calendar = "Whose handprints are those? They're huge.",
+	Photo = "Was Alice's picture always upside down?",
+	ExtraSoda = "Those drinks look very green. I'll have water.",
+	RedLight = "A red light? Are you developing photos?",
+	MovedProduct = "You know your groceries are on the floor?",
+	MissingProduct = "Sold out already? That was fast.",
+	WallClock = "Is that clock supposed to do that?",
+	Radio = "Your radio is whispering. Rude.",
+	Plant = "Your plant took quite a fall.",
+	Chair = "That chair is floating. I'm not asking.",
+	Register = "Your register is wide open, you know.",
+	HookBag = "Did that plastic bag just breathe?",
+	LuckyCat = "Your lucky cat looks... less lucky.",
+	Phone = "Aren't you going to answer that phone?",
+	PriceBoard = "Who wrote those prices? Scary.",
+	GumMachine = "The gumballs are looking at me.",
+	Footprints = "Somebody didn't wipe their feet.",
+	Puddle = "You've got a leak. I hope it's a leak.",
+	FrostedFridge = "Is somebody standing in your fridge?",
+	BookColor = "Your notebook had a rough night.",
+	Broom = "Nice trick with the broom. Stop it.",
+	Candle = "Candles on the floor? Bit early for birthdays.",
+	ShelfTilt = "Sounds like a shelf gave up.",
+	Poster = "Did you write that on the wall?",
+	Basket = "That doll was not there a minute ago.",
+	TVShow = "Did your TV just turn on by itself?",
+	ClockBackwards = "Your clock is going backwards. Lucky you.",
+	SignLetters = "Who taught your signs to spell?",
+	PhotoEyes = "That missing poster keeps looking at me.",
+	CoatStand = "Is that a coat... or a very quiet friend?",
+	CanTower = "Who stacked those cans? An acrobat?",
+	FridgeDoor = "Your fridge door has a mind of its own.",
+	CeilingFan = "Nice fan. Didn't it break weeks ago?",
+	GiantProduct = "I'll take the small size, please.",
+	WelcomeMat = "Your doormat is being very rude.",
+	FloorShadow = "That shadow on your floor... whose is it?",
+	CeilingPrints = "Who walks on your ceiling?",
+	RegisterRings = "Your register is ringing up nobody.",
+	StoreroomLight = "Is somebody working in your back room?",
+}
+local AREA_REMARKS = {
+	Window = "Something's odd by your window.",
+	WallLeft = "Check the wall by your storeroom.",
+	WallRight = "Check the wall by your cooler.",
+	WallBack = "Something's off on your back wall.",
+	Fridge = "Your fridge is acting funny.",
+	Ceiling = "You might want to look up.",
+	Shelves = "Your shelves don't look right.",
+	Corner = "What's going on in that corner?",
+	Floor = "Watch your step back there.",
+	Counter = "Something's off on your counter.",
+}
+local VAGUE_REMARK = "Something looks different in there."
+local REMARK_CHANCE = 0.6       -- no todos los vecinos se fijan
+
+-- Si alguien agrega un vecino a Config sin guion, dice esto (sin voz)
 local GENERIC_LINES = {Greet = {"Good evening!"}, Thanks = "Thank you!", Huh = "Hey! It's me!"}
 
 local DEBT_LINE = "I owe you $%d."
 local NO_DEBT_LINE = "I don't owe anything."
 
+-- Devuelve las frases del vecino y si tienen voz grabada
 local function linesFor(neighbor)
-	return NEIGHBOR_LINES[neighbor.Id] or GENERIC_LINES, NEIGHBOR_LINES[neighbor.Id] ~= nil
+	local voiced = NEIGHBOR_LINES[neighbor.Id]
+	return voiced or UNVOICED_LINES[neighbor.Id] or GENERIC_LINES, voiced ~= nil
 end
 
 local function pickGreeting(neighbor)
@@ -416,21 +495,9 @@ function CustomerService.RefuseLine(visit)
 	return set.Huh
 end
 
--- Segundo producto de un pedido doble: uno comun, de preferencia de otro lugar de la tienda
--- (Cooler, Storeroom, Shelf) para que el grupo se reparta. avoidId: producto que no puede salir
-local function pickSecondItem(firstId, avoidId)
-	local first = firstId and Config.GetProduct(firstId)
-	local otherPlace, any = {}, {}
-	for _, p in ipairs(Config.Products) do
-		if p.Id ~= firstId and p.Id ~= avoidId then
-			table.insert(any, p.Id)
-			if not first or p.Location ~= first.Location then
-				table.insert(otherPlace, p.Id)
-			end
-		end
-	end
-	local pool = if #otherPlace > 0 then otherPlace else any
-	return R.Pick(pool)
+-- Segundo producto de un pedido doble: el otro de su pagina
+local function pickSecondItem(neighbor, firstId)
+	return if firstId == neighbor.Order2 then neighbor.Order else neighbor.Order2 or neighbor.Order
 end
 
 local function newVisitRecord(neighbor, look, isCopycat, rig)
@@ -456,6 +523,7 @@ end
 -- Crea una visita: elige vecino, decide si es Copycat, arma el modelo
 -- nightParams: lo que devuelve Config.Difficulty(modo, noche)
 function CustomerService.NewVisit(nightParams)
+	CustomerService.Prepare() -- respaldo: normalmente ya se llamo al empezar la partida
 	local neighbor = drawNeighbor()
 	local isCopycat = R.Chance(nightParams.CopycatChance)
 	-- Sin rachas raras: nunca mas de 2 Copycats seguidos ni mas de 4 vecinos reales seguidos
@@ -469,10 +537,11 @@ function CustomerService.NewVisit(nightParams)
 	else
 		copycatStreak, realStreak = 0, realStreak + 1
 	end
-	local look, changes = neighbor, nil
+	local look, changes = copyTable(neighbor), nil
 	if isCopycat then
 		look, changes = makeCopycat(neighbor, R.Int(nightParams.Changes[1], nightParams.Changes[2]), nightParams.SubtleChance)
 	end
+	look.Order = pickOrder(neighbor)
 
 	-- Productos del pedido (1 o 2). Un pedido raro (FakeOrderName) no se puede entregar
 	local items = {}
@@ -485,14 +554,9 @@ function CustomerService.NewVisit(nightParams)
 	local forceDouble = CustomerService.ForceDouble
 	CustomerService.ForceDouble = false
 	if forceDouble or R.Chance(nightParams.DoubleOrderChance or 0) then
-		-- Un Copycat que cambio su producto de siempre no puede pedir justo el de siempre como segundo
-		local avoid = nil
-		if isCopycat and changes and (table.find(changes, "Order") or table.find(changes, "FakeOrder")) then
-			avoid = neighbor.Order
-		end
-		local secondId = pickSecondItem(items[1].Id, avoid)
+		local secondId = pickSecondItem(neighbor, items[1].Id)
 		local second = Config.GetProduct(secondId)
-		if second then
+		if second and second.Id ~= items[1].Id then
 			table.insert(items, {Id = second.Id, Name = second.Name, Location = second.Location})
 			if R.Chance(0.5) then
 				items[1], items[2] = items[2], items[1]
@@ -514,6 +578,7 @@ function CustomerService.NewVisit(nightParams)
 	visit.Delivered = {}
 	visit.HasFake = hasFake
 	visit.FakeName = fakeName
+	visit.Request = look.Request          -- lo que pide de mas un Copycat (GameManager lo hace decir)
 	visit.OrderId = items[1].Id          -- compatibilidad: primer producto (nil si es un pedido raro)
 	visit.OrderName = orderName
 	visit.DecisionTime = Config.DecisionTime + (if #items > 1 then Config.DoubleOrderExtraTime else 0)
@@ -614,6 +679,7 @@ end
 -- La visita final de la noche 5: The Hollow Man disfrazado de Ms. Alice. variant = uno de Config.LichaVariants
 -- (lo que pide, la pista que la delata y su frase de impaciencia cambian segun la variante).
 function CustomerService.NewLichaVisit(variant)
+	CustomerService.Prepare()
 	local look = Config.Licha
 	local visit = newVisitRecord(look, look, true, NeighborRig.Create(look, true))
 	visit.IsLicha = true
@@ -641,6 +707,22 @@ function CustomerService.NewLichaVisit(variant)
 	visit.DebtLabel.Visible = false
 	tagSpeech(visit)
 	return visit
+end
+
+-- Un vecino comenta una anomalia activa. Devuelve la frase (para Say) o nil: no todos se fijan, cada uno comenta
+-- una sola vez y la falsa Ms. Alice nunca ayuda. Copycats y vecinos reales comentan igual (no es pista de quien es).
+function CustomerService.AnomalyRemark(visit, anomalyId)
+	if not visit or visit.IsLicha or visit.Decided or visit.Remarked or type(anomalyId) ~= "string" then
+		return nil
+	end
+	if visit.Notices == nil then
+		visit.Notices = R.Chance(REMARK_CHANCE)
+	end
+	if not visit.Notices then
+		return nil
+	end
+	visit.Remarked = true
+	return ANOMALY_REMARKS[anomalyId] or AREA_REMARKS[Config.AnomalyAreas[anomalyId] or ""] or VAGUE_REMARK
 end
 
 function CustomerService.WalkIn(visit)

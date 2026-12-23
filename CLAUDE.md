@@ -1,52 +1,68 @@
-# Don't Trust the Neighbors (Tiendita de Noche)
+# Don't Trust the Neighbors
 
-Hablar con la usuaria en español, corto y directo. Todo texto que se le entregue debe sonar natural, no a IA.
-Ella está en Windows. Publicar en Roblox, configurar la página del juego, Robux y aceptar términos o compras los hace ella.
-Pedir su sí antes de instalar cualquier programa o plugin.
+Reglas del proyecto. Lo que está pasando ahora (hecho, pendiente, errores, siguiente paso) vive en `docs/ESTADO.md`, no aquí.
+
+## Turnos: dos personas, dos computadoras, un repo
+
+Trabajan dos personas por turnos, cada una con su Claude. GitHub es el único punto en común: lo que no se sube, la otra persona no lo ve.
+
+**Al empezar cada turno**
+1. `git pull` en la rama principal.
+2. Leer `docs/ESTADO.md` y los últimos commits (`git log -10`).
+3. Decir en pocas líneas en qué quedaron y cuál es el siguiente paso, antes de tocar nada.
+4. Comprobar que Studio tiene los mismos scripts que el repo. Si hay diferencias, preguntar cuál manda.
+
+**Al terminar cada turno**
+1. Traer al repo todo script que se haya creado o cambiado dentro de Studio.
+2. Actualizar `docs/ESTADO.md`: qué se hizo, decisiones, qué falta, errores conocidos, siguiente paso, y qué se aprendió o qué gustó y qué no.
+3. Anotar ahí los cambios de mapa, modelos, luces, materiales o interfaz hechos dentro de Studio. No salen en los commits.
+4. Commit y push. Confirmar que subió (`git fetch` y comparar con `origin`) y que no queda nada en otra rama, en stash o sin guardar.
+5. Solo entonces avisar que la otra persona puede seguir.
+
+## Cómo hablar y qué pedir
+
+- Español, corto y directo. El texto que lean otras personas tiene que sonar natural, no a IA.
+- Las dos personas usan Windows.
+- Publicar el juego, aceptar términos, verificar identidad y pagar lo hace siempre una persona.
+- Crear o cambiar pases, productos y precios solo cuando una de las dos personas lo pide.
+- Pedir permiso antes de instalar programas o plugins.
+- El repo es público: nada de claves, tokens ni datos personales.
 
 ## El juego
 
-Terror cooperativo para 1 a 4 jugadores. Sin sangre ni gore: tiene que ser apto para todo público (decisión de la usuaria, 19 dic 2026; antes había pedido algo de sangre y lo retiró). Turno de noche (10 PM a 5 AM) en una tienda de esquina. Pensado para público general de cualquier país: nombres en inglés, precios en dólares, productos que cualquiera reconoce (nada de comida o referencias latinas). Tiene que verse realista y dar miedo de verdad: sombras, luz, niebla, lluvia, sonido y suspenso (decisión de la usuaria, 19 dic 2026).
-- Los vecinos llegan a la ventanilla a comprar. Algunos son Copycats: 1 o 2 detalles cambiados (camisa, lentes, sombrero, mascota, deuda, o piden algo que la tienda no vende).
-- Cuaderno de cuentas (mecánica central): una página por vecino con dibujo, ropa, lentes/sombrero, mascota, qué compra siempre y cuánto debe. Solo un jugador lo tiene abierto a la vez, para que tengan que hablar. Se abre con Q.
-- Si coincide se vende; si no, se baja la cortina.
-- Anomalías en la tienda entre clientes. Se reportan con R y luego clic sobre el objeto (se resalta al pasar el mouse); reporte falso quita monedas.
-- Lobby con 4 plataformas (modo 1, 2, 3 o 4 jugadores). El modo sube la cantidad de anomalías y clientes; cada noche sube un poco la dificultad (Config.Difficulty).
-- Antes de la noche 1 hay una carta ilustrada con las reglas y un botón I'M READY (75 s máximo).
-- The Hollow Man entra rompiendo algo al azar: ventana lateral, puerta de atrás, ducto del techo o la cortina del frente.
-- Vender a un Copycat o juntar 3 anomalías sin reportar trae a The Hollow Man: figura alta de bolsas plásticas con un solo ojo, la cara del ícono. Persigue al más cercano, no entra a la bodega ni al cuarto frío con la puerta cerrada, la linterna (batería limitada) lo hace retroceder. Atrapado = espectador, revive al final de la noche. Durante la noche se deja ver de lejos para crear suspenso.
-- Ms. Alice (dueña) nunca aparece; deja notas con su historia. El perro de afuera ladra una vez por noche cuando se acerca un Copycat.
-- Partida: 5 noches de unos 2.5 min. Primer susto antes del minuto 1 (se va la luz y golpean la reja). Noche 5: The Hollow Man disfrazado de Ms. Alice.
-- Monedas por venta correcta, Copycat atrapado, anomalía reportada y noche sobrevivida. Mejoras (linterna, campanita, cámara), cosméticos, turno del día con regla especial y doble monedas. Robux: vida extra, revivir a un amigo, pases (VIP x2 monedas, linterna pro, cámara de seguridad) y cosméticos. Ventajas que se notan pero no ganan la partida solas (decisión de la usuaria, 20 dic 2026; antes era solo comodidad o apariencia). Catálogo y precios en docs/MONETIZATION.md.
-- Se parece a That's Not My Neighbor, así que la portada debe mostrar tienda, cuaderno y The Hollow Man. Título en inglés, con localización.
-- The Hollow Man es un humanoide pálido y demacrado (referencias: criaturas tipo Shawarma Anomalies), un avatar R15 generado con IA guardado en el place. Modelos externos documentados en docs/ASSETS.md.
-- Sonidos: ids en src/shared/Sounds.lua, casi todos de las bibliotecas con licencia de Roblox (ProSoundEffects, APM), elegidos con search_asset del MCP de Studio.
+Terror cooperativo para 1 a 4 jugadores. Turno de noche (10 PM a 5 AM) en una tienda de esquina.
 
-## Estado
+- **Para todo público.** Sin sangre ni gore. Susto y suspenso constantes, de leve a moderado.
+- **Para cualquier país.** Nombres en inglés, precios en dólares, productos que cualquiera reconoce. Traducción automática ES/EN.
+- **Realista y con identidad propia.** Nada que parezca bloques lisos o hecho por IA: materiales con textura, sombras, desgaste, objetos con forma.
+- **Vecinos y Copycats.** Los vecinos llegan a la ventanilla. Cada página trae dos productos y el vecino solo pide uno o ambos. Algunos son Copycats: cambia algo de su apariencia o su deuda, piden algo que la tienda no vende, o piden entrar o un favor. Nunca piden otro producto de la tienda (confunde). Si coincide con el cuaderno se vende; si no, se baja la cortina.
+- **Cuaderno (Q).** Una página por vecino: dibujo, ropa, lentes, sombrero, mascota, qué compra y cuánto debe.
+- **Anomalías.** Cosas que cambian en la tienda. Se reportan con R y clic. En las noches 1 y 2 se guía al jugador (aviso con la zona, flecha y contorno suave). Desde la 3 solo un contorno tenue y lento, de cerca, y las pistas de sonido, luz o gente. Nunca un brillo fuerte. Los niveles están en `Config.AnomalyHints`. Un reporte falso quita monedas.
+- **Monstruos.** Tall Tomas, Peekaboo Pete y Creaky Carla, antiguos vecinos de la calle. Entran por vender a un Copycat, por juntar anomalías o sin motivo. La bodega y el cuarto frío con la puerta cerrada protegen. Quien es atrapado queda de espectador y revive al final de la noche. Siempre entran y salen con animación.
+- **Ms. Alice**, la dueña, nunca aparece de noche: deja notas con la historia. Si alguien dice ser ella, no lo es.
+- **Robux:** comodidad y apariencia. Las ventajas se notan, pero no ganan la partida solas. Catálogo en `docs/MONETIZATION.md`.
+- Se parece a *That's Not My Neighbor*: la portada y las mecánicas tienen que marcar la diferencia (tienda, cuaderno compartido, anomalías, monstruos).
 
-Fase 2 corre en Studio desde el 19 dic 2026 y se probó por MCP: 5 noches con dificultad creciente, 12 vecinos con dibujo en el cuaderno, cuaderno para un solo lector, 25 anomalías, The Hollow Man que persigue (linterna lo empuja, bodega y cuarto frío con puerta cerrada salvan), espectadores que reviven al final de la noche, el perro que ladra, primer susto (apagón y golpes en la reja), notas de la dueña y final de la noche 5. Comandos de prueba en Studio: `ServerScriptService.DebugGame:Invoke("chase" | "anomaly" | "skip" | "night" | "licha" | "customer" | "state" | "mode" | "ready")`.
+## Interfaz
 
-Ronda de realismo (19 dic 2026, también probada en Studio): contenido para público general, iluminación Future con sombras, niebla y llovizna, sonidos reales, The Hollow Man de plástico arrugado con ojo hundido que acecha durante la noche y apaga luces, vecinos más detallados con Copycats que no parpadean, susto final con primer plano.
+- Un solo mensaje a la vez en pantalla. Peligro primero, luego objetivo, luego aviso (`UI/Notice.lua`).
+- Se explica completo la primera vez; después, versión corta o icono.
+- Nada tapa el centro, el joystick ni el salto. Probar siempre en celular (800x360).
 
-Ronda 5 (19 dic 2026, probada en Studio con 1 jugador): lobby con modos, carta ilustrada, cuaderno tipo álbum con contadores, reporte por clic, sin sangre, props realistas (modelos en docs/ASSETS.md), entradas de The Hollow Man con vidrio roto, más dificultad por jugadores y por noche.
+## Código
 
-Ronda 6 (20 dic 2026, agentes en Sonnet; probada en Studio con 1 jugador): tienda 1.7x (40x28), lobby navideño al aire libre, vecinos R15 con cabeza dinámica (NeighborRig), retratos en ReplicatedStorage.NeighborPortraits, segundo monstruo The Smiler (noches 3-4, ambos en la 5; caja de fusibles en la oficina), pedidos de 2 productos en noches 4-5, cinemática y tutorial que se saltan, botones para celular, tienda con Robux y recompensa diaria (ids en Config.Monetization, en 0 hasta que ella los cree), traducción automática ES/EN (src/shared/Locale.lua; forzar con el atributo Language del jugador).
+- Los datos del juego van en `src/shared/Config.lua`, no regados en la lógica.
+- El servidor manda. Todo RemoteEvent valida tipo, estado y frecuencia; el cliente nunca decide monedas, compras ni resultados.
+- No esconder errores con `pcall` sin avisar. La iluminación realista estuvo apagada varios días por un `pcall` mudo.
+- No usar API obsoletas de Roblox. Ante la duda, consultar `get_best_practices` y la documentación con el MCP de Studio.
+- Todo texto nuevo que vea el jugador se agrega también a `src/shared/Locale.lua`.
+- Celular primero: probar la interfaz en pantalla chica y cuidar piezas, luces con sombra y texturas.
+- Sonidos: ids en `src/shared/Sounds.lua`, con licencia de Roblox o generados por nosotros.
 
-Sin probar todavía: el lobby con varios jugadores y el teleport a servidor privado (solo funciona publicado), partidas con 2 o más jugadores (espectador y candado del cuaderno) y monedas guardadas, que necesitan el juego publicado con acceso a API activado.
+## Studio
 
-Publicado el 20 dic 2026: experience "Don't Trust the Neighbors" (GameId 10791468333, PlaceId 96932212060485, Team Create, máx. 60 jugadores). Se publica desde Studio con Alt+P. El monstruo principal se llama The Hollow Man (antes Mr. Bag; por dentro sigue MrBag). Ronda 7: tienda 50x34 con fachada, 20 vecinos, 13 productos, partidas aleatorias (GameRandom/RunPlan, DebugGame 'seed'), Smiler con 5 escenas de entrada, voces con AudioTextToSpeech (reemplazadas en la ronda 8).
-
-Ronda 8 (21 dic 2026, agentes en Sonnet; probada en Studio con 1 jugador): tienda de vuelta a 40x28 sin estorbos (estantes con colisión lisa, nadie trepa), fusibles junto a la puerta de la oficina con guía al apagón, HUD por zonas para celular (nada se encima), noches 1-2 lentas para principiantes (120 y 100 s de paciencia, una anomalía a la vez y solo evidentes, flechas al producto), anomalías más obvias con sonido y aviso de zona, monstruos con pathfinding (MonsterNav) y animaciones de Roblox, lobby con árbol 3D y parkour, precios VIP 299 y Guard Dog 149, sustos más suaves para clasificación Mínima/Leve.
-Voces: guion en tools/voice/lines.json (EN y español latino, con chistes), generadas con ElevenLabs v4 por fal.ai, cortadas y juntadas en 3 sprites por idioma con tools/voice/voicebuild.js (en la PC, necesita ffmpeg) y subidas con open_cloud_invoke del MCP de Studio (la carpeta roblox-studio\voice está autorizada en Asistente > Configuración > Permisos MCP). Ids y tiempos en src/shared/VoiceLines.lua (tools/voice/sync_lines.py --manifest).
-
-## Cómo se trabaja con Studio
-
-Ver README, sección de sincronización. Flujo: editar aquí, commit y push, luego en la PC `git fetch` + `node sync.js <sha> <archivos> --save` y probar con `scenario.js`. Studio tiene que estar abierto con el place y decir "MCP Ready".
-
-## Pendiente, en orden
-
-1. Probar con 2 jugadores (Test > Clients and Servers) y, cuando ella publique, las monedas guardadas.
-2. Revisar en juego real que los sonidos suenen bien y a buen volumen.
-3. Localización ES/PT/FR/DE/ID/KO.
-4. Mejoras, cosméticos y turno del día.
-5. Revisar si el globo de diálogo del vecino se ve en pantalla real (en la captura del MCP no aparece).
+- El repo manda en scripts y en el generador del mapa (`map/BuildMap.lua`). El place manda en los modelos (`ReplicatedStorage.Assets`), documentados en `docs/ASSETS.md`.
+- Volver a correr `BuildMap.lua` borra y rehace `Workspace.Store` y `Workspace.Street`. Lo que se mueva a mano ahí se pierde: hay que llevarlo al script.
+- El lobby lo arma `LobbyService` al arrancar el servidor; en modo edición no se ve.
+- Cómo sincronizar: README, sección de Studio. Guardar en Studio no publica.
+- Comandos de prueba, solo en Studio: `ServerScriptService.DebugGame:Invoke("chase" | "smiler" | "listener" | "intrusion" | "blackout" | "anomaly" | "reveal" | "chore" | "skip" | "night" | "endless" | "licha" | "customer" | "state" | "mode" | "ready" | "wear")`.

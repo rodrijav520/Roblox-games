@@ -1,36 +1,119 @@
 -- MonsterDirector (ModuleScript)
 -- Lugar en Studio: ServerScriptService > Modules > MonsterDirector
--- Decide que monstruo viene cuando hay un castigo (vender a un Copycat o juntar anomalias) y lleva la cuenta de
--- cuales estan en la tienda:
---   noches 1 y 2: The Hollow Man
---   noches 3 y 4: The Smiler
---   noche 5: cualquiera de los dos. Con 2 o mas jugadores, un segundo castigo mientras hay uno adentro trae al otro
---            (pueden coincidir). Con 1 jugador nunca estan los dos a la vez.
--- Las apariciones de lejos: The Hollow Man todas las noches, The Smiler en las noches 3 a 5.
--- El Smiler entra con una escena al azar (ver SmilerService); opts.SmilerScene fuerza una ("lights", "vent", "door", "window", "corridor").
--- Los dos caminan guiados por MonsterNav (Pathfinding + deteccion de atascos) y se van solos si termina la noche
--- (ShouldStop) o si no queda nadie vivo; Sweep() borra cualquier modelo de monstruo que haya quedado perdido.
+-- Decide que monstruo viene cuando hay un castigo (vender a un Copycat o juntar anomalias), ajusta cuanto dura y cuan
+-- rapido va cada uno, y lleva la cuenta de cuales estan en la tienda. Los nombres visibles estan en Config.Monsters.
+--   Kinds: "MrBag" (Tall Tomas), "Smiler" (Peekaboo Pete), "Listener" (Creaky Carla).
+--   Rapido:   noches 1 y 2 Tomas; noche 3 Pete; noche 4 cualquiera de los tres; noche 5 los tres en orden al azar sin
+--             repetir. Nunca dos a la vez.
+--   Infinito: noches 1 y 2 Tomas; desde la 3 los tres (sin repetir hasta que salgan todos). Desde la noche 6, con 2 o
+--             mas jugadores, un segundo castigo puede traer a otro mientras el primero sigue adentro (maximo dos).
+-- Todos entran y salen con animacion (ver MonsterNav) y se van solos si termina la noche (ShouldStop) o si no queda
+-- nadie vivo. Sweep() borra cualquier modelo de monstruo que haya quedado perdido.
+-- Sin injusticias: cada monstruo da 2 s al entrar, y nadie queda atrapado 1.5 s despues de que se abre una puerta a
+-- su lado.
 
 local ServerScriptService = game:GetService("ServerScriptService")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
+local Config = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Config"))
 local Modules = ServerScriptService:WaitForChild("Modules")
+local StoreService = require(Modules:WaitForChild("StoreService"))
+local GameRandom = require(Modules:WaitForChild("GameRandom"))
 local MrBagService = require(Modules:WaitForChild("MrBagService"))
 local SmilerService = require(Modules:WaitForChild("SmilerService"))
+local ListenerService = require(Modules:WaitForChild("ListenerService"))
 
 local MonsterDirector = {}
 
-local HINTS = {
-	MrBag = "HIDE in the storeroom or cooler and shut the door, or push him back with your flashlight (F)!",
-	Smiler = "It only moves when nobody is looking. Keep your eyes on it and restore power at the fuse box!",
+local KINDS = {"MrBag", "Smiler", "Listener"}
+local DEFAULT_DURATION = 18
+local DOOR_SAFE = 1.5         -- segundos sin atrapar a quien esta junto a una puerta recien abierta
+local DOOR_REACH = 10
+
+local active = {}    -- [kind] = true
+local order = {}     -- kinds activos, el ultimo en llegar va al final
+local stopFlags = {} -- [kind] = true para que se vaya
+local bag = {}       -- kinds que faltan por salir antes de repetir
+local bagSeed = nil
+
+---------------------------------------------------------------------
+-- Cuanto dura y que tan rapido va cada uno. base = opts.Duration (segun noche y jugadores, ver Config.Difficulty)
+---------------------------------------------------------------------
+local RUNNERS = {
+	MrBag = {
+		Service = MrBagService,
+		Duration = function(base)
+			return base
+		end,
+		Speed = function(opts)
+			return opts.Speed or 10
+		end,
+	},
+	Smiler = {
+		Service = SmilerService,
+		-- Se mueve a ratos, asi que necesita mas tiempo; con tope para que no se haga eterno
+		Duration = function(base, night)
+			return math.min(base * 2.2, if night <= 3 then 75 else 95)
+		end,
+		Speed = function(opts)
+			return SmilerService.SpeedFor(opts.Night, opts.Mode)
+		end,
+	},
+	Listener = {
+		Service = ListenerService,
+		-- Se le puede esperar quieto, asi que dura algo mas que una persecucion
+		Duration = function(base)
+			return math.clamp(base * 1.8, 25, 60)
+		end,
+		Speed = function(opts)
+			return ListenerService.SpeedFor(opts.Night, opts.Mode)
+		end,
+	},
 }
 
-local active = {}   -- [kind] = true
-local order = {}    -- kinds activos, el ultimo en llegar va al final
-local stopFlags = {} -- [kind] = true para que se vaya
-local lastKind = nil
+---------------------------------------------------------------------
+-- Puertas recien abiertas
+---------------------------------------------------------------------
+local openedAt = {}  -- [cuarto] = cuando se abrio
+local watched = setmetatable({}, {__mode = "k"})
 
+local function watchDoors()
+	local store = workspace:FindFirstChild("Store")
+	local rooms = store and store:FindFirstChild("Rooms")
+	for _, room in ipairs(if rooms then rooms:GetChildren() else {}) do
+		local door = room:FindFirstChild("Door")
+		if door and not watched[door] then
+			watched[door] = true
+			door:GetAttributeChangedSignal("Open"):Connect(function()
+				if door:GetAttribute("Open") then
+					openedAt[room.Name] = os.clock()
+				end
+			end)
+		end
+	end
+end
+
+local function justOpenedDoor(player)
+	local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
+	if not root then
+		return false
+	end
+	for room, t in pairs(openedAt) do
+		if os.clock() - t < DOOR_SAFE then
+			local door = StoreService.DoorPoint(room)
+			if StoreService.RegionOf(root.Position) == room or (door and (door - root.Position).Magnitude < DOOR_REACH) then
+				return true
+			end
+		end
+	end
+	return false
+end
+
+---------------------------------------------------------------------
+-- Estado
+---------------------------------------------------------------------
 -- Borra los modelos de persecucion que hayan quedado en el workspace cuando no hay ningun monstruo activo
--- (los dos servicios ya limpian al irse; esto es un seguro por si algo fallo a medias)
+-- (los servicios ya limpian al irse; esto es un seguro por si algo fallo a medias)
 local function sweep()
 	if next(active) ~= nil then
 		return 0
@@ -43,10 +126,6 @@ local function sweep()
 		end
 	end
 	return n
-end
-
-local function other(kind)
-	return if kind == "MrBag" then "Smiler" else "MrBag"
 end
 
 function MonsterDirector.IsActive(kind)
@@ -65,43 +144,12 @@ end
 function MonsterDirector.Current()
 	local kind = order[#order]
 	if kind then
-		return kind, HINTS[kind]
+		return kind, Config.Monsters[kind].Hint
 	end
 	return nil, nil
 end
 
--- Quien viene ahora. forced = "MrBag" | "Smiler" para pruebas y el final. Devuelve nil si no corresponde ninguno.
-function MonsterDirector.Pick(night, playerCount, forced)
-	if forced then
-		return if active[forced] then nil else forced
-	end
-	local kind
-	if night <= 2 then
-		kind = "MrBag"
-	elseif night <= 4 then
-		kind = "Smiler"
-	else
-		kind = if math.random() < 0.5 then "MrBag" else "Smiler"
-		-- Para que se sienta variado, evita repetir el mismo dos veces seguidas
-		if kind == lastKind and math.random() < 0.6 then
-			kind = other(kind)
-		end
-	end
-	if MonsterDirector.Any() then
-		-- Ya hay uno adentro: solo se suma el otro, en la noche 5 y con 2 o mas jugadores
-		if night >= 5 and playerCount >= 2 then
-			kind = other((next(active)))
-			if active[kind] then
-				return nil
-			end
-			return kind
-		end
-		return nil
-	end
-	return kind
-end
-
--- Hace que se vaya (su Run termina pronto)
+-- Hace que se vaya (camina a la salida)
 function MonsterDirector.Dismiss(kind)
 	if active[kind] then
 		stopFlags[kind] = true
@@ -114,43 +162,100 @@ function MonsterDirector.DismissAll()
 	end
 end
 
--- Lo trae. opts = {Night, Mode, Duration, Speed, OnCatch(player), ShouldStop() -> bool}. onDone(kind, ok, result)
--- Marca al monstruo como activo en el acto (antes de que arranque el hilo) y devuelve true.
+---------------------------------------------------------------------
+-- Quien viene
+---------------------------------------------------------------------
+-- El siguiente de la bolsa que no este ya adentro. La bolsa se llena otra vez cuando no queda ninguno util.
+local function fromBag()
+	if bagSeed ~= GameRandom.Seed() then
+		bagSeed = GameRandom.Seed()
+		bag = {}
+	end
+	for _ = 1, 2 do
+		for _, kind in ipairs(bag) do
+			if not active[kind] then
+				return kind
+			end
+		end
+		bag = GameRandom.Shuffle(KINDS)
+	end
+	return nil
+end
+
+-- forced = un kind (pruebas y el final). Devuelve nil si no corresponde ninguno.
+function MonsterDirector.Pick(night, playerCount, forced, gameMode)
+	if forced then
+		if active[forced] then
+			return nil
+		end
+		-- Con un solo jugador nunca estan dos a la vez
+		if (playerCount or 1) <= 1 then
+			MonsterDirector.DismissAll()
+		end
+		return forced
+	end
+	local endless = gameMode == "Endless"
+	if MonsterDirector.Any() then
+		-- Ya hay uno adentro: solo se suma otro en Infinito, desde la noche 6 y con 2 o mas jugadores
+		local count = 0
+		for _ in pairs(active) do
+			count += 1
+		end
+		if endless and night >= 6 and playerCount >= 2 and count < 2 then
+			return fromBag()
+		end
+		return nil
+	end
+	if night <= 2 then
+		return "MrBag"
+	end
+	if endless or night >= 5 then
+		return fromBag()
+	end
+	return if night == 3 then "Smiler" else GameRandom.Pick(KINDS)
+end
+
+-- Lo trae. opts = {Night, Mode, Duration, Speed, OnCatch(player), ShouldStop() -> bool, SmilerScene (opcional)}.
+-- onDone(kind, ok, result). Marca al monstruo como activo en el acto (antes de que arranque el hilo) y devuelve true.
 function MonsterDirector.Start(kind, opts, onDone)
+	local runner = RUNNERS[kind]
+	if not runner then
+		warn("MonsterDirector: monstruo desconocido " .. tostring(kind))
+		return false
+	end
 	if active[kind] then
 		return false
 	end
+	watchDoors()
 	active[kind] = true
 	stopFlags[kind] = nil
 	table.insert(order, kind)
-	lastKind = kind
+	local at = table.find(bag, kind)
+	if at then
+		table.remove(bag, at)
+	end
 	task.spawn(function()
-		local function shouldStop()
-			return stopFlags[kind] == true or (opts.ShouldStop ~= nil and opts.ShouldStop())
-		end
-		local ok, result
-		if kind == "Smiler" then
-			ok, result = pcall(SmilerService.Run, {
-				Speed = SmilerService.SpeedFor(opts.Night, opts.Mode),
-				Duration = opts.SmilerDuration,
-				Scene = opts.SmilerScene,
-				OnCatch = opts.OnCatch,
-				ShouldStop = shouldStop,
-			})
-		else
-			ok, result = pcall(MrBagService.Run, {
-				Duration = opts.Duration,
-				Speed = opts.Speed,
-				OnCatch = opts.OnCatch,
-				ShouldStop = shouldStop,
-			})
-		end
+		local night = opts.Night or 1
+		local ok, result = pcall(runner.Service.Run, {
+			Night = night,
+			Mode = opts.Mode,
+			Duration = runner.Duration(opts.Duration or DEFAULT_DURATION, night),
+			Speed = runner.Speed(opts),
+			Scene = opts.SmilerScene,
+			OnCatch = function(player)
+				if not justOpenedDoor(player) then
+					opts.OnCatch(player)
+				end
+			end,
+			ShouldStop = function()
+				return stopFlags[kind] == true or (opts.ShouldStop ~= nil and opts.ShouldStop())
+			end,
+		})
 		active[kind] = nil
 		stopFlags[kind] = nil
-		for i = #order, 1, -1 do
-			if order[i] == kind then
-				table.remove(order, i)
-			end
+		local i = table.find(order, kind)
+		if i then
+			table.remove(order, i)
 		end
 		if not ok then
 			warn(kind .. " failed: " .. tostring(result))
@@ -164,22 +269,17 @@ function MonsterDirector.Start(kind, opts, onDone)
 end
 
 -- Apariciones de lejos de toda la noche. hasCustomer() dice si hay un vecino en la ventanilla.
+-- Tomas acecha desde la noche 1 y Pete desde la 3, igual en los dos modos.
 function MonsterDirector.Ambient(night, isRunning, isChasing, hasCustomer)
-	if MrBagService.Ambient then
-		task.spawn(MrBagService.Ambient, night, isRunning, isChasing)
-	end
-	if night >= 3 and SmilerService.Ambient then
+	task.spawn(MrBagService.Ambient, night, isRunning, isChasing)
+	if night >= 3 then
 		task.spawn(SmilerService.Ambient, night, isRunning, isChasing, hasCustomer)
 	end
 end
 
 function MonsterDirector.Describe()
-	local names = {}
-	for _, kind in ipairs(order) do
-		table.insert(names, kind)
-	end
 	local current, hint = MonsterDirector.Current()
-	return string.format("monster=%s active=[%s] hint=%s", tostring(current), table.concat(names, ","), tostring(hint))
+	return string.format("monster=%s active=[%s] hint=%s", tostring(current), table.concat(order, ","), tostring(hint))
 end
 
 return MonsterDirector

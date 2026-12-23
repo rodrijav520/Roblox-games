@@ -13,12 +13,27 @@ end
 removeIf(workspace, "Store")
 removeIf(workspace, "Street")
 
--- Algunas propiedades no existen en todas las versiones (o en Lune); si fallan, se ignoran
+-- Algunas propiedades no existen en todas las versiones (o en Lune): si fallan, se avisa y se sigue
 local function set(inst, prop, value)
-	pcall(function()
+	local ok, err = pcall(function()
 		inst[prop] = value
 	end)
+	if not ok then
+		warn("[BuildMap] no se pudo poner " .. inst.ClassName .. "." .. prop .. ": " .. tostring(err))
+	end
 end
+
+-- Enum que puede no existir: nil (y set() avisa al intentar usarlo)
+local function enumItem(enumName, item)
+	local ok, value = pcall(function()
+		return Enum[enumName][item]
+	end)
+	return if ok then value else nil
+end
+
+-- Modelos de la Creator Store que salen rotos (una caja roja "OOF!"): no se usan, se arman versiones propias
+local BROKEN = {Building = true, Building1 = true, Building2 = true, Safe = true, Corkboard = true, MagazineRack = true,
+	Fridge = true} -- Fridge: quedaba a media altura y negro; el propio trae letrero, puertas y bebidas
 
 local function mat(name, fallback)
 	local ok, m = pcall(function()
@@ -53,6 +68,48 @@ local function deco(parent, name, size, pos, color, props)
 	p.CanQuery = false
 	p.CanTouch = false
 	return p
+end
+
+-- Imagenes propias (docs/ASSETS.md, ronda 11)
+local ART = {
+	Slats = "rbxassetid://107983741369385",      -- lamina galvanizada: 4 laminas por mosaico
+	Grime = "rbxassetid://104507653707268",      -- polvo y chorros del vidrio (transparente)
+	Alice = "rbxassetid://127043405796408",      -- retrato de la duena
+}
+
+-- Modelos de la ronda 11 (ReplicatedStorage.Assets.Shop11): cada uno es un MeshPart que mira hacia -Z.
+-- Si falta alguno, cada mueble usa sus piezas de siempre.
+local shop11 = nil
+do
+	local assets = game:GetService("ReplicatedStorage"):FindFirstChild("Assets")
+	shop11 = assets and assets:FindFirstChild("Shop11")
+end
+local function mesh11(parent, asset, name, size, cf)
+	local template = shop11 and shop11:FindFirstChild(asset)
+	if not template then
+		return nil
+	end
+	local m = template:Clone()
+	m.Name = name
+	-- Atributo Turn: grados para que el frente del modelo quede hacia -Z (size ya viene con el frente en X)
+	local turn = template:GetAttribute("Turn") or 0
+	m.Size = if turn % 180 == 90 then Vector3.new(size.Z, size.Y, size.X) else size
+	m.CFrame = cf * CFrame.Angles(0, math.rad(turn), 0)
+	m.Anchored = true
+	m.CanCollide = false
+	m.CanTouch = false
+	m.CanQuery = false
+	m.Parent = parent
+	return m
+end
+-- Alto deseado: conserva la proporcion del modelo
+local function sizeFor(asset, height)
+	local template = shop11 and shop11:FindFirstChild(asset)
+	if not template then
+		return nil
+	end
+	local s = template.Size * (height / template.Size.Y)
+	return if (template:GetAttribute("Turn") or 0) % 180 == 90 then Vector3.new(s.Z, s.Y, s.X) else s
 end
 
 local function folder(parent, name)
@@ -97,7 +154,7 @@ local function pointLight(parent, range, brightness, color, shadows)
 	l.Range = range
 	l.Brightness = brightness
 	l.Color = color
-	l.Shadows = shadows ~= false
+	l.Shadows = shadows == true -- cada luz con sombra cuesta en celular: se piden una por una
 	l.Parent = parent
 	return l
 end
@@ -113,6 +170,13 @@ local METAL = Color3.fromRGB(88, 92, 98)
 local SHELF = Color3.fromRGB(118, 122, 128)
 local ICE = Color3.fromRGB(150, 175, 195)
 local CARDBOARD = Color3.fromRGB(150, 112, 72)
+-- Caja de carton: UNA pieza (la anomalia de la repisa tira las TopBox). size.X = frente, que mira hacia toward.
+-- Cada una queda un poco girada y alterna cerrada y abierta.
+local function cardBox(parent, name, i, size, pos, toward)
+	local cf = CFrame.lookAt(pos, pos + toward) * CFrame.Angles(0, math.rad((i * 37) % 13 - 6), 0)
+	return mesh11(parent, if i % 3 == 0 then "BoxOpen" else "BoxClosed", name, size, cf)
+		or deco(parent, name, size, pos, if i % 2 == 0 then CARDBOARD else Color3.fromRGB(135, 100, 65), {CFrame = cf, Material = Enum.Material.Cardboard})
+end
 local GRIME = Color3.fromRGB(40, 34, 28)
 
 local PLASTER = mat("Plaster", Enum.Material.SmoothPlastic)
@@ -210,14 +274,17 @@ local WOODP = Enum.Material.WoodPlanks
 -- clientes no se mueven).
 -- Coordenadas clave: Sign (0, 10.55, -9); Counter (0, 1.1, -6.5); Spawn (0, 0.1, -2.8); CustomerSpot (0, 0.2, -10);
 --   puerta de la bodega x -20.5, z 8.25 a 15.25 (cuarto x -33.5 a -21, z 8 a 20.5); puerta del cuarto frio x 20.5, z 11.25 a 18.25
---   (cuarto x 21 a 33.5, z 11 a 20.5); oficina x 9 a 20, z -7.5 a 0 (puerta de 7 en x 9.25 a 16.25); ventana lateral x -20.5,
---   z -1.3 a 3.3; puerta de servicio x 12 a 17, z 20.5 a 21.5; estante del fondo z 18.9 a 20.5 (x -16.9 a 9.9); dos gondolas
---   (x -10 y -0.4) de z 2.6 a 11.7. Pasillos de 7.5 studs o mas y vuelta completa a la tienda; fachada en Workspace.Street.Facade.
+--   (cuarto x 21 a 33.5, z 11 a 20.5); oficina x 9 a 20, z -7.5 a 5 (puerta de 7 en x 9.25 a 16.25, caja de fusibles en la cara
+--   de afuera de su pared oeste); ventana lateral x -20.5, z -1.3 a 3.3; puerta de servicio x 12 a 17, z 20.5 a 21.5; estante del
+--   fondo z 18.9 a 20.5 (x -16.9 a 9.9); dos gondolas (x -10 y -0.4) de z 2.6 a 11.7. Pasillos de 7.5 studs o mas y vuelta
+--   completa a la tienda; fachada en Workspace.Street.Facade.
 -- Cuartos: bodega a la izquierda (atras), cuarto frio a la derecha (atras), oficina en la esquina del frente a la derecha.
 -- Nada de cajas ni muebles sueltos en el piso por donde se camina. Lo que tiene repisas (estantes, gondolas) no choca: tiene
 -- una sola caja lisa "ShelfCollider" (el Humanoid trepa lo que parece escalera).
 ---------------------------------------------------------------------
 local H = 12
+local ROOF_T = 2 -- grosor del techo: tapa la camara aunque alguien salte pegado a el
+local OZ = 5     -- cara de adentro de la pared sur de la oficina (la pared llega hasta OZ + 1)
 local store = model(workspace, "Store")
 
 do
@@ -226,10 +293,10 @@ slab(store, "Floor", -21, 21, -1, 0, -8.5, 21.5, FLOORC, {Material = TILES})
 
 -- Techo con el hueco de la rejilla de ventilacion (x -6 a -4, z 3.5 a 5.5): por ahi puede bajar The Hollow Man
 local ROOF = Color3.fromRGB(62, 58, 54)
-slab(store, "Roof", -21, -6, H, H + 1, -8.5, 21.5, ROOF, {Material = CONCRETE})
-slab(store, "RoofRight", -4, 21, H, H + 1, -8.5, 21.5, ROOF, {Material = CONCRETE})
-slab(store, "RoofVentFront", -6, -4, H, H + 1, -8.5, 3.5, ROOF, {Material = CONCRETE})
-slab(store, "RoofVentBack", -6, -4, H, H + 1, 5.5, 21.5, ROOF, {Material = CONCRETE})
+slab(store, "Roof", -21, -6, H, H + ROOF_T, -8.5, 21.5, ROOF, {Material = CONCRETE})
+slab(store, "RoofRight", -4, 21, H, H + ROOF_T, -8.5, 21.5, ROOF, {Material = CONCRETE})
+slab(store, "RoofVentFront", -6, -4, H, H + ROOF_T, -8.5, 3.5, ROOF, {Material = CONCRETE})
+slab(store, "RoofVentBack", -6, -4, H, H + ROOF_T, 5.5, 21.5, ROOF, {Material = CONCRETE})
 
 -- Pared del fondo: puerta de servicio (hueco x 12 a 17, alto 8.6)
 slab(store, "BackWall", -21, 12, 0, H, 20.5, 21.5, WALL, {Material = PLASTER})
@@ -254,10 +321,10 @@ slab(store, "FrontTop", -5, 5, 7.8, H, -8.5, -7.5, WALL, {Material = PLASTER})
 
 -- Oficina (esquina del frente a la derecha): pared de oeste y pared del sur con la puerta (hueco x 9.25 a 16.25)
 local OFFICE_WALL = Color3.fromRGB(150, 140, 118)
-slab(store, "OfficeWallWest", 8, 9, 0, H, -7.5, 0, OFFICE_WALL, {Material = PLASTER})
-slab(store, "OfficeWallSouthWest", 8, 9.25, 0, H, 0, 1, OFFICE_WALL, {Material = PLASTER})
-slab(store, "OfficeWallSouthEast", 16.25, 20, 0, H, 0, 1, OFFICE_WALL, {Material = PLASTER})
-slab(store, "OfficeLintel", 9.25, 16.25, 9, H, 0, 1, OFFICE_WALL, {Material = PLASTER})
+slab(store, "OfficeWallWest", 8, 9, 0, H, -7.5, OZ, OFFICE_WALL, {Material = PLASTER})
+slab(store, "OfficeWallSouthWest", 8, 9.25, 0, H, OZ, OZ + 1, OFFICE_WALL, {Material = PLASTER})
+slab(store, "OfficeWallSouthEast", 16.25, 20, 0, H, OZ, OZ + 1, OFFICE_WALL, {Material = PLASTER})
+slab(store, "OfficeLintel", 9.25, 16.25, 9, H, OZ, OZ + 1, OFFICE_WALL, {Material = PLASTER})
 
 end
 
@@ -277,6 +344,9 @@ local function wainscot(axis, fixed, dir, segs)
 		put("Wainscot", 0.45, 3.2, 0.07, WAINS, {Material = TILES})
 		put("Baseboard", 0, 0.45, 0.12, Color3.fromRGB(46, 38, 32), {Material = Enum.Material.Wood})
 		put("ChairRail", 3.2, 3.45, 0.14, TRIM, {Material = Enum.Material.Wood})
+		-- Canto redondo del riel: una sombra suave en vez de una arista de caja
+		local along = if axis == "x" then CFrame.new((a + b) / 2, 3.45, fixed + dir * 0.14) else CFrame.new(fixed + dir * 0.14, 3.45, (a + b) / 2) * CFrame.Angles(0, math.rad(90), 0)
+		deco(wear, "RailNose" .. i, Vector3.new(b - a, 0.14, 0.14), along.Position, TRIM, {CFrame = along, Shape = Enum.PartType.Cylinder, Material = Enum.Material.Wood, CastShadow = false})
 		put("Crown", 11.55, 12, 0.14, Color3.fromRGB(196, 186, 160), {Material = PLASTER})
 	end
 end
@@ -284,8 +354,8 @@ wainscot("x", 20.5, -1, {{-20, 12}, {17, 20}})
 wainscot("z", -20, 1, {{-7.5, -1.3}, {3.3, 8.25}, {15.25, 20.5}})
 wainscot("z", 20, -1, {{-7.5, 11.25}, {18.25, 20.5}})
 wainscot("x", -7.5, 1, {{-20, -5}, {5, 20}})
-wainscot("x", 1, 1, {{8, 9.25}, {16.25, 20}}) -- oficina: pared del sur por el lado de la tienda
-wainscot("z", 8, -1, {{-7.5, 1}})
+wainscot("x", OZ + 1, 1, {{8, 9.25}, {16.25, 20}}) -- oficina: pared del sur por el lado de la tienda
+wainscot("z", 8, -1, {{-7.5, OZ + 1}})
 
 -- Lineas de azulejo mas oscuro en el piso a lo largo de las paredes y manchas de mugre
 local border = Color3.fromRGB(116, 112, 104)
@@ -347,26 +417,65 @@ do
 -- (El rotulo "Sign", el toldo y la fachada de afuera se arman al final, en el bloque de la calle)
 
 -- Reja: barrotes cada 1 stud (nadie cabe entre ellos)
+-- Cada barrote es UNA pieza alta (MonsterNav dobla los dos del centro moviendo su CFrame) y se apoya en dos soleras fijas.
 local bars = model(store, "Bars")
+local IRON = Color3.fromRGB(42, 41, 42)
 for i = 0, 9 do
-	part(bars, "Bar", Vector3.new(0.15, 6.3, 0.15), Vector3.new(-4.5 + i, 4.65, -8.45), METAL, {Material = Enum.Material.CorrodedMetal})
+	local at = Vector3.new(-4.5 + i, 4.65, -8.45)
+	local bar = mesh11(bars, "IronBar", "Bar", Vector3.new(0.4, 6.3, 0.4), CFrame.new(at) * CFrame.Angles(0, math.rad(90 * (i % 4)), 0))
+	if bar then
+		bar.CanCollide = true
+		bar.CanQuery = true
+	else
+		part(bars, "Bar", Vector3.new(0.15, 6.3, 0.15), at, METAL, {Material = Enum.Material.CorrodedMetal})
+	end
 end
-part(bars, "BarTop", Vector3.new(10, 0.15, 0.15), Vector3.new(0, 7.7, -8.45), METAL, {Material = Enum.Material.CorrodedMetal})
-part(bars, "BarBottom", Vector3.new(10, 0.15, 0.15), Vector3.new(0, 1.6, -8.45), METAL, {Material = Enum.Material.CorrodedMetal})
+for _, r in ipairs({{"BarTop", 7.72}, {"BarBottom", 1.6}}) do
+	part(bars, r[1], Vector3.new(10.3, 0.26, 0.3), Vector3.new(0, r[2], -8.45), IRON, {Material = Enum.Material.CorrodedMetal})
+	-- Filo gastado y remaches de la solera
+	deco(bars, r[1] .. "Edge", Vector3.new(10.32, 0.05, 0.32), Vector3.new(0, r[2] + 0.12, -8.45), Color3.fromRGB(96, 92, 88), {Material = Enum.Material.Metal})
+	for i = 0, 10 do
+		local rivet = deco(bars, "Rivet", Vector3.new(0.08, 0.13, 0.13), Vector3.new(-5 + i, r[2], -8.28), Color3.fromRGB(104, 98, 90), {Material = Enum.Material.Metal, CastShadow = false})
+		rivet.CFrame = CFrame.new(-5 + i, r[2], -8.28) * CFrame.Angles(0, math.rad(90), 0)
+		rivet.Shape = Enum.PartType.Cylinder
+	end
+end
+-- Jambas de hierro a los lados, con sus placas atornilladas a la pared
+for _, sx in ipairs({-1, 1}) do
+	deco(bars, "Jamb", Vector3.new(0.22, 6.4, 0.34), Vector3.new(sx * 5.12, 4.66, -8.45), IRON, {Material = Enum.Material.CorrodedMetal})
+	for _, y in ipairs({2.4, 4.7, 7.0}) do
+		deco(bars, "JambPlate", Vector3.new(0.34, 0.5, 0.42), Vector3.new(sx * 5.14, y, -8.45), Color3.fromRGB(64, 61, 58), {Material = Enum.Material.CorrodedMetal})
+	end
+end
 
--- Vidrio sucio de la ventanilla (no estorba: no choca)
-local glass = deco(store, "WindowGlass", Vector3.new(10, 6.3, 0.08), Vector3.new(0, 4.65, -7.9), Color3.fromRGB(150, 165, 150), {Material = Enum.Material.Glass, Transparency = 0.84, CastShadow = false})
+-- Vidrio de la ventanilla (no estorba: no choca) y encima una lamina con polvo en las orillas y chorros de lluvia seca
+local glass = deco(store, "WindowGlass", Vector3.new(10, 6.3, 0.08), Vector3.new(0, 4.65, -7.9), Color3.fromRGB(150, 165, 150), {Material = Enum.Material.Glass, Transparency = 0.86, CastShadow = false})
 glass.Reflectance = 0.08
-for i, sm in ipairs({{Vector3.new(2.2, 1.1, 0.02), Vector3.new(-3.2, 2.4, -7.86)}, {Vector3.new(1.4, 1.8, 0.02), Vector3.new(3.6, 6.4, -7.86)}, {Vector3.new(3.2, 0.6, 0.02), Vector3.new(0.6, 2.1, -7.86)}, {Vector3.new(0.9, 0.9, 0.02), Vector3.new(-1.5, 6.9, -7.86)}}) do
-	deco(store, "Smudge" .. i, sm[1], sm[2], Color3.fromRGB(70, 65, 55), {Transparency = 0.86, CastShadow = false})
+local grime = deco(store, "WindowGrime", Vector3.new(10, 6.3, 0.02), Vector3.new(0, 4.65, -7.84), Color3.new(1, 1, 1), {Transparency = 1, CastShadow = false})
+for _, face in ipairs({Enum.NormalId.Back, Enum.NormalId.Front}) do
+	local d = Instance.new("Decal")
+	d.Face = face
+	d.Texture = ART.Grime
+	d.Transparency = 0.25
+	d.Parent = grime
+end
+-- Empaque de hule y perfil de aluminio: el vidrio queda metido en algo, no flotando
+for _, b in ipairs({{10.2, 0.14, 0, 1.52}, {10.2, 0.14, 0, 7.78}, {0.14, 6.3, -5.02, 4.65}, {0.14, 6.3, 5.02, 4.65}}) do
+	deco(store, "WindowSeal", Vector3.new(b[1], b[2], 0.2), Vector3.new(b[3], b[4], -7.9), Color3.fromRGB(24, 24, 25), {Material = Enum.Material.Rubber, CastShadow = false})
 end
 -- Marco de madera por dentro de la ventanilla
+-- Dos molduras: la ancha pegada a la pared y una angosta encima, mas clara, con el filo gastado
 for _, f in ipairs({
-	{-5.1, -4.9, 1.5, 7.8, "FrameL"}, {4.9, 5.1, 1.5, 7.8, "FrameR"},
+	{-5.42, -4.92, 1.5, 8.28, "FrameL"}, {4.92, 5.42, 1.5, 8.28, "FrameR"}, {-5.42, 5.42, 7.78, 8.28, "FrameTop"},
 }) do
-	dslab(store, "WindowTrim" .. f[5], f[1], f[2], f[3], f[4], -7.5, -7.35, TRIM, {Material = Enum.Material.Wood})
+	dslab(store, "WindowTrim" .. f[5], f[1], f[2], f[3], f[4], -7.5, -7.36, TRIM, {Material = Enum.Material.WoodPlanks})
+	dslab(store, "WindowMold" .. f[5], f[1] + 0.1, f[2] - 0.1, f[3] + 0.1, f[4] - 0.1, -7.4, -7.28, Color3.fromRGB(128, 94, 62), {Material = Enum.Material.Wood})
 end
-dslab(store, "WindowTrimTop", -5.1, 5.1, 7.8, 8.05, -7.5, -7.35, TRIM, {Material = Enum.Material.Wood})
+for _, c in ipairs({{-5.17, 8.03}, {5.17, 8.03}, {-5.17, 2.6}, {5.17, 2.6}}) do
+	local screw = deco(store, "TrimScrew", Vector3.new(0.05, 0.12, 0.12), Vector3.new(c[1], c[2], -7.26), Color3.fromRGB(150, 140, 120), {Material = Enum.Material.Metal, CastShadow = false})
+	screw.CFrame = CFrame.new(c[1], c[2], -7.26) * CFrame.Angles(0, math.rad(90), 0)
+	screw.Shape = Enum.PartType.Cylinder
+end
 
 -- Repisa de afuera: ahi se suben las mascotas de los clientes para que se vean
 part(store, "WindowSill", Vector3.new(10.8, 0.3, 1.0), Vector3.new(0, 1.35, -9.0), Color3.fromRGB(120, 116, 108), {Material = CONCRETE})
@@ -376,15 +485,45 @@ end
 
 -- Cortina metalica enrollable. Se arma cerrada (cubre la ventanilla); StoreService la enrolla al empezar.
 deco(store, "ShutterBox", Vector3.new(11, 0.7, 0.5), Vector3.new(0, 8.0, -8.78), Color3.fromRGB(80, 84, 88), {Material = Enum.Material.Metal})
-part(store, "Shutter", Vector3.new(10.6, 6.45, 0.12), Vector3.new(0, 4.725, -8.6), Color3.fromRGB(105, 108, 112), {Material = Enum.Material.CorrodedMetal})
+local shutter = part(store, "Shutter", Vector3.new(10.6, 6.45, 0.12), Vector3.new(0, 4.725, -8.6), Color3.fromRGB(105, 108, 112), {Material = Enum.Material.Metal})
+-- Las laminas van en mosaico por studs: al enrollarse (StoreService cambia el alto) no se estiran
+for _, face in ipairs({Enum.NormalId.Back, Enum.NormalId.Front}) do
+	local t = Instance.new("Texture")
+	t.Face = face
+	t.Texture = ART.Slats
+	t.StudsPerTileU, t.StudsPerTileV = 2.2, 2.2
+	t.Parent = shutter
+end
 
 -- Mostrador largo (16) y bajo (2.2) para que no tape al cliente; cuaderno y nota (la caja y el gato se arman mas abajo)
 part(store, "Counter", Vector3.new(16, 2.2, 2), Vector3.new(0, 1.1, -6.5), WOOD, {Material = Enum.Material.Wood})
 deco(store, "CounterTop", Vector3.new(16.2, 0.12, 2.2), Vector3.new(0, 2.26, -6.5), Color3.fromRGB(70, 62, 55), {Material = Enum.Material.Granite})
 for i, x in ipairs({-6, -2, 2, 6}) do
 	dslab(store, "CounterPanel" .. i, x - 1.6, x + 1.6, 0.45, 2.0, -5.52, -5.47, Color3.fromRGB(80, 56, 38), {Material = Enum.Material.Wood})
+	-- Moldura alrededor de cada tablero
+	for _, m in ipairs({{x - 1.66, x + 1.66, 2.0, 2.1}, {x - 1.66, x + 1.66, 0.35, 0.45}, {x - 1.66, x - 1.56, 0.45, 2.0}, {x + 1.56, x + 1.66, 0.45, 2.0}}) do
+		dslab(store, "CounterMold", m[1], m[2], m[3], m[4], -5.52, -5.42, Color3.fromRGB(120, 86, 58), {Material = Enum.Material.Wood})
+	end
 end
-part(store, "TabBookProp", Vector3.new(1.2, 0.15, 1.6), Vector3.new(2.5, 2.395, -6.5), Color3.fromRGB(196, 170, 100), {Material = Enum.Material.Fabric})
+dslab(store, "CounterKick", -8.02, 8.02, 0, 0.3, -5.52, -5.44, Color3.fromRGB(42, 30, 22), {Material = Enum.Material.Wood})
+-- Cantos redondos de la cubierta y esquinas del frente
+for _, z in ipairs({-5.4, -7.6}) do
+	deco(store, "CounterNose", Vector3.new(16.2, 0.16, 0.16), Vector3.new(0, 2.25, z), Color3.fromRGB(88, 70, 54), {Shape = Enum.PartType.Cylinder, Material = Enum.Material.Wood})
+end
+for _, x in ipairs({-8, 8}) do
+	deco(store, "CounterCorner", Vector3.new(2.2, 0.2, 0.2), Vector3.new(x, 1.1, -5.5), Color3.fromRGB(120, 86, 58),
+		{CFrame = CFrame.new(x, 1.1, -5.5) * CFrame.Angles(0, 0, math.rad(90)), Shape = Enum.PartType.Cylinder, Material = Enum.Material.Wood})
+end
+-- El cuaderno: hojas, tapa de cuero cosido y su separador rojo (la pieza TabBookProp es la que usan las anomalias)
+local tabBook = part(store, "TabBookProp", Vector3.new(1.2, 0.17, 1.6), Vector3.new(2.5, 2.405, -6.5), Color3.fromRGB(92, 58, 36), {Material = Enum.Material.Leather})
+do
+	local cover = Instance.new("Decal")
+	cover.Face = Enum.NormalId.Top
+	cover.Texture = "rbxassetid://128053451913105" -- BookArt.Leather
+	cover.Parent = tabBook
+	deco(store, "TabBookPages", Vector3.new(1.22, 0.09, 1.5), Vector3.new(2.52, 2.4, -6.5), Color3.fromRGB(226, 212, 176), {Material = Enum.Material.Cardboard, CastShadow = false})
+	deco(store, "TabBookRibbon", Vector3.new(0.09, 0.012, 1.9), Vector3.new(2.7, 2.497, -6.42), Color3.fromRGB(150, 32, 28), {Material = Enum.Material.Fabric, CastShadow = false})
+end
 part(store, "Note", Vector3.new(0.9, 0.06, 1.1), Vector3.new(-1.1, 2.35, -6.3), Color3.fromRGB(240, 236, 220), {Transparency = 1})
 end
 -- Ayudantes para letreros, etiquetas y productos
@@ -430,6 +569,53 @@ local function frontDisc(parent, name, thick, diameter, cf, color, props)
 	return p
 end
 
+-- SurfaceGui vacio en la cara Front de una pieza
+local function frontGui(p, ppu, lightInfluence)
+	local sg = Instance.new("SurfaceGui")
+	sg.Face = Enum.NormalId.Front
+	sg.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
+	sg.PixelsPerStud = ppu or 80
+	set(sg, "LightInfluence", lightInfluence or 0.7)
+	sg.Parent = p
+	return sg
+end
+
+local function guiLabel(parent, name, text, pos, size, color, fontEnum, props)
+	local l = Instance.new("TextLabel")
+	l.Name = name
+	l.BackgroundTransparency = 1
+	l.Position = pos
+	l.Size = size
+	l.Text = text
+	l.TextColor3 = color
+	l.Font = fontEnum
+	l.TextScaled = true
+	l.TextWrapped = true
+	for k, v in pairs(props or {}) do
+		l[k] = v
+	end
+	l.Parent = parent
+	return l
+end
+
+local function guiFrame(parent, name, pos, size, color, transparency, round, rotation)
+	local f = Instance.new("Frame")
+	f.Name = name
+	f.BorderSizePixel = 0
+	f.Position = pos
+	f.Size = size
+	f.BackgroundColor3 = color
+	f.BackgroundTransparency = transparency or 0
+	f.Rotation = rotation or 0
+	if round then
+		local c = Instance.new("UICorner")
+		c.CornerRadius = UDim.new(round, 0)
+		c.Parent = f
+	end
+	f.Parent = parent
+	return f
+end
+
 -- Panel con texto en la cara Front, legible con poca luz
 local function textPanel(parent, name, size, cf, bg, fg, text, fontEnum, opts)
 	opts = opts or {}
@@ -463,7 +649,7 @@ end
 -- brillan). Las etiquetas (SurfaceGui) se apagan igual para que sigan el color de su pieza.
 local function mute(c)
 	local h, s, v = c:ToHSV()
-	return Color3.fromHSV(h, s * 0.62, math.min(v, 0.92) * 0.86)
+	return Color3.fromHSV(h, s * 0.78, math.min(v, 0.95) * 0.92)
 end
 local function calm(root)
 	local list = root:GetDescendants()
@@ -478,141 +664,275 @@ local function calm(root)
 			end
 			d.Reflectance = 0
 			d.Color = mute(d.Color)
-		elseif d:IsA("TextLabel") then
+		elseif d:IsA("TextLabel") or d:IsA("Frame") then
 			d.BackgroundColor3 = mute(d.BackgroundColor3)
 		end
 	end
 end
 ---------------------------------------------------------------------
--- Productos armados con piezas (si no hay modelo real en ReplicatedStorage.Assets.Products)
+-- Productos armados con piezas (si no hay modelo en ReplicatedStorage.Assets.Products)
 -- Cada funcion recibe el CFrame del centro de la base de la unidad; su frente mira a quien compra.
+-- front: es la fila de enfrente. Solo esa lleva etiqueta y detalle; las de atras son dos o tres piezas.
 ---------------------------------------------------------------------
-local function buildBottle(parent, cf, withLabel, o)
-	local glassy = {Material = Enum.Material.Glass, Transparency = o.BodyT or 0.15}
-	standing(parent, "Body", 0.8, 0.42, cf * CFrame.new(0, 0.4, 0), o.Body, glassy)
-	standing(parent, "Band", 0.32, 0.44, cf * CFrame.new(0, 0.42, 0), o.Band)
-	standing(parent, "Shoulder", 0.16, 0.32, cf * CFrame.new(0, 0.88, 0), o.Body, glassy)
-	standing(parent, "Neck", 0.2, 0.16, cf * CFrame.new(0, 1.04, 0), o.Body, glassy)
-	standing(parent, "Cap", 0.08, 0.19, cf * CFrame.new(0, 1.18, 0), o.Cap)
-	if withLabel then
-		sticker(parent, Vector3.new(0.3, 0.26, 0.02), cf * CFrame.new(0, 0.42, -0.225), o.Band, o.TextColor, o.Text)
+local function rgb(r, g, b)
+	return Color3.fromRGB(r, g, b)
+end
+
+-- SurfaceGui de etiqueta: se apaga de lejos para no cargar el celular
+local function labelGui(p, ppu)
+	local sg = frontGui(p, ppu or 100, 0.85)
+	set(sg, "MaxDistance", 60)
+	return sg
+end
+local function word(gui, text, x, y, w, h, color, fontEnum)
+	return guiLabel(gui, "Word", text, UDim2.fromScale(x, y), UDim2.fromScale(w, h), color, fontEnum or LABEL_FONT)
+end
+local function blob(gui, x, y, w, h, color, round)
+	return guiFrame(gui, "Shape", UDim2.fromScale(x, y), UDim2.fromScale(w, h), color, 0, round)
+end
+-- Etiqueta pegada a algo curvo (latas y frascos): una plaquita delante
+local function plate(parent, w, h, cf, color)
+	return labelGui(piece(parent, "Label", Vector3.new(w, h, 0.02), cf, color), 140)
+end
+
+-- Caja de carton de pie: cuerpo y tapa que sobresale
+local function box(parent, cf, w, h, d, color, lidColor)
+	local body = piece(parent, "Box", Vector3.new(w, h, d), cf * CFrame.new(0, h / 2, 0), color, {Material = Enum.Material.Cardboard})
+	piece(parent, "Lid", Vector3.new(w + 0.05, 0.08, d + 0.05), cf * CFrame.new(0, h + 0.03, 0), lidColor, {Material = Enum.Material.Cardboard})
+	return body
+end
+
+-- Carton de leche o jugo: cuerpo, techo de dos aguas y cresta; art dibuja la etiqueta en el frente
+local function carton(parent, cf, front, color, top, art)
+	local body = piece(parent, "Carton", Vector3.new(0.44, 0.82, 0.44), cf * CFrame.new(0, 0.41, 0), color)
+	for _, s in ipairs({-1, 1}) do
+		piece(parent, "Gable", Vector3.new(0.44, 0.03, 0.32), cf * CFrame.new(0, 0.93, s * 0.11) * CFrame.Angles(math.rad(45 * s), 0, 0), top)
+	end
+	piece(parent, "Ridge", Vector3.new(0.44, 0.12, 0.04), cf * CFrame.new(0, 1.08, 0), top)
+	if front then
+		art(labelGui(body, 120))
 	end
 end
 
-local function buildSoda(parent, cf, withLabel)
-	buildBottle(parent, cf, withLabel, {
-		Body = Color3.fromRGB(110, 18, 22), Band = Color3.fromRGB(205, 30, 35), Cap = Color3.fromRGB(215, 40, 40),
-		Text = "BUBBLE", TextColor = Color3.fromRGB(255, 245, 230),
-	})
-end
+local PRODUCT = {}
 
-local function buildWater(parent, cf, withLabel)
-	buildBottle(parent, cf, withLabel, {
-		Body = Color3.fromRGB(175, 205, 230), BodyT = 0.45, Band = Color3.fromRGB(40, 110, 190), Cap = Color3.fromRGB(30, 90, 170),
-		Text = "WATER", TextColor = Color3.fromRGB(255, 255, 255),
-	})
-end
-
-local function buildChips(parent, cf, withLabel)
-	local bag = Color3.fromRGB(232, 165, 30)
-	piece(parent, "Bag", Vector3.new(0.7, 0.84, 0.26), cf * CFrame.new(0, 0.5, 0), bag, {Material = Enum.Material.Foil})
-	piece(parent, "Puff", Vector3.new(0.6, 0.62, 0.34), cf * CFrame.new(0, 0.48, 0), bag, {Material = Enum.Material.Foil})
-	for _, y in ipairs({0.06, 0.95}) do
-		piece(parent, "Crimp", Vector3.new(0.74, 0.08, 0.16), cf * CFrame.new(0, y, 0), Color3.fromRGB(190, 120, 20), {Material = Enum.Material.Foil})
+function PRODUCT.Cookies(parent, cf, front)
+	local body = box(parent, cf, 0.9, 0.56, 0.32, rgb(44, 60, 124), rgb(230, 186, 84))
+	if not front then
+		return
 	end
-	if withLabel then
-		sticker(parent, Vector3.new(0.52, 0.34, 0.02), cf * CFrame.new(0, 0.55, -0.18), Color3.fromRGB(200, 35, 30), Color3.fromRGB(255, 240, 200), "CRUNCHY\nCHIPS")
+	local g = labelGui(body)
+	word(g, "CHOCO COOKIES", 0.04, 0.04, 0.92, 0.3, rgb(255, 224, 140), SIGN_FONT)
+	blob(g, 0.06, 0.4, 0.88, 0.54, rgb(236, 220, 180), 0.2) -- ventana
+	for _, x in ipairs({-0.25, 0, 0.25}) do
+		local at = cf * CFrame.new(x, 0.2, -0.175)
+		frontDisc(parent, "Cookie", 0.04, 0.23, at, rgb(178, 118, 62))
+		frontDisc(parent, "Chip", 0.03, 0.055, at * CFrame.new(0.04, 0.035, -0.025), rgb(62, 36, 22))
+		frontDisc(parent, "Chip", 0.03, 0.045, at * CFrame.new(-0.045, -0.03, -0.025), rgb(62, 36, 22))
 	end
 end
 
-local function buildCookies(parent, cf, withLabel)
-	local box = Color3.fromRGB(38, 52, 112)
-	piece(parent, "Box", Vector3.new(0.9, 0.55, 0.36), cf * CFrame.new(0, 0.275, 0), box)
-	for _, x in ipairs({-0.22, 0.2}) do
-		frontDisc(parent, "Cookie", 0.04, 0.26, cf * CFrame.new(x, 0.2, -0.19), Color3.fromRGB(150, 95, 50), {Material = Enum.Material.Sand})
-		local chip = piece(parent, "Chip", Vector3.new(0.06, 0.06, 0.06), cf * CFrame.new(x + 0.04, 0.23, -0.215), Color3.fromRGB(50, 30, 20))
-		chip.Shape = Enum.PartType.Ball
+function PRODUCT.Donuts(parent, cf, front)
+	local body = box(parent, cf, 1.0, 0.7, 0.34, rgb(232, 170, 186), rgb(196, 80, 118))
+	if not front then
+		return
 	end
-	if withLabel then
-		sticker(parent, Vector3.new(0.7, 0.14, 0.02), cf * CFrame.new(0, 0.44, -0.19), box, Color3.fromRGB(250, 220, 120), "CHOCO COOKIES")
-	end
-end
-
-local function buildDonuts(parent, cf, withLabel)
-	local box = Color3.fromRGB(238, 214, 216)
-	piece(parent, "Box", Vector3.new(1.05, 0.3, 0.8), cf * CFrame.new(0, 0.15, 0), box, {Material = Enum.Material.Cardboard})
-	piece(parent, "Window", Vector3.new(0.82, 0.02, 0.56), cf * CFrame.new(0, 0.31, 0), Color3.fromRGB(230, 240, 245), {Material = Enum.Material.Glass, Transparency = 0.55})
-	for i, x in ipairs({-0.3, 0, 0.3}) do
-		local icing = if i == 2 then Color3.fromRGB(110, 60, 35) else Color3.fromRGB(236, 120, 165)
-		standing(parent, "Donut", 0.12, 0.26, cf * CFrame.new(x, 0.23, 0), Color3.fromRGB(196, 132, 70), {Material = Enum.Material.Sand})
-		standing(parent, "Icing", 0.04, 0.24, cf * CFrame.new(x, 0.28, 0), icing)
-		standing(parent, "Hole", 0.05, 0.08, cf * CFrame.new(x, 0.29, 0), Color3.fromRGB(60, 40, 30))
-	end
-	if withLabel then
-		sticker(parent, Vector3.new(0.6, 0.16, 0.02), cf * CFrame.new(0, 0.15, -0.41), box, Color3.fromRGB(200, 60, 110), "DONUTS")
+	local g = labelGui(body)
+	blob(g, 0.05, 0.06, 0.9, 0.56, rgb(250, 236, 214), 0.15) -- ventana
+	word(g, "DONUTS", 0.1, 0.66, 0.8, 0.3, rgb(128, 34, 70), SIGN_FONT)
+	for i, x in ipairs({-0.29, 0, 0.29}) do
+		local at = cf * CFrame.new(x, 0.46, -0.185)
+		frontDisc(parent, "Donut", 0.04, 0.27, at, rgb(200, 138, 74))
+		frontDisc(parent, "Icing", 0.02, 0.23, at * CFrame.new(0, 0.012, -0.025), if i == 2 then rgb(104, 58, 36) else rgb(236, 112, 160))
+		frontDisc(parent, "Hole", 0.02, 0.075, at * CFrame.new(0, 0, -0.04), rgb(250, 236, 214))
 	end
 end
 
-local function buildBread(parent, cf, withLabel)
-	piece(parent, "Loaf", Vector3.new(1.08, 0.34, 0.48), cf * CFrame.new(0, 0.17, 0), Color3.fromRGB(196, 140, 78), {Material = Enum.Material.Sand})
-	local top = piece(parent, "Top", Vector3.new(1.08, 0.48, 0.48), cf * CFrame.new(0, 0.34, 0), Color3.fromRGB(206, 150, 85), {Material = Enum.Material.Sand})
+function PRODUCT.CrunchyChips(parent, cf, front)
+	local body = piece(parent, "Bag", Vector3.new(0.66, 0.78, 0.24), cf * CFrame.new(0, 0.49, 0), rgb(226, 158, 34))
+	for _, y in ipairs({0.07, 0.92}) do
+		piece(parent, "Crimp", Vector3.new(0.72, 0.09, 0.08), cf * CFrame.new(0, y, 0), rgb(186, 118, 22))
+	end
+	if front then
+		local g = labelGui(body)
+		blob(g, 0.06, 0.08, 0.88, 0.46, rgb(176, 32, 28), 0.4)
+		word(g, "CRUNCHY\nCHIPS", 0.12, 0.11, 0.76, 0.4, rgb(255, 238, 196), SIGN_FONT)
+		for _, c in ipairs({{0.12, 0.64}, {0.4, 0.73}, {0.62, 0.61}}) do
+			blob(g, c[1], c[2], 0.28, 0.17, rgb(250, 212, 100), 0.5)
+		end
+	end
+end
+
+function PRODUCT.Bread(parent, cf, front)
+	piece(parent, "Loaf", Vector3.new(1.06, 0.32, 0.46), cf * CFrame.new(0, 0.17, 0), rgb(196, 140, 78), {Material = Enum.Material.Sand})
+	local top = piece(parent, "Top", Vector3.new(1.06, 0.46, 0.46), cf * CFrame.new(0, 0.33, 0), rgb(208, 152, 86), {Material = Enum.Material.Sand})
 	top.Shape = Enum.PartType.Cylinder
-	piece(parent, "Bag", Vector3.new(1.16, 0.62, 0.56), cf * CFrame.new(0, 0.3, 0), Color3.fromRGB(245, 245, 245), {Transparency = 0.78})
-	piece(parent, "Tie", Vector3.new(0.08, 0.14, 0.14), cf * CFrame.new(0.6, 0.3, 0), Color3.fromRGB(40, 90, 200))
-	if withLabel then
-		sticker(parent, Vector3.new(0.5, 0.24, 0.02), cf * CFrame.new(0, 0.3, -0.29), Color3.fromRGB(245, 245, 240), Color3.fromRGB(30, 70, 170), "WHITE\nBREAD")
+	local bag = piece(parent, "Bag", Vector3.new(1.14, 0.6, 0.54), cf * CFrame.new(0, 0.3, 0), rgb(245, 245, 245), {Transparency = 0.8})
+	piece(parent, "Tie", Vector3.new(0.08, 0.14, 0.14), cf * CFrame.new(0.6, 0.3, 0), rgb(40, 90, 200))
+	if front then
+		local g = labelGui(bag)
+		blob(g, 0.24, 0.2, 0.52, 0.64, rgb(246, 242, 228), 0.3)
+		word(g, "WHITE\nBREAD", 0.28, 0.24, 0.44, 0.56, rgb(30, 70, 170), SIGN_FONT)
 	end
 end
 
-local function buildEggs(parent, cf, withLabel)
-	local carton = Color3.fromRGB(176, 168, 150)
-	piece(parent, "Tray", Vector3.new(1.1, 0.2, 0.5), cf * CFrame.new(0, 0.1, 0), carton, {Material = Enum.Material.Cardboard})
+function PRODUCT.Eggs(parent, cf, front)
+	local shell = rgb(176, 168, 150)
+	piece(parent, "Tray", Vector3.new(1.1, 0.2, 0.5), cf * CFrame.new(0, 0.1, 0), shell, {Material = Enum.Material.Cardboard})
 	for _, x in ipairs({-0.36, 0, 0.36}) do
 		for _, z in ipairs({-0.12, 0.12}) do
-			local egg = piece(parent, "Egg", Vector3.new(0.24, 0.24, 0.24), cf * CFrame.new(x, 0.27, z), Color3.fromRGB(236, 222, 196))
+			local egg = piece(parent, "Egg", Vector3.new(0.24, 0.24, 0.24), cf * CFrame.new(x, 0.27, z), rgb(236, 222, 196))
 			egg.Shape = Enum.PartType.Ball
 		end
 	end
-	piece(parent, "Lid", Vector3.new(1.1, 0.04, 0.5), cf * CFrame.new(0, 0.42, 0.36) * CFrame.Angles(math.rad(-65), 0, 0), carton, {Material = Enum.Material.Cardboard})
-	if withLabel then
-		sticker(parent, Vector3.new(0.62, 0.15, 0.02), cf * CFrame.new(0, 0.1, -0.26), carton, Color3.fromRGB(60, 45, 30), "FARM EGGS")
+	piece(parent, "Lid", Vector3.new(1.1, 0.04, 0.5), cf * CFrame.new(0, 0.42, 0.36) * CFrame.Angles(math.rad(-65), 0, 0), shell, {Material = Enum.Material.Cardboard})
+	if front then
+		sticker(parent, Vector3.new(0.62, 0.15, 0.02), cf * CFrame.new(0, 0.1, -0.26), shell, rgb(60, 45, 30), "FARM EGGS")
 	end
 end
 
-local function buildMilk(parent, cf, withLabel)
-	local white = Color3.fromRGB(240, 242, 245)
-	local blue = Color3.fromRGB(40, 100, 200)
-	piece(parent, "Carton", Vector3.new(0.44, 0.82, 0.44), cf * CFrame.new(0, 0.41, 0), white)
-	piece(parent, "Band", Vector3.new(0.45, 0.3, 0.45), cf * CFrame.new(0, 0.48, 0), blue)
-	for _, s in ipairs({-1, 1}) do
-		piece(parent, "Gable", Vector3.new(0.44, 0.03, 0.32), cf * CFrame.new(0, 0.93, s * 0.11) * CFrame.Angles(math.rad(45 * s), 0, 0), white)
-	end
-	piece(parent, "Ridge", Vector3.new(0.44, 0.12, 0.04), cf * CFrame.new(0, 1.08, 0), white)
-	if withLabel then
-		sticker(parent, Vector3.new(0.34, 0.2, 0.02), cf * CFrame.new(0, 0.48, -0.235), blue, Color3.fromRGB(255, 255, 255), "MILK")
+function PRODUCT.Milk(parent, cf, front)
+	local white, blue = rgb(240, 242, 245), rgb(40, 100, 200)
+	carton(parent, cf, front, white, white, function(g)
+		blob(g, 0, 0.5, 1, 0.5, blue)
+		blob(g, -0.1, 0.44, 0.7, 0.16, blue, 1) -- ola de leche
+		blob(g, 0.62, 0.08, 0.24, 0.14, rgb(36, 36, 40), 1) -- manchas de vaca
+		blob(g, 0.12, 0.2, 0.18, 0.12, rgb(36, 36, 40), 1)
+		word(g, "MILK", 0.06, 0.62, 0.88, 0.3, white, SIGN_FONT)
+	end)
+end
+
+function PRODUCT.OrangeJuice(parent, cf, front)
+	local orange, cream = rgb(240, 142, 28), rgb(250, 238, 205)
+	carton(parent, cf, front, orange, cream, function(g)
+		blob(g, 0.14, 0.08, 0.72, 0.4, cream, 1)
+		blob(g, 0.24, 0.135, 0.52, 0.29, rgb(250, 178, 50), 1) -- rodaja
+		blob(g, 0.48, 0.135, 0.04, 0.29, cream)
+		blob(g, 0.24, 0.265, 0.52, 0.025, cream)
+		word(g, "ORANGE\nJUICE", 0.06, 0.55, 0.88, 0.4, rgb(255, 250, 235), SIGN_FONT)
+	end)
+end
+
+function PRODUCT.BubbleSoda(parent, cf, front)
+	local red = rgb(198, 34, 40)
+	standing(parent, "Can", 0.86, 0.44, cf * CFrame.new(0, 0.43, 0), red)
+	standing(parent, "Rim", 0.06, 0.4, cf * CFrame.new(0, 0.89, 0), rgb(196, 200, 206))
+	if front then
+		local g = plate(parent, 0.32, 0.56, cf * CFrame.new(0, 0.43, -0.23), red)
+		word(g, "BUBBLE\nSODA", 0.04, 0.3, 0.92, 0.46, rgb(255, 246, 232), SIGN_FONT)
+		for _, b in ipairs({{0.16, 0.08, 0.26}, {0.52, 0.14, 0.18}, {0.62, 0.8, 0.22}}) do
+			blob(g, b[1], b[2], b[3], b[3] * 0.57, rgb(255, 190, 190), 1)
+		end
 	end
 end
 
-local function buildSoup(parent, cf, withLabel)
-	local red = Color3.fromRGB(190, 35, 30)
-	local cream = Color3.fromRGB(238, 232, 220)
-	standing(parent, "Can", 0.5, 0.38, cf * CFrame.new(0, 0.25, 0), Color3.fromRGB(175, 175, 180), {Material = Enum.Material.Metal})
-	standing(parent, "LabelLow", 0.24, 0.39, cf * CFrame.new(0, 0.17, 0), red)
-	standing(parent, "LabelHigh", 0.16, 0.39, cf * CFrame.new(0, 0.37, 0), cream)
-	if withLabel then
-		sticker(parent, Vector3.new(0.24, 0.12, 0.02), cf * CFrame.new(0, 0.37, -0.2), cream, red, "SOUP")
+function PRODUCT.Soup(parent, cf, front)
+	local red, cream = rgb(188, 38, 32), rgb(238, 230, 212)
+	standing(parent, "Can", 0.5, 0.38, cf * CFrame.new(0, 0.25, 0), rgb(180, 182, 188))
+	standing(parent, "Band", 0.34, 0.39, cf * CFrame.new(0, 0.25, 0), red)
+	if front then
+		local g = plate(parent, 0.28, 0.3, cf * CFrame.new(0, 0.25, -0.2), cream)
+		word(g, "TOMATO\nSOUP", 0.05, 0.06, 0.9, 0.56, red, SIGN_FONT)
+		blob(g, 0.34, 0.66, 0.32, 0.28, red, 1) -- jitomate
+		blob(g, 0.44, 0.62, 0.12, 0.09, rgb(60, 130, 60), 0.4)
 	end
 end
 
-local function buildCoffee(parent, cf, withLabel)
-	local bag = Color3.fromRGB(58, 36, 24)
-	local gold = Color3.fromRGB(205, 160, 70)
-	piece(parent, "Bag", Vector3.new(0.58, 0.78, 0.34), cf * CFrame.new(0, 0.39, 0), bag, {Material = Enum.Material.Foil})
-	piece(parent, "Fold", Vector3.new(0.6, 0.12, 0.18), cf * CFrame.new(0, 0.84, 0), bag, {Material = Enum.Material.Foil})
-	piece(parent, "Band", Vector3.new(0.59, 0.2, 0.35), cf * CFrame.new(0, 0.46, 0), gold)
-	if withLabel then
-		sticker(parent, Vector3.new(0.44, 0.24, 0.02), cf * CFrame.new(0, 0.46, -0.18), gold, Color3.fromRGB(40, 25, 15), "MORNING\nCOFFEE")
+function PRODUCT.Coffee(parent, cf, front)
+	local brown, gold = rgb(70, 44, 30), rgb(205, 160, 70)
+	local bag = piece(parent, "Bag", Vector3.new(0.56, 0.74, 0.3), cf * CFrame.new(0, 0.37, 0), brown)
+	piece(parent, "Fold", Vector3.new(0.58, 0.14, 0.14), cf * CFrame.new(0, 0.81, 0), brown)
+	piece(parent, "Clip", Vector3.new(0.3, 0.05, 0.17), cf * CFrame.new(0, 0.86, 0), gold)
+	if front then
+		local g = labelGui(bag)
+		blob(g, 0.04, 0.24, 0.92, 0.5, gold, 0.15)
+		word(g, "MORNING\nCOFFEE", 0.08, 0.27, 0.84, 0.3, rgb(40, 25, 15), SIGN_FONT)
+		blob(g, 0.36, 0.6, 0.24, 0.1, brown, 0.3) -- taza
+		blob(g, 0.58, 0.62, 0.08, 0.05, brown, 1)
 	end
+end
+
+function PRODUCT.ToiletPaper(parent, cf, front)
+	local sleeve = piece(parent, "Sleeve", Vector3.new(1.15, 0.6, 0.56), cf * CFrame.new(0, 0.3, 0), rgb(235, 242, 248), {Transparency = 0.7})
+	for _, x in ipairs({-0.28, 0.28}) do
+		frontDisc(parent, "Roll", 0.52, 0.54, cf * CFrame.new(x, 0.29, 0), rgb(242, 240, 232), {Material = Enum.Material.Fabric})
+		if front then
+			frontDisc(parent, "Core", 0.02, 0.2, cf * CFrame.new(x, 0.34, -0.265), rgb(150, 118, 78))
+		end
+	end
+	if front then
+		local g = labelGui(sleeve)
+		blob(g, 0, 0.68, 1, 0.32, rgb(70, 150, 210))
+		word(g, "SOFT ROLLS", 0.08, 0.7, 0.84, 0.28, rgb(255, 255, 255), SIGN_FONT)
+	end
+end
+
+function PRODUCT.PeanutButter(parent, cf, front)
+	standing(parent, "Jar", 0.62, 0.52, cf * CFrame.new(0, 0.31, 0), rgb(176, 114, 52), {Material = Enum.Material.Glass, Transparency = 0.1})
+	standing(parent, "JarLid", 0.1, 0.54, cf * CFrame.new(0, 0.67, 0), rgb(196, 40, 34))
+	if front then
+		local g = plate(parent, 0.4, 0.3, cf * CFrame.new(0, 0.32, -0.27), rgb(242, 226, 186))
+		word(g, "PEANUT\nBUTTER", 0.05, 0.08, 0.9, 0.84, rgb(120, 66, 24), SIGN_FONT)
+	end
+end
+
+-- La pizza entera va dibujada en la caja: una sola pieza
+function PRODUCT.FrozenPizza(parent, cf, front)
+	local red = rgb(196, 44, 36)
+	local body = piece(parent, "Box", Vector3.new(1.0, 1.0, 0.14), cf * CFrame.new(0, 0.5, 0), red, {Material = Enum.Material.Cardboard})
+	if not front then
+		return
+	end
+	local g = labelGui(body)
+	blob(g, 0.14, 0.04, 0.72, 0.72, rgb(186, 120, 56), 1) -- orilla
+	blob(g, 0.2, 0.1, 0.6, 0.6, rgb(240, 188, 80), 1)
+	for _, p in ipairs({{0.3, 0.2}, {0.56, 0.18}, {0.44, 0.38}, {0.28, 0.48}, {0.58, 0.46}}) do
+		blob(g, p[1], p[2], 0.13, 0.13, rgb(168, 38, 30), 1)
+	end
+	blob(g, 0, 0.78, 1, 0.22, rgb(32, 60, 128))
+	word(g, "FROZEN PIZZA", 0.05, 0.8, 0.9, 0.18, rgb(255, 246, 225), SIGN_FONT)
+end
+
+-- Relleno de las repisas (no se vende): botellas de agua y frascos de mermelada
+function PRODUCT.Water(parent, cf, front)
+	local glassy = {Material = Enum.Material.Glass, Transparency = 0.45}
+	local body, blue = rgb(175, 205, 230), rgb(40, 110, 190)
+	standing(parent, "Body", 0.9, 0.4, cf * CFrame.new(0, 0.45, 0), body, glassy)
+	standing(parent, "Band", 0.3, 0.42, cf * CFrame.new(0, 0.45, 0), blue)
+	standing(parent, "Neck", 0.22, 0.17, cf * CFrame.new(0, 1.01, 0), body, glassy)
+	standing(parent, "Cap", 0.08, 0.2, cf * CFrame.new(0, 1.16, 0), blue)
+	if front then
+		sticker(parent, Vector3.new(0.28, 0.22, 0.02), cf * CFrame.new(0, 0.45, -0.215), blue, rgb(255, 255, 255), "WATER")
+	end
+end
+
+function PRODUCT.Jam(parent, cf)
+	local c = rndPick({rgb(150, 30, 60), rgb(120, 40, 120), rgb(200, 90, 30), rgb(60, 120, 50)})
+	standing(parent, "Jam", 0.5, 0.42, cf * CFrame.new(0, 0.25, 0), c, {Material = Enum.Material.Glass, Transparency = 0.2})
+	standing(parent, "JamLid", 0.08, 0.44, cf * CFrame.new(0, 0.54, 0), rgb(225, 220, 205))
+end
+
+---------------------------------------------------------------------
+-- Letrero de tienda: carton con franja de color, titulo con contorno, dos tachuelas y una sombra pintada detras
+-- (otra pieza: en celular sin sombras igual se ve despegado de la pared)
+---------------------------------------------------------------------
+local function shopSign(parent, name, cf, w, h, title, accent, shadow)
+	if shadow then
+		piece(parent, name .. "Shadow", Vector3.new(w, h, 0.02), cf * CFrame.new(0.12, -0.12, 0.05), rgb(14, 11, 9), {Transparency = 0.5})
+	end
+	local card = piece(parent, name, Vector3.new(w, h, 0.08), cf, rgb(206, 170, 122), {Material = Enum.Material.Cardboard})
+	local g = frontGui(card, 50, 0.3)
+	set(g, "Brightness", 1.3)
+	blob(g, 0.025, 0.09, 0.95, 0.82, accent, 0.16)
+	local text = word(g, title, 0.09, 0.19, 0.82, 0.62, rgb(255, 247, 228), SIGN_FONT)
+	local stroke = Instance.new("UIStroke")
+	stroke.Color = rgb(30, 20, 14)
+	stroke.Thickness = 1.5
+	stroke.Parent = text
+	for _, x in ipairs({0.04, 0.935}) do
+		guiFrame(g, "Tack", UDim2.fromScale(x, 0.44), UDim2.fromOffset(6, 6), rgb(226, 214, 180), 0, 1)
+	end
+	return card
 end
 
 -- Coloca un modelo real de la Creator Store en el espacio de una unidad
@@ -638,9 +958,12 @@ local function placeAsset(template, parent, unitSize, cf)
 	local _, size = m:GetBoundingBox()
 	local factor = math.min(unitSize.X / size.X, unitSize.Y / size.Y, unitSize.Z / size.Z)
 	if factor == factor and factor > 0 and math.abs(factor - 1) > 0.01 then
-		pcall(function()
+		local ok, err = pcall(function()
 			m:ScaleTo(m:GetScale() * factor)
 		end)
+		if not ok then
+			warn("[BuildMap] no se pudo escalar " .. template.Name .. ": " .. tostring(err))
+		end
 	end
 	local box, newSize = m:GetBoundingBox()
 	m:PivotTo(cf * CFrame.new(0, newSize.Y / 2, 0) * box:ToObjectSpace(m:GetPivot()))
@@ -714,9 +1037,12 @@ local function fitAsset(template, parent, box, cf)
 	local _, size = m:GetBoundingBox()
 	local factor = math.min(box.X / size.X, box.Y / size.Y, box.Z / size.Z)
 	if factor == factor and factor > 0 and factor < math.huge and math.abs(factor - 1) > 0.01 then
-		pcall(function()
+		local ok, err = pcall(function()
 			m:ScaleTo(m:GetScale() * factor)
 		end)
+		if not ok then
+			warn("[BuildMap] no se pudo escalar " .. template.Name .. ": " .. tostring(err))
+		end
 	end
 	local bb, newSize = m:GetBoundingBox()
 	m:PivotTo(cf * CFrame.new(0, newSize.Y / 2, 0) * bb:ToObjectSpace(m:GetPivot()))
@@ -726,6 +1052,9 @@ end
 -- Arma el contenedor `name` con el modelo real `assetName` (si existe): una pieza Root invisible del tamaño
 -- de la caja hace de PrimaryPart (y de choque si solid) y el modelo va adentro. Devuelve nil si no hay modelo.
 local function assetProp(parent, name, assetName, box, cf, solid)
+	if BROKEN[assetName] then
+		return nil
+	end
 	local template = assetProps and assetProps:FindFirstChild(assetName)
 	if not template or not (template:IsA("Model") or template:IsA("BasePart")) then
 		return nil
@@ -734,8 +1063,9 @@ local function assetProp(parent, name, assetName, box, cf, solid)
 	local root = propPiece(m, "Root", box, cf * CFrame.new(0, box.Y / 2, 0), Color3.new(1, 1, 1), {Transparency = 1, CanQuery = false, CastShadow = false})
 	root.CanCollide = solid == true
 	m.PrimaryPart = root
-	local ok = pcall(fitAsset, template, m, box, cf)
+	local ok, err = pcall(fitAsset, template, m, box, cf)
 	if not ok then
+		warn("[BuildMap] modelo " .. assetName .. " fallo, se arman piezas: " .. tostring(err))
 		m:Destroy()
 		return nil
 	end
@@ -743,53 +1073,6 @@ local function assetProp(parent, name, assetName, box, cf, solid)
 end
 
 -- (Estantes del fondo, productos y gondolas: se arman mas abajo, con las medidas nuevas, despues de agrandar la tienda)
--- SurfaceGui vacio en la cara Front de una pieza
-local function frontGui(p, ppu, lightInfluence)
-	local sg = Instance.new("SurfaceGui")
-	sg.Face = Enum.NormalId.Front
-	sg.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
-	sg.PixelsPerStud = ppu or 80
-	set(sg, "LightInfluence", lightInfluence or 0.7)
-	sg.Parent = p
-	return sg
-end
-
-local function guiLabel(parent, name, text, pos, size, color, fontEnum, props)
-	local l = Instance.new("TextLabel")
-	l.Name = name
-	l.BackgroundTransparency = 1
-	l.Position = pos
-	l.Size = size
-	l.Text = text
-	l.TextColor3 = color
-	l.Font = fontEnum
-	l.TextScaled = true
-	l.TextWrapped = true
-	for k, v in pairs(props or {}) do
-		l[k] = v
-	end
-	l.Parent = parent
-	return l
-end
-
-local function guiFrame(parent, name, pos, size, color, transparency, round, rotation)
-	local f = Instance.new("Frame")
-	f.Name = name
-	f.BorderSizePixel = 0
-	f.Position = pos
-	f.Size = size
-	f.BackgroundColor3 = color
-	f.BackgroundTransparency = transparency or 0
-	f.Rotation = rotation or 0
-	if round then
-		local c = Instance.new("UICorner")
-		c.CornerRadius = UDim.new(round, 0)
-		c.Parent = f
-	end
-	f.Parent = parent
-	return f
-end
-
 -- Manchas de humedad y una esquina rota (del color de la pared) sobre un papel viejo
 local function ageSheet(sg, seed)
 	for i = 1, 3 do
@@ -817,18 +1100,28 @@ local function rod(parent, name, a, b, thick, color, props)
 end
 
 ---------------------------------------------------------------------
--- Reloj de pared de agujas (aro de madera, bronce, numeros 1-12, tres agujas con forma y vidrio rajado).
--- StoreService.SetWallClock mueve "HourHand", "MinuteHand" y "SecondHand" a partir de la pieza "Face".
+-- Reloj de pared: aro de metal con bisel en relieve, esfera de papel viejo con numeros, agujas con sombra y vidrio.
+-- StoreService.SetWallClock mueve "HourHand", "MinuteHand" y "SecondHand" a partir de la pieza "Face" (no cambiar
+-- esos nombres ni las distancias -0.07 / -0.15 / -0.17 / -0.19 respecto del centro).
 ---------------------------------------------------------------------
 do
 local clock = model(store, "WallClock")
 local clockCF = facing(Vector3.new(-10, 8.9, -7.42), INSIDE)
-local rim = piece(clock, "Rim", Vector3.new(0.2, 3.5, 3.5), clockCF * CFrame.Angles(0, math.rad(90), 0), Color3.fromRGB(45, 32, 24), {Material = Enum.Material.Wood})
-rim.Shape = Enum.PartType.Cylinder
-local brass = piece(clock, "Brass", Vector3.new(0.08, 3.15, 3.15), clockCF * CFrame.new(0, 0, -0.1) * CFrame.Angles(0, math.rad(90), 0), Color3.fromRGB(150, 118, 58), {Material = Enum.Material.Metal})
-brass.Shape = Enum.PartType.Cylinder
-local face = piece(clock, "Face", Vector3.new(0.06, 2.95, 2.95), clockCF * CFrame.new(0, 0, -0.07) * CFrame.Angles(0, math.rad(90), 0), Color3.fromRGB(206, 194, 160))
-face.Shape = Enum.PartType.Cylinder
+local STEEL = Color3.fromRGB(148, 140, 122)
+local DARK_STEEL = Color3.fromRGB(62, 56, 48)
+local function disc(name, thick, diameter, z, color, props)
+	local p = piece(clock, name, Vector3.new(thick, diameter, diameter), clockCF * CFrame.new(0, 0, z) * CFrame.Angles(0, math.rad(90), 0), color, props)
+	p.Shape = Enum.PartType.Cylinder
+	return p
+end
+local rim = disc("Rim", 0.2, 3.7, 0.05, DARK_STEEL, {Material = Enum.Material.Metal})
+rim.CastShadow = true
+-- Bisel: aro en relieve hecho de segmentos cortos
+for i = 1, 24 do
+	local a = i / 24 * math.pi * 2
+	piece(clock, "Bezel", Vector3.new(0.46, 0.24, 0.24), clockCF * CFrame.Angles(0, 0, a) * CFrame.new(0, 1.6, -0.17), STEEL, {Material = Enum.Material.Metal})
+end
+local face = disc("Face", 0.06, 2.95, -0.07, Color3.fromRGB(214, 200, 164))
 local dial = piece(clock, "Dial", Vector3.new(2.8, 2.8, 0.02), clockCF * CFrame.new(0, 0, -0.12), Color3.new(1, 1, 1), {Transparency = 1})
 local dialGui = frontGui(dial, 120, 0.75)
 for h = 1, 12 do
@@ -842,42 +1135,44 @@ for m = 0, 59 do
 	local tick = guiFrame(dialGui, "Tick" .. m, UDim2.fromScale(0.5 + math.sin(a) * 0.465, 0.5 - math.cos(a) * 0.465), UDim2.fromScale(if big then 0.016 else 0.008, if big then 0.055 else 0.03), INK, 0, nil, math.deg(a))
 	tick.AnchorPoint = Vector2.new(0.5, 0.5)
 end
+guiLabel(dialGui, "Maker", "EST. 1971", UDim2.fromScale(0.34, 0.62), UDim2.fromScale(0.32, 0.07), Color3.fromRGB(96, 76, 52), TYPE_FONT)
 guiFrame(dialGui, "Stain", UDim2.fromScale(0.55, 0.58), UDim2.fromScale(0.3, 0.22), Color3.fromRGB(110, 82, 45), 0.78, 1)
 guiFrame(dialGui, "Stain2", UDim2.fromScale(0.15, 0.2), UDim2.fromScale(0.18, 0.14), Color3.fromRGB(90, 70, 40), 0.82, 1)
 
--- Agujas: la pieza es invisible y la forma (rombo en la punta, cola) va dibujada en su cara
-local function clockHand(name, w, len, z, shape)
+-- Agujas: la pieza es invisible y la forma va dibujada en su cara, dos veces: primero su sombra, corrida unos pixeles
+local function clockHand(name, w, len, shape, color)
 	local p = piece(clock, name, Vector3.new(w, len, 0.03), clockCF, Color3.fromRGB(20, 16, 14), {Transparency = 1})
 	local g = frontGui(p, 150, 0.7)
-	local ink = Color3.fromRGB(20, 16, 14)
-	shape(g, ink)
+	shape(g, Color3.fromRGB(70, 52, 30), 0.6, 5)
+	shape(g, color, 0, 0)
 	return p
 end
-local hourHand = clockHand("HourHand", 0.42, 1.0, -0.15, function(g, ink)
-	guiFrame(g, "Shaft", UDim2.new(0.5, -5, 0.2, 0), UDim2.new(0, 10, 0.78, 0), ink)
-	local d = guiFrame(g, "Leaf", UDim2.new(0.5, -15, 0.22, -15), UDim2.fromOffset(30, 30), ink, 0, nil, 45)
-	d.Position = UDim2.new(0.5, -15, 0.2, 0)
-end)
-local minuteHand = clockHand("MinuteHand", 0.3, 1.4, -0.17, function(g, ink)
-	guiFrame(g, "Shaft", UDim2.new(0.5, -3, 0.12, 0), UDim2.new(0, 6, 0.86, 0), ink)
-	guiFrame(g, "Tip", UDim2.new(0.5, -9, 0.05, 0), UDim2.fromOffset(18, 18), ink, 0, nil, 45)
-end)
-local secondHand = clockHand("SecondHand", 0.14, 1.5, -0.19, function(g)
-	local red = Color3.fromRGB(165, 30, 25)
-	guiFrame(g, "Needle", UDim2.new(0.5, -1, 0, 0), UDim2.new(0, 2, 1, 0), red)
-	guiFrame(g, "Weight", UDim2.new(0.5, -4, 0.9, 0), UDim2.fromOffset(8, 8), red, 0, 1)
-end)
+local INKHAND = Color3.fromRGB(20, 16, 14)
+local hourHand = clockHand("HourHand", 0.42, 1.0, function(g, color, t, off)
+	guiFrame(g, "Shaft", UDim2.new(0.5, -5 + off, 0.2, off), UDim2.new(0, 10, 0.78, 0), color, t)
+	guiFrame(g, "Leaf", UDim2.new(0.5, -15 + off, 0.2, off), UDim2.fromOffset(30, 30), color, t, nil, 45)
+end, INKHAND)
+local minuteHand = clockHand("MinuteHand", 0.3, 1.4, function(g, color, t, off)
+	guiFrame(g, "Shaft", UDim2.new(0.5, -3 + off, 0.12, off), UDim2.new(0, 6, 0.86, 0), color, t)
+	guiFrame(g, "Tip", UDim2.new(0.5, -9 + off, 0.05, off), UDim2.fromOffset(18, 18), color, t, nil, 45)
+end, INKHAND)
+local secondHand = clockHand("SecondHand", 0.14, 1.5, function(g, color, t, off)
+	guiFrame(g, "Needle", UDim2.new(0.5, -1 + off, 0, off), UDim2.new(0, 2, 1, 0), color, t)
+	guiFrame(g, "Weight", UDim2.new(0.5, -4 + off, 0.9, off), UDim2.fromOffset(8, 8), color, t, 1)
+end, Color3.fromRGB(165, 30, 25))
 -- Mismas cuentas que StoreService.SetWallClock: arranca en 10:00
 hourHand.CFrame = clockCF * CFrame.Angles(0, 0, 10 / 12 * math.pi * 2) * CFrame.new(0, hourHand.Size.Y / 2 - 0.04, -0.15)
 minuteHand.CFrame = clockCF * CFrame.new(0, minuteHand.Size.Y / 2 - 0.04, -0.17)
 secondHand.CFrame = clockCF * CFrame.new(0, secondHand.Size.Y / 2 - 0.2, -0.19)
-local cap = piece(clock, "Cap", Vector3.new(0.05, 0.2, 0.2), clockCF * CFrame.new(0, 0, -0.21) * CFrame.Angles(0, math.rad(90), 0), Color3.fromRGB(150, 118, 58), {Material = Enum.Material.Metal})
-cap.Shape = Enum.PartType.Cylinder
-local clockGlass = piece(clock, "Glass", Vector3.new(0.03, 3.0, 3.0), clockCF * CFrame.new(0, 0, -0.24) * CFrame.Angles(0, math.rad(90), 0), Color3.fromRGB(220, 230, 235),
-	{Material = Enum.Material.Glass, Transparency = 0.86})
-clockGlass.Shape = Enum.PartType.Cylinder
-piece(clock, "Crack", Vector3.new(0.02, 1.5, 0.02), clockCF * CFrame.new(0.45, 0.35, -0.26) * CFrame.Angles(0, 0, math.rad(35)), Color3.fromRGB(230, 235, 240), {Transparency = 0.4})
-piece(clock, "Crack2", Vector3.new(0.02, 0.8, 0.02), clockCF * CFrame.new(0.08, 0.85, -0.26) * CFrame.Angles(0, 0, math.rad(-20)), Color3.fromRGB(230, 235, 240), {Transparency = 0.4})
+disc("Cap", 0.05, 0.22, -0.21, Color3.fromRGB(150, 118, 58), {Material = Enum.Material.Metal})
+disc("CapPin", 0.04, 0.09, -0.235, DARK_STEEL, {Material = Enum.Material.Metal})
+disc("Glass", 0.02, 2.98, -0.25, Color3.fromRGB(220, 230, 235), {Transparency = 0.93, Reflectance = 0.05}) -- sin Material Glass: tapa los SurfaceGui de atras
+piece(clock, "Crack", Vector3.new(0.02, 1.3, 0.01), clockCF * CFrame.new(0.45, 0.35, -0.265) * CFrame.Angles(0, 0, math.rad(35)), Color3.fromRGB(230, 235, 240), {Transparency = 0.45})
+piece(clock, "Crack2", Vector3.new(0.02, 0.7, 0.01), clockCF * CFrame.new(0.08, 0.8, -0.265) * CFrame.Angles(0, 0, math.rad(-20)), Color3.fromRGB(230, 235, 240), {Transparency = 0.45})
+-- Tornillos del aro
+for _, a in ipairs({45, 135, 225, 315}) do
+	frontDisc(clock, "Screw", 0.05, 0.11, clockCF * CFrame.Angles(0, 0, math.rad(a)) * CFrame.new(0, 1.6, -0.31), DARK_STEEL, {Material = Enum.Material.Metal})
+end
 clock.PrimaryPart = face
 end
 
@@ -935,60 +1230,81 @@ tape(store, "PosterTape", posterCF, posterSize, -1)
 end
 
 ---------------------------------------------------------------------
--- Pared izquierda: pizarra de precios, foto y vela (miran hacia +X). El calendario va en la pared derecha.
+-- Pared izquierda: pizarra de precios, cartel pintado de Ms. Alice y vela (miran hacia +X). El calendario va en la oficina.
 ---------------------------------------------------------------------
 do
-	local snap = snapshot({store})
-	local board = part(store, "PriceBoard", Vector3.new(0.2, 3, 3), Vector3.new(-11.9, 6, -4.5), Color3.fromRGB(30, 36, 32), {Material = Enum.Material.Slate})
+	-- Pizarra: "Label" y "Title" son los textos que cambia la anomalia PriceBoard
+	local board = part(store, "PriceBoard", Vector3.new(0.16, 3, 3.6), Vector3.new(-19.91, 7.2, -4.8), Color3.fromRGB(30, 36, 32), {Material = Enum.Material.Slate, CanCollide = false})
 	local boardLabel, boardGui = surfaceText(board, Enum.NormalId.Right, "Donuts  $1.50\nEggs  $3.00\nMilk  $2.50", Color3.fromRGB(30, 36, 32), Color3.fromRGB(228, 228, 212), CHALK_FONT)
 	boardLabel.BackgroundTransparency = 1
 	boardLabel.Position = UDim2.fromScale(0.08, 0.3)
-	boardLabel.Size = UDim2.fromScale(0.84, 0.62)
+	boardLabel.Size = UDim2.fromScale(0.84, 0.56)
 	set(boardGui, "LightInfluence", 0.6)
-	guiLabel(boardGui, "Title", "TODAY'S PRICES", UDim2.fromScale(0.08, 0.06), UDim2.fromScale(0.84, 0.18), Color3.fromRGB(235, 200, 120), CHALK_FONT)
-	for _, f in ipairs({
-		{Vector3.new(0.12, 0.18, 3.25), Vector3.new(-11.86, 7.55, -4.5)},
-		{Vector3.new(0.12, 0.18, 3.25), Vector3.new(-11.86, 4.45, -4.5)},
-		{Vector3.new(0.12, 3.25, 0.18), Vector3.new(-11.86, 6, -6.05)},
-		{Vector3.new(0.12, 3.25, 0.18), Vector3.new(-11.86, 6, -2.95)},
-	}) do
-		deco(store, "BoardFrame", f[1], f[2], Color3.fromRGB(80, 55, 35), {Material = Enum.Material.Wood})
+	guiLabel(boardGui, "Title", "TODAY'S PRICES", UDim2.fromScale(0.08, 0.05), UDim2.fromScale(0.84, 0.18), Color3.fromRGB(235, 200, 120), CHALK_FONT)
+	-- Rayas y borrones de gis
+	guiFrame(boardGui, "Underline", UDim2.fromScale(0.16, 0.245), UDim2.fromScale(0.68, 0.012), Color3.fromRGB(235, 200, 120), 0.3, nil, -1)
+	guiFrame(boardGui, "Smear", UDim2.fromScale(0.62, 0.84), UDim2.fromScale(0.3, 0.1), Color3.fromRGB(220, 224, 214), 0.9, 1, -6)
+	local OAK = Color3.fromRGB(104, 70, 44)
+	local function wood(name, size, pos)
+		deco(store, name, size, pos, OAK, {Material = Enum.Material.Wood})
 	end
-	moveNew(snap, Vector3.new(-8, 1.2, -0.3))
-end
-
--- Calendario en la pared derecha, encima del refri (mira hacia -X)
-do
-	local snap = snapshot({store})
-	local calendar = part(store, "Calendar", Vector3.new(0.2, 2.5, 2), Vector3.new(11.9, 6, 0.75), Color3.fromRGB(222, 214, 196))
-	local monthLabel, calGui = surfaceText(calendar, Enum.NormalId.Left, "DECEMBER", Color3.fromRGB(222, 214, 196), Color3.fromRGB(150, 30, 28), SIGN_FONT)
-	monthLabel.BackgroundTransparency = 1
-	monthLabel.Position = UDim2.fromScale(0.08, 0.04)
-	monthLabel.Size = UDim2.fromScale(0.84, 0.2)
-	set(calGui, "LightInfluence", 0.7)
-	for day = 1, 31 do
-		local col = (day - 1) % 7
-		local row = math.floor((day - 1) / 7)
-		local x, y = 0.06 + col * 0.126, 0.3 + row * 0.13
-		guiLabel(calGui, "D" .. day, tostring(day), UDim2.fromScale(x, y), UDim2.fromScale(0.11, 0.1), INK, TAG_FONT)
-		if day <= 18 then
-			guiLabel(calGui, "X" .. day, "X", UDim2.fromScale(x, y), UDim2.fromScale(0.11, 0.1), Color3.fromRGB(170, 25, 20), TAG_FONT, {TextTransparency = 0.15})
-		end
+	wood("BoardFrame", Vector3.new(0.24, 0.2, 3.94), Vector3.new(-19.88, 8.78, -4.8))
+	wood("BoardFrame", Vector3.new(0.24, 0.2, 3.94), Vector3.new(-19.88, 5.62, -4.8))
+	wood("BoardFrame", Vector3.new(0.24, 3.0, 0.2), Vector3.new(-19.88, 7.2, -6.7))
+	wood("BoardFrame", Vector3.new(0.24, 3.0, 0.2), Vector3.new(-19.88, 7.2, -2.9))
+	wood("ChalkTray", Vector3.new(0.45, 0.08, 3.2), Vector3.new(-19.76, 5.52, -4.8))
+	for i, z in ipairs({-5.7, -5.2}) do
+		deco(store, "Chalk", Vector3.new(0.09, 0.09, 0.35), Vector3.new(-19.7, 5.6, z), if i == 1 then Color3.fromRGB(235, 232, 222) else Color3.fromRGB(235, 200, 120))
 	end
-	ageSheet(calGui, 5)
-	moveNew(snap, Vector3.new(8, 3.9, 7.4))
+	deco(store, "Eraser", Vector3.new(0.22, 0.14, 0.6), Vector3.new(-19.72, 5.63, -4.0), Color3.fromRGB(92, 66, 46), {Material = Enum.Material.Fabric})
 end
 
 do
-	local snap = snapshot({store})
-	local photo = part(store, "Photo", Vector3.new(0.2, 2, 1.6), Vector3.new(-11.9, 6.2, 3.4), Color3.fromRGB(80, 55, 38), {Material = Enum.Material.Wood})
-	surfaceText(photo, Enum.NormalId.Right, "Ms. Alice :)", Color3.fromRGB(205, 192, 162), Color3.fromRGB(55, 38, 28))
-	moveNew(snap, Vector3.new(-8, 0, 3.6))
+	-- Cartel de Ms. Alice: tabla pintada a mano, con marco, tornillos y la pintura gastada.
+	-- La pieza "Photo" es la que voltea la anomalia; el marco y los tornillos se quedan en la pared.
+	local CENTER = Vector3.new(-19.91, 6.75, 7.0)
+	local photo = part(store, "Photo", Vector3.new(0.16, 2.3, 2.1), CENTER, Color3.fromRGB(150, 104, 62), {Material = Enum.Material.WoodPlanks, CanCollide = false})
+	local sg = Instance.new("SurfaceGui")
+	sg.Face = Enum.NormalId.Right
+	sg.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
+	sg.PixelsPerStud = 100
+	set(sg, "LightInfluence", 0.6)
+	sg.Parent = photo
+	-- Retrato de estudio impreso en papel viejo (con el nombre abajo); la anomalia le pone otra cara encima
+	local portrait = Instance.new("ImageLabel")
+	portrait.Name = "Portrait"
+	portrait.BackgroundColor3 = Color3.fromRGB(196, 176, 140)
+	portrait.BorderSizePixel = 0
+	portrait.Size = UDim2.fromScale(1, 1)
+	portrait.Image = ART.Alice
+	portrait.Parent = sg
+	local FRAME = Color3.fromRGB(78, 50, 32)
+	for _, y in ipairs({-1.19, 1.19}) do
+		deco(store, "PhotoFrame", Vector3.new(0.26, 0.2, 2.5), CENTER + Vector3.new(0.03, y, 0), FRAME, {Material = Enum.Material.Wood})
+	end
+	for _, z in ipairs({-1.15, 1.15}) do
+		deco(store, "PhotoFrame", Vector3.new(0.26, 2.2, 0.2), CENTER + Vector3.new(0.03, 0, z), FRAME, {Material = Enum.Material.Wood})
+	end
+	-- Filete dorado por dentro y moldura redonda por fuera
+	local GILT = Color3.fromRGB(168, 130, 62)
+	for _, k in ipairs({-1, 1}) do
+		deco(store, "PhotoGilt", Vector3.new(0.2, 0.06, 2.12), CENTER + Vector3.new(0.09, k * 1.07, 0), GILT, {Material = Enum.Material.Metal, CastShadow = false})
+		deco(store, "PhotoGilt", Vector3.new(0.2, 2.2, 0.06), CENTER + Vector3.new(0.09, 0, k * 1.03), GILT, {Material = Enum.Material.Metal, CastShadow = false})
+		deco(store, "PhotoMold", Vector3.new(2.62, 0.14, 0.14), CENTER, FRAME,
+			{CFrame = CFrame.new(CENTER + Vector3.new(0.14, k * 1.26, 0)) * CFrame.Angles(0, math.rad(90), 0), Shape = Enum.PartType.Cylinder, Material = Enum.Material.Wood})
+		deco(store, "PhotoMold", Vector3.new(2.62, 0.14, 0.14), CENTER, FRAME,
+			{CFrame = CFrame.new(CENTER + Vector3.new(0.14, 0, k * 1.22)) * CFrame.Angles(0, 0, math.rad(90)), Shape = Enum.PartType.Cylinder, Material = Enum.Material.Wood})
+	end
+	for _, o in ipairs({{-1.19, -1.15}, {-1.19, 1.15}, {1.19, -1.15}, {1.19, 1.15}}) do
+		local screw = deco(store, "PhotoScrew", Vector3.new(0.06, 0.13, 0.13), CENTER + Vector3.new(0.17, o[1], o[2]), Color3.fromRGB(170, 160, 136), {Material = Enum.Material.Metal})
+		screw.Shape = Enum.PartType.Cylinder
+	end
 end
 
-local FR_Z0, FR_Z1 = 4.6, 11.2
+local FR_Z0, FR_Z1 = 6.3, 11.1
 local FR_LEN = FR_Z1 - FR_Z0
 local FR_ZC = (FR_Z0 + FR_Z1) / 2
+local FR_DOORS = 3 -- la anomalia FridgeDoor cuenta con tres
 -- Refri de bebidas contra la pared derecha, con tres puertas de vidrio (el frente mira hacia -X). "Fridge" es el volumen
 -- de vidrio (las anomalias lo usan); alrededor va el gabinete, adentro repisas con botellas y latas.
 do
@@ -996,9 +1312,9 @@ local fridge = part(store, "Fridge", Vector3.new(2.6, 7.2, FR_LEN), Vector3.new(
 	{Material = Enum.Material.Glass, Transparency = 0.72, CanCollide = true, CastShadow = false})
 fridge.Reflectance = 0.12
 local fridgeAsset = nil
-for k = 0, 2 do
-	local zc = FR_Z0 + FR_LEN / 6 + k * FR_LEN / 3
-	local m = assetProp(store, "FridgeModel" .. (k + 1), "Fridge", Vector3.new(2.5, 7.4, FR_LEN / 3 - 0.1), facing(Vector3.new(18.7, 0, zc), Vector3.new(-1, 0, 0)), false)
+for k = 0, 1 do -- dos modelos reales llenan el largo sin apretarse
+	local zc = FR_Z0 + (k + 0.5) * FR_LEN / 2
+	local m = assetProp(store, "FridgeModel" .. (k + 1), "Fridge", Vector3.new(FR_LEN / 2, 7.4, 2.5), facing(Vector3.new(18.7, 0, zc), Vector3.new(-1, 0, 0)), false)
 	fridgeAsset = fridgeAsset or m
 end
 if fridgeAsset then
@@ -1023,15 +1339,15 @@ else
 	set(hg, "LightInfluence", 0.15)
 	set(hg, "Brightness", 1.4)
 	hl.BackgroundTransparency = 1
-	-- Marco de las tres puertas de vidrio y sus jaladeras
-	for k = 0, 3 do
-		piece(cab, "DoorFrame", Vector3.new(0.12, 6.2, 0.16), CFrame.new(17.47, 3.6, FR_Z0 + k * FR_LEN / 3), TRIMC, {Material = Enum.Material.Metal})
+	-- Marco de las puertas de vidrio y sus jaladeras
+	for k = 0, FR_DOORS do
+		piece(cab, "DoorFrame", Vector3.new(0.12, 6.2, 0.16), CFrame.new(17.47, 3.6, FR_Z0 + k * FR_LEN / FR_DOORS), TRIMC, {Material = Enum.Material.Metal})
 	end
 	for _, y in ipairs({0.55, 6.65}) do
 		piece(cab, "DoorFrame", Vector3.new(0.12, 0.16, FR_LEN), CFrame.new(17.47, y, FR_ZC), TRIMC, {Material = Enum.Material.Metal})
 	end
-	for k = 0, 2 do
-		local zc = FR_Z0 + FR_LEN / 6 + k * FR_LEN / 3
+	for k = 0, FR_DOORS - 1 do
+		local zc = FR_Z0 + (k + 0.5) * FR_LEN / FR_DOORS
 		for _, dz in ipairs({-0.18, 0.18}) do
 			piece(cab, "Handle", Vector3.new(0.1, 1.8, 0.07), CFrame.new(17.36, 3.7, zc + dz), Color3.fromRGB(200, 204, 208), {Material = Enum.Material.Metal})
 		end
@@ -1081,7 +1397,7 @@ do
 	local snap = snapshot({store})
 	-- Vela de la repisa junto a la foto (apagada: las velas prendidas son una anomalia).
 	-- "Candle" es una pieza invisible del tamaño de la vela para que se pueda clicar y medir.
-	part(store, "CandleShelf", Vector3.new(0.8, 0.15, 1.2), Vector3.new(-11.6, 4.6, 3.4), WOOD, {Material = Enum.Material.Wood})
+	part(store, "CandleShelf", Vector3.new(0.8, 0.15, 1.2), Vector3.new(-11.6, 4.6, 3.4), WOOD, {Material = Enum.Material.Wood, CanCollide = false})
 	if not assetProp(store, "Candle", "Candle", Vector3.new(0.4, 0.8, 0.4), facing(Vector3.new(-11.6, 4.675, 3.4), Vector3.new(1, 0, 0))) then
 		local WAX = Color3.fromRGB(232, 224, 204)
 		part(store, "Candle", Vector3.new(0.3, 0.7, 0.3), Vector3.new(-11.6, 5.03, 3.4), WAX, {Transparency = 1, CanCollide = false, CanTouch = false})
@@ -1153,7 +1469,7 @@ do
 end
 
 -- Pared del frente por dentro: gancho
-part(store, "Hook", Vector3.new(0.15, 0.4, 0.15), Vector3.new(5.5, 7.6, -7.4), METAL, {Material = Enum.Material.Metal})
+part(store, "Hook", Vector3.new(0.15, 0.4, 0.15), Vector3.new(5.5, 7.6, -7.4), METAL, {Material = Enum.Material.Metal, CanCollide = false})
 
 -- Planta de verdad en la esquina: maceta de barro, tierra, tres tallos y hojas largas que se doblan.
 -- "Pot" y "Leaves" son los nombres que buscan las anomalias.
@@ -1224,11 +1540,11 @@ if not assetProp(store, "Chair", "Chair", Vector3.new(1.8, 3.6, 1.8), facing(Vec
 	end
 	propPiece(chair, "Cushion", Vector3.new(1.35, 0.12, 1.25), CFrame.new(6, 1.7, -4.12) * CFrame.Angles(0, math.rad(4), 0), Color3.fromRGB(128, 48, 42), {Material = Enum.Material.Fabric})
 end
--- La silla se queda en la oficina, junto a la pared de oeste (atras del mostrador estorbaba el paso)
+-- La silla se queda en la oficina, en la esquina del frente junto a la pared de oeste (atras del mostrador estorbaba)
 do
 	local chairModel = store:FindFirstChild("Chair")
 	if chairModel then
-		moveTree(chairModel, Vector3.new(4.8, 0, -0.5))
+		moveTree(chairModel, Vector3.new(4.1, 0, -1.7))
 	end
 end
 
@@ -1376,6 +1692,8 @@ for i, x in ipairs({0.03, 0.515}) do
 	guiFrame(door, "Knob", UDim2.fromScale(if i == 1 then 0.86 else 0.08, 0.1), UDim2.fromScale(0.06, 0.06), Color3.fromRGB(170, 160, 140), 0, 1)
 end
 deco(station, "Top", Vector3.new(3.5, 0.1, 1.4), Vector3.new(7.9, 2.95, -6.8), Color3.fromRGB(70, 62, 55), {Material = Enum.Material.Granite})
+deco(station, "TopNose", Vector3.new(3.5, 0.12, 0.12), Vector3.new(7.9, 2.95, -6.1), Color3.fromRGB(96, 74, 54), {Shape = Enum.PartType.Cylinder, Material = Enum.Material.Wood})
+deco(station, "Kick", Vector3.new(3.4, 0.25, 0.05), Vector3.new(7.9, 0.125, -6.13), Color3.fromRGB(42, 30, 22), {Material = Enum.Material.Wood})
 
 if not assetProp(station, "Microwave", "Microwave", Vector3.new(1.3, 0.8, 0.95), facing(Vector3.new(6.95, 3.0, -6.85), INSIDE)) then
 	local mw = model(station, "Microwave")
@@ -1467,33 +1785,6 @@ shelfUnit(rack, Vector3.new(1.6, 2.5, 1.7), Vector3.new(-11.2, 1.25, 1.6))
 moveTree(rack, Vector3.new(-8, 0, 3.6))
 end
 
--- Tele vieja en la pared derecha, sin señal (AtmosphereController anima la estatica). Su luz esta en Store.Lights.
-local tvCF
-do
-local tv = model(clutter, "WallTV")
-tvCF = facing(Vector3.new(11.45, 7.7, -5.8), Vector3.new(-1, -0.2, 0).Unit)
-piece(tv, "Mount", Vector3.new(0.5, 0.5, 0.05), CFrame.new(11.96, 7.7, -5.8) * CFrame.Angles(0, math.rad(90), 0), Color3.fromRGB(40, 40, 42), {Material = Enum.Material.Metal})
-rod(tv, "Arm", Vector3.new(11.94, 7.7, -5.8), Vector3.new(11.62, 7.68, -5.8), 0.12, Color3.fromRGB(40, 40, 42), {Material = Enum.Material.Metal})
-propPiece(tv, "Body", Vector3.new(2.3, 1.45, 0.35), tvCF, Color3.fromRGB(22, 22, 24))
-local screen = propPiece(tv, "Screen", Vector3.new(2.08, 1.24, 0.02), tvCF * CFrame.new(0, 0.03, -0.185), Color3.fromRGB(40, 42, 46))
-local static = frontGui(screen, 40, 0)
-static.Name = "Static"
-set(static, "Brightness", 1.4)
-for row = 0, 9 do
-	for col = 0, 15 do
-		local g = 0.25 + ((row * 7 + col * 13) % 11) / 16
-		guiFrame(static, "N", UDim2.fromScale(col / 16, row / 10), UDim2.fromScale(1 / 16 + 0.002, 0.102), Color3.new(g, g, g * 1.05))
-	end
-end
-local roll = guiFrame(static, "Roll", UDim2.fromScale(0, 0.4), UDim2.fromScale(1, 0.08), Color3.new(1, 1, 1), 0.75)
-roll.ZIndex = 2
-rod(tv, "Cable", Vector3.new(11.7, 6.95, -6.4), Vector3.new(11.95, 6.7, -6.6), 0.06, Color3.fromRGB(18, 18, 18))
-rod(tv, "Cable", Vector3.new(11.95, 6.7, -6.6), Vector3.new(11.95, 1.3, -6.7), 0.06, Color3.fromRGB(18, 18, 18))
-piece(tv, "Outlet", Vector3.new(0.04, 0.4, 0.26), CFrame.new(11.97, 1.2, -6.7), Color3.fromRGB(220, 215, 200))
-moveTree(tv, Vector3.new(8, 1.6, 8.4))
-tvCF = CFrame.new(8, 1.6, 8.4) * tvCF
-end
-
 -- Cables sueltos: uno colgando del techo junto al tubo que falla y otro que sube del telefono
 do
 local wires = folder(clutter, "Wires")
@@ -1512,60 +1803,71 @@ deco(store, "LampHousing", Vector3.new(6.4, 0.2, 0.9), Vector3.new(0, 11.9, 3.5)
 for _, dx in ipairs({-2.8, 2.8}) do
 	deco(store, "LampHanger", Vector3.new(0.06, 0.3, 0.06), Vector3.new(dx, 11.85, 3.5), Color3.fromRGB(25, 25, 25))
 end
-pointLight(lamp, 26, 1.0, Color3.fromRGB(255, 226, 180))
+pointLight(lamp, 24, 0.7, Color3.fromRGB(255, 226, 180), true) -- sombra 1 de 4 adentro
 end
 
 local lights = folder(store, "Lights")
 local fixture -- se usa tambien despues de agrandar la tienda
 do
 
--- Luminaria fluorescente con carcasa de metal; si trae luz, va en el tubo (que es la pieza que se apaga)
-function fixture(name, pos, len, light)
+-- Luminaria fluorescente con carcasa de metal; la luz va en el tubo (que es la pieza que se apaga). Sin sombra.
+local TUBE = Color3.fromRGB(221, 235, 221)
+function fixture(name, pos, len)
 	deco(lights, name .. "Housing", Vector3.new(len + 0.3, 0.2, 0.8), pos + Vector3.new(0, 0.2, 0), Color3.fromRGB(70, 72, 74), {Material = Enum.Material.Metal})
-	local tube = deco(lights, name, Vector3.new(len, 0.12, 0.45), pos, Color3.fromRGB(236, 242, 250), {Material = Enum.Material.Neon, CastShadow = false})
-	if light then
-		local sl = Instance.new("SpotLight")
-		sl.Face = Enum.NormalId.Bottom
-		sl.Angle = light.Angle or 125
-		sl.Range = light.Range or 20
-		sl.Brightness = light.Brightness or 0.85
-		sl.Color = light.Color or Color3.fromRGB(240, 244, 250)
-		sl.Shadows = light.Shadows == true
-		sl.Parent = tube
-	end
+	local tube = deco(lights, name, Vector3.new(len, 0.12, 0.45), pos, TUBE, {Material = Enum.Material.Neon, CastShadow = false})
+	local sl = Instance.new("SurfaceLight")
+	sl.Face = Enum.NormalId.Bottom
+	sl.Angle = 150
+	sl.Range = 14
+	sl.Brightness = 1.2
+	sl.Color = TUBE
+	sl.Shadows = false
+	sl.Parent = tube
 	return tube
 end
-fixture("AisleLightA", Vector3.new(-4.0, 11.65, 9), 5, {})
-fixture("AisleLightB", Vector3.new(4.4, 11.65, 9), 5, {})
-fixture("LaneLightL", Vector3.new(-15, 11.65, 3), 4, {Range = 18, Brightness = 0.8})
-fixture("LaneLightR", Vector3.new(15, 11.65, 4.5), 4, {Range = 18, Brightness = 0.8})
+fixture("AisleLightA", Vector3.new(-4.0, 11.65, 9), 5)
+fixture("AisleLightB", Vector3.new(4.4, 11.65, 9), 5)
+fixture("LaneLightL", Vector3.new(-15, 11.65, 3), 4)
+fixture("LaneLightR", Vector3.new(15, 11.65, 8.5), 4)
 local shelfBulb = deco(lights, "ShelfBulb", Vector3.new(0.5, 0.5, 0.5), Vector3.new(9, 11.2, 14), Color3.fromRGB(255, 205, 140), {Material = Enum.Material.Neon, Shape = Enum.PartType.Ball, CastShadow = false})
 pointLight(shelfBulb, 14, 0.45, Color3.fromRGB(255, 195, 130), false)
 
 local counterSpot = deco(lights, "CounterSpot", Vector3.new(0.8, 0.25, 0.8), Vector3.new(0, 11.75, -4.8), Color3.fromRGB(50, 50, 52), {Material = Enum.Material.Metal, CastShadow = false})
 local spot = Instance.new("SpotLight")
 spot.Face = Enum.NormalId.Bottom
-spot.Angle = 62
-spot.Range = 17
-spot.Brightness = 1.15
-spot.Color = Color3.fromRGB(255, 215, 160)
-spot.Shadows = true
+spot.Angle = 90
+spot.Range = 12
+spot.Brightness = 2
+spot.Color = Color3.fromRGB(255, 201, 138) -- #FFC98A
+spot.Shadows = true -- sombra 2 de 4 adentro
 spot.Parent = counterSpot
 -- Luz afuera sobre la ventanilla: sin ella no se distingue la ropa de los clientes
 local windowLight = deco(lights, "WindowLight", Vector3.new(1.6, 0.3, 0.6), Vector3.new(0, 9.45, -9.7), Color3.fromRGB(255, 246, 232), {Material = Enum.Material.Neon, CastShadow = false})
 local wl = Instance.new("SpotLight")
 wl.Face = Enum.NormalId.Bottom
 wl.Angle = 85
-wl.Range = 16
-wl.Brightness = 2.2
-wl.Color = Color3.fromRGB(255, 246, 232)
+wl.Range = 14
+wl.Brightness = 3
+wl.Color = Color3.fromRGB(255, 217, 168) -- #FFD9A8
 wl.Shadows = true
 wl.Parent = windowLight
+-- Relleno desde adentro hacia el vecino: la ropa y la cara se tienen que leer siempre (es la mecanica del juego)
+local fill = deco(lights, "WindowFill", Vector3.new(0.4, 0.2, 0.2), Vector3.new(0, 8, -8.3), Color3.fromRGB(60, 52, 44), {CastShadow = false,
+	CFrame = CFrame.lookAt(Vector3.new(0, 8, -8.3), Vector3.new(0, 3.2, -11.8))})
+local fl = Instance.new("SpotLight")
+fl.Face = Enum.NormalId.Front
+fl.Angle = 100
+fl.Range = 14
+fl.Brightness = 1.8
+fl.Color = Color3.fromRGB(255, 232, 204)
+fl.Shadows = false
+fl.Parent = fill
 -- Tira de luz fria adentro del refri, detras de los marcos
-for k = 0, 3 do
-	local strip = deco(lights, if k == 1 then "FridgeGlow" else "FridgeStrip", Vector3.new(0.06, 5.9, 0.06), Vector3.new(17.56, 3.6, FR_Z0 + k * FR_LEN / 3), Color3.fromRGB(205, 232, 255), {Material = Enum.Material.Neon, CastShadow = false})
+local COLD = Color3.fromRGB(191, 227, 255) -- #BFE3FF
+for k = 0, FR_DOORS do
+	local strip = deco(lights, if k == 1 then "FridgeGlow" else "FridgeStrip", Vector3.new(0.06, 5.9, 0.06), Vector3.new(17.56, 3.6, FR_Z0 + k * FR_LEN / FR_DOORS), COLD, {Material = Enum.Material.Neon, CastShadow = false})
 	if k == 1 then
-		pointLight(strip, 8, 0.8, Color3.fromRGB(185, 218, 255), false)
+		pointLight(strip, 8, 0.8, COLD)
 	end
 end
 -- Tubo fluorescente viejo en la esquina del fondo (AtmosphereController lo hace fallar)
@@ -1574,10 +1876,10 @@ local flickerTube = deco(lights, "FlickerTube", Vector3.new(4, 0.14, 0.14), Vect
 local ft = Instance.new("SpotLight")
 ft.Face = Enum.NormalId.Bottom
 ft.Angle = 115
-ft.Range = 15
-ft.Brightness = 0.75
-ft.Color = Color3.fromRGB(215, 230, 255)
-ft.Shadows = true
+ft.Range = 14
+ft.Brightness = 1.2
+ft.Color = Color3.fromRGB(221, 235, 221)
+ft.Shadows = false
 ft.Parent = flickerTube
 -- Letrero de salida sobre la puerta de servicio (verde, sin sombras)
 local exitSign = deco(lights, "ExitSign", Vector3.new(1.1, 0.45, 0.12), Vector3.new(14.5, 10.2, 20.42), Color3.fromRGB(30, 34, 32))
@@ -1585,9 +1887,6 @@ local exitLabel, exitGui = surfaceText(exitSign, Enum.NormalId.Front, "EXIT", Co
 exitLabel.BackgroundTransparency = 1
 set(exitGui, "LightInfluence", 0)
 pointLight(exitSign, 7, 0.35, Color3.fromRGB(70, 255, 130), false)
--- Resplandor azulado de la tele sin señal
-local tvGlow = deco(lights, "TVGlow", Vector3.new(0.2, 0.2, 0.2), (tvCF * CFrame.new(0, 0, -0.7)).Position, Color3.new(1, 1, 1), {Transparency = 1, CastShadow = false})
-pointLight(tvGlow, 10, 0.5, Color3.fromRGB(150, 175, 215), false)
 end
 
 ---------------------------------------------------------------------
@@ -1633,7 +1932,7 @@ local BRICK = Color3.fromRGB(130, 120, 105)
 do
 local bodega = folder(rooms, "Bodega")
 slab(bodega, "Floor", -34.5, -21, -1, 0, 7, 21.5, Color3.fromRGB(100, 95, 88), {Material = CONCRETE})
-slab(bodega, "Roof", -34.5, -21, H, H + 1, 7, 21.5, Color3.fromRGB(55, 52, 48), {Material = CONCRETE})
+slab(bodega, "Roof", -34.5, -21, H, H + ROOF_T, 7, 21.5, Color3.fromRGB(55, 52, 48), {Material = CONCRETE})
 slab(bodega, "WallFar", -34.5, -33.5, 0, H, 7, 21.5, BRICK, {Material = Enum.Material.Brick})
 slab(bodega, "WallFront", -34.5, -21, 0, H, 7, 8, BRICK, {Material = Enum.Material.Brick})
 slab(bodega, "WallBack", -34.5, -21, 0, H, 20.5, 21.5, BRICK, {Material = Enum.Material.Brick})
@@ -1647,7 +1946,7 @@ for _, x in ipairs({-31.7, -27.5, -23.3}) do
 end
 -- (en la repisa de abajo va el papel higienico, que se arma despues con las medidas nuevas)
 for i, x in ipairs({-30.2, -26.5, -23.8}) do
-	deco(bodega, "UpperBox" .. i, Vector3.new(1.5, 0.8, 1.0), Vector3.new(x, 4.7, 19.9), if i % 2 == 0 then CARDBOARD else Color3.fromRGB(135, 100, 65), {Material = Enum.Material.Cardboard})
+	cardBox(bodega, "UpperBox" .. i, i, Vector3.new(1.5, 0.8, 1.0), Vector3.new(x, 4.7, 19.9), Vector3.new(0, 0, -1))
 end
 -- Estante metalico en la pared del fondo izquierda con cajas
 local farRack = model(bodega, "FarShelf")
@@ -1659,7 +1958,8 @@ for _, z in ipairs({9.5, 13, 16.5}) do
 end
 for i = 0, 8 do
 	local y = ({1.2, 3.0, 4.8})[i % 3 + 1]
-	deco(bodega, "RackBox" .. i, Vector3.new(1.1, 0.9 + (i % 2) * 0.3, 1.3), Vector3.new(-32.7, y + 0.55, 10 + math.floor(i / 3) * 2.4 + (i % 3) * 0.4), if i % 2 == 0 then CARDBOARD else Color3.fromRGB(135, 100, 65), {Material = Enum.Material.Cardboard})
+	local bh = 0.9 + (i % 2) * 0.3
+	cardBox(bodega, "RackBox" .. i, i, Vector3.new(1.3, bh, 1.1), Vector3.new(-32.7, y + 0.08 + bh / 2, 10 + math.floor(i / 3) * 2.4 + (i % 3) * 0.4), Vector3.new(1, 0, 0))
 end
 -- Nada suelto en el piso de la bodega (cajas, costales, barril, tarimas): solo los dos estantes de las paredes.
 -- Los estantes no chocan salvo una caja lisa, para que nadie los trepe.
@@ -1668,7 +1968,7 @@ shelfUnit(farRack, Vector3.new(1.6, 5.6, 7.3), Vector3.new(-32.7, 2.8, 13))
 textPanel(bodega, "RackSign", Vector3.new(5, 0.9, 0.08), facing(Vector3.new(-27.5, 6.6, 20.44), Vector3.new(0, 0, -1)), Color3.fromRGB(30, 34, 38), Color3.fromRGB(240, 230, 200), "SOUP & COFFEE", SIGN_FONT)
 local bodegaLamp = part(bodega, "Bulb", Vector3.new(0.6, 0.6, 0.6), Vector3.new(-27.5, 11.3, 14), Color3.fromRGB(255, 215, 150), {Material = Enum.Material.Neon, CanCollide = false, Shape = Enum.PartType.Ball, CastShadow = false})
 deco(bodega, "BulbCord", Vector3.new(0.05, 1.4, 0.05), Vector3.new(-27.5, 11.9, 14), Color3.fromRGB(20, 20, 20))
-pointLight(bodegaLamp, 18, 0.75, Color3.fromRGB(255, 200, 140), false)
+pointLight(bodegaLamp, 18, 0.75, Color3.fromRGB(255, 200, 140), true) -- sombra 3 de 4 adentro
 local bodegaDoor = door(bodega, Vector3.new(-20.5, 4.5, 11.75), Color3.fromRGB(90, 62, 42))
 zone(bodega, "Zone", Vector3.new(12.5, 12, 12.5), Vector3.new(-27.25, 6, 14.25))
 part(bodega, "DoorPoint", Vector3.new(1, 1, 1), Vector3.new(-20.5, 0.5, 11.75), Color3.new(1, 0, 0), {Transparency = 1, CanCollide = false, CanQuery = false})
@@ -1678,7 +1978,7 @@ end
 do
 local cooler = folder(rooms, "Cooler")
 slab(cooler, "Floor", 21, 34.5, -1, 0, 10, 21.5, Color3.fromRGB(110, 125, 135), {Material = Enum.Material.DiamondPlate})
-slab(cooler, "Roof", 21, 34.5, H, H + 1, 10, 21.5, Color3.fromRGB(55, 58, 62), {Material = CONCRETE})
+slab(cooler, "Roof", 21, 34.5, H, H + ROOF_T, 10, 21.5, Color3.fromRGB(55, 58, 62), {Material = CONCRETE})
 slab(cooler, "WallFar", 33.5, 34.5, 0, H, 10, 21.5, ICE, {Material = Enum.Material.Metal})
 slab(cooler, "WallFront", 21, 34.5, 0, H, 10, 11, ICE, {Material = Enum.Material.Metal})
 slab(cooler, "WallBack", 21, 34.5, 0, H, 20.5, 21.5, ICE, {Material = Enum.Material.Metal})
@@ -1713,7 +2013,7 @@ shelfUnit(coolerRack, Vector3.new(1.7, 5.4, 7.8), Vector3.new(32.7, 2.7, 15.9))
 shelfUnit(backCold, Vector3.new(8.2, 3.5, 1.5), Vector3.new(27, 1.75, 19.8))
 textPanel(cooler, "RackSign", Vector3.new(5, 0.9, 0.08), facing(Vector3.new(33.44, 6.4, 15.9), Vector3.new(-1, 0, 0)), Color3.fromRGB(20, 60, 100), Color3.fromRGB(240, 245, 250), "MILK & EGGS", SIGN_FONT)
 local coolerLamp = part(cooler, "Bulb", Vector3.new(3, 0.2, 0.5), Vector3.new(27, 11.8, 15.75), Color3.fromRGB(200, 230, 255), {Material = Enum.Material.Neon, CanCollide = false, CastShadow = false})
-pointLight(coolerLamp, 18, 0.6, Color3.fromRGB(165, 205, 255), false)
+pointLight(coolerLamp, 14, 0.8, Color3.fromRGB(191, 227, 255))
 local frost = Instance.new("ParticleEmitter")
 frost.Name = "ColdMist"
 frost.Rate = 6
@@ -1788,22 +2088,23 @@ local function cameraGrid(g)
 end
 
 ---------------------------------------------------------------------
--- Oficina de Ms. Alice (esquina del frente a la derecha, x 9 a 20 y z -7.5 a 0). La puerta de 7 x 9 se queda abierta,
--- pegada a la pared de oeste, para no estorbar. Esta dentro de la zona "Shop": The Hollow Man y los jugadores pueden entrar.
+-- Oficina de Ms. Alice (esquina del frente a la derecha, x 9 a 20 y z -7.5 a OZ). El hueco de 7 x 9 queda siempre abierto.
+-- Esta dentro de la zona "Shop": los monstruos y los jugadores pueden entrar. Muebles pegados a las paredes: de la puerta
+-- al escritorio queda un paso de mas de 6 studs.
 ---------------------------------------------------------------------
 do
 local office = folder(store, "Office")
-dslab(office, "OfficeFloor", 9, 20, 0, 0.03, -7.5, 0, Color3.fromRGB(92, 66, 46), {Material = WOODP})
-wainscot("z", 9, 1, {{-7.5, 0}})
-wainscot("x", 0, -1, {{16.25, 20}})
+dslab(office, "OfficeFloor", 9, 20, 0, 0.03, -7.5, OZ, Color3.fromRGB(92, 66, 46), {Material = WOODP})
+wainscot("z", 9, 1, {{-7.5, OZ}})
+wainscot("x", OZ, -1, {{16.25, 20}})
 do
-	-- Marco de la puerta por el lado de la tienda y la hoja abierta contra la pared de oeste
-	dslab(office, "OfficeJamb", 9.07, 9.25, 0, 9.2, 1, 1.14, TRIM, {Material = Enum.Material.Wood})
-	dslab(office, "OfficeJamb", 16.25, 16.43, 0, 9.2, 1, 1.14, TRIM, {Material = Enum.Material.Wood})
-	dslab(office, "OfficeHeader", 9.07, 16.43, 9, 9.2, 1, 1.14, TRIM, {Material = Enum.Material.Wood})
+	-- Marco de la puerta por el lado de la tienda
+	local z0, z1 = OZ + 1, OZ + 1.14
+	dslab(office, "OfficeJamb", 9.07, 9.25, 0, 9.2, z0, z1, TRIM, {Material = Enum.Material.Wood})
+	dslab(office, "OfficeJamb", 16.25, 16.43, 0, 9.2, z0, z1, TRIM, {Material = Enum.Material.Wood})
+	dslab(office, "OfficeHeader", 9.07, 16.43, 9, 9.2, z0, z1, TRIM, {Material = Enum.Material.Wood})
 	-- (Sin hoja de puerta: el hueco de 7 studs queda siempre abierto y no hay nada que se atraviese)
-	textPanel(office, "OfficeSign", Vector3.new(3.4, 1.1, 0.08), facing(Vector3.new(12.75, 10.5, 1.08), INSIDE),
-		Color3.fromRGB(30, 34, 38), Color3.fromRGB(240, 230, 200), "OFFICE\nSTAFF ONLY", SIGN_FONT, {LightInfluence = 0.25, Brightness = 1.5})
+	shopSign(office, "OfficeSign", facing(Vector3.new(12.75, 10.5, OZ + 1.06), INSIDE), 3.4, 1.1, "STAFF ONLY", Color3.fromRGB(46, 70, 66), true)
 end
 
 -- Escritorio contra la pared del frente (el monitor de camaras mira hacia la silla)
@@ -1811,6 +2112,8 @@ local deskCF = facing(Vector3.new(15.2, 0, -6.2), INSIDE)
 furniture(office, "OfficeDesk", "OfficeDesk", Vector3.new(6.2, 2.8, 2.6), deskCF, true, function(m, cf)
 	local WOODD = Color3.fromRGB(88, 60, 40)
 	piece(m, "Top", Vector3.new(6.2, 0.2, 2.6), cf * CFrame.new(0, 2.7, 0), WOODD, {Material = Enum.Material.Wood})
+	local nose = piece(m, "TopNose", Vector3.new(6.2, 0.22, 0.22), cf * CFrame.new(0, 2.69, -1.3), Color3.fromRGB(108, 76, 50), {Material = Enum.Material.Wood})
+	nose.Shape = Enum.PartType.Cylinder
 	piece(m, "Back", Vector3.new(6.0, 1.9, 0.1), cf * CFrame.new(0, 1.65, -1.1), Color3.fromRGB(70, 48, 32), {Material = Enum.Material.Wood})
 	for _, sx in ipairs({-1, 1}) do
 		local ped = piece(m, "Pedestal", Vector3.new(1.7, 2.6, 2.4), cf * CFrame.new(sx * 2.15, 1.3, 0), Color3.fromRGB(78, 54, 36), {Material = Enum.Material.Wood})
@@ -1838,7 +2141,7 @@ do
 	cameraGrid(sg)
 	-- Resplandor del monitor
 	local mg = deco(lights, "MonitorGlow", Vector3.new(0.2, 0.2, 0.2), Vector3.new(13.2, 4.6, -5.5), Color3.new(1, 1, 1), {Transparency = 1, CastShadow = false})
-	pointLight(mg, 9, 0.4, Color3.fromRGB(130, 175, 220), false)
+	pointLight(mg, 9, 0.4, Color3.fromRGB(130, 175, 220))
 
 	furniture(office, "Computer", "Computer", Vector3.new(1.7, 1.5, 1.2), facing(Vector3.new(16.6, top, -6.5), INSIDE), false, function(m, cf)
 		piece(m, "Stand", Vector3.new(0.7, 0.1, 0.5), cf * CFrame.new(0, 0.05, 0), Color3.fromRGB(40, 40, 42))
@@ -1861,7 +2164,7 @@ do
 		m.PrimaryPart = m:FindFirstChildWhichIsA("BasePart")
 	end)
 	local bulb = deco(lights, "DeskLampBulb", Vector3.new(0.3, 0.3, 0.3), Vector3.new(17.3, top + 1.15, -7.4), Color3.fromRGB(255, 220, 160), {Material = Enum.Material.Neon, Shape = Enum.PartType.Ball, CastShadow = false})
-	pointLight(bulb, 11, 0.85, Color3.fromRGB(255, 205, 140), false)
+	pointLight(bulb, 11, 0.85, Color3.fromRGB(255, 205, 140))
 end
 
 -- Silla de oficina con ruedas, girada hacia el escritorio
@@ -1886,7 +2189,10 @@ solid(office, "ChairBox", Vector3.new(1.7, 2, 1.7), Vector3.new(14.9, 1, -3.9))
 
 -- Corcho con notas, fotos e hilos rojos (sobre el escritorio)
 furniture(office, "Corkboard", "Corkboard", Vector3.new(4.6, 2.8, 0.2), facing(Vector3.new(15.2, 4.4, -7.4), INSIDE), false, function(m, cf)
-	local frame = piece(m, "Frame", Vector3.new(4.6, 2.8, 0.14), cf * CFrame.new(0, 1.4, 0), Color3.fromRGB(86, 58, 38), {Material = Enum.Material.Wood})
+	local frame = piece(m, "Frame", Vector3.new(4.6, 2.8, 0.1), cf * CFrame.new(0, 1.4, 0), Color3.fromRGB(86, 58, 38), {Material = Enum.Material.Wood})
+	for _, f in ipairs({{4.72, 0.18, 0, 2.77}, {4.72, 0.18, 0, 0.03}, {0.18, 2.8, -2.27, 1.4}, {0.18, 2.8, 2.27, 1.4}}) do
+		piece(m, "Molding", Vector3.new(f[1], f[2], 0.14), cf * CFrame.new(f[3], f[4], -0.08), Color3.fromRGB(112, 76, 50), {Material = Enum.Material.Wood})
+	end
 	local cork = propPiece(m, "Cork", Vector3.new(4.3, 2.5, 0.06), cf * CFrame.new(0, 1.4, -0.06), Color3.fromRGB(172, 128, 82), {Material = mat("Sand", Enum.Material.Fabric)})
 	m.PrimaryPart = frame
 	local g = frontGui(cork, 80, 0.6)
@@ -1906,22 +2212,38 @@ furniture(office, "Corkboard", "Corkboard", Vector3.new(4.6, 2.8, 0.2), facing(V
 	guiFrame(g, "String2", UDim2.fromScale(0.4, 0.62), UDim2.fromScale(0.4, 0.008), Color3.fromRGB(170, 30, 30), 0, nil, -9)
 end)
 
--- Calendario de la oficina
+-- Calendario en la pared derecha (mira hacia -X): espiral, foto de arriba y el mes con los dias tachados
 do
-	local cal = piece(office, "OfficeCalendar", Vector3.new(1.4, 1.9, 0.05), facing(Vector3.new(19.1, 5.4, -7.44), INSIDE), Color3.fromRGB(226, 218, 200))
+	local cf = facing(Vector3.new(19.95, 6.2, 3.6), Vector3.new(-1, 0, 0))
+	local cal = piece(store, "Calendar", Vector3.new(2, 2.6, 0.05), cf, Color3.fromRGB(230, 222, 202))
+	cal.CanQuery = true
 	local cg = frontGui(cal, 90, 0.7)
-	guiFrame(cg, "Top", UDim2.fromScale(0, 0), UDim2.fromScale(1, 0.3), Color3.fromRGB(150, 28, 26))
-	guiLabel(cg, "Month", "DEC", UDim2.fromScale(0.1, 0.03), UDim2.fromScale(0.8, 0.24), Color3.fromRGB(240, 232, 214), SIGN_FONT)
-	for d = 0, 27 do
-		guiFrame(cg, "Day", UDim2.fromScale(0.08 + (d % 7) * 0.125, 0.4 + math.floor(d / 7) * 0.14), UDim2.fromScale(0.08, 0.06), if d < 19 then Color3.fromRGB(150, 28, 26) else Color3.fromRGB(70, 66, 60))
+	guiFrame(cg, "Sky", UDim2.fromScale(0.05, 0.04), UDim2.fromScale(0.9, 0.34), Color3.fromRGB(46, 66, 104))
+	guiFrame(cg, "Moon", UDim2.fromScale(0.68, 0.08), UDim2.fromScale(0.16, 0.12), Color3.fromRGB(238, 232, 196), 0, 1)
+	guiFrame(cg, "Hill", UDim2.fromScale(0.05, 0.3), UDim2.fromScale(0.9, 0.08), Color3.fromRGB(210, 220, 232), 0, 0.4)
+	guiFrame(cg, "House", UDim2.fromScale(0.24, 0.23), UDim2.fromScale(0.2, 0.1), Color3.fromRGB(120, 60, 46))
+	guiFrame(cg, "Window", UDim2.fromScale(0.31, 0.26), UDim2.fromScale(0.05, 0.04), Color3.fromRGB(255, 206, 100))
+	guiLabel(cg, "Month", "DECEMBER", UDim2.fromScale(0.08, 0.4), UDim2.fromScale(0.84, 0.12), Color3.fromRGB(150, 30, 28), SIGN_FONT)
+	for day = 1, 31 do
+		local col, row = (day - 1) % 7, math.floor((day - 1) / 7)
+		local x, y = 0.06 + col * 0.128, 0.55 + row * 0.085
+		guiLabel(cg, "D" .. day, tostring(day), UDim2.fromScale(x, y), UDim2.fromScale(0.11, 0.07), INK, TAG_FONT)
+		if day <= 18 then
+			guiFrame(cg, "X" .. day, UDim2.fromScale(x, y + 0.03), UDim2.fromScale(0.11, 0.01), Color3.fromRGB(170, 25, 20), 0.2, nil, 30)
+		end
+	end
+	ageSheet(cg, 5)
+	for i = -2, 2 do
+		local ring = piece(store, "CalendarRing", Vector3.new(0.05, 0.16, 0.16), cf * CFrame.new(i * 0.4, 1.3, -0.04), Color3.fromRGB(120, 122, 126), {Material = Enum.Material.Metal})
+		ring.Shape = Enum.PartType.Cylinder
 	end
 end
 
 -- Caja de fusibles (la usa el monstruo que corta la luz; SmilerService busca Store.FuseBox y le pone su ProximityPrompt).
--- Va en la pared de la oficina, a la derecha de la puerta, por el lado de la tienda: se ve desde todo el piso de venta, a la altura
--- del pecho, con una lucecita roja encendida siempre (para encontrarla aun en la oscuridad).
+-- Va en la cara de afuera de la pared oeste de la oficina (mira hacia -X): se ve desde el mostrador y el piso de venta, a la
+-- altura del pecho, con una lucecita roja encendida siempre (para encontrarla aun en la oscuridad).
 local fuse = model(store, "FuseBox")
-local fuseCF = facing(Vector3.new(18.1, 4.7, 1.25), Vector3.new(0, 0, 1))
+local fuseCF = facing(Vector3.new(7.75, 4.7, 2.2), Vector3.new(-1, 0, 0))
 do
 	local body = propPiece(fuse, "Body", Vector3.new(1.8, 2.4, 0.5), fuseCF, Color3.fromRGB(84, 88, 92), {Material = Enum.Material.Metal})
 	fuse.PrimaryPart = body
@@ -1934,15 +2256,15 @@ do
 	propPiece(fuse, "Handle", Vector3.new(0.14, 0.5, 0.12), fuseCF * CFrame.new(0.55, -0.4, -0.37), Color3.fromRGB(170, 40, 35))
 	propPiece(fuse, "Hinge", Vector3.new(0.08, 0.3, 0.1), fuseCF * CFrame.new(-0.8, 0.7, -0.3), Color3.fromRGB(60, 62, 64), {Material = Enum.Material.Metal})
 	propPiece(fuse, "Hinge", Vector3.new(0.08, 0.3, 0.1), fuseCF * CFrame.new(-0.8, -0.7, -0.3), Color3.fromRGB(60, 62, 64), {Material = Enum.Material.Metal})
-	rod(fuse, "Conduit", fuseCF.Position + Vector3.new(0, 1.2, 0.1), Vector3.new(18.1, H - 0.02, 1.35), 0.22, Color3.fromRGB(150, 152, 156), {Material = Enum.Material.Metal})
+	rod(fuse, "Conduit", (fuseCF * CFrame.new(0, 1.2, 0.12)).Position, Vector3.new(7.87, H - 0.02, 2.2), 0.22, Color3.fromRGB(150, 152, 156), {Material = Enum.Material.Metal})
 	-- Lucecita roja (siempre prendida) con su resplandor
 	local led = propPiece(fuse, "Lamp", Vector3.new(0.26, 0.26, 0.12), fuseCF * CFrame.new(-0.55, 1.0, -0.38), Color3.fromRGB(255, 50, 40), {Material = Enum.Material.Neon, CastShadow = false})
 	led.CanQuery = false
-	pointLight(led, 9, 0.7, Color3.fromRGB(255, 60, 45), false)
+	pointLight(led, 9, 0.7, Color3.fromRGB(255, 60, 45))
 end
 
 -- Sofa viejo contra la pared de la derecha (mira hacia -X)
-furniture(office, "Couch", "Couch", Vector3.new(3.8, 2.8, 2.3), facing(Vector3.new(18.9, 0, -3.2), Vector3.new(-1, 0, 0)), true, function(m, cf)
+furniture(office, "Couch", "Couch", Vector3.new(3.8, 2.8, 2.3), facing(Vector3.new(18.85, 0, -1.0), Vector3.new(-1, 0, 0)), true, function(m, cf)
 	local FAB = Color3.fromRGB(96, 52, 44)
 	local FAB2 = Color3.fromRGB(110, 62, 52)
 	piece(m, "Base", Vector3.new(3.8, 1.0, 2.3), cf * CFrame.new(0, 0.5, 0), Color3.fromRGB(70, 40, 34), {Material = Enum.Material.Fabric})
@@ -1957,15 +2279,32 @@ furniture(office, "Couch", "Couch", Vector3.new(3.8, 2.8, 2.3), facing(Vector3.n
 	m.PrimaryPart = m:FindFirstChildWhichIsA("BasePart")
 end)
 
--- Caja fuerte en la esquina del frente y archivero junto a la pared del sur
+-- Caja fuerte en la esquina del frente (version propia) y archivero junto a la pared del sur
 furniture(office, "Safe", "Safe", Vector3.new(1.7, 2.6, 1.7), facing(Vector3.new(19.1, 0, -6.6), INSIDE), true, function(m, cf)
-	local S = Color3.fromRGB(46, 50, 56)
-	piece(m, "Body", Vector3.new(1.7, 2.6, 1.7), cf * CFrame.new(0, 1.3, 0), S, {Material = Enum.Material.Metal})
-	piece(m, "Door", Vector3.new(1.45, 2.35, 0.08), cf * CFrame.new(0, 1.3, -0.88), Color3.fromRGB(64, 68, 76), {Material = Enum.Material.Metal})
-	frontDisc(m, "Dial", 0.1, 0.55, cf * CFrame.new(0, 1.55, -0.95), Color3.fromRGB(190, 192, 196), {Material = Enum.Material.Metal})
-	piece(m, "Handle", Vector3.new(0.12, 0.7, 0.12), cf * CFrame.new(0.4, 0.8, -0.96), Color3.fromRGB(185, 160, 90), {Material = Enum.Material.Metal})
+	local S, TRIMS = Color3.fromRGB(44, 52, 50), Color3.fromRGB(176, 150, 92)
+	local body = piece(m, "Body", Vector3.new(1.7, 2.35, 1.55), cf * CFrame.new(0, 1.42, 0.05), S, {Material = Enum.Material.Metal})
+	m.PrimaryPart = body
+	for _, x in ipairs({-0.65, 0.65}) do
+		piece(m, "Foot", Vector3.new(0.3, 0.25, 1.4), cf * CFrame.new(x, 0.125, 0.05), Color3.fromRGB(28, 30, 30), {Material = Enum.Material.Metal})
+	end
+	piece(m, "Door", Vector3.new(1.36, 2.0, 0.1), cf * CFrame.new(0, 1.42, -0.77), Color3.fromRGB(58, 70, 66), {Material = Enum.Material.Metal})
+	for _, x in ipairs({-0.82, 0.82}) do
+		local post = piece(m, "Edge", Vector3.new(2.35, 0.14, 0.14), cf * CFrame.new(x, 1.42, -0.73) * CFrame.Angles(0, 0, math.rad(90)), S, {Material = Enum.Material.Metal})
+		post.Shape = Enum.PartType.Cylinder
+	end
+	frontDisc(m, "Dial", 0.08, 0.56, cf * CFrame.new(0, 1.72, -0.86), Color3.fromRGB(190, 192, 196), {Material = Enum.Material.Metal})
+	frontDisc(m, "DialKnob", 0.1, 0.22, cf * CFrame.new(0, 1.72, -0.93), Color3.fromRGB(36, 38, 40), {Material = Enum.Material.Metal})
+	piece(m, "DialMark", Vector3.new(0.03, 0.12, 0.02), cf * CFrame.new(0, 2.05, -0.84), TRIMS)
+	for _, r in ipairs({0, 60, 120}) do
+		local spoke = piece(m, "Handle", Vector3.new(0.7, 0.08, 0.08), cf * CFrame.new(0.1, 0.95, -0.88) * CFrame.Angles(0, 0, math.rad(r)), TRIMS, {Material = Enum.Material.Metal})
+		spoke.Shape = Enum.PartType.Cylinder
+	end
+	for _, y in ipairs({2.1, 0.75}) do
+		local hinge = piece(m, "Hinge", Vector3.new(0.4, 0.14, 0.14), cf * CFrame.new(-0.7, y, -0.8) * CFrame.Angles(0, 0, math.rad(90)), TRIMS, {Material = Enum.Material.Metal})
+		hinge.Shape = Enum.PartType.Cylinder
+	end
 end)
-furniture(office, "FilingCabinet", "FilingCabinet", Vector3.new(1.9, 4.2, 1.5), facing(Vector3.new(18.5, 0, -0.85), Vector3.new(0, 0, -1)), true, function(m, cf)
+furniture(office, "FilingCabinet", "FilingCabinet", Vector3.new(1.9, 4.2, 1.5), facing(Vector3.new(18.6, 0, OZ - 0.8), Vector3.new(0, 0, -1)), true, function(m, cf)
 	local F = Color3.fromRGB(110, 118, 112)
 	local body = piece(m, "Body", Vector3.new(1.9, 4.2, 1.5), cf * CFrame.new(0, 2.1, 0), F, {Material = Enum.Material.Metal})
 	m.PrimaryPart = body
@@ -1979,14 +2318,14 @@ end)
 
 -- Mesita con la cafetera (junto a la pared de oeste)
 do
-	local tcf = facing(Vector3.new(10.7, 0, -1.3), Vector3.new(1, 0, 0))
+	local tcf = facing(Vector3.new(9.95, 0, -2.6), Vector3.new(1, 0, 0))
 	local t = model(office, "CoffeeTable")
-	piece(t, "Top", Vector3.new(1.8, 0.15, 2.4), tcf * CFrame.new(0, 1.6, 0), Color3.fromRGB(84, 60, 42), {Material = Enum.Material.Wood})
-	for _, o in ipairs({{-0.75, -1.05}, {0.75, -1.05}, {-0.75, 1.05}, {0.75, 1.05}}) do
+	piece(t, "Top", Vector3.new(2.4, 0.15, 1.8), tcf * CFrame.new(0, 1.6, 0), Color3.fromRGB(84, 60, 42), {Material = Enum.Material.Wood})
+	for _, o in ipairs({{-1.05, -0.75}, {-1.05, 0.75}, {1.05, -0.75}, {1.05, 0.75}}) do
 		piece(t, "Leg", Vector3.new(0.14, 1.55, 0.14), tcf * CFrame.new(o[1], 0.78, o[2]), Color3.fromRGB(70, 50, 36), {Material = Enum.Material.Wood})
 	end
-	solidAt(t, "Collision", Vector3.new(1.8, 1.7, 2.4), CFrame.new(10.7, 0.85, -1.3))
-	furniture(office, "OfficeCoffee", "CoffeeMachine", Vector3.new(0.9, 1.4, 0.9), facing(Vector3.new(10.6, 1.68, -1.8), Vector3.new(1, 0, 0)), false, function(m, cf)
+	solidAt(t, "Collision", Vector3.new(1.8, 1.7, 2.4), CFrame.new(9.95, 0.85, -2.6))
+	furniture(office, "OfficeCoffee", "CoffeeMachine", Vector3.new(0.9, 1.4, 0.9), facing(Vector3.new(9.85, 1.68, -3.1), Vector3.new(1, 0, 0)), false, function(m, cf)
 		local BLACK = Color3.fromRGB(28, 28, 30)
 		piece(m, "Base", Vector3.new(0.85, 0.12, 0.85), cf * CFrame.new(0, 0.06, 0), BLACK)
 		piece(m, "Tower", Vector3.new(0.85, 1.0, 0.35), cf * CFrame.new(0, 0.6, 0.25), BLACK)
@@ -1994,13 +2333,13 @@ do
 		piece(m, "Carafe", Vector3.new(0.46, 0.55, 0.46), cf * CFrame.new(0, 0.4, -0.1), Color3.fromRGB(200, 215, 220), {Material = Enum.Material.Glass, Transparency = 0.55})
 		m.PrimaryPart = m:FindFirstChildWhichIsA("BasePart")
 	end)
-	standing(office, "OfficeMug", 0.35, 0.28, CFrame.new(10.7, 1.85, -0.6), Color3.fromRGB(186, 60, 50))
+	standing(office, "OfficeMug", 0.35, 0.28, CFrame.new(9.95, 1.85, -1.9), Color3.fromRGB(186, 60, 50))
 end
 
 -- Luz de la oficina (foco con cable) y alfombra
-local officeBulb = deco(lights, "OfficeBulb", Vector3.new(0.6, 0.6, 0.6), Vector3.new(14.5, 10.9, -3.5), Color3.fromRGB(255, 214, 150), {Material = Enum.Material.Neon, Shape = Enum.PartType.Ball, CastShadow = false})
-deco(office, "OfficeBulbCord", Vector3.new(0.05, 1.2, 0.05), Vector3.new(14.5, 11.5, -3.5), Color3.fromRGB(20, 20, 20))
-pointLight(officeBulb, 17, 0.8, Color3.fromRGB(255, 200, 140), false)
+local officeBulb = deco(lights, "OfficeBulb", Vector3.new(0.6, 0.6, 0.6), Vector3.new(14.5, 10.9, -1.2), Color3.fromRGB(255, 214, 150), {Material = Enum.Material.Neon, Shape = Enum.PartType.Ball, CastShadow = false})
+deco(office, "OfficeBulbCord", Vector3.new(0.05, 1.2, 0.05), Vector3.new(14.5, 11.5, -1.2), Color3.fromRGB(20, 20, 20))
+pointLight(officeBulb, 17, 0.8, Color3.fromRGB(255, 200, 140), true) -- sombra 4 de 4 adentro
 end
 
 do
@@ -2029,7 +2368,7 @@ local function rug(name, cx, cz, w, d, base, trimColor)
 end
 rug("CounterRug", 0, -3.9, 12, 3.6, Color3.fromRGB(104, 42, 38), Color3.fromRGB(190, 160, 100))
 rug("BackDoorMat", 14.5, 18.6, 4.4, 2.2, Color3.fromRGB(52, 44, 40), Color3.fromRGB(110, 96, 70))
-rug("OfficeRug", 14.5, -3.6, 7, 4.6, Color3.fromRGB(46, 70, 66), Color3.fromRGB(176, 150, 96))
+rug("OfficeRug", 14.2, -0.4, 6, 5, Color3.fromRGB(46, 70, 66), Color3.fromRGB(176, 150, 96))
 rug("LaneRug", -4.75, -1.0, 3.2, 2, Color3.fromRGB(70, 56, 46), Color3.fromRGB(150, 130, 96))
 
 -- (Sin letrero de "wet floor" ni balde de trapeador en el piso: estorbaban el paso)
@@ -2061,8 +2400,8 @@ do
 	pointLight(g, 7, 0.35, Color3.fromRGB(120, 210, 190), false)
 end
 
--- Maquina de hielo en la pared derecha (mira hacia -X)
-furniture(decor, "IceMachine", "IceMachine", Vector3.new(2.3, 3.8, 1.5), facing(Vector3.new(19.2, 0, 3.0), Vector3.new(-1, 0, 0)), true, function(m, cf)
+-- Maquina de hielo dentro del cuarto frio, contra su pared del frente (mira hacia +Z)
+furniture(decor, "IceMachine", "IceMachine", Vector3.new(2.3, 3.8, 1.5), facing(Vector3.new(29.8, 0, 11.75), Vector3.new(0, 0, 1)), true, function(m, cf)
 	local body = piece(m, "Body", Vector3.new(2.2, 3.7, 1.4), cf * CFrame.new(0, 1.85, 0.05), Color3.fromRGB(196, 202, 208), {Material = Enum.Material.Metal})
 	m.PrimaryPart = body
 	piece(m, "Hopper", Vector3.new(2.0, 1.3, 0.08), cf * CFrame.new(0, 2.95, -0.7), Color3.fromRGB(150, 195, 225), {Material = Enum.Material.Glass, Transparency = 0.35})
@@ -2090,20 +2429,77 @@ furniture(decor, "Freezer", "Freezer", Vector3.new(4.2, 3.1, 2.6), facing(Vector
 	piece(m, "Foot", Vector3.new(4.0, 0.2, 2.4), cf * CFrame.new(0, 0.1, 0), Color3.fromRGB(60, 62, 66))
 end)
 
--- Revistero de alambre giratorio
-furniture(decor, "MagazineRack", "MagazineRack", Vector3.new(1.6, 4.8, 1.6), CFrame.new(-19.0, 0, 6.9), true, function(m, cf)
-	standing(m, "RackBase", 0.15, 1.5, cf * CFrame.new(0, 0.08, 0), Color3.fromRGB(46, 48, 52), {Material = Enum.Material.Metal})
-	standing(m, "RackColumn", 4.4, 0.16, cf * CFrame.new(0, 2.3, 0), Color3.fromRGB(150, 152, 156), {Material = Enum.Material.Metal})
-	local COVER = {Color3.fromRGB(200, 50, 50), Color3.fromRGB(240, 200, 60), Color3.fromRGB(60, 120, 200), Color3.fromRGB(60, 160, 90), Color3.fromRGB(235, 235, 225), Color3.fromRGB(150, 70, 160)}
+-- Revistero de alambre (version propia): dos costados, tres repisas con borde y revistas con portada
+furniture(decor, "MagazineRack", "MagazineRack", Vector3.new(1.4, 4.45, 1.9), CFrame.new(-19.2, 0, 6.9), true, function(m, cf)
+	local WIRE = Color3.fromRGB(52, 54, 60)
+	local function wire(a, b)
+		rod(m, "Wire", (cf * CFrame.new(a)).Position, (cf * CFrame.new(b)).Position, 0.09, WIRE, {Material = Enum.Material.Metal})
+	end
+	for _, z in ipairs({-0.88, 0.88}) do
+		wire(Vector3.new(-0.55, 0, z), Vector3.new(-0.55, 4.4, z))
+		wire(Vector3.new(0.6, 0, z), Vector3.new(-0.4, 4.4, z))
+	end
+	wire(Vector3.new(-0.55, 4.4, -0.88), Vector3.new(-0.55, 4.4, 0.88))
+	local COVERS = {
+		{"NEWS", Color3.fromRGB(176, 46, 40)}, {"HOME", Color3.fromRGB(226, 180, 56)}, {"CARS", Color3.fromRGB(46, 96, 160)},
+		{"PETS", Color3.fromRGB(56, 128, 84)}, {"SPORT", Color3.fromRGB(196, 98, 40)}, {"STARS", Color3.fromRGB(120, 62, 140)},
+	}
 	for t = 0, 2 do
-		local y = 1.1 + t * 1.2
-		standing(m, "RackRing", 0.05, 1.3, cf * CFrame.new(0, y - 0.25, 0), Color3.fromRGB(150, 152, 156), {Material = Enum.Material.Metal})
-		for k = 0, 3 do
-			local a = k * math.pi / 2 + t * 0.4
-			piece(m, "Magazine", Vector3.new(0.85, 0.95, 0.04), cf * CFrame.Angles(0, a, 0) * CFrame.new(0, y + 0.2, -0.62) * CFrame.Angles(math.rad(-10), 0, 0), COVER[(t * 4 + k) % 6 + 1])
+		local y = 0.45 + t * 1.45
+		local x = 0.34 - t * 0.28
+		piece(m, "Tray", Vector3.new(0.5, 0.06, 1.8), cf * CFrame.new(x - 0.15, y, 0), WIRE, {Material = Enum.Material.Metal})
+		wire(Vector3.new(x + 0.1, y + 0.3, -0.88), Vector3.new(x + 0.1, y + 0.3, 0.88))
+		for k = 0, 1 do
+			local cover = COVERS[t * 2 + k + 1]
+			local mag = piece(m, "Magazine", Vector3.new(0.78, 1.0, 0.05),
+				cf * CFrame.new(x - 0.12, y + 0.52, -0.43 + k * 0.86) * CFrame.Angles(0, math.rad(-90), 0) * CFrame.Angles(math.rad(12), 0, 0), cover[2])
+			local g = frontGui(mag, 80, 0.8)
+			set(g, "MaxDistance", 45)
+			guiLabel(g, "Title", cover[1], UDim2.fromScale(0.08, 0.04), UDim2.fromScale(0.84, 0.22), Color3.fromRGB(250, 244, 230), SIGN_FONT)
+			guiFrame(g, "Photo", UDim2.fromScale(0.12, 0.32), UDim2.fromScale(0.76, 0.5), Color3.fromRGB(232, 222, 200), 0, 0.1)
+			guiFrame(g, "Blob", UDim2.fromScale(0.3, 0.42), UDim2.fromScale(0.4, 0.28), cover[2], 0.25, 1)
 		end
 	end
 end)
+
+-- Tele de tubo (CRT) grande encima del refri, mirando al piso de venta. Nace apagada: la enciende la anomalia.
+-- Modelo Store.TV; la pantalla es la pieza "Screen" con un SurfaceGui (cara Front) deshabilitado.
+do
+	local tv = model(store, "TV")
+	local cf = facing(Vector3.new(17.55, 9.0, FR_ZC), Vector3.new(-1, 0, 0))
+	local CASE, BEZEL, DARK = Color3.fromRGB(96, 66, 46), Color3.fromRGB(150, 140, 120), Color3.fromRGB(28, 26, 24)
+	local body = propPiece(tv, "Body", Vector3.new(3.8, 2.9, 1.1), cf * CFrame.new(0, 0, 0.55), CASE, {Material = Enum.Material.Wood})
+	tv.PrimaryPart = body
+	propPiece(tv, "Tube", Vector3.new(2.9, 2.3, 0.9), cf * CFrame.new(-0.2, 0, 1.55), DARK)
+	local screen = propPiece(tv, "Screen", Vector3.new(2.66, 2.12, 0.06), cf * CFrame.new(-0.38, 0.05, -0.03), Color3.fromRGB(16, 20, 20), {Reflectance = 0.06})
+	screen.Reflectance = 0.08
+	local sg = frontGui(screen, 60, 0)
+	sg.Enabled = false
+	guiFrame(sg, "Background", UDim2.fromScale(0, 0), UDim2.fromScale(1, 1), Color3.fromRGB(16, 18, 20))
+	-- Marco en relieve alrededor de la pantalla
+	for _, f in ipairs({{3.0, 0.18, 0, 1.2}, {3.0, 0.18, 0, -1.1}, {0.18, 2.3, -1.42, 0.05}, {0.18, 2.3, 1.42, 0.05}}) do
+		piece(tv, "Bezel", Vector3.new(f[1], f[2], 0.18), cf * CFrame.new(f[3] - 0.38, f[4], -0.09), BEZEL, {Material = Enum.Material.Metal})
+	end
+	-- Panel de la derecha: dos perillas y la bocina
+	for _, y in ipairs({0.85, 0.3}) do
+		frontDisc(tv, "Knob", 0.16, 0.38, cf * CFrame.new(1.48, y, -0.08), BEZEL, {Material = Enum.Material.Metal})
+		piece(tv, "KnobMark", Vector3.new(0.05, 0.17, 0.02), cf * CFrame.new(1.48, y + 0.08, -0.17), DARK)
+	end
+	local speaker = piece(tv, "Speaker", Vector3.new(0.55, 0.9, 0.04), cf * CFrame.new(1.48, -0.55, -0.02), DARK)
+	local slits = frontGui(speaker, 60, 0.8)
+	for i = 0, 6 do
+		guiFrame(slits, "Slit", UDim2.fromScale(0.08, 0.07 + i * 0.13), UDim2.fromScale(0.84, 0.06), Color3.fromRGB(120, 108, 90))
+	end
+	for _, x in ipairs({-1.6, 1.6}) do
+		piece(tv, "Foot", Vector3.new(0.35, 0.2, 0.9), cf * CFrame.new(x, -1.55, 0.55), DARK)
+	end
+	-- Antena de conejo y el cable a la pared
+	piece(tv, "AntennaBase", Vector3.new(0.7, 0.18, 0.5), cf * CFrame.new(0, 1.54, 0.6), DARK)
+	for _, s in ipairs({-1, 1}) do
+		rod(tv, "Antenna", (cf * CFrame.new(s * 0.15, 1.6, 0.6)).Position, (cf * CFrame.new(s * 1.3, 2.7, 0.8)).Position, 0.05, Color3.fromRGB(176, 180, 186), {Material = Enum.Material.Metal})
+	end
+	rod(tv, "Cable", (cf * CFrame.new(1.2, -0.9, 1.9)).Position, Vector3.new(19.96, 6.9, 10.9), 0.06, Color3.fromRGB(18, 18, 18))
+end
 
 -- Camaras de seguridad en las esquinas (cuelgan del techo y miran hacia el centro de la tienda)
 local function securityCamera(n, pos, target)
@@ -2125,7 +2521,7 @@ end
 securityCamera(1, Vector3.new(-19.2, 11.0, -6.6), Vector3.new(0, 4, 6))
 securityCamera(2, Vector3.new(-19.2, 11.0, 19.6), Vector3.new(0, 4, 4))
 securityCamera(3, Vector3.new(19.2, 11.0, 19.6), Vector3.new(0, 4, 4))
-securityCamera(4, Vector3.new(19.2, 11.0, 1.8), Vector3.new(0, 4, 8))
+securityCamera(4, Vector3.new(19.2, 11.0, 4.2), Vector3.new(11, 3, -4))
 
 -- Ventiladores de techo (quietos: el apagon los dejo parados)
 local function ceilingFan(n, x, z)
@@ -2284,7 +2680,7 @@ do
 		deco(vent, "Rim", Vector3.new(0.22, 0.08, 2.5), Vector3.new(x, H - 0.06, 4.5), RIM, {Material = Enum.Material.Metal})
 	end
 	local DUCT = Color3.fromRGB(105, 108, 110)
-	local top = H + 1 -- cara de arriba del techo
+	local top = H + ROOF_T -- cara de arriba del techo
 	for _, z in ipairs({3.4, 5.6}) do
 		part(vent, "Duct", Vector3.new(2.4, 1.6, 0.2), Vector3.new(-5, top + 0.8, z), DUCT, {Material = Enum.Material.Metal})
 	end
@@ -2337,9 +2733,14 @@ for i, x in ipairs(SEC) do
 	dslab(shelves, "ShelfBrace" .. i, x - SEC_W / 2 + 0.2, x + SEC_W / 2 - 0.2, 0.15, 0.55, BZ - 0.78, BZ + 0.78, Color3.fromRGB(46, 48, 52), {Material = Enum.Material.Metal})
 end
 deco(shelves, "BackPanel", Vector3.new(SH_LEN, 7.3, 0.1), Vector3.new(SH_MID, 3.8, 20.43), Color3.fromRGB(58, 60, 64), {Material = Enum.Material.DiamondPlate})
+-- Canto redondo en las dos repisas de abajo (la de arriba se cae en una anomalia: va sin adorno)
+for i = 1, 2 do
+	deco(shelves, "ShelfNose" .. i, Vector3.new(SH_LEN, 0.3, 0.3), Vector3.new(SH_MID, PLANK_Y[i], BZ - 0.82), Color3.fromRGB(150, 154, 160),
+		{Shape = Enum.PartType.Cylinder, Material = Enum.Material.Metal})
+end
 shelfUnit(shelves, Vector3.new(SH_LEN, 7.4, 1.6), Vector3.new(SH_MID, 3.7, BZ))
 
--- Letreros de seccion pegados a la pared, arriba de las cajas (no cuelgan: no estorban la vista)
+-- Letreros de seccion (carton) pegados a la pared, arriba de las cajas (no cuelgan: no estorban la vista)
 local SECTIONS = {
 	{"SignDrinks", "DRINKS", SEC[1], Color3.fromRGB(30, 78, 140)},
 	{"SignBread", "BREAD & SWEETS", SEC[2], Color3.fromRGB(165, 105, 28)},
@@ -2347,63 +2748,7 @@ local SECTIONS = {
 	{"SignPantry", "PANTRY", SEC[4], Color3.fromRGB(52, 110, 60)},
 }
 for _, s in ipairs(SECTIONS) do
-	textPanel(shelves, s[1], Vector3.new(5.6, 1.1, 0.08), facing(Vector3.new(s[3], 9.5, 20.45), TO_SHOP), s[4], Color3.fromRGB(250, 246, 235), s[2], SIGN_FONT, {LightInfluence = 0.25, Brightness = 1.6})
-end
-
----------------------------------------------------------------------
--- Productos armados con piezas (si hay modelo real en ReplicatedStorage.Assets.Products se usa ese)
----------------------------------------------------------------------
-local function buildJuice(parent, cf, withLabel)
-	local orange = Color3.fromRGB(240, 142, 28)
-	local cream = Color3.fromRGB(250, 238, 205)
-	piece(parent, "Carton", Vector3.new(0.46, 0.82, 0.46), cf * CFrame.new(0, 0.41, 0), orange)
-	piece(parent, "Band", Vector3.new(0.47, 0.22, 0.47), cf * CFrame.new(0, 0.62, 0), cream)
-	for _, s in ipairs({-1, 1}) do
-		piece(parent, "Gable", Vector3.new(0.46, 0.03, 0.34), cf * CFrame.new(0, 0.94, s * 0.115) * CFrame.Angles(math.rad(45 * s), 0, 0), cream)
-	end
-	piece(parent, "Ridge", Vector3.new(0.46, 0.1, 0.04), cf * CFrame.new(0, 1.08, 0), cream)
-	if withLabel then
-		sticker(parent, Vector3.new(0.36, 0.3, 0.02), cf * CFrame.new(0, 0.4, -0.235), cream, Color3.fromRGB(200, 90, 10), "ORANGE\nJUICE")
-	end
-end
-
-local function buildPizza(parent, cf, withLabel)
-	local box = Color3.fromRGB(196, 44, 36)
-	piece(parent, "Box", Vector3.new(1.0, 1.0, 0.12), cf * CFrame.new(0, 0.5, 0), box, {Material = Enum.Material.Cardboard})
-	frontDisc(parent, "Pizza", 0.02, 0.62, cf * CFrame.new(0, 0.62, -0.07), Color3.fromRGB(236, 182, 72))
-	for _, o in ipairs({{-0.12, 0.7}, {0.14, 0.62}, {-0.02, 0.5}}) do
-		frontDisc(parent, "Pepperoni", 0.02, 0.15, cf * CFrame.new(o[1], o[2], -0.085), Color3.fromRGB(168, 38, 30))
-	end
-	if withLabel then
-		sticker(parent, Vector3.new(0.86, 0.2, 0.02), cf * CFrame.new(0, 0.15, -0.07), Color3.fromRGB(32, 60, 128), Color3.fromRGB(255, 246, 225), "FROZEN PIZZA")
-	end
-end
-
-local function buildToiletPaper(parent, cf, withLabel)
-	local paper = Color3.fromRGB(242, 240, 232)
-	piece(parent, "Sleeve", Vector3.new(1.15, 0.6, 0.56), cf * CFrame.new(0, 0.3, 0), Color3.fromRGB(235, 242, 248), {Transparency = 0.7})
-	for _, x in ipairs({-0.28, 0.28}) do
-		frontDisc(parent, "Roll", 0.52, 0.54, cf * CFrame.new(x, 0.29, 0), paper, {Material = Enum.Material.Fabric})
-		frontDisc(parent, "Core", 0.02, 0.2, cf * CFrame.new(x, 0.29, -0.265), Color3.fromRGB(150, 118, 78))
-	end
-	if withLabel then
-		sticker(parent, Vector3.new(0.7, 0.16, 0.02), cf * CFrame.new(0, 0.12, -0.285), Color3.fromRGB(70, 150, 210), Color3.fromRGB(255, 255, 255), "SOFT ROLLS")
-	end
-end
-
-local function buildPeanutButter(parent, cf, withLabel)
-	standing(parent, "Jar", 0.62, 0.52, cf * CFrame.new(0, 0.31, 0), Color3.fromRGB(176, 114, 52), {Material = Enum.Material.Glass, Transparency = 0.1})
-	standing(parent, "Lid", 0.1, 0.54, cf * CFrame.new(0, 0.67, 0), Color3.fromRGB(196, 40, 34))
-	if withLabel then
-		sticker(parent, Vector3.new(0.4, 0.3, 0.02), cf * CFrame.new(0, 0.32, -0.265), Color3.fromRGB(242, 226, 186), Color3.fromRGB(120, 66, 24), "PEANUT\nBUTTER")
-	end
-end
-
--- Frasco de mermelada: relleno de la seccion "PANTRY"
-local function buildJam(parent, cf)
-	local c = rndPick({Color3.fromRGB(150, 30, 60), Color3.fromRGB(120, 40, 120), Color3.fromRGB(200, 90, 30), Color3.fromRGB(60, 120, 50)})
-	standing(parent, "Jam", 0.5, 0.42, cf * CFrame.new(0, 0.25, 0), c, {Material = Enum.Material.Glass, Transparency = 0.2})
-	standing(parent, "JamLid", 0.08, 0.44, cf * CFrame.new(0, 0.54, 0), Color3.fromRGB(225, 220, 205))
+	shopSign(shelves, s[1], facing(Vector3.new(s[3], 9.5, 20.42), TO_SHOP), 5.6, 1.35, s[2], s[4], true)
 end
 
 ---------------------------------------------------------------------
@@ -2422,41 +2767,49 @@ local TO_COOLER_DOOR = Vector3.new(-1, 0, 0) -- anaquel del cuarto frio: el fren
 local LOW, MID = PLANK_Y[1] + 0.15, PLANK_Y[2] + 0.15
 local SW = SEC_W - 0.7 -- ancho de lo que cabe en una seccion
 local SLOTS = {
-	{Id = "BubbleSoda", Name = "Bubble Soda", Price = "$1.99", Surface = Vector3.new(SEC[1], LOW, BZ), Front = TO_SHOP, Width = SW, Depth = 1.5, TagZ = 0.86,
-		Build = buildSoda, Unit = Vector3.new(0.5, 1.25, 0.5), Across = 6, Rows = 2, Stack = 1},
-	{Id = "Bread", Name = "White Bread", Price = "$2.99", Surface = Vector3.new(SEC[2], LOW, BZ), Front = TO_SHOP, Width = SW, Depth = 1.5, TagZ = 0.86,
-		Build = buildBread, Unit = Vector3.new(1.2, 0.62, 0.56), Across = 4, Rows = 2, Stack = 1},
-	{Id = "Donuts", Name = "Donuts", Price = "$1.50", Surface = Vector3.new(SEC[2], MID, BZ), Front = TO_SHOP, Width = SW, Depth = 1.5, TagZ = 0.86,
-		Build = buildDonuts, Unit = Vector3.new(1.1, 0.4, 0.85), Across = 3, Rows = 1, Stack = 2},
-	{Id = "CrunchyChips", Name = "Crunchy Chips", Price = "$2.49", Surface = Vector3.new(SEC[3], LOW, BZ), Front = TO_SHOP, Width = SW, Depth = 1.5, TagZ = 0.86,
-		Build = buildChips, Unit = Vector3.new(0.75, 1.0, 0.32), Across = 6, Rows = 2, Stack = 1},
-	{Id = "Cookies", Name = "Choco Cookies", Price = "$3.49", Surface = Vector3.new(SEC[3], MID, BZ), Front = TO_SHOP, Width = SW, Depth = 1.5, TagZ = 0.86,
-		Build = buildCookies, Unit = Vector3.new(0.95, 0.6, 0.4), Across = 4, Rows = 2, Stack = 2},
-	{Id = "PeanutButter", Name = "Peanut Butter", Price = "$3.75", Surface = Vector3.new(SEC[4], LOW, BZ), Front = TO_SHOP, Width = SW, Depth = 1.5, TagZ = 0.86,
-		Build = buildPeanutButter, Unit = Vector3.new(0.55, 0.8, 0.55), Across = 6, Rows = 2, Stack = 1},
+	{Id = "BubbleSoda", Name = "Bubble Soda", Price = "$1.99", Surface = Vector3.new(SEC[1], LOW, BZ), Front = TO_SHOP, Width = SW, Depth = 1.5, TagZ = 1.0,
+		Unit = Vector3.new(0.5, 1.0, 0.5), Across = 6, Rows = 2, Stack = 1},
+	{Id = "Bread", Name = "White Bread", Price = "$2.99", Surface = Vector3.new(SEC[2], LOW, BZ), Front = TO_SHOP, Width = SW, Depth = 1.5, TagZ = 1.0,
+		Unit = Vector3.new(1.2, 0.62, 0.56), Across = 4, Rows = 2, Stack = 1},
+	{Id = "Donuts", Name = "Donuts", Price = "$1.50", Surface = Vector3.new(SEC[2], MID, BZ), Front = TO_SHOP, Width = SW, Depth = 1.5, TagZ = 1.0,
+		Unit = Vector3.new(1.1, 0.8, 0.45), Across = 4, Rows = 2, Stack = 1},
+	{Id = "CrunchyChips", Name = "Crunchy Chips", Price = "$2.49", Surface = Vector3.new(SEC[3], LOW, BZ), Front = TO_SHOP, Width = SW, Depth = 1.5, TagZ = 1.0,
+		Unit = Vector3.new(0.75, 1.0, 0.72), Across = 6, Rows = 2, Stack = 1},
+	{Id = "Cookies", Name = "Choco Cookies", Price = "$3.49", Surface = Vector3.new(SEC[3], MID, BZ), Front = TO_SHOP, Width = SW, Depth = 1.5, TagZ = 1.0,
+		Unit = Vector3.new(0.95, 0.65, 0.4), Across = 4, Rows = 2, Stack = 2},
+	{Id = "PeanutButter", Name = "Peanut Butter", Price = "$3.75", Surface = Vector3.new(SEC[4], LOW, BZ), Front = TO_SHOP, Width = SW, Depth = 1.5, TagZ = 1.0,
+		Unit = Vector3.new(0.55, 0.8, 0.55), Across = 6, Rows = 2, Stack = 1},
 	-- Cuarto frio (puerta en x 20.5): leche y huevos en el anaquel de la pared del fondo (x 32.7), jugo y pizza en el del costado (z 19.8)
-	{Id = "Milk", Name = "Milk", Price = "$2.50", Surface = Vector3.new(32.7, 2.7, 14.4), Front = TO_COOLER_DOOR, Width = 2.8, Depth = 1.5, TagZ = 0.86,
-		Build = buildMilk, Unit = Vector3.new(0.5, 1.2, 0.5), Across = 4, Rows = 2, Stack = 1},
-	{Id = "Eggs", Name = "Eggs", Price = "$3.00", Surface = Vector3.new(32.7, 2.7, 17.4), Front = TO_COOLER_DOOR, Width = 2.6, Depth = 1.5, TagZ = 0.86,
-		Build = buildEggs, Unit = Vector3.new(1.15, 0.65, 0.55), Across = 2, Rows = 2, Stack = 1},
-	{Id = "OrangeJuice", Name = "Orange Juice", Price = "$3.25", Surface = Vector3.new(25.4, 2.7, 19.8), Front = TO_SHOP, Width = 2.8, Depth = 1.3, TagZ = 0.76,
-		Build = buildJuice, Unit = Vector3.new(0.5, 1.2, 0.5), Across = 4, Rows = 2, Stack = 1},
-	{Id = "FrozenPizza", Name = "Frozen Pizza", Price = "$6.99", Surface = Vector3.new(29.1, 2.7, 19.8), Front = TO_SHOP, Width = 2.6, Depth = 1.3, TagZ = 0.76,
-		Build = buildPizza, Unit = Vector3.new(1.05, 1.05, 0.2), Across = 2, Rows = 4, Stack = 1},
+	{Id = "Milk", Name = "Milk", Price = "$2.50", Surface = Vector3.new(32.7, 2.7, 14.4), Front = TO_COOLER_DOOR, Width = 2.8, Depth = 1.5, TagZ = 0.9,
+		Unit = Vector3.new(0.5, 1.2, 0.5), Across = 4, Rows = 2, Stack = 1},
+	{Id = "Eggs", Name = "Eggs", Price = "$3.00", Surface = Vector3.new(32.7, 2.7, 17.4), Front = TO_COOLER_DOOR, Width = 2.6, Depth = 1.5, TagZ = 0.9,
+		Unit = Vector3.new(0.85, 0.8, 0.75), Across = 3, Rows = 2, Stack = 1},
+	{Id = "OrangeJuice", Name = "Orange Juice", Price = "$3.25", Surface = Vector3.new(25.4, 2.7, 19.8), Front = TO_SHOP, Width = 2.8, Depth = 1.3, TagZ = 0.8,
+		Unit = Vector3.new(0.5, 1.2, 0.5), Across = 4, Rows = 2, Stack = 1},
+	{Id = "FrozenPizza", Name = "Frozen Pizza", Price = "$6.99", Surface = Vector3.new(29.1, 2.7, 19.8), Front = TO_SHOP, Width = 2.6, Depth = 1.3, TagZ = 0.8,
+		Unit = Vector3.new(1.05, 1.05, 0.2), Across = 2, Rows = 4, Stack = 1},
 	-- Bodega (anaquel contra la pared del fondo, x -31.7 a -23.3)
-	{Id = "Soup", Name = "Tomato Soup", Price = "$1.79", Surface = Vector3.new(-29.6, 2.7, 19.9), Front = TO_SHOP, Width = 3.2, Depth = 1.1, TagZ = 0.66,
-		Build = buildSoup, Unit = Vector3.new(0.42, 0.55, 0.42), Across = 6, Rows = 2, Stack = 2},
-	{Id = "Coffee", Name = "Morning Coffee", Price = "$6.99", Surface = Vector3.new(-25.4, 2.7, 19.9), Front = TO_SHOP, Width = 3.2, Depth = 1.1, TagZ = 0.66,
-		Build = buildCoffee, Unit = Vector3.new(0.62, 0.95, 0.38), Across = 4, Rows = 2, Stack = 1},
-	{Id = "ToiletPaper", Name = "Toilet Paper", Price = "$4.50", Surface = Vector3.new(-27.5, 1.1, 19.9), Front = TO_SHOP, Width = 7.0, Depth = 1.1, TagZ = 0.66,
-		Build = buildToiletPaper, Unit = Vector3.new(1.15, 0.6, 0.55), Across = 5, Rows = 2, Stack = 1},
+	{Id = "Soup", Name = "Tomato Soup", Price = "$1.79", Surface = Vector3.new(-29.6, 2.7, 19.9), Front = TO_SHOP, Width = 3.2, Depth = 1.1, TagZ = 0.7,
+		Unit = Vector3.new(0.42, 0.55, 0.42), Across = 6, Rows = 2, Stack = 2},
+	{Id = "Coffee", Name = "Morning Coffee", Price = "$6.99", Surface = Vector3.new(-25.4, 2.7, 19.9), Front = TO_SHOP, Width = 3.2, Depth = 1.1, TagZ = 0.7,
+		Unit = Vector3.new(0.6, 1.0, 0.5), Across = 4, Rows = 2, Stack = 1},
+	{Id = "ToiletPaper", Name = "Toilet Paper", Price = "$4.50", Surface = Vector3.new(-27.5, 1.1, 19.9), Front = TO_SHOP, Width = 7.0, Depth = 1.1, TagZ = 0.7,
+		Unit = Vector3.new(1.2, 1.15, 0.65), Across = 5, Rows = 1, Stack = 1},
 }
 
+-- Modelos viejos que ya no se usan (pesados, en blanco o sin etiqueta): manda <Id>R9 y, si no, las piezas propias
+local REPLACED = {Cookies = true, Donuts = true, CrunchyChips = true, Soup = true, Milk = true, BubbleSoda = true, Coffee = true, Bread = true}
+
+-- Etiqueta de precio: tarjeta de carton con su sombra, nombre en franja roja y precio grande
 local function priceTag(name, price, cf)
-	local p, l = textPanel(priceTags, "Tag" .. string.gsub(name, " ", ""), Vector3.new(2.3, 0.62, 0.04), cf,
-		Color3.fromRGB(246, 243, 232), Color3.fromRGB(22, 22, 24), string.upper(name) .. "\n" .. price, TAG_FONT, {LightInfluence = 0.5, Brightness = 1.1})
-	piece(priceTags, "TagStripe", Vector3.new(2.3, 0.08, 0.045), cf * CFrame.new(0, 0.27, 0), Color3.fromRGB(200, 40, 35))
-	return p, l
+	local id = string.gsub(name, " ", "")
+	piece(priceTags, "TagShadow" .. id, Vector3.new(2.1, 0.8, 0.02), cf * CFrame.new(0.07, -0.07, 0.035), Color3.fromRGB(14, 11, 9), {Transparency = 0.5})
+	local card = piece(priceTags, "Tag" .. id, Vector3.new(2.1, 0.8, 0.05), cf, Color3.fromRGB(232, 208, 160), {Material = Enum.Material.Cardboard})
+	local g = frontGui(card, 80, 0.45)
+	set(g, "Brightness", 1.1)
+	guiFrame(g, "Band", UDim2.fromScale(0, 0), UDim2.fromScale(1, 0.4), Color3.fromRGB(170, 36, 32))
+	guiLabel(g, "Name", string.upper(name), UDim2.fromScale(0.04, 0.03), UDim2.fromScale(0.92, 0.34), Color3.fromRGB(255, 244, 222), TAG_FONT)
+	guiLabel(g, "Price", price, UDim2.fromScale(0.08, 0.43), UDim2.fromScale(0.84, 0.55), Color3.fromRGB(34, 24, 16), SIGN_FONT)
 end
 
 local function fillSlot(container, s, build, template)
@@ -2475,7 +2828,13 @@ local function fillSlot(container, s, build, template)
 				if template then
 					placeAsset(template, unit, s.Unit, cf)
 				else
-					build(unit, cf, r == 1 and k == 1)
+					build(unit, cf, r == 1)
+				end
+				-- Sombra solo en la fila de enfrente
+				for _, p in ipairs(unit:GetDescendants()) do
+					if p:IsA("BasePart") then
+						p.CastShadow = r == 1 and p.Size.Magnitude >= 0.5
+					end
 				end
 			end
 		end
@@ -2492,8 +2851,8 @@ for _, s in ipairs(SLOTS) do
 	local visual = Instance.new("Model")
 	visual.Name = "Visual"
 	visual.Parent = base
-	local template = assetProducts and assetProducts:FindFirstChild(s.Id)
-	fillSlot(visual, s, s.Build, template)
+	local template = assetProducts and (assetProducts:FindFirstChild(s.Id .. "R9") or (not REPLACED[s.Id] and assetProducts:FindFirstChild(s.Id)) or nil)
+	fillSlot(visual, s, PRODUCT[s.Id], template)
 	if not template then
 		calm(visual)
 	end
@@ -2503,13 +2862,13 @@ end
 -- Mercaderia de relleno (solo adorno): agua en la seccion de bebidas, mermelada en la despensa y cajas arriba.
 -- Las "TopBox" caen al piso cuando la anomalia de la repisa las tira (AnomalyService.ShelfTilt).
 local stock = folder(store, "Stock")
-fillSlot(stock, {Surface = Vector3.new(SEC[1], MID, BZ), Front = TO_SHOP, Width = SW, Depth = 1.5, Unit = Vector3.new(0.5, 1.25, 0.5), Across = 6, Rows = 2, Stack = 1}, buildWater, nil)
-fillSlot(stock, {Surface = Vector3.new(SEC[4], MID, BZ), Front = TO_SHOP, Width = SW, Depth = 1.5, Unit = Vector3.new(0.45, 0.6, 0.45), Across = 6, Rows = 2, Stack = 1}, buildJam, nil)
+fillSlot(stock, {Surface = Vector3.new(SEC[1], MID, BZ), Front = TO_SHOP, Width = SW, Depth = 1.5, Unit = Vector3.new(0.5, 1.25, 0.5), Across = 6, Rows = 2, Stack = 1}, PRODUCT.Water, nil)
+fillSlot(stock, {Surface = Vector3.new(SEC[4], MID, BZ), Front = TO_SHOP, Width = SW, Depth = 1.5, Unit = Vector3.new(0.45, 0.6, 0.45), Across = 6, Rows = 2, Stack = 1}, PRODUCT.Jam, nil)
 calm(stock)
 for i = 1, 11 do
 	local x = SX0 + 1.2 + (i - 1) * 2.4
 	local w, h = 1.5 + (i % 3) * 0.3, 0.9 + (i % 2) * 0.35
-	deco(stock, "TopBox" .. i, Vector3.new(w, h, 1.1), Vector3.new(x, PLANK_Y[3] + 0.15 + h / 2, BZ + 0.1), if i % 2 == 0 then CARDBOARD else Color3.fromRGB(135, 100, 65), {Material = Enum.Material.Cardboard})
+	cardBox(stock, "TopBox" .. i, i, Vector3.new(w, h, 1.1), Vector3.new(x, PLANK_Y[3] + 0.15 + h / 2, BZ + 0.1), TO_SHOP)
 end
 
 ---------------------------------------------------------------------
@@ -2530,48 +2889,126 @@ local function vary(h)
 end
 
 -- Cada funcion pone un tipo de mercaderia en una repisa: pos = base del centro de la unidad, s = hacia donde mira (+1 o -1 en X)
--- Una o dos piezas por unidad, de plastico (nunca neon), con un poco de variacion de tamano.
+-- Cuerpo y etiqueta (una pieza delgada, mas barata que un SurfaceGui), de plastico, con un poco de variacion de tamano.
+local CREAM = Color3.fromRGB(232, 224, 200)
+-- Etiqueta en la cara que da al pasillo; half = medio fondo del empaque en X
+local function tagOn(parent, pos, s, half, y, h, w)
+	piece(parent, "PackLabel", Vector3.new(0.02, h, w), CFrame.new(pos + Vector3.new(s * (half + 0.012), y, 0)), CREAM)
+end
+-- Faja alrededor de una lata o botella
+local function ring(parent, pos, d, y, h)
+	standing(parent, "PackLabel", h, d + 0.02, CFrame.new(pos + Vector3.new(0, y, 0)), CREAM)
+end
+
 local FILL = {}
 FILL.Cereal = {Step = 1.15, Build = function(parent, pos, s)
-	local h = vary(1.25)
-	piece(parent, "Cereal", Vector3.new(0.5, h, vary(0.8)), CFrame.new(pos + Vector3.new(0, h / 2, 0)), rndPick(PACK), {Material = Enum.Material.Plastic})
+	local h, w = vary(1.25), vary(0.8)
+	piece(parent, "Cereal", Vector3.new(0.5, h, w), CFrame.new(pos + Vector3.new(0, h / 2, 0)), rndPick(PACK), {Material = Enum.Material.Plastic})
+	tagOn(parent, pos, s, 0.25, h * 0.6, h * 0.34, w * 0.76)
 end}
 FILL.Cans = {Step = 1.0, Build = function(parent, pos, s)
-	local d = vary(0.7)
-	standing(parent, "CanGood", vary(0.8), d, CFrame.new(pos + Vector3.new(0, 0.4, 0)), rndPick(PACK), {Material = Enum.Material.SmoothPlastic})
+	local d, h = vary(0.7), vary(0.8)
+	standing(parent, "CanGood", h, d, CFrame.new(pos + Vector3.new(0, h / 2, 0)), rndPick(PACK), {Material = Enum.Material.SmoothPlastic})
+	ring(parent, pos, d, h * 0.5, h * 0.45)
 end}
 FILL.Snacks = {Step = 1.05, Build = function(parent, pos, s)
-	local h = vary(0.95)
-	piece(parent, "SnackBox", Vector3.new(0.4, h, vary(0.72)), CFrame.new(pos + Vector3.new(0, h / 2, 0)), rndPick(PACK), {Material = Enum.Material.Plastic})
+	local h, w = vary(0.95), vary(0.72)
+	piece(parent, "SnackBox", Vector3.new(0.4, h, w), CFrame.new(pos + Vector3.new(0, h / 2, 0)), rndPick(PACK), {Material = Enum.Material.Plastic})
+	tagOn(parent, pos, s, 0.2, h * 0.55, h * 0.36, w * 0.7)
 end}
 FILL.Bottles = {Step = 0.95, Build = function(parent, pos, s)
-	local h = vary(1.15)
-	standing(parent, "JarBottle", h, vary(0.52), CFrame.new(pos + Vector3.new(0, h / 2, 0)), rndPick({Color3.fromRGB(170, 100, 56), Color3.fromRGB(86, 130, 82), Color3.fromRGB(184, 160, 80), Color3.fromRGB(120, 70, 60)}), {Material = Enum.Material.SmoothPlastic})
+	local h, d = vary(1.15), vary(0.52)
+	standing(parent, "JarBottle", h, d, CFrame.new(pos + Vector3.new(0, h / 2, 0)), rndPick({Color3.fromRGB(170, 100, 56), Color3.fromRGB(86, 130, 82), Color3.fromRGB(184, 160, 80), Color3.fromRGB(120, 70, 60)}), {Material = Enum.Material.SmoothPlastic})
+	ring(parent, pos, d, h * 0.45, h * 0.3)
 end}
 FILL.Clean = {Step = 1.0, Build = function(parent, pos, s)
 	local c = rndPick({Color3.fromRGB(70, 110, 160), Color3.fromRGB(80, 140, 100), Color3.fromRGB(200, 180, 90), Color3.fromRGB(214, 214, 210)})
 	if rnd() < 0.5 then
 		local h = vary(1.1)
 		piece(parent, "JugClean", Vector3.new(0.55, h, vary(0.7)), CFrame.new(pos + Vector3.new(0, h / 2, 0)), c, {Material = Enum.Material.Plastic})
+		tagOn(parent, pos, s, 0.275, h * 0.45, h * 0.3, 0.44)
 	else
 		local h = vary(1.0)
 		standing(parent, "SprayBottle", h, 0.38, CFrame.new(pos + Vector3.new(0, h / 2, 0)), c, {Material = Enum.Material.SmoothPlastic})
+		ring(parent, pos, 0.38, h * 0.4, h * 0.3)
 	end
 end}
 FILL.Pasta = {Step = 0.62, Build = function(parent, pos, s)
 	local h = vary(1.05)
-	piece(parent, "PastaBox", Vector3.new(0.34, h, 0.8), CFrame.new(pos + Vector3.new(0, h / 2, 0)), rndPick({Color3.fromRGB(70, 100, 150), Color3.fromRGB(176, 80, 60), Color3.fromRGB(206, 170, 90), Color3.fromRGB(96, 130, 90)}), {Material = Enum.Material.Plastic})
+	piece(parent, "PastaBox", Vector3.new(0.34, h, 0.6), CFrame.new(pos + Vector3.new(0, h / 2, 0)), rndPick({Color3.fromRGB(70, 100, 150), Color3.fromRGB(176, 80, 60), Color3.fromRGB(206, 170, 90), Color3.fromRGB(96, 130, 90)}), {Material = Enum.Material.Plastic})
+	tagOn(parent, pos, s, 0.17, h * 0.62, h * 0.26, 0.44)
 end}
 FILL.Juice = {Step = 0.62, Build = function(parent, pos, s)
 	local h = vary(1.05)
 	piece(parent, "JuiceCarton", Vector3.new(0.5, h, 0.5), CFrame.new(pos + Vector3.new(0, h / 2, 0)), rndPick({Color3.fromRGB(206, 140, 60), Color3.fromRGB(160, 70, 84), Color3.fromRGB(110, 84, 140), Color3.fromRGB(120, 154, 90), Color3.fromRGB(214, 196, 110)}), {Material = Enum.Material.Plastic})
+	tagOn(parent, pos, s, 0.25, h * 0.55, h * 0.32, 0.34)
 end}
 FILL.Soap = {Step = 0.62, Build = function(parent, pos, s)
 	local h = vary(1.0)
 	standing(parent, "SoapBottle", h, 0.46, CFrame.new(pos + Vector3.new(0, h / 2, 0)), rndPick({Color3.fromRGB(130, 170, 200), Color3.fromRGB(200, 150, 170), Color3.fromRGB(150, 184, 150), Color3.fromRGB(220, 220, 214), Color3.fromRGB(214, 190, 120)}), {Material = Enum.Material.SmoothPlastic})
+	ring(parent, pos, 0.46, h * 0.4, h * 0.3)
 end}
 
+-- Mercaderia con empaque impreso (Assets.Shop11): {modelos, alto, filas de fondo}. Va en grupos de 3 o 4 iguales, como en
+-- un super. Sin los modelos se usan las piezas de FILL.
+local PRINTED = {
+	Pasta = {Names = {"PastaBlue", "PastaRed"}, Height = 1.12, Rows = 2},
+	Cans = {Names = {"CanTomato", "CanPeas", "CanCorn"}, Height = 0.86, Rows = 1},
+	Snacks = {Names = {"Cereal", "Crackers"}, Height = 1.18, Rows = 1},
+	Juice = {Names = {"JuiceGrape", "JuiceApple"}, Height = 1.16, Rows = 2},
+}
+local function printedRow(parent, kind, cx, s, y, z0, z1, level)
+	local def = PRINTED[kind]
+	if not def or not shop11 then
+		return false
+	end
+	local names = {}
+	for _, n in ipairs(def.Names) do
+		if shop11:FindFirstChild(n) then
+			table.insert(names, n)
+		end
+	end
+	if #names == 0 then
+		return false
+	end
+	local z, pickAt, left = z0 + 0.12, level, 0
+	while z < z1 - 0.3 do
+		if left == 0 then
+			pickAt += 1
+			left = 3 + math.floor(rnd() * 2)
+		end
+		left -= 1
+		local name = names[(pickAt - 1) % #names + 1]
+		local size = sizeFor(name, def.Height)
+		if z + size.X > z1 - 0.08 then
+			break
+		end
+		-- De vez en cuando falta uno (se vendio)
+		if rnd() < 0.94 then
+			for row = 1, def.Rows do
+				if row == 1 or rnd() < 0.8 then
+					local x = cx + s * (1.1 - size.Z / 2 - (row - 1) * (size.Z + 0.03) - rnd() * 0.05)
+					local at = Vector3.new(x, y + size.Y / 2, z + size.X / 2)
+					local unit = mesh11(parent, name, kind .. "Pack", size, CFrame.lookAt(at, at + Vector3.new(s, 0, 0)) * CFrame.Angles(0, (rnd() - 0.5) * 0.12, 0))
+					unit.CastShadow = row == 1
+				end
+			end
+		end
+		z += size.X + 0.04 + rnd() * 0.05
+	end
+	return true
+end
+
 local GONDOLA_LEVELS = {0.75, 2.15, 3.55}
+local function lastOf(parent, name)
+	local found = nil
+	for _, d in ipairs(parent:GetChildren()) do
+		if d.Name == name then
+			found = d
+		end
+	end
+	return found
+end
 local function gondola(index, cx, z0, z1, leftKind, rightKind)
 	local g = model(gondolas, "Gondola" .. index)
 	local len = z1 - z0
@@ -2589,12 +3026,25 @@ local function gondola(index, cx, z0, z1, leftKind, rightKind)
 		end
 		dslab(g, "TopRail", cx + s * 1.2 - 0.06, cx + s * 1.2 + 0.06, 5.1, 5.25, z0, z1, Color3.fromRGB(70, 74, 80), {Material = Enum.Material.Metal})
 		local fill = FILL[kind]
-		for _, y in ipairs(GONDOLA_LEVELS) do
+		for level, y in ipairs(GONDOLA_LEVELS) do
 			local x0, x1 = if s < 0 then cx - 1.2 else cx + 0.07, if s < 0 then cx - 0.07 else cx + 1.2
 			dslab(g, "Plank", x0, x1, y - 0.1, y, z0, z1, SHELF, {Material = Enum.Material.Metal})
 			local lipX = cx + s * 1.17
-			dslab(g, "PriceRail", lipX - 0.03, lipX + 0.03, y - 0.14, y + 0.03, z0, z1, Color3.fromRGB(190, 170, 70))
-			local z = z0 + 0.45
+			dslab(g, "PriceRail", lipX - 0.03, lipX + 0.03, y - 0.14, y + 0.03, z0, z1, Color3.fromRGB(196, 190, 172), {Material = Enum.Material.Plastic})
+			-- Precios en el riel: una tarjetita cada tanto (una sola pieza con todas las etiquetas)
+			local tags = Instance.new("SurfaceGui")
+			tags.Face = if s > 0 then Enum.NormalId.Right else Enum.NormalId.Left
+			tags.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
+			tags.PixelsPerStud = 90
+			set(tags, "LightInfluence", 1)
+			set(tags, "MaxDistance", 45)
+			tags.Name = "PriceTags"
+			tags.Parent = lastOf(g, "PriceRail")
+			for k = 0, 7 do
+				local card = guiFrame(tags, "Card", UDim2.fromScale(0.03 + k * 0.122, 0.08), UDim2.fromScale(0.075, 0.84), if (k + level) % 4 == 0 then Color3.fromRGB(236, 196, 70) else Color3.fromRGB(244, 240, 228))
+				guiLabel(card, "Price", string.format("$%d.%s", 1 + (k * 3 + level) % 5, ({"49", "79", "99", "25"})[(k + level) % 4 + 1]), UDim2.fromScale(0.05, 0), UDim2.fromScale(0.9, 1), Color3.fromRGB(150, 30, 26), TAG_FONT)
+			end
+			local z = if printedRow(g, kind, cx, s, y, z0, z1, level) then z1 else z0 + 0.45
 			while z < z1 - 0.4 do
 				if rnd() < 0.92 then
 					fill.Build(g, Vector3.new(cx + s * 0.62, y, z), s)
@@ -2602,6 +3052,14 @@ local function gondola(index, cx, z0, z1, leftKind, rightKind)
 				z += fill.Step * 1.12
 			end
 		end
+	end
+	-- Tapas redondas en las cuatro esquinas y remate arriba: el mueble no se ve como una caja
+	for _, z in ipairs({z0, z1}) do
+		for _, s in ipairs({-1, 1}) do
+			deco(g, "Corner", Vector3.new(4.8, 0.22, 0.22), Vector3.new(cx + s * 1.2, 2.8, z), Color3.fromRGB(96, 100, 108),
+				{CFrame = CFrame.new(cx + s * 1.2, 2.8, z) * CFrame.Angles(0, 0, math.rad(90)), Shape = Enum.PartType.Cylinder, Material = Enum.Material.Metal})
+		end
+		deco(g, "EndCap", Vector3.new(2.4, 0.22, 0.22), Vector3.new(cx, 5.2, z), Color3.fromRGB(96, 100, 108), {Shape = Enum.PartType.Cylinder, Material = Enum.Material.Metal})
 	end
 	calm(g)
 	return g
@@ -2618,7 +3076,7 @@ for i, a in ipairs(AISLES) do
 	local mid = (a[2] + a[3]) / 2
 	for _, d in ipairs({-1, 1}) do
 		local pos = Vector3.new(a[1], 10.6, mid + d * 0.05)
-		textPanel(gondolas, "AisleSign" .. i, Vector3.new(3.8, 1.0, 0.08), facing(pos, Vector3.new(0, 0, d)), a[7], Color3.fromRGB(250, 246, 235), a[6], SIGN_FONT, {LightInfluence = 0.25, Brightness = 1.5})
+		shopSign(gondolas, "AisleSign" .. i, facing(pos, Vector3.new(0, 0, d)), 3.8, 1.2, a[6], a[7], false)
 	end
 	for _, dx in ipairs({-1.5, 1.5}) do
 		deco(gondolas, "AisleWire", Vector3.new(0.04, 1.0, 0.04), Vector3.new(a[1] + dx, 11.6, mid), Color3.fromRGB(20, 20, 20))
@@ -2626,14 +3084,14 @@ for i, a in ipairs(AISLES) do
 end
 
 ---------------------------------------------------------------------
--- Luces del piso de venta (poquitas con foco de verdad: el juego corre en celulares)
+-- Luces del piso de venta (fluorescentes sin sombra: el juego corre en celulares)
 ---------------------------------------------------------------------
 for i, x in ipairs({-12, -2, 7}) do
 	-- Tubo sobre las repisas del fondo para leer las etiquetas
-	fixture("ShelfTube" .. i, Vector3.new(x, 11.55, 18.3), 6, {Angle = 120, Range = 12, Brightness = 0.9})
+	fixture("ShelfTube" .. i, Vector3.new(x, 11.55, 18.3), 6)
 end
-fixture("AisleLightC", Vector3.new(-4.0, 11.65, 15.3), 5, {})
-fixture("AisleLightD", Vector3.new(4.4, 11.65, 15.3), 5, {})
+fixture("AisleLightC", Vector3.new(-4.0, 11.65, 15.3), 5)
+fixture("AisleLightD", Vector3.new(4.4, 11.65, 15.3), 5)
 -- La luz de afuera de la ventanilla queda debajo del toldo nuevo
 do
 	local wl = lights:FindFirstChild("WindowLight")
@@ -2673,10 +3131,10 @@ part(street, "LampPole", Vector3.new(0.5, 12, 0.5), Vector3.new(-14, 6, -14), ME
 local streetLamp = part(street, "LampHead", Vector3.new(2, 0.4, 1), Vector3.new(-13.2, 12, -14), Color3.fromRGB(255, 205, 140), {Material = Enum.Material.Neon, CastShadow = false})
 local sl = Instance.new("SpotLight")
 sl.Face = Enum.NormalId.Bottom
-sl.Range = 26
-sl.Angle = 75
-sl.Brightness = 2.2
-sl.Color = Color3.fromRGB(255, 195, 120)
+sl.Range = 28
+sl.Angle = 100
+sl.Brightness = 2.5
+sl.Color = Color3.fromRGB(255, 180, 92) -- #FFB45C
 sl.Shadows = true
 sl.Parent = streetLamp
 
@@ -2710,6 +3168,9 @@ end
 local assetRoot = game:GetService("ReplicatedStorage"):FindFirstChild("Assets")
 -- Modelo real de la Creator Store (Assets.Lobby o Assets.Props) puesto en el suelo y escalado a una altura; nil si no hay
 local function streetAsset(name, parent, cf, height)
+	if BROKEN[name] then
+		return nil
+	end
 	local src = nil
 	for _, folderName in ipairs({"Lobby", "Props"}) do
 		local f = assetRoot and assetRoot:FindFirstChild(folderName)
@@ -2744,9 +3205,7 @@ local function streetAsset(name, parent, cf, height)
 		end
 		local _, size = clone:GetBoundingBox()
 		if size.Y > 0.01 then
-			pcall(function()
-				clone:ScaleTo(height / size.Y)
-			end)
+			clone:ScaleTo(height / size.Y)
 		end
 		clone.Name = name
 		clone.Parent = parent
@@ -2754,7 +3213,11 @@ local function streetAsset(name, parent, cf, height)
 		clone:PivotTo(clone:GetPivot() + Vector3.new(cf.X - bb.X, cf.Y - (bb.Y - bs.Y / 2), cf.Z - bb.Z))
 		return clone
 	end)
-	return if ok then m else nil
+	if not ok then
+		warn("[BuildMap] modelo " .. name .. " fallo, se arman piezas: " .. tostring(m))
+		return nil
+	end
+	return m
 end
 
 local F = model(street, "Facade")
@@ -2796,7 +3259,7 @@ end
 
 -- Rotulo grande de neon (la pieza "Sign" va en Store; el neon parpadea apenas con FacadeNeon.client.lua)
 local sign = part(store, "Sign", Vector3.new(19, 2.8, 0.45), Vector3.new(0, 10.55, FZ - 0.5), Color3.fromRGB(18, 22, 26), {Material = Enum.Material.Metal, CanCollide = false, CanQuery = false})
-local signLabel, signGui = surfaceText(sign, Enum.NormalId.Front, "ALICE'S CORNER STORE", Color3.fromRGB(18, 22, 26), Color3.fromRGB(255, 232, 188), SIGN_FONT)
+local signLabel, signGui = surfaceText(sign, Enum.NormalId.Front, "ALICE'S 24/7", Color3.fromRGB(18, 22, 26), Color3.fromRGB(255, 232, 188), SIGN_FONT)
 set(signGui, "LightInfluence", 0)
 set(signGui, "Brightness", 1.5)
 signLabel.BackgroundTransparency = 1
@@ -2933,14 +3396,14 @@ end
 do
 	local GREY = Color3.fromRGB(120, 124, 126)
 	for i, x in ipairs({-12, 8, 17}) do
-		piece(F, "RoofUnit", Vector3.new(4, 2.2, 3.2), CFrame.new(x, 14.1, 8 + i * 3), GREY, {Material = Enum.Material.Metal})
-		standing(F, "RoofFan", 0.15, 2.2, CFrame.new(x, 15.3, 8 + i * 3), Color3.fromRGB(40, 42, 44), {Material = Enum.Material.Metal})
+		piece(F, "RoofUnit", Vector3.new(4, 2.2, 3.2), CFrame.new(x, H + ROOF_T + 1.1, 8 + i * 3), GREY, {Material = Enum.Material.Metal})
+		standing(F, "RoofFan", 0.15, 2.2, CFrame.new(x, H + ROOF_T + 2.3, 8 + i * 3), Color3.fromRGB(40, 42, 44), {Material = Enum.Material.Metal})
 	end
-	standing(F, "RoofVent", 2.6, 0.9, CFrame.new(-18, 14.3, 20), Color3.fromRGB(110, 112, 114), {Material = Enum.Material.Metal})
-	standing(F, "RoofVentCap", 0.2, 1.4, CFrame.new(-18, 15.7, 20), Color3.fromRGB(110, 112, 114), {Material = Enum.Material.Metal})
-	rod(F, "Antenna", Vector3.new(18, 13, 4), Vector3.new(18, 19, 4), 0.14, Color3.fromRGB(70, 72, 74), {Material = Enum.Material.Metal})
+	standing(F, "RoofVent", 2.6, 0.9, CFrame.new(-18, H + ROOF_T + 1.3, 20), Color3.fromRGB(110, 112, 114), {Material = Enum.Material.Metal})
+	standing(F, "RoofVentCap", 0.2, 1.4, CFrame.new(-18, H + ROOF_T + 2.7, 20), Color3.fromRGB(110, 112, 114), {Material = Enum.Material.Metal})
+	rod(F, "Antenna", Vector3.new(18, H + ROOF_T, 4), Vector3.new(18, H + ROOF_T + 6, 4), 0.14, Color3.fromRGB(70, 72, 74), {Material = Enum.Material.Metal})
 	for k = 0, 2 do
-		piece(F, "AntennaBar", Vector3.new(0.1, 0.1, 2.6 - k * 0.5), CFrame.new(18, 18.4 - k * 1.1, 4), Color3.fromRGB(70, 72, 74), {Material = Enum.Material.Metal})
+		piece(F, "AntennaBar", Vector3.new(0.1, 0.1, 2.6 - k * 0.5), CFrame.new(18, H + ROOF_T + 5.4 - k * 1.1, 4), Color3.fromRGB(70, 72, 74), {Material = Enum.Material.Metal})
 	end
 end
 
@@ -3094,20 +3557,31 @@ local function neighbor(name, x0, x1, h, wall, shop, shopColor, awningColor, doo
 end
 neighbor("NeighborLeft", -72, -40, 18, Color3.fromRGB(92, 72, 62), "WASH & DRY", Color3.fromRGB(34, 46, 62), Color3.fromRGB(60, 90, 120), -44, {[2] = true})
 neighbor("NeighborRight", 40, 72, 18, Color3.fromRGB(78, 70, 74), "OLD BOOKS", Color3.fromRGB(52, 34, 30), Color3.fromRGB(110, 60, 40), 44, {[14] = true}, true)
--- Mas atras: dos edificios bajos de fondo (modelo real "Building" si existe)
+-- Mas atras: dos edificios bajos de fondo (version propia): vitrina, puerta, ventanas con marco y repisa, y tinaco
 for i, x in ipairs({-100, 100}) do
-	local placed = streetAsset("Building" .. (i % 2 + 1), F, CFrame.new(x, 0, 8), 20) or streetAsset("Building", F, CFrame.new(x, 0, 8), 20)
-	if not placed then
-		local m = model(F, "FarBuilding" .. i)
-		dslab(m, "Body", x - 14, x + 14, 0, 15, FZ, 24, Color3.fromRGB(70, 62, 64), {Material = BRICKM, CastShadow = true})
-		dslab(m, "Cap", x - 14.4, x + 14.4, 15, 15.8, FZ - 0.5, 24.4, STONE, {Material = GRANITE})
-		for c = 0, 4 do
-			for r = 0, 1 do
-				local w = dslab(m, "Window", x - 11 + c * 5.4, x - 8.6 + c * 5.4, 6 + r * 4.6, 9.2 + r * 4.6, FZ - 0.2, FZ, Color3.fromRGB(16, 20, 26), {Material = Enum.Material.Glass})
+	local m = model(F, "FarBuilding" .. i)
+	local wall = if i == 1 then Color3.fromRGB(78, 66, 62) else Color3.fromRGB(66, 68, 76)
+	dslab(m, "Body", x - 14, x + 14, 0, 15, FZ, 24, wall, {Material = BRICKM, CastShadow = true})
+	dslab(m, "Cap", x - 14.4, x + 14.4, 15, 15.8, FZ - 0.5, 24.4, STONE, {Material = GRANITE})
+	dslab(m, "Band", x - 14.2, x + 14.2, 5.4, 5.9, FZ - 0.3, FZ, STONE2, {Material = GRANITE})
+	dslab(m, "ShopGlass", x - 11, x + 2, 0.8, 4.8, FZ - 0.2, FZ, Color3.fromRGB(16, 22, 28), {Material = Enum.Material.Glass})
+	dslab(m, "Door", x + 6, x + 9.4, 0, 5, FZ - 0.25, FZ, Color3.fromRGB(54, 40, 32), {Material = Enum.Material.Wood})
+	dslab(m, "Awning", x - 11.4, x + 2.4, 4.9, 5.2, FZ - 1.6, FZ, Color3.fromRGB(70, 44, 40), {Material = Enum.Material.Fabric})
+	for c = 0, 4 do
+		for r = 0, 1 do
+			local lit = (i + c * 3 + r) % 7 == 0
+			local wx, wy = x - 11 + c * 5.4, 6.8 + r * 4.2
+			dslab(m, "WinFrame", wx - 0.25, wx + 2.65, wy - 0.25, wy + 3.05, FZ - 0.15, FZ, STONE2, {Material = GRANITE})
+			local w = dslab(m, "Window", wx, wx + 2.4, wy, wy + 2.8, FZ - 0.2, FZ - 0.15, if lit then Color3.fromRGB(214, 152, 86) else Color3.fromRGB(16, 20, 26),
+				{Material = if lit then Enum.Material.Neon else Enum.Material.Glass})
+			if not lit then
 				w.Reflectance = 0.2
 			end
+			dslab(m, "Sill", wx - 0.4, wx + 2.8, wy - 0.45, wy - 0.25, FZ - 0.5, FZ, STONE, {Material = GRANITE})
 		end
 	end
+	standing(m, "WaterTank", 2.6, 3.4, CFrame.new(x + 7, 17.6, 6), Color3.fromRGB(56, 58, 62), {Material = Enum.Material.Metal})
+	standing(m, "TankLid", 0.3, 3.6, CFrame.new(x + 7, 19.05, 6), Color3.fromRGB(40, 42, 46), {Material = Enum.Material.Metal})
 end
 
 -- Callejon de la ventana lateral: cajas, bote y una escalera de incendios vieja en la pared del vecino
@@ -3245,7 +3719,135 @@ end
 
 do
 ---------------------------------------------------------------------
--- Noche: luz fria afuera, sombras suaves, niebla azul y colores apagados
+-- Nadie se para en lo alto y saca la cabeza por el techo: encima de todo lo macizo que se pueda trepar va un bloque
+-- invisible "HeadBlock" hasta el techo, dentro de Store.HeadBlocks. (CanQuery no tiene efecto en piezas que chocan:
+-- los rayos si les pegan; quien no las quiera las excluye por la carpeta. Son transparentes: la camara las ignora.)
+---------------------------------------------------------------------
+local headBlocks = folder(store, "HeadBlocks")
+local CLIMB_FROM = 3   -- desde mas abajo la cabeza no alcanza el techo
+local INSET = 0.25     -- un poco mas angosto que el mueble: el clic de reporte llega antes a lo que hay al frente
+local function headBlock(x0, x1, y0, y1, z0, z1)
+	slab(headBlocks, "HeadBlock", x0, x1, y0, y1, z0, z1, Color3.new(1, 1, 1),
+		{Transparency = 1, CanCollide = true, CanQuery = false, CanTouch = false, CastShadow = false})
+end
+
+-- Caja alineada a los ejes que ocupa una pieza de tamano size en cf
+local function worldBox(cf, size)
+	local r, u, l, h = cf.RightVector, cf.UpVector, cf.LookVector, size / 2
+	local ex = math.abs(r.X) * h.X + math.abs(u.X) * h.Y + math.abs(l.X) * h.Z
+	local ey = math.abs(r.Y) * h.X + math.abs(u.Y) * h.Y + math.abs(l.Y) * h.Z
+	local ez = math.abs(r.Z) * h.X + math.abs(u.Z) * h.Y + math.abs(l.Z) * h.Z
+	return cf.Position, Vector3.new(ex, ey, ez)
+end
+
+local function coverAbove(cf, size)
+	local p, e = worldBox(cf, size)
+	local top = p.Y + e.Y
+	if top <= CLIMB_FROM or top >= H - 0.3 or p.Z < -7.5 then
+		return
+	end
+	local ix, iz = if e.X > 0.5 then INSET else 0, if e.Z > 0.5 then INSET else 0
+	headBlock(p.X - e.X + ix, p.X + e.X - ix, top, H, p.Z - e.Z + iz, p.Z + e.Z - iz)
+end
+
+-- Paredes, entradas y puertas no cuentan (las puertas van aparte: se mueven)
+local function isStructure(p)
+	local n = p.Name
+	return n == "Door" or string.find(n, "Wall") ~= nil or string.find(n, "Lintel") ~= nil or string.find(n, "Roof") ~= nil
+		or string.find(n, "Front") ~= nil or string.find(n, "Window") ~= nil or p.Parent.Parent.Name == "Entries" or p.Parent == headBlocks
+end
+
+local tall = {}
+for _, p in ipairs(store:GetDescendants()) do
+	if p:IsA("BasePart") and p.CanCollide and not isStructure(p) then
+		table.insert(tall, p)
+	end
+end
+for _, p in ipairs(tall) do
+	coverAbove(p.CFrame, p.Size)
+end
+
+-- Puertas de la bodega y el cuarto frio abiertas (mismas cuentas que StoreService.SetupDoors): su canto de arriba
+for _, room in ipairs(store.Rooms:GetChildren()) do
+	local d, roomZone = room:FindFirstChild("Door"), room:FindFirstChild("Zone")
+	if d and roomZone then
+		local half = d.Size.Z / 2
+		local inward = if roomZone.Position.X < d.Position.X then -1 else 1
+		local opened = d.CFrame * CFrame.new(0, 0, -half) * CFrame.Angles(0, math.rad(90) * inward, 0) * CFrame.new(0, 0, half)
+		local p, e = worldBox(opened, d.Size)
+		headBlock(p.X - e.X, p.X + e.X, p.Y + e.Y, H, p.Z - e.Z, p.Z + e.Z)
+	end
+end
+-- Caja de fusibles (no choca, pero es donde se asomaban) y el hueco de la rejilla del techo
+headBlock(7.3, 8, 5.9, H, 1.2, 3.2)
+headBlock(-6, -4, H + 1, H + ROOF_T, 3.5, 5.5)
+
+---------------------------------------------------------------------
+-- Sombras: muebles y paredes si; lo diminuto, lo transparente, lo que brilla y las manchas no.
+-- (La mercaderia ya quedo resuelta en fillSlot: solo la fila de enfrente.)
+---------------------------------------------------------------------
+local stockFolder, productFolder = store.Stock, store.Products
+for _, p in ipairs(store:GetDescendants()) do
+	if p:IsA("BasePart") and not p:IsDescendantOf(wear) and not p:IsDescendantOf(productFolder) and not p:IsDescendantOf(stockFolder) then
+		local s = p.Size
+		local area = math.max(s.X * s.Y, s.Y * s.Z, s.X * s.Z)
+		p.CastShadow = area >= 0.6 and p.Transparency < 0.5 and p.Material ~= Enum.Material.Neon
+	end
+end
+
+---------------------------------------------------------------------
+-- MaterialVariant opcionales: si en MaterialService hay uno llamado R9Floor, R9Wall, R9Wood, R9Metal o R9Asphalt,
+-- se pone en las piezas que corresponden. Sin ellos queda el material de Roblox.
+---------------------------------------------------------------------
+local variants = {}
+local okService, MaterialService = pcall(function()
+	return game:GetService("MaterialService")
+end)
+if okService then
+	for _, name in ipairs({"R9Floor", "R9Wall", "R9Wood", "R9Metal", "R9Asphalt"}) do
+		local v = MaterialService:FindFirstChild(name, true)
+		if v and v:IsA("MaterialVariant") then
+			variants[name] = v
+		end
+	end
+else
+	warn("[BuildMap] sin MaterialService: no se aplican variantes")
+end
+local function variantFor(p)
+	local m = p.Material
+	if p.Name == "Floor" and p.Parent == store then
+		return variants.R9Floor
+	elseif m == Enum.Material.Wood or m == Enum.Material.WoodPlanks then
+		return variants.R9Wood
+	elseif m == Enum.Material.Metal then
+		return variants.R9Metal
+	elseif m == Enum.Material.Asphalt then
+		return variants.R9Asphalt
+	elseif m == PLASTER and PLASTER ~= Enum.Material.SmoothPlastic then
+		return variants.R9Wall
+	end
+	return nil
+end
+if next(variants) then
+	for _, root in ipairs({store, workspace.Street}) do
+		for _, p in ipairs(root:GetDescendants()) do
+			if p:IsA("BasePart") and p.Transparency < 1 and not p:IsDescendantOf(productFolder) then
+				local v = variantFor(p)
+				if v then
+					-- El variant solo se ve si el material de la pieza es el de base
+					p.Material = v.BaseMaterial
+					p.MaterialVariant = v.Name
+				end
+			end
+		end
+	end
+end
+end
+
+do
+---------------------------------------------------------------------
+-- Noche: estilo de luz realista. Se tiene que leer tambien en un celular sin sombras: ambiente bajo pero no negro
+-- y luces calidas donde importa (mostrador, ventanilla, calle).
 ---------------------------------------------------------------------
 for _, c in ipairs(Lighting:GetChildren()) do
 	if c:IsA("Atmosphere") or c:IsA("Sky") or c.Name == "NightGrade" or c.Name == "NightBloom" then
@@ -3253,14 +3855,15 @@ for _, c in ipairs(Lighting:GetChildren()) do
 	end
 end
 
-set(Lighting, "Technology", Enum.Technology.Future)
+-- (Technology ya no se puede cambiar por script: se usan LightingStyle y PrioritizeLightingQuality)
+set(Lighting, "LightingStyle", enumItem("LightingStyle", "Realistic"))
+set(Lighting, "PrioritizeLightingQuality", true)
 set(Lighting, "ClockTime", 0)
-set(Lighting, "Brightness", 0.5)
--- Ambiente bajo: lo que no toca una lampara queda en penumbra (los letreros tienen luz propia)
-set(Lighting, "Ambient", Color3.fromRGB(15, 15, 21))
-set(Lighting, "OutdoorAmbient", Color3.fromRGB(28, 36, 58))
-set(Lighting, "EnvironmentDiffuseScale", 0.18)
-set(Lighting, "EnvironmentSpecularScale", 0.5)
+set(Lighting, "Brightness", 1)
+set(Lighting, "Ambient", Color3.fromRGB(18, 20, 28))
+set(Lighting, "OutdoorAmbient", Color3.fromRGB(45, 55, 75))
+set(Lighting, "EnvironmentDiffuseScale", 0.2)
+set(Lighting, "EnvironmentSpecularScale", 0.8)
 set(Lighting, "ShadowSoftness", 0.18)
 set(Lighting, "GlobalShadows", true)
 set(Lighting, "ExposureCompensation", 0)
@@ -3271,27 +3874,27 @@ set(Lighting, "FogEnd", 140)
 
 local atmosphere = Instance.new("Atmosphere")
 atmosphere.Name = "NightAtmosphere"
-set(atmosphere, "Density", 0.38)
+set(atmosphere, "Density", 0.3)
 set(atmosphere, "Offset", 0.05)
-set(atmosphere, "Color", Color3.fromRGB(95, 110, 140))
+set(atmosphere, "Color", Color3.fromRGB(91, 102, 117)) -- #5B6675
 set(atmosphere, "Decay", Color3.fromRGB(30, 35, 50))
 set(atmosphere, "Glare", 0)
-set(atmosphere, "Haze", 2.5)
+set(atmosphere, "Haze", 1.5)
 atmosphere.Parent = Lighting
 
 local grade = Instance.new("ColorCorrectionEffect")
 grade.Name = "NightGrade"
-set(grade, "Saturation", -0.3)
-set(grade, "Contrast", 0.24)
-set(grade, "Brightness", -0.04)
-set(grade, "TintColor", Color3.fromRGB(210, 222, 255))
+set(grade, "Saturation", -0.12)
+set(grade, "Contrast", 0.08)
+set(grade, "Brightness", 0)
+set(grade, "TintColor", Color3.fromRGB(238, 242, 255)) -- #EEF2FF
 grade.Parent = Lighting
 
 local bloom = Instance.new("BloomEffect")
 bloom.Name = "NightBloom"
-set(bloom, "Intensity", 0.75)
-set(bloom, "Size", 28)
-set(bloom, "Threshold", 1.35)
+set(bloom, "Intensity", 0.4)
+set(bloom, "Size", 24)
+set(bloom, "Threshold", 1.3)
 bloom.Parent = Lighting
 
 print("BuildMap: tienda y calle listas.")

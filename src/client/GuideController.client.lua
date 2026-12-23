@@ -1,16 +1,21 @@
 -- GuideController (LocalScript)
 -- Lugar en Studio: StarterPlayer > StarterPlayerScripts > GuideController
--- Ayuda a los principiantes a encontrar el pedido. Cuando el jugador tiene un pedido activo:
+-- Ayuda a encontrar el pedido. Cuando el jugador tiene un pedido activo:
 --   * Los productos que faltan por traer brillan suave en su repisa y llevan una marca flotante que se ve a traves de las paredes.
 --   * Si lleva algo del pedido, el mostrador (la ventanilla) lleva la marca "Serve here".
 --   * En las noches de aprendizaje (state.GuidePath = true) ademas se dibuja en el piso una fila de flechas desde el jugador
 --     hasta el producto y, con el producto en la mano, hasta la ventanilla.
--- Todo es local (no replica nada). Usa solo el estado que ya manda el servidor: state.Order, state.HeldItems, state.Phase,
--- state.Caught y state.GuidePath. No toca la interfaz del pedido.
+-- Si no hay camino de un pedido y AnomalyHints pide uno (atributo AnomalyGoal, noche 1), las mismas flechas llevan en celeste
+-- hasta lo que cambio en la tienda. El pedido siempre va primero.
+-- Sin cliente ni pedido: una marca chica sin texto sobre la tarea de la tienda mas cercana.
+-- Las marcas no estorban: el texto se esconde al llegar cerca (ahi ya sale el boton de la accion).
+-- Todo es local (no replica nada). Usa el estado del servidor (Order, HeldItems, Customer, Phase, Chase, Caught,
+-- GuidePath) y los prompts de las tareas (workspace.ChoreProps). No toca la interfaz del pedido.
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
+local UserInputService = game:GetService("UserInputService")
 local PathfindingService = game:GetService("PathfindingService")
 
 local player = Players.LocalPlayer
@@ -23,6 +28,9 @@ local FLOOR_Y = 0.1         -- altura de las flechas sobre el piso
 local STEP = 3.2            -- studs entre flechas
 local MAX_ARROWS = 36
 local WAVE = 6              -- cuantas flechas dura la onda de brillo que avanza hacia la meta
+local SOFT = Color3.fromRGB(226, 222, 208) -- marca discreta de tarea
+local NEAR_TEXT = 9         -- a menos de estos studs la marca pierde el texto
+local NEAR_CHORE = 7        -- a menos de estos studs la marca de tarea se esconde
 
 local lastState = nil
 StateEvent.OnClientEvent:Connect(function(st)
@@ -47,6 +55,7 @@ local function guideFolder()
 end
 
 local arrows = {} -- {Left, Right} por flecha
+local arrowColor = GOLD
 local function arrowPart(parent)
 	local p = Instance.new("Part")
 	p.Name = "GuideArrow"
@@ -57,7 +66,7 @@ local function arrowPart(parent)
 	p.CanTouch = false
 	p.CastShadow = false
 	p.Material = Enum.Material.Neon
-	p.Color = GOLD
+	p.Color = arrowColor
 	p.Transparency = 1
 	p.Parent = parent
 	return p
@@ -78,41 +87,49 @@ local function ensureArrows()
 	return true
 end
 
--- Marcas flotantes (una por producto o por el mostrador), por clave
-local markers = {} -- [key] = {Gui, Diamond, Adornee, BaseOffset}
+-- Marcas flotantes (una por producto, por el mostrador o por la tarea), por clave
+local markers = {} -- [key] = {Gui, Label, Diamond, Adornee, Height}
 local function makeMarker(key, adornee, text, height)
+	local touch = UserInputService.PreferredInput == Enum.PreferredInput.Touch
+	local small = text == nil
+	local side = if small then (if touch then 10 else 12) else (if touch then 15 else 20)
+	local color = if small then SOFT else GOLD
 	local gui = Instance.new("BillboardGui")
 	gui.Name = "GuideMarker"
 	gui.Adornee = adornee
 	gui.AlwaysOnTop = true
-	gui.Size = UDim2.new(0, 150, 0, 70)
+	gui.Size = UDim2.fromOffset(if small then 24 else 140, if small then 24 else 56)
 	gui.StudsOffsetWorldSpace = Vector3.new(0, height, 0)
-	gui.MaxDistance = 250
+	gui.MaxDistance = if small then 120 else 250
 	gui.ResetOnSpawn = false
 	gui.Parent = player:WaitForChild("PlayerGui")
-	local label = Instance.new("TextLabel")
-	label.BackgroundTransparency = 1
-	label.Size = UDim2.new(1, 0, 0, 26)
-	label.Font = Enum.Font.GothamBold
-	label.TextSize = 18
-	label.TextColor3 = GOLD
-	label.TextStrokeTransparency = 0.3
-	label.TextStrokeColor3 = Color3.fromRGB(0, 0, 0)
-	label.Text = text
-	label.Parent = gui
+	local label = nil
+	if text then
+		label = Instance.new("TextLabel")
+		label.BackgroundTransparency = 1
+		label.Size = UDim2.new(1, 0, 0, 22)
+		label.Font = Enum.Font.GothamBold
+		label.TextSize = if touch then 14 else 17
+		label.TextColor3 = GOLD
+		label.TextStrokeTransparency = 0.3
+		label.TextStrokeColor3 = Color3.fromRGB(0, 0, 0)
+		label.Text = text
+		label.Parent = gui
+	end
 	local diamond = Instance.new("Frame")
-	diamond.AnchorPoint = Vector2.new(0.5, 0)
-	diamond.Position = UDim2.new(0.5, 0, 0, 34)
-	diamond.Size = UDim2.new(0, 22, 0, 22)
+	diamond.AnchorPoint = Vector2.new(0.5, 0.5)
+	diamond.Position = if small then UDim2.fromScale(0.5, 0.5) else UDim2.new(0.5, 0, 0, 38)
+	diamond.Size = UDim2.fromOffset(side, side)
 	diamond.Rotation = 45
-	diamond.BackgroundColor3 = GOLD
+	diamond.BackgroundColor3 = color
+	diamond.BackgroundTransparency = if small then 0.3 else 0
 	diamond.BorderSizePixel = 0
 	diamond.Parent = gui
 	local stroke = Instance.new("UIStroke")
-	stroke.Thickness = 2
+	stroke.Thickness = if small then 1 else 2
 	stroke.Color = Color3.fromRGB(40, 28, 0)
 	stroke.Parent = diamond
-	markers[key] = {Gui = gui, Adornee = adornee, Height = height}
+	markers[key] = {Gui = gui, Label = label, Adornee = adornee, Height = height, Small = small}
 end
 
 local function dropMarker(key)
@@ -157,13 +174,18 @@ local function setGlow(id, product, on)
 	end
 end
 
-local function clearAll()
-	for id in pairs(table.clone(glows)) do
-		setGlow(id, nil, false)
+local function paintArrows(color)
+	if arrowColor == color then
+		return
 	end
-	for key in pairs(table.clone(markers)) do
-		dropMarker(key)
+	arrowColor = color
+	for _, pair in ipairs(arrows) do
+		pair.Left.Color = color
+		pair.Right.Color = color
 	end
+end
+
+local function hideArrows()
 	for _, pair in ipairs(arrows) do
 		pair.Left.Transparency = 1
 		pair.Right.Transparency = 1
@@ -204,7 +226,9 @@ local function layArrows(points)
 	placements = list
 end
 
-local function computePath(origin, goal, key)
+local pathWarned = false
+-- goals: lista de puntos a probar en orden (el primero al que se pueda llegar)
+local function computePath(origin, goals, key)
 	if pathBusy then
 		return
 	end
@@ -214,32 +238,60 @@ local function computePath(origin, goal, key)
 		local points = {flat(origin)}
 		local ok = false
 		local path = PathfindingService:CreatePath({AgentRadius = 1.6, AgentHeight = 5.5, AgentCanJump = false, WaypointSpacing = 4})
-		local success = pcall(function()
-			path:ComputeAsync(Vector3.new(origin.X, origin.Y, origin.Z), Vector3.new(goal.X, 1, goal.Z))
-		end)
-		if success and path.Status == Enum.PathStatus.Success then
-			ok = true
-			for _, wp in ipairs(path:GetWaypoints()) do
-				table.insert(points, flat(wp.Position))
+		for _, goal in ipairs(goals) do
+			local success, err = pcall(function()
+				path:ComputeAsync(Vector3.new(origin.X, origin.Y, origin.Z), Vector3.new(goal.X, 1, goal.Z))
+			end)
+			if not success and not pathWarned then
+				pathWarned = true
+				warn("GuideController, camino: " .. tostring(err))
+			end
+			if success and path.Status == Enum.PathStatus.Success then
+				ok = true
+				for _, wp in ipairs(path:GetWaypoints()) do
+					table.insert(points, flat(wp.Position))
+				end
+				break
 			end
 		end
 		if not ok then
 			-- Sin ruta (por ejemplo una puerta cerrada): linea recta
-			table.insert(points, flat(goal))
+			table.insert(points, flat(goals[1]))
 		end
-		layArrows(points)
+		-- Si mientras se calculaba ya no habia pedido, el camino se descarta
+		if pathKey == key then
+			layArrows(points)
+		end
 		pathBusy = false
 	end)
 end
 
 local function clearPath()
+	if pathKey == nil and #placements == 0 then
+		return
+	end
 	placements = {}
 	pathKey = nil
+	hideArrows()
+end
+
+-- Quita todo lo del pedido (productos y mostrador, y el camino salvo con keepPath); la marca de tarea va aparte
+local function clearOrder(keepPath)
+	for id in pairs(table.clone(glows)) do
+		setGlow(id, nil, false)
+	end
+	for key, m in pairs(table.clone(markers)) do
+		if not m.Small then
+			dropMarker(key)
+		end
+	end
+	if not keepPath then
+		clearPath()
+	end
 end
 
 RunService.Heartbeat:Connect(function()
-	local count = #placements
-	if count == 0 and #arrows == 0 then
+	if #placements == 0 and next(markers) == nil and next(glows) == nil then
 		return
 	end
 	local char = player.Character
@@ -303,16 +355,98 @@ local function heldByAnyone(st, id)
 	return false
 end
 
+-- Parte del prompt activo de tarea mas cercano (ChoreService los pone en workspace.ChoreProps), o nil
+local function nearestChore(from)
+	local props = workspace:FindFirstChild("ChoreProps")
+	local best, bestDist = nil, math.huge
+	for _, inst in ipairs(if props then props:GetDescendants() else {}) do
+		if inst:IsA("ProximityPrompt") and inst.Enabled and inst.Parent and inst.Parent:IsA("BasePart") then
+			local dist = (inst.Parent.Position - from).Magnitude
+			if dist < bestDist then
+				best, bestDist = inst.Parent, dist
+			end
+		end
+	end
+	return best, bestDist
+end
+
+-- Marca discreta de la tarea mas cercana: solo sin cliente, sin pedido y sin persecucion
+local function refreshChore(st, root)
+	local part, dist = nil, 0
+	if not st.Customer and not st.Order and not st.Chase then
+		part, dist = nearestChore(root.Position)
+	end
+	local m = markers.Chore
+	if not part or dist < NEAR_CHORE then
+		dropMarker("Chore")
+	elseif not m or m.Adornee ~= part then
+		dropMarker("Chore")
+		makeMarker("Chore", part, nil, 1.2)
+	end
+end
+
+-- El texto de las marcas del pedido se esconde de cerca, para no encimarse con el boton de la accion
+local function refreshLabels(root)
+	for _, m in pairs(markers) do
+		if m.Label and m.Adornee.Parent then
+			m.Label.Visible = (m.Adornee.Position - root.Position).Magnitude > NEAR_TEXT
+		end
+	end
+end
+
+-- A donde caminar para ver algo que puede estar en la pared, tras el mostrador o encima de una gondola: el punto metido
+-- en el piso de venta y, si ahi no se puede llegar, los lados (primero el mas cercano al jugador)
+local function goalsAround(point, from)
+	local base = flat(Vector3.new(math.clamp(point.X, -17.4, 15.4), 0, math.clamp(point.Z, -4.2, 17.2)))
+	local sides = {}
+	for _, offset in ipairs({Vector3.new(3, 0, 0), Vector3.new(-3, 0, 0), Vector3.new(0, 0, 3), Vector3.new(0, 0, -3)}) do
+		table.insert(sides, base + offset)
+	end
+	table.sort(sides, function(a, b)
+		return (a - from).Magnitude < (b - from).Magnitude
+	end)
+	table.insert(sides, 1, base)
+	return sides
+end
+
+local function onAnomalyPath()
+	return pathKey ~= nil and string.sub(pathKey, 1, 8) == "Anomaly:"
+end
+
+-- Camino hacia lo que cambio (solo cuando AnomalyHints lo pide). Se llama cuando el pedido no necesita el piso.
+local function refreshAnomalyPath(root)
+	local goal = player:GetAttribute("AnomalyGoal")
+	if typeof(goal) ~= "Vector3" or not ensureArrows() then
+		clearPath()
+		return
+	end
+	if not onAnomalyPath() then
+		clearPath()
+	end
+	paintArrows(Config.AnomalyHints.Color)
+	local key = string.format("Anomaly:%d:%d", math.round(goal.X / 2), math.round(goal.Z / 2))
+	local moved = pathOrigin == nil or (root.Position - pathOrigin).Magnitude > 3
+	if key ~= pathKey or moved or os.clock() - pathAt > 3 then
+		computePath(root.Position, goalsAround(goal, root.Position), key)
+	end
+end
+
 local function refresh()
 	local st = lastState
 	local char = player.Character
 	local root = char and char:FindFirstChild("HumanoidRootPart")
-	local order = st and st.Order
 	local myKey = tostring(player.UserId)
 	local caught = st and type(st.Caught) == "table" and st.Caught[myKey]
-	if not st or st.Phase ~= "Night" or not order or order.Fake or not root or caught then
-		clearAll()
-		clearPath()
+	if not st or st.Phase ~= "Night" or not root or caught then
+		clearOrder()
+		dropMarker("Chore")
+		return
+	end
+	refreshChore(st, root)
+	local order = st.Order
+	if not order or order.Fake then
+		clearOrder(true)
+		refreshAnomalyPath(root)
 		return
 	end
 	local products = productsFolder()
@@ -364,11 +498,12 @@ local function refresh()
 	local counter = store and store:FindFirstChild("Counter")
 	if carrying and counter then
 		if not markers.Counter then
-			makeMarker("Counter", counter, "Serve here", 3.4)
+			makeMarker("Counter", counter, "Serve here", 1.9) -- bajita: no tapa la cara del vecino
 		end
 	else
 		dropMarker("Counter")
 	end
+	refreshLabels(root)
 
 	-- Camino en el piso (solo noches de aprendizaje): al producto mas cercano que falta; si ya no falta nada, a la ventanilla
 	if st.GuidePath and ensureArrows() then
@@ -392,15 +527,19 @@ local function refresh()
 			key = "Counter"
 		end
 		if goal then
+			if onAnomalyPath() then
+				clearPath()
+			end
+			paintArrows(GOLD)
 			local moved = pathOrigin == nil or (root.Position - pathOrigin).Magnitude > 3
 			if key ~= pathKey or moved or os.clock() - pathAt > 3 then
-				computePath(root.Position, goal, key)
+				computePath(root.Position, {goal}, key)
 			end
 		else
-			clearPath()
+			refreshAnomalyPath(root)
 		end
 	else
-		clearPath()
+		refreshAnomalyPath(root)
 	end
 end
 
@@ -416,6 +555,6 @@ end)
 
 -- Al reaparecer o cambiar de camara se recrea lo que haga falta
 player.CharacterAdded:Connect(function()
-	clearAll()
-	clearPath()
+	clearOrder()
+	dropMarker("Chore")
 end)

@@ -1,13 +1,18 @@
 // Mete en Studio los scripts de un commit del repo, como lo haria Rojo, sin sacar archivos al disco.
-// El repo debe estar clonado en ../roblox-games (puede ser --no-checkout).
+// El repo es el que contiene a este archivo (tools/studio-bridge/). Si sync.js se copio a otra carpeta, se usa el
+// clon de ../roblox-games (puede ser --no-checkout). Solo escribe en el Studio que tenga abierto el place del juego.
 // node sync.js <sha> all                     -> todo: scripts, RemoteEvents, mapa y borra scripts que ya no existen
 // node sync.js <sha> <ruta> [<ruta> ...]     -> solo esos archivos (map/BuildMap.lua reconstruye el mapa)
 // Agregar --save para guardar el place despues.
 const { execFileSync } = require("child_process");
 const path = require("path");
-const { openSession, textOf, firstStudioId } = require("./mcp");
+const { openSession, textOf } = require("./mcp");
 
-const repo = path.join(__dirname, "..", "roblox-games");
+const PLACE_ID = 96932212060485; // el place de Don't Trust the Neighbors
+const ROOT = path.resolve(__dirname, "..", "..");
+// La raiz del repo; si no, ../roblox-games (junto al repo o junto a la carpeta de estos scripts)
+const CANDIDATES = [ROOT, path.resolve(ROOT, "..", "roblox-games"), path.resolve(__dirname, "..", "roblox-games")];
+
 const argv = process.argv.slice(2);
 const save = argv.includes("--save");
 const [sha, ...wanted] = argv.filter((a) => a !== "--save");
@@ -16,6 +21,21 @@ if (!/^[0-9a-f]{40}$/.test(sha || "")) {
   process.exit(1);
 }
 const all = wanted.includes("all");
+
+// Primera carpeta que sea un repo git y tenga ese commit con el proyecto
+function hasCommit(dir) {
+  try {
+    execFileSync("git", ["-C", dir, "cat-file", "-e", `${sha}:default.project.json`], { stdio: "ignore" });
+    return true;
+  } catch {
+    return false;
+  }
+}
+const repo = CANDIDATES.find(hasCommit);
+if (!repo) {
+  console.error(`No encuentro el commit ${sha} en:\n  ${CANDIDATES.join("\n  ")}\nHaz git fetch o revisa el sha.`);
+  process.exit(1);
+}
 
 const git = (...args) => execFileSync("git", ["-C", repo, ...args], { encoding: "utf8", maxBuffer: 64 * 1024 * 1024 });
 const show = (p) => git("show", `${sha}:${p}`).replace(/\r\n/g, "\n");
@@ -69,6 +89,7 @@ for (const service of Object.keys(project.tree)) {
 }
 
 let code = `
+if game.PlaceId ~= ${PLACE_ID} then error("Este Studio no es el place ${PLACE_ID}: no se escribe nada") end
 local function ensure(parent, name, cls)
 	local c = parent:FindFirstChild(name)
 	if c and cls and c.ClassName ~= cls then c:Destroy() c = nil end
@@ -137,11 +158,24 @@ if ((all || wanted.includes("map/BuildMap.lua")) && tree.includes("map/BuildMap.
 }
 code += `return "Sincronizado: " .. table.concat(log, ", ")\n`;
 
+// El id del Studio que tiene abierto el place del juego (nunca "el primero que haya")
+async function gameStudioId(session) {
+  let seen = [];
+  for (let i = 0; i < 5; i++) {
+    seen = JSON.parse(textOf(await session.call("list_roblox_studios", {}))).studios || [];
+    const match = seen.find((st) => Number(st.placeId) === PLACE_ID);
+    if (match) return match.id;
+    await new Promise((res) => setTimeout(res, 2000));
+  }
+  const open = seen.map((st) => st.name).join(", ") || "ninguno";
+  throw new Error(`No hay un Studio con el place ${PLACE_ID} abierto (conectados: ${open}). No se escribio nada.`);
+}
+
 (async () => {
   const s = openSession();
   try {
     await s.ready;
-    const studio_id = await firstStudioId(s);
+    const studio_id = await gameStudioId(s);
     const r = await s.call("execute_luau", { studio_id, datamodel_type: "Edit", code });
     console.log(textOf(r));
     if (r.isError) process.exitCode = 1;

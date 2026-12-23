@@ -1,7 +1,7 @@
 -- MonsterNav (ModuleScript)
 -- Lugar en Studio: ServerScriptService > Modules > MonsterNav
--- Guia a los monstruos (The Hollow Man y The Smiler) por la tienda sin que se atoren.
--- Los monstruos se mueven por codigo (no por fisica), asi que este modulo les dice HACIA DONDE ir cada cuadro:
+-- Lo que comparten los tres monstruos para moverse: por donde caminar, que se ve y como entran y salen de la tienda.
+-- Se mueven por codigo (no por fisica), asi que este modulo les dice HACIA DONDE ir:
 --   * PathfindingService (AgentRadius 2, altura 6, sin saltar ni trepar) con waypoints suavizados: se salta hasta
 --     3 waypoints si hay linea libre (rayos a dos alturas y tres anchos), asi no hace zigzag en las esquinas.
 --   * Se vuelve a calcular el camino cada ~1 s o cuando la meta se mueve, y de inmediato si choca.
@@ -9,17 +9,36 @@
 --   * Detector de atasco: sin avanzar 1.5 s -> camino nuevo; otros 1.5 s -> salta al siguiente waypoint;
 --     otros 1.5 s -> camina al punto libre mas cercano (sin atravesar nada) y vuelve a empezar.
 --   * Si Pathfinding no encuentra camino (por ejemplo el jugador esta sobre un mueble) camina directo, siempre
---     pasando por canStand (nunca atraviesa paredes ni puertas cerradas).
+--     pasando por CanStand (nunca atraviesa paredes ni puertas cerradas).
+--   * Los rayos se tiran a 12 veces por segundo, no en cada cuadro (celulares).
+--
+-- Entradas y salidas (nunca aparecen ni se desvanecen a la vista): ventana lateral, puerta de atras, ducto del techo,
+-- ventanilla y debajo de una gondola. Cada monstruo pasa un "actor" y este modulo hace la coreografia:
+--   actor = {Model, Pose = fn(cf de los pies, estado), Show = fn(), Anchor = fn() -> pieza para sonidos,
+--            Stop = fn() -> bool (la noche termino: todo se hace mas rapido, pero se hace)}
 -- Nada va en coordenadas fijas: todo sale de lo que hay en el workspace.
 --
 -- Uso:
---   local nav = MonsterNav.new(canStand, {Ignore = {model}})
+--   local nav = MonsterNav.new(MonsterNav.CanStand, {Ignore = {model}})
 --   local dir = nav:Steer(pos, meta, dt, {Moving = true, Via = puntoDeRespaldo})   -- Vector3 plano unitario (o cero)
---   MonsterNav.OpenFloor(p, canStand) -> punto libre del piso mas cercano a p (para donde aterrizan las entradas)
---   MonsterNav.IsFree(p, radio)       -> true si no hay muebles, paredes ni colisiones invisibles en p
+--   pos = nav:Step(pos, dir * velocidad * dt)          -- avanza sin atravesar paredes (se desliza)
+--   MonsterNav.Enter(actor, MonsterNav.PickEntry(tipos), fix)   -- entra; devuelve pos y direccion
+--   MonsterNav.Leave(actor, pos, direccion, fix, {Speed, Kinds, Pose})   -- camina a la salida mas cercana y sale
+--   MonsterNav.Restore(fix)                            -- repone vidrios, puertas y rejillas
 
 local PathfindingService = game:GetService("PathfindingService")
 local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
+local TweenService = game:GetService("TweenService")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local ServerScriptService = game:GetService("ServerScriptService")
+
+local Sounds = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Sounds"))
+local Modules = ServerScriptService:WaitForChild("Modules")
+local StoreService = require(Modules:WaitForChild("StoreService"))
+local PlayerService = require(Modules:WaitForChild("PlayerService"))
+local GameRandom = require(Modules:WaitForChild("GameRandom"))
+local math = GameRandom.Math
 
 local MonsterNav = {}
 MonsterNav.__index = MonsterNav
@@ -35,6 +54,10 @@ local TURN_RATE = 9            -- radianes por segundo a los que puede cambiar l
 local BODY_HALF = 1.2          -- mitad del ancho que revisan los rayos (menos que AgentRadius para que quepa por las puertas)
 local RAY_HEIGHTS = {1.3, 3.8}
 local SLIDE_ANGLES = {0, 28, -28, 55, -55, 85, -85, 115, -115}
+local PROBE = 1 / 12           -- cada cuanto se tiran los rayos al caminar
+local PASS_TRANSPARENCY = 0.3  -- el vidrio y lo transparente no tapan la vista
+local SEE_DISTANCE = 90
+local HEIGHT = 8.6             -- alto aproximado de los monstruos (para las coreografias)
 
 local function flat(v)
 	return Vector3.new(v.X, 0, v.Z)
@@ -68,6 +91,74 @@ local function characters()
 		end
 	end
 	return list
+end
+
+---------------------------------------------------------------------
+-- Donde pueden pisar y que se ve
+---------------------------------------------------------------------
+-- La tienda, los cuartos con la puerta abierta y el cuarto donde ya esta (from) aunque le cierren la puerta
+function MonsterNav.CanStand(p, from)
+	local region = StoreService.RegionOf(p, 1)
+	if region == "Shop" then
+		return true
+	end
+	if region ~= nil then
+		return StoreService.IsDoorOpen(region) or (from ~= nil and StoreService.RegionOf(from, 1) == region)
+	end
+	for _, room in ipairs({"Bodega", "Cooler"}) do
+		local doorPos = StoreService.DoorPoint(room)
+		if doorPos and StoreService.IsDoorOpen(room) and (flat(doorPos) - p).Magnitude < 2.2 then
+			return true
+		end
+	end
+	return false
+end
+
+-- Hay linea de vista entre dos puntos? Los vidrios, lo transparente y los modelos con Humanoid no tapan.
+function MonsterNav.LineOfSight(from, to, ignore)
+	local params = RaycastParams.new()
+	params.FilterType = Enum.RaycastFilterType.Exclude
+	local list = table.clone(ignore or {})
+	local origin = from
+	for _ = 1, 6 do
+		params.FilterDescendantsInstances = list
+		local dir = to - origin
+		if dir.Magnitude < 0.6 then
+			return true
+		end
+		local hit = workspace:Raycast(origin, dir, params)
+		if not hit then
+			return true
+		end
+		local inst = hit.Instance
+		local passable = inst.Transparency >= PASS_TRANSPARENCY
+		if not passable then
+			local m = inst:FindFirstAncestorOfClass("Model")
+			passable = m ~= nil and m:FindFirstChildOfClass("Humanoid") ~= nil
+		end
+		if not passable then
+			return false
+		end
+		table.insert(list, inst)
+		origin = hit.Position + dir.Unit * 0.05
+	end
+	return false
+end
+
+-- Algun jugador vivo tiene a la vista alguno de estos puntos? (no importa hacia donde mire: la camara gira libre)
+function MonsterNav.Watched(points, ignore)
+	for _, entry in ipairs(PlayerService.Alive()) do
+		local head = entry.Player.Character and entry.Player.Character:FindFirstChild("Head")
+		local origin = if head then head.Position else entry.Root.Position + Vector3.new(0, 1.5, 0)
+		local list = table.clone(ignore or {})
+		table.insert(list, entry.Player.Character)
+		for _, p in ipairs(points) do
+			if (p - origin).Magnitude <= SEE_DISTANCE and MonsterNav.LineOfSight(origin, p, list) then
+				return true
+			end
+		end
+	end
+	return false
 end
 
 ---------------------------------------------------------------------
@@ -159,6 +250,11 @@ function MonsterNav.new(canStand, opts)
 	self.LastSmooth = 0
 	self.SlideSign = 1
 	self.BlockedT = 0
+	self.Want = nil
+	self.Acc = 0
+	self.NextSteer = 0
+	self.NextProbe = 0
+	self.ProbeDir = nil
 	self.Dead = false
 	return self
 end
@@ -408,15 +504,8 @@ end
 ---------------------------------------------------------------------
 -- pos, goal: posiciones (se aplanan). o: {Moving (false si ahora esta quieto a proposito: no cuenta como atasco),
 -- Via (a donde ir si no hay camino, por ejemplo la puerta del cuarto), Repath (segundos entre caminos)}
-function MonsterNav:Steer(pos, goal, dt, o)
-	o = o or {}
+function MonsterNav:_want(pos, goal, dt, o)
 	local now = os.clock()
-	pos, goal = flat(pos), flat(goal)
-	self.Goal = goal
-	if (goal - pos).Magnitude < 0.05 then
-		return Vector3.zero
-	end
-
 	if o.Moving == false then
 		self.StuckT = 0
 		self.Ref = pos
@@ -464,16 +553,57 @@ function MonsterNav:Steer(pos, goal, dt, o)
 		return Vector3.zero
 	end
 	self.BlockedT = 0
-	if self.Dir then
-		self.Dir = turnToward(self.Dir, dir.Unit, TURN_RATE * dt)
-	else
-		self.Dir = dir.Unit
+	return dir.Unit
+end
+
+function MonsterNav:Steer(pos, goal, dt, o)
+	pos, goal = flat(pos), flat(goal)
+	self.Goal = goal
+	if (goal - pos).Magnitude < 0.05 then
+		return Vector3.zero
 	end
+	self.Acc += dt
+	local now = os.clock()
+	if not self.Want or now >= self.NextSteer then
+		self.NextSteer = now + PROBE
+		self.Want = self:_want(pos, goal, self.Acc, o or {})
+		self.Acc = 0
+	end
+	if self.Want.Magnitude < 0.01 then
+		return Vector3.zero
+	end
+	self.Dir = if self.Dir then turnToward(self.Dir, self.Want, TURN_RATE * dt) else self.Want
 	return self.Dir
+end
+
+-- Avanza step desde pos sin atravesar paredes, muebles ni puertas cerradas; si choca, se desliza
+function MonsterNav:Step(pos, step)
+	local len = step.Magnitude
+	if len < 0.0005 then
+		return pos
+	end
+	local now = os.clock()
+	local unit = step.Unit
+	if now >= self.NextProbe or not self.ProbeDir or self.ProbeDir:Dot(unit) < 0.94 then
+		self.NextProbe = now + PROBE
+		self.ProbeDir = unit
+		local look = math.min(len * 5, 1.6) + 1.4 -- lo que avanza hasta la siguiente revision, y el cuerpo
+		self.OpenFull = not self:Blocked(pos, unit, look)
+		self.OpenX = self.OpenFull or (math.abs(step.X) > 0.0005 and not self:Blocked(pos, Vector3.new(step.X, 0, 0), look))
+		self.OpenZ = self.OpenFull or (math.abs(step.Z) > 0.0005 and not self:Blocked(pos, Vector3.new(0, 0, step.Z), look))
+	end
+	for _, try in ipairs({{step, self.OpenFull}, {Vector3.new(step.X, 0, 0), self.OpenX}, {Vector3.new(0, 0, step.Z), self.OpenZ}}) do
+		local v = try[1]
+		if try[2] and v.Magnitude > 0.0005 and (not self.CanStand or self.CanStand(pos + v, pos)) then
+			return pos + v
+		end
+	end
+	return pos
 end
 
 -- Esta quieto a proposito (mirado, retrocediendo, esperando): no cuenta como atasco
 function MonsterNav:Idle(pos)
+	self.Want = nil
 	self.StuckT = 0
 	self.Stage = 0
 	self.Ref = flat(pos)
@@ -482,6 +612,7 @@ end
 -- Olvida el camino y el atasco (cuando cambia de objetivo o vuelve a aparecer)
 function MonsterNav:Reset()
 	self:_invalidate()
+	self.Want = nil
 	self.Detour = nil
 	self.Ref = nil
 	self.StuckT = 0
@@ -513,6 +644,837 @@ function MonsterNav.PrepareDoors()
 			end)
 		end
 	end
+end
+
+---------------------------------------------------------------------
+-- Movimiento de las coreografias (entradas, salidas y apariciones)
+---------------------------------------------------------------------
+local EASE = {
+	linear = function(a)
+		return a
+	end,
+	smooth = function(a)
+		return a * a * (3 - 2 * a)
+	end,
+	["in"] = function(a)
+		return a * a
+	end,
+}
+
+-- CFrame de los pies en p mirando hacia dir
+function MonsterNav.Face(p, dir)
+	local d = flat(dir)
+	if d.Magnitude < 0.01 then
+		d = Vector3.new(0, 0, 1)
+	end
+	return CFrame.lookAt(p, p + d.Unit)
+end
+local face = MonsterNav.Face
+
+-- Posturas de a hacia b (lo que falta en una vale 0)
+local function blend(a, b, k)
+	local st = {}
+	for key, v in pairs(a) do
+		st[key] = v + ((b[key] or 0) - v) * k
+	end
+	for key, v in pairs(b) do
+		if a[key] == nil then
+			st[key] = v * k
+		end
+	end
+	return st
+end
+
+-- Lo lleva de from a to (CFrames de los pies). o: {Ease, From y To (posturas), Still (no mueve las piernas: cae o
+-- cuelga)}. Siempre termina: nunca se corta a medias.
+function MonsterNav.Move(actor, from, to, seconds, o)
+	o = o or {}
+	if actor.Stop() then
+		seconds *= 0.5
+	end
+	seconds = math.max(seconds, 0.05)
+	local ease = EASE[o.Ease or "smooth"]
+	local p0 = o.From or {}
+	local p1 = o.To or p0
+	local started = os.clock()
+	local lastT, lastP, speed = started, from.Position, 0
+	while true do
+		local now = os.clock()
+		local a = math.clamp((now - started) / seconds, 0, 1)
+		local k = ease(a)
+		local cf = from:Lerp(to, k)
+		local dt = math.max(now - lastT, 1 / 240)
+		speed += (flat(cf.Position - lastP).Magnitude / dt - speed) * math.min(1, dt * 8)
+		lastT, lastP = now, cf.Position
+		local st = blend(p0, p1, k)
+		st.Time = now
+		st.Speed = if o.Still then 0 else speed
+		st.Walk = math.clamp(st.Speed / 6, 0, 1)
+		st.Agitation = 0.7
+		actor.Pose(cf, st)
+		if a >= 1 then
+			return
+		end
+		RunService.Heartbeat:Wait()
+	end
+end
+
+-- Recorrido continuo por varios puntos: pasa por cada uno sin frenar (Move si frena a cero en cada tramo, y encadenarlos
+-- se veia a tirones). keys = {{At = CFrame, T = segundos desde el anterior, Pose, Still, Fall (cae: la altura acelera)}}
+function MonsterNav.Path(actor, from, pose, keys)
+	local scale = if actor.Stop() then 0.5 else 1
+	local n = #keys
+	local points, times, poses = {[0] = from}, {[0] = 0}, {[0] = pose or {}}
+	for i, key in ipairs(keys) do
+		points[i], times[i], poses[i] = key.At, times[i - 1] + math.max(key.T * scale, 0.05), key.Pose or {}
+	end
+	-- Velocidad al pasar por cada punto (Catmull-Rom); parte y llega quieto
+	local vel = {[0] = Vector3.zero, [n] = Vector3.zero}
+	for i = 1, n - 1 do
+		local v = (points[i + 1].Position - points[i - 1].Position) / (times[i + 1] - times[i - 1])
+		if keys[i].Fall or keys[i + 1].Fall then
+			v = flat(v)
+		end
+		vel[i] = v
+	end
+	local started = os.clock()
+	local lastT, lastP, speed, i = started, from.Position, 0, 1
+	while true do
+		local now = os.clock()
+		local t = math.min(now - started, times[n])
+		while i < n and t > times[i] do
+			i += 1
+		end
+		local span = times[i] - times[i - 1]
+		local a = math.clamp((t - times[i - 1]) / span, 0, 1)
+		local a2, a3 = a * a, a * a * a
+		local p0, p1 = points[i - 1], points[i]
+		local pos = p0.Position * (2 * a3 - 3 * a2 + 1) + vel[i - 1] * span * (a3 - 2 * a2 + a)
+			+ p1.Position * (3 * a2 - 2 * a3) + vel[i] * span * (a3 - a2)
+		if keys[i].Fall then
+			pos = Vector3.new(pos.X, p0.Position.Y + (p1.Position.Y - p0.Position.Y) * a2, pos.Z)
+		end
+		local k = a2 * (3 - 2 * a)
+		local dt = math.max(now - lastT, 1 / 240)
+		speed += (flat(pos - lastP).Magnitude / dt - speed) * math.min(1, dt * 8)
+		lastT, lastP = now, pos
+		local st = blend(poses[i - 1], poses[i], k)
+		st.Time = now
+		st.Speed = if keys[i].Still then 0 else speed
+		st.Walk = math.clamp(st.Speed / 6, 0, 1)
+		st.Agitation = 0.7
+		actor.Pose(p0.Rotation:Lerp(p1.Rotation, k) + pos, st)
+		if t >= times[n] then
+			return
+		end
+		RunService.Heartbeat:Wait()
+	end
+end
+
+-- Se queda en cf (respirando) unos segundos con la postura dada
+function MonsterNav.Hold(actor, cf, seconds, pose)
+	if actor.Stop() then
+		seconds *= 0.3
+	end
+	local untilTime = os.clock() + seconds
+	repeat
+		local st = if pose then table.clone(pose) else {}
+		st.Time = os.clock()
+		st.Agitation = 0.6
+		actor.Pose(cf, st)
+		RunService.Heartbeat:Wait()
+	until os.clock() >= untilTime
+end
+
+-- Apaga la tienda un instante: solo para quitar algo que no hay otra forma de esconder
+function MonsterNav.Dark()
+	StoreService.LightsOut(0.8)
+	task.wait(0.15)
+end
+
+---------------------------------------------------------------------
+-- Cosas del mapa que se rompen y se reponen
+---------------------------------------------------------------------
+local saved = setmetatable({}, {__mode = "k"}) -- [part] = estado original y cuantos monstruos la estan usando
+
+function MonsterNav.NewFix()
+	return {Parts = {}, Set = {}, Debris = {}}
+end
+
+-- Recuerda como estaba una pieza antes de moverla o romperla. Devuelve el estado original.
+function MonsterNav.Touch(fix, part)
+	local o = saved[part]
+	if not o then
+		o = {CFrame = part.CFrame, Transparency = part.Transparency, CanCollide = part.CanCollide, Anchored = part.Anchored, Users = 0}
+		saved[part] = o
+	end
+	if not fix.Set[part] then
+		fix.Set[part] = true
+		o.Users += 1
+		table.insert(fix.Parts, part)
+	end
+	return o
+end
+
+function MonsterNav.Restore(fix)
+	for _, d in ipairs(fix.Debris) do
+		d:Destroy()
+	end
+	for _, part in ipairs(fix.Parts) do
+		local o = saved[part]
+		if o then
+			o.Users -= 1
+			if o.Users <= 0 then
+				saved[part] = nil
+				if part.Parent then
+					part.Anchored = o.Anchored
+					part.AssemblyLinearVelocity = Vector3.zero
+					part.AssemblyAngularVelocity = Vector3.zero
+					part.CFrame = o.CFrame
+					part.Transparency = o.Transparency
+					part.CanCollide = o.CanCollide
+				end
+			end
+		end
+	end
+	fix.Parts, fix.Set, fix.Debris = {}, {}, {}
+end
+
+function MonsterNav.Shake(part, seconds, amount)
+	local base = part.CFrame
+	local stop = os.clock() + seconds
+	while os.clock() < stop and part.Parent do
+		part.CFrame = base * CFrame.new((math.random() - 0.5) * amount, (math.random() - 0.5) * amount * 0.5, (math.random() - 0.5) * amount)
+		task.wait(0.04)
+	end
+	if part.Parent then
+		part.CFrame = base
+	end
+end
+local shake = MonsterNav.Shake
+
+---------------------------------------------------------------------
+-- Entradas y salidas del mapa
+---------------------------------------------------------------------
+local ENTRY_KINDS = {"SideWindow", "BackDoor", "Vent", "FrontShutter"}
+
+local function storeFolder(name)
+	local store = workspace:FindFirstChild("Store")
+	return store and store:FindFirstChild(name)
+end
+
+local function markerPos(model, name)
+	local m = model and model:FindFirstChild(name, true)
+	return m and m:IsA("BasePart") and m.Position or nil
+end
+
+-- {Key, Kind, Model, Outside, Inside}. Las de "Shelf" salen de las puntas de las gondolas: Outside es un punto metido
+-- debajo del estante e Inside el piso libre justo afuera de la punta.
+function MonsterNav.Entries()
+	local list = {}
+	local folder = storeFolder("Entries")
+	for _, kind in ipairs(ENTRY_KINDS) do
+		local model = folder and folder:FindFirstChild(kind)
+		local outside, inside = markerPos(model, "Outside"), markerPos(model, "Inside")
+		if outside and inside then
+			table.insert(list, {Key = kind, Kind = kind, Model = model, Outside = outside, Inside = inside})
+		end
+	end
+	local gondolas = storeFolder("Gondolas")
+	for _, g in ipairs(if gondolas then gondolas:GetChildren() else {}) do
+		local col = g:FindFirstChild("Collision")
+		if col and col:IsA("BasePart") then
+			local along = if col.Size.Z >= col.Size.X then col.CFrame.LookVector else col.CFrame.RightVector
+			local len = math.max(col.Size.X, col.Size.Z)
+			for i, sign in ipairs({1, -1}) do
+				local dir = flat(along * sign).Unit
+				local tip = flat(col.Position) + dir * (len / 2)
+				local out = tip + dir * 3.5
+				if MonsterNav.CanStand(out) and MonsterNav.IsFree(out, 1.2) then
+					table.insert(list, {
+						Key = g.Name .. i, Kind = "Shelf", Model = g,
+						Outside = tip - dir * math.min(HEIGHT - 0.5, len - 0.3), Inside = out,
+					})
+				end
+			end
+		end
+	end
+	return list
+end
+
+local claimed = {}   -- [Key] = true mientras un monstruo la esta usando
+local history = {}   -- ultimas entradas usadas (la mas nueva primero)
+local historySeed = nil
+
+local function allowed(entry, kinds)
+	return not claimed[entry.Key] and (not kinds or table.find(kinds, entry.Kind) ~= nil)
+end
+
+-- Una entrada al azar de esos tipos, sin repetir las dos ultimas si quedan otras
+function MonsterNav.PickEntry(kinds)
+	if historySeed ~= GameRandom.Seed() then
+		historySeed = GameRandom.Seed()
+		history = {}
+	end
+	local all, fresh = {}, {}
+	for _, e in ipairs(MonsterNav.Entries()) do
+		if allowed(e, kinds) then
+			table.insert(all, e)
+			if not table.find(history, e.Kind) then
+				table.insert(fresh, e)
+			end
+		end
+	end
+	local pick = GameRandom.Pick(if #fresh > 0 then fresh else all)
+	if pick then
+		table.insert(history, 1, pick.Kind)
+		history[3] = nil
+	end
+	return pick
+end
+
+function MonsterNav.NearestEntry(pos, kinds)
+	local best, bestDist = nil, math.huge
+	for _, e in ipairs(MonsterNav.Entries()) do
+		local d = (flat(e.Inside) - flat(pos)).Magnitude
+		if allowed(e, kinds) and d < bestDist then
+			best, bestDist = e, d
+		end
+	end
+	return best
+end
+
+local function namedParts(model, name)
+	local out = {}
+	for _, d in ipairs(model:GetDescendants()) do
+		if d:IsA("BasePart") and d.Name == name then
+			table.insert(out, d)
+		end
+	end
+	return out
+end
+
+-- Pedazos de vidrio que salen volando hacia dir y caen al piso
+local function spawnShards(glass, dir, fix)
+	for _ = 1, math.random(10, 14) do
+		local p = Instance.new("Part")
+		p.Name = "GlassShard"
+		p.Material = Enum.Material.Glass
+		p.Color = Color3.fromRGB(200, 225, 235)
+		p.Transparency = 0.35
+		p.Size = Vector3.new(0.15 + math.random() * 0.45, 0.04, 0.15 + math.random() * 0.4)
+		p.CanQuery = false
+		p.CanTouch = false
+		p.Massless = true
+		local half = glass.Size / 2
+		p.CFrame = glass.CFrame * CFrame.new((math.random() - 0.5) * 2 * half.X, (math.random() - 0.5) * 2 * half.Y, (math.random() - 0.5) * 2 * half.Z)
+			* CFrame.Angles(math.random() * 6, math.random() * 6, math.random() * 6)
+		p.Parent = workspace
+		p.AssemblyLinearVelocity = dir * (8 + math.random() * 10) + Vector3.new((math.random() - 0.5) * 8, 2 + math.random() * 5, (math.random() - 0.5) * 8)
+		p.AssemblyAngularVelocity = Vector3.new(math.random() * 20, math.random() * 20, math.random() * 20)
+		table.insert(fix.Debris, p)
+	end
+end
+
+local function breakGlass(entry, dir, fix, actor)
+	local panes = namedParts(entry.Model, "Glass")
+	for _, g in ipairs(panes) do
+		if g.Transparency < 1 then
+			MonsterNav.Touch(fix, g)
+			Sounds.Play("GlassBreak", g)
+			spawnShards(g, dir, fix)
+			g.Transparency = 1
+			g.CanCollide = false
+		end
+	end
+	if #panes == 0 then
+		Sounds.Play("GlassBreak", actor.Anchor())
+	end
+end
+
+-- La puerta gira desde su orilla -Z hacia adentro de la tienda (se azota)
+local function openDoor(door, insidePos, fix)
+	local closed = MonsterNav.Touch(fix, door).CFrame
+	local half = door.Size.Z / 2
+	local best, bestDist = closed, math.huge
+	for _, sign in ipairs({1, -1}) do
+		local cf = closed * CFrame.new(0, 0, -half) * CFrame.Angles(0, math.rad(105) * sign, 0) * CFrame.new(0, 0, half)
+		local d = (cf.Position - insidePos).Magnitude
+		if d < bestDist then
+			best, bestDist = cf, d
+		end
+	end
+	Sounds.Play("DoorBurst", door)
+	door.CanCollide = false
+	TweenService:Create(door, TweenInfo.new(0.18, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {CFrame = best}):Play()
+end
+
+local function slamShut(door, fix)
+	local o = MonsterNav.Touch(fix, door)
+	TweenService:Create(door, TweenInfo.new(0.14, Enum.EasingStyle.Quad, Enum.EasingDirection.In), {CFrame = o.CFrame}):Play()
+	Sounds.Play("DoorClose", door, {PlaybackSpeed = 0.7, Volume = 1})
+	task.wait(0.3)
+end
+
+local function dropCover(cover, fix, actor)
+	if not cover then
+		Sounds.Play("VentRattle", actor.Anchor())
+		return
+	end
+	MonsterNav.Touch(fix, cover)
+	Sounds.Play("VentRattle", cover)
+	if cover.Anchored then
+		shake(cover, 0.8, 0.14)
+		Sounds.Play("Knock", cover, {PlaybackSpeed = 1.4, Volume = 0.8})
+		cover.Anchored = false
+		cover.AssemblyLinearVelocity = Vector3.new(0, -4, 0)
+		cover.AssemblyAngularVelocity = Vector3.new(math.random() * 6, math.random() * 6, math.random() * 6)
+	end
+end
+
+-- Altura del techo en el ducto
+local function ceilingY(entry)
+	local cover = entry.Model:FindFirstChild("Cover", true)
+	local o = cover and saved[cover]
+	if o then
+		return o.CFrame.Position.Y
+	end
+	return if cover then cover.Position.Y else entry.Outside.Y - 2
+end
+
+-- La ventanilla: arranca la cortina si esta abajo, o dobla los barrotes del centro
+local function openFront(fix, actor)
+	local shutter = storeFolder("Shutter")
+	Sounds.Play("MetalScreech", shutter or actor.Anchor())
+	StoreService.Knock(3)
+	if shutter and shutter.Size.Y > 2.5 then
+		StoreService.ShutterUp()
+		return
+	end
+	local bars = {}
+	local folder = storeFolder("Bars")
+	for _, d in ipairs(if folder then folder:GetDescendants() else {}) do
+		if d:IsA("BasePart") and d.Size.Y > d.Size.X * 3 then
+			table.insert(bars, d)
+		end
+	end
+	table.sort(bars, function(a, b)
+		return math.abs(a.Position.X) < math.abs(b.Position.X)
+	end)
+	for i = 1, math.min(2, #bars) do
+		local bar = bars[i]
+		local o = MonsterNav.Touch(fix, bar)
+		local side = if bar.Position.X < 0 then -1 else 1
+		TweenService:Create(bar, TweenInfo.new(0.5, Enum.EasingStyle.Back, Enum.EasingDirection.Out), {
+			-- En ejes del mundo: cada barrote del mapa esta girado distinto sobre si mismo
+			CFrame = CFrame.new(o.CFrame.Position + Vector3.new(side * 0.7, 0, 0)) * CFrame.Angles(0, 0, -side * 0.35) * o.CFrame.Rotation,
+		}):Play()
+	end
+end
+
+-- Pasa por un hueco alto (ventana o mostrador) de a hacia b: una pierna, luego el cuerpo gateando, y cae del otro lado.
+-- barrier = donde esta el hueco; a es donde esta parado ahora (no salta).
+local function climbThrough(actor, a, b, barrier, sillY)
+	a, b = flat(a), flat(b)
+	local whole = b - a
+	local dir = whole.Unit
+	local at = math.clamp(flat(barrier - a):Dot(dir), 0, whole.Magnitude)
+	local edge = a + dir * math.max(0, at - 0.8)
+	local mid = a + dir * math.min(whole.Magnitude, at + 1.1)
+	local low = Vector3.new(0, sillY, 0)
+	local beyond = a + dir * math.min(whole.Magnitude, at + 2.2)
+	MonsterNav.Path(actor, face(a, dir), {}, {
+		{At = face(edge, dir), T = math.clamp((edge - a).Magnitude / 5, 0.4, 1.2), Pose = {Crouch = 0.6}},
+		{At = face(edge + low * 0.45, dir), T = 0.45, Pose = {Crouch = 0.7, StepL = 1, Reach = 0.25}, Still = true},
+		{At = face(mid + low, dir), T = 0.6, Pose = {Crawl = 0.85, StepR = 0.6}},
+		{At = face(beyond:Lerp(b, 0.35), dir), T = 0.5, Pose = {Crouch = 1, Reach = 0.2}, Fall = true},
+		{At = face(b, dir), T = 0.55, Pose = {}},
+	})
+end
+
+-- El vidrio de la ventana lateral y la ventanilla (por donde hay que pasar)
+local function holeOf(entry, fallback)
+	local part = if entry.Kind == "FrontShutter" then storeFolder("Shutter") else entry.Model:FindFirstChild("Glass", true)
+	return flat(if part then part.Position else fallback)
+end
+
+local function inwardOf(entry)
+	local d = flat(entry.Inside - entry.Outside)
+	return if d.Magnitude > 0.05 then d.Unit else Vector3.new(0, 0, 1)
+end
+
+local function sillOf(entry)
+	local glass = entry.Model:FindFirstChild("Glass", true)
+	return if glass then glass.Position.Y - glass.Size.Y / 2 - 0.4 else 3.2
+end
+
+-- Donde aterriza adentro: el punto libre mas cercano al marcador Inside (nunca en una esquina ni dentro de un estante)
+function MonsterNav.Landing(entry)
+	local zone = storeFolder("Zones") and storeFolder("Zones"):FindFirstChild("Shop")
+	return MonsterNav.OpenFloor(flat(entry.Inside), MonsterNav.CanStand, {
+		Radius = 14, Body = 1.6, Toward = if zone then flat(zone.Position) else nil,
+	})
+end
+
+---------------------------------------------------------------------
+-- Las entradas. Cada una empieza fuera de la vista y devuelve (pos, direccion) parado adentro.
+---------------------------------------------------------------------
+local function appearAt(actor, cf, pose)
+	local st = if pose then table.clone(pose) else {}
+	st.Time = os.clock()
+	actor.Pose(cf, st)
+	actor.Show()
+	actor.Pose(cf, st)
+end
+
+local ENTER = {}
+
+function ENTER.SideWindow(actor, entry, fix)
+	local inward = inwardOf(entry)
+	local side = Vector3.new(-inward.Z, 0, inward.X) * (if math.random() < 0.5 then 1 else -1)
+	local outside = flat(entry.Outside)
+	local from = outside + side * 9 -- detras de la pared: llega caminando
+	appearAt(actor, face(from, -side))
+	MonsterNav.Move(actor, face(from, -side), face(outside, -side), 1.6, {Ease = "linear"})
+	MonsterNav.Move(actor, face(outside, -side), face(outside, inward), 0.35)
+	-- Se queda mirando por el vidrio, que tiembla, y lo revienta
+	for _, g in ipairs(namedParts(entry.Model, "Glass")) do
+		task.spawn(shake, g, 0.6, 0.08)
+	end
+	MonsterNav.Hold(actor, face(outside, inward), 0.8)
+	breakGlass(entry, inward, fix, actor)
+	StoreService.Flicker(6)
+	local landing = MonsterNav.Landing(entry)
+	climbThrough(actor, outside, landing, holeOf(entry, outside + inward * 3.5), sillOf(entry))
+	return landing, inward
+end
+
+function ENTER.BackDoor(actor, entry, fix)
+	local inward = inwardOf(entry)
+	local outside = flat(entry.Outside)
+	appearAt(actor, face(outside, inward)) -- detras de la puerta cerrada
+	local door = entry.Model:FindFirstChild("Door", true)
+	if door then
+		MonsterNav.Touch(fix, door)
+		for _ = 1, 2 do
+			Sounds.Play("Knock", door, {PlaybackSpeed = 0.7, Volume = 1})
+			shake(door, 0.3, 0.25)
+			MonsterNav.Hold(actor, face(outside, inward), 0.3)
+		end
+		openDoor(door, entry.Inside, fix)
+	else
+		Sounds.Play("DoorBurst", actor.Anchor())
+	end
+	StoreService.Flicker(6)
+	local landing = MonsterNav.Landing(entry)
+	MonsterNav.Move(actor, face(outside, inward), face(landing, inward), 1.4, {From = {Crouch = 0.35}, To = {}})
+	return landing, inward
+end
+
+function ENTER.Vent(actor, entry, fix)
+	local land = flat(entry.Inside)
+	if not MonsterNav.IsFree(land, 1.2) then
+		land = MonsterNav.Landing(entry)
+	end
+	local ceiling = ceilingY(entry)
+	local zone = storeFolder("Zones") and storeFolder("Zones"):FindFirstChild("Shop")
+	local dir = if zone then flat(zone.Position - land) else Vector3.new(0, 0, -1)
+	dir = if dir.Magnitude > 0.5 then dir.Unit else Vector3.new(0, 0, -1)
+	-- De cabeza, con los brazos colgando: primero asoman las manos, luego la cabeza
+	local function flipped(feetY)
+		return face(land + Vector3.new(0, feetY, 0), -dir) * CFrame.Angles(math.pi, 0, 0)
+	end
+	local hidden, hanging = flipped(ceiling + HEIGHT + 3.2), flipped(ceiling + HEIGHT * 0.65)
+	appearAt(actor, hidden, {Reach = 1})
+	dropCover(entry.Model:FindFirstChild("Cover", true), fix, actor)
+	StoreService.Flicker(8)
+	-- Baja a jalones: se asoma, se detiene un instante y sigue
+	local half = hidden:Lerp(hanging, 0.55)
+	MonsterNav.Path(actor, hidden, {Reach = 1}, {
+		{At = half, T = 0.8, Pose = {Reach = 1}, Still = true},
+		{At = half * CFrame.new(0, 0.15, 0), T = 0.25, Pose = {Reach = 0.8}, Still = true},
+		{At = hanging, T = 0.75, Pose = {Reach = 0.9}, Still = true},
+	})
+	Sounds.Play("Whisper", actor.Anchor())
+	MonsterNav.Hold(actor, hanging, 0.6, {Reach = 0.8})
+	-- Se suelta, gira en el aire, cae agachado, se hunde con el golpe y se levanta
+	local standing = face(land, dir)
+	MonsterNav.Path(actor, hanging, {Reach = 0.8}, {
+		{At = standing, T = 0.55, Pose = {Crouch = 0.8, Air = 0.4}, Still = true, Fall = true},
+	})
+	Sounds.Play("Footstep", actor.Anchor(), {Volume = 0.7, PlaybackSpeed = 0.45})
+	MonsterNav.Path(actor, standing, {Crouch = 0.8}, {
+		{At = standing, T = 0.14, Pose = {Crouch = 1, Cower = 0.15}, Still = true},
+		{At = standing, T = 0.25, Pose = {Crouch = 0.95}, Still = true},
+		{At = standing, T = 0.65, Pose = actor.Stance or {}, Still = true},
+	})
+	return land, dir
+end
+
+function ENTER.FrontShutter(actor, entry, fix)
+	local inward = inwardOf(entry)
+	local side = Vector3.new(-inward.Z, 0, inward.X) * (if math.random() < 0.5 then 1 else -1)
+	local outside = flat(entry.Outside)
+	local from = actor.From -- ya venia parado afuera (detras del vecino)
+	if not from then
+		from = outside + side * 11
+		appearAt(actor, face(from, -side))
+	end
+	local way = flat(outside - from)
+	way = if way.Magnitude > 0.1 then way else inward
+	MonsterNav.Move(actor, face(from, way), face(outside, way), math.clamp(way.Magnitude / 6, 0.4, 1.8), {Ease = "linear"})
+	MonsterNav.Move(actor, face(outside, way), face(outside, inward), 0.3)
+	openFront(fix, actor)
+	MonsterNav.Hold(actor, face(outside, inward), 0.6)
+	StoreService.Flicker(6)
+	local landing = MonsterNav.Landing(entry)
+	climbThrough(actor, outside, landing, holeOf(entry, outside + inward * 3), 3.2)
+	return landing, inward
+end
+
+local SUNK = Vector3.new(0, -3.4, 0) -- acostado y del todo bajo el piso, dentro de la gondola: no se ve nada
+
+function ENTER.Shelf(actor, entry)
+	local under, out = flat(entry.Outside), flat(entry.Inside)
+	local dir = flat(out - under).Unit
+	local hidden, hand = face(under + SUNK, dir), face(under + dir * 1.4, dir)
+	appearAt(actor, hidden, {Prone = 1}) -- metido debajo del estante
+	Sounds.Play("BagRustle", actor.Anchor(), {Volume = 0.5, PlaybackSpeed = 0.7})
+	-- Primero sale una mano, luego la cabeza, y se arrastra afuera a brazadas; al final se incorpora sin detenerse
+	MonsterNav.Move(actor, hidden, hand, 1.0, {From = {Prone = 1}, To = {Prone = 1}})
+	MonsterNav.Hold(actor, hand, 0.45, {Prone = 1})
+	Sounds.Play("DoorOpen", actor.Anchor(), {Volume = 0.4, PlaybackSpeed = 1.7, Duration = 0.8})
+	local start, drag = hand.Position, out - dir * 3
+	MonsterNav.Path(actor, hand, {Prone = 1}, {
+		{At = face(start:Lerp(drag, 0.36), dir), T = 0.42, Pose = {Prone = 1}},
+		{At = face(start:Lerp(drag, 0.44), dir), T = 0.22, Pose = {Prone = 1}},
+		{At = face(start:Lerp(drag, 0.8), dir), T = 0.42, Pose = {Prone = 1}},
+		{At = face(start:Lerp(drag, 0.88), dir), T = 0.2, Pose = {Prone = 0.95}},
+		{At = face(out - dir * 0.4, dir), T = 0.6, Pose = {Crawl = 1}},
+		{At = face(out, dir), T = 0.55, Pose = actor.Stance or {}},
+	})
+	return out, dir
+end
+
+---------------------------------------------------------------------
+-- Las salidas: el actor llega parado en el punto de adentro. Al terminar ya no se le ve.
+---------------------------------------------------------------------
+local EXIT = {}
+
+function EXIT.SideWindow(actor, entry, fix, pos)
+	local inward = inwardOf(entry)
+	local side = Vector3.new(-inward.Z, 0, inward.X) * (if math.random() < 0.5 then 1 else -1)
+	local outside = flat(entry.Outside)
+	breakGlass(entry, -inward, fix, actor)
+	climbThrough(actor, pos, outside, holeOf(entry, outside + inward * 3.5), sillOf(entry))
+	MonsterNav.Move(actor, face(outside, side), face(outside + side * 11, side), 1.2, {Ease = "linear"})
+end
+
+function EXIT.BackDoor(actor, entry, fix, pos)
+	local out = -inwardOf(entry)
+	local outside = flat(entry.Outside)
+	local door = entry.Model:FindFirstChild("Door", true)
+	if door then
+		openDoor(door, entry.Inside, fix)
+	end
+	MonsterNav.Move(actor, face(pos, out), face(outside, out), 1.0, {From = {}, To = {Crouch = 0.3}})
+	if door then
+		slamShut(door, fix) -- el portazo lo tapa
+	end
+end
+
+function EXIT.Vent(actor, entry, fix, pos)
+	local land = flat(entry.Inside)
+	local ceiling = ceilingY(entry)
+	local dir = flat(land - pos)
+	dir = if dir.Magnitude > 0.1 then dir.Unit else Vector3.new(0, 0, 1)
+	MonsterNav.Move(actor, face(pos, dir), face(land, dir), 0.3, {From = actor.Stance, To = actor.Stance})
+	dropCover(entry.Model:FindFirstChild("Cover", true), fix, actor)
+	-- Se agacha, salta a la boca del ducto y sube las piernas al final
+	MonsterNav.Move(actor, face(land, dir), face(land, dir), 0.35, {From = actor.Stance, To = {Crouch = 1, Reach = 1}, Still = true})
+	local hang = face(land + Vector3.new(0, ceiling - HEIGHT * 0.75, 0), dir)
+	task.delay(0.45, function()
+		Sounds.Play("VentRattle", actor.Anchor(), {Volume = 0.6})
+	end)
+	MonsterNav.Path(actor, face(land, dir), {Crouch = 1, Reach = 1}, {
+		{At = hang, T = 0.45, Pose = {Reach = 1}, Still = true},
+		{At = hang * CFrame.new(0, 0.5, 0), T = 0.25, Pose = {Reach = 1, Crouch = 0.3}, Still = true},
+		{At = face(land + Vector3.new(0, ceiling + 2, 0), dir), T = 0.75, Pose = {Crawl = 0.8, Reach = 1}, Still = true},
+	})
+end
+
+function EXIT.FrontShutter(actor, entry, fix, pos)
+	local inward = inwardOf(entry)
+	local side = Vector3.new(-inward.Z, 0, inward.X) * (if math.random() < 0.5 then 1 else -1)
+	local outside = flat(entry.Outside)
+	openFront(fix, actor)
+	climbThrough(actor, pos, outside, holeOf(entry, outside + inward * 3), 3.2)
+	MonsterNav.Move(actor, face(outside, side), face(outside + side * 12, side), 1.3, {Ease = "linear"})
+end
+
+function EXIT.Shelf(actor, entry, _, pos)
+	local under, out = flat(entry.Outside), flat(entry.Inside)
+	local dir = flat(under - out).Unit
+	pos = flat(pos)
+	MonsterNav.Move(actor, face(pos, dir), face(out, dir), 0.3, {From = actor.Stance or {}, To = {Crawl = 1}})
+	MonsterNav.Move(actor, face(out, dir), face(out, dir), 0.4, {From = {Crawl = 1}, To = {Prone = 1}, Still = true})
+	-- Se arrastra de cabeza hasta que no queda nada afuera (los pies pasan la punta de la gondola)
+	local tip = out + dir * 3.5
+	Sounds.Play("BagRustle", actor.Anchor(), {Volume = 0.5, PlaybackSpeed = 0.7})
+	MonsterNav.Move(actor, face(out, dir), face(tip + dir * 0.3, dir), 1.6, {From = {Prone = 1}, To = {Prone = 1}})
+	MonsterNav.Move(actor, face(tip + dir * 0.3, dir), face(tip + dir * 0.3 + SUNK, dir), 0.6, {From = {Prone = 1}, To = {Prone = 1}, Still = true})
+end
+
+-- Entra por esa entrada. Devuelve (pos plana, direccion) donde quedo parado. Sin entrada, aparece a oscuras.
+function MonsterNav.Enter(actor, entry, fix)
+	if not entry then
+		local spot = StoreService.Marker("BagEntry") or StoreService.Marker("CustomerSpot")
+		local pos = MonsterNav.OpenFloor(flat(spot.Position), MonsterNav.CanStand, {Radius = 14, Body = 1.6})
+		MonsterNav.Dark()
+		appearAt(actor, face(pos, Vector3.new(0, 0, 1)))
+		return pos, Vector3.new(0, 0, 1)
+	end
+	claimed[entry.Key] = true
+	local ok, pos, dir = pcall(ENTER[entry.Kind], actor, entry, fix)
+	claimed[entry.Key] = nil
+	if not ok then
+		error(pos, 0)
+	end
+	return pos, dir
+end
+
+-- Camina por el camino hasta goal. o: {Pose (postura al caminar), Time (tope de segundos)}
+-- Devuelve (pos, direccion, llego)
+function MonsterNav.Walk(actor, from, facing, goal, speed, o)
+	o = o or {}
+	local nav = MonsterNav.new(MonsterNav.CanStand, {Ignore = {actor.Model}})
+	local pos, goalFlat = flat(from), flat(goal)
+	local heading = flat(facing)
+	heading = if heading.Magnitude > 0.05 then heading.Unit else Vector3.new(0, 0, 1)
+	local untilTime = os.clock() + (o.Time or 12)
+	local arrived = false
+	local nextStep = 0
+	while os.clock() < untilTime do
+		local dt = RunService.Heartbeat:Wait()
+		local to = goalFlat - pos
+		if to.Magnitude < 1.8 then
+			arrived = true
+			break
+		end
+		local before = pos
+		-- El ultimo tramo va directo: el punto de salida ya es piso libre
+		local dir = if to.Magnitude < 3 then to.Unit else nav:Steer(pos, goalFlat, dt, {Moving = true, Repath = 0.8})
+		pos = nav:Step(pos, dir * math.min(speed * dt, to.Magnitude))
+		if dir.Magnitude > 0.05 then
+			heading = turnToward(heading, dir, 9 * dt)
+		end
+		local speedNow = (pos - before).Magnitude / math.max(dt, 1 / 240)
+		local st = if o.Pose then table.clone(o.Pose) else {}
+		st.Time = os.clock()
+		st.Speed = speedNow
+		st.Walk = math.clamp(speedNow / 6, 0, 1)
+		st.Agitation = 0.9
+		actor.Pose(face(pos, heading), st)
+		if speedNow > 1 and os.clock() >= nextStep then
+			nextStep = os.clock() + math.clamp(3.6 / speedNow, 0.2, 0.6)
+			Sounds.Play("Footstep", actor.Anchor(), {Volume = 0.35, PlaybackSpeed = 0.8 + math.random() * 0.2})
+		end
+	end
+	nav:Destroy()
+	return pos, heading, arrived
+end
+
+-- Camina a la salida mas cercana y sale con su animacion. No se interrumpe: cuando devuelve, ya se puede borrar.
+-- o: {Speed, Kinds (tipos de salida), Pose (postura al caminar)}
+function MonsterNav.Leave(actor, pos, facing, fix, o)
+	-- Si le cerraron la puerta del cuarto, la revienta para salir
+	local region = StoreService.RegionOf(pos)
+	if region and region ~= "Shop" and not StoreService.IsDoorOpen(region) then
+		Sounds.Play("DoorBurst", actor.Anchor(), {Volume = 0.7})
+		StoreService.OpenAllDoors()
+		task.wait(0.35)
+	end
+	local entry = MonsterNav.NearestEntry(pos, o.Kinds)
+	if not entry then
+		MonsterNav.Dark()
+		return
+	end
+	claimed[entry.Key] = true
+	local ok, err = pcall(function()
+		local goal = if entry.Kind == "Shelf" then flat(entry.Inside) else MonsterNav.Landing(entry)
+		local at, _, arrived = MonsterNav.Walk(actor, pos, facing, goal, o.Speed, {Pose = o.Pose})
+		if arrived or (at - goal).Magnitude < 3 then
+			EXIT[entry.Kind](actor, entry, fix, at)
+		else
+			-- Se atoro lejos de la salida: se va en un apagon
+			MonsterNav.Dark()
+		end
+	end)
+	claimed[entry.Key] = nil
+	if not ok then
+		error(err, 0)
+	end
+end
+
+---------------------------------------------------------------------
+-- Apariciones de lejos: sale de un escondite, se deja ver y vuelve por donde vino
+---------------------------------------------------------------------
+local function bodyPoints(p, pose)
+	if pose and ((pose.Crawl or 0) > 0.5 or (pose.Crouch or 0) > 0.5) then
+		return {p + Vector3.new(0, 1.5, 0), p + Vector3.new(0, 3.6, 0)}
+	end
+	return {p + Vector3.new(0, 3, 0), p + Vector3.new(0, 6, 0), p + Vector3.new(0, 8, 0)}
+end
+
+-- o: {From (escondite), Spot (donde se deja ver), Face (hacia donde mira), Keep(), Seen() -> bool, Hold (segundos),
+--     HidePose (postura en el escondite), Pose (postura al dejarse ver), Speed, Further (mas lejos, por si aun lo ven),
+--     OnArrive()}
+-- Devuelve false si no pudo salir sin que lo vieran aparecer. El que llama borra el modelo.
+function MonsterNav.Glimpse(actor, o)
+	local ignore = {actor.Model}
+	if not o.Keep() or MonsterNav.Watched(bodyPoints(o.From, o.HidePose), ignore) then
+		return false
+	end
+	local hidePose, showPose = o.HidePose or {}, o.Pose or {}
+	local way = flat(o.Spot - o.From)
+	way = if way.Magnitude > 0.3 then way.Unit else flat(o.Face).Unit
+	local seconds = math.max(0.9, flat(o.Spot - o.From).Magnitude / (o.Speed or 4))
+	local spot = face(o.Spot, o.Face)
+	appearAt(actor, face(o.From, way), hidePose)
+	MonsterNav.Move(actor, face(o.From, way), face(o.Spot, way), seconds, {From = hidePose, To = showPose})
+	MonsterNav.Move(actor, face(o.Spot, way), spot, 0.3, {From = showPose, To = showPose})
+	if o.OnArrive then
+		o.OnArrive()
+	end
+	local started, seen = os.clock(), 0
+	while os.clock() - started < o.Hold and o.Keep() do
+		local dt = RunService.Heartbeat:Wait()
+		if o.Seen() then
+			seen += dt
+			if seen > 0.6 then
+				break
+			end
+		else
+			seen = math.max(0, seen - dt)
+		end
+		local st = table.clone(showPose)
+		st.Time = os.clock()
+		st.Agitation = 0.1
+		actor.Pose(spot, st)
+	end
+	-- Se va por donde vino, mas rapido si lo vieron
+	local back = face(o.From, -way)
+	MonsterNav.Move(actor, spot, face(o.Spot, -way), 0.25, {From = showPose, To = showPose})
+	MonsterNav.Move(actor, face(o.Spot, -way), back, seconds * (if seen > 0.6 then 0.55 else 0.8), {From = showPose, To = hidePose})
+	if MonsterNav.Watched(bodyPoints(o.From, o.HidePose), ignore) then
+		if o.Further then
+			MonsterNav.Move(actor, back, face(o.Further, -way), math.max(0.6, (o.Further - o.From).Magnitude / 6), {From = hidePose, To = hidePose})
+		end
+		if not o.Further or MonsterNav.Watched(bodyPoints(o.Further, o.HidePose), ignore) then
+			MonsterNav.Dark()
+		end
+	end
+	return true
 end
 
 return MonsterNav
