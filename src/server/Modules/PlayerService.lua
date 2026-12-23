@@ -1423,6 +1423,11 @@ local function applyCosmetics(player, char)
 	local humanoid = char:WaitForChild("Humanoid", 5)
 	local r6 = humanoid ~= nil and humanoid.RigType == Enum.HumanoidRigType.R6
 	local torso = char:WaitForChild(if r6 then "Torso" else "UpperTorso", 3)
+	-- El avatar llega en dos tiempos: si se viste antes, el cuerpo definitivo reemplaza al torso y la ropa se pierde
+	local limit = os.clock() + 10
+	while player.Parent and player.Character == char and not player:HasAppearanceLoaded() and os.clock() < limit do
+		task.wait(0.1)
+	end
 	if char:GetAttribute("CosmeticTurn") ~= turn then
 		return
 	end
