@@ -26,6 +26,7 @@ local INK_SOFT = Color3.fromRGB(92, 68, 46)
 local PRINT = Font.new("rbxasset://fonts/families/Merriweather.json", Enum.FontWeight.Regular)
 local PRINT_BOLD = Font.new("rbxasset://fonts/families/Merriweather.json", Enum.FontWeight.Bold)
 local HAND_BOLD = Font.new("rbxasset://fonts/families/Kalam.json", Enum.FontWeight.Bold)
+local HAT_TINT = Color3.fromRGB(112, 78, 58)
 local FLIP_TIME = 0.24
 local ROWS = {
 	{Key = "Shirt", Title = "Shirt"},
@@ -1066,7 +1067,7 @@ function Book:FillPage(n)
 	rows.Glasses.Value.Text = yesNo(n.Glasses)
 	rows.Glasses.Icon.Set(icons.Glasses, nil, not n.Glasses)
 	rows.Hat.Value.Text = yesNo(n.Hat)
-	rows.Hat.Icon.Set(icons.Hat, nil, not n.Hat)
+	rows.Hat.Icon.Set(icons.Hat, HAT_TINT, not n.Hat)
 	rows.Pet.Value.Text = pet
 	rows.Pet.Icon.Set(BookArt.Pets[pet] or BookArt.Pets.Dog, nil, pet == "None")
 	rows.Buys.Value.Text = product and product.Name or n.Order
