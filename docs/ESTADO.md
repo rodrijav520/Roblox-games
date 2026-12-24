@@ -4,7 +4,15 @@
 
 ## En qué quedamos
 
-<<QUEDAMOS>>
+**Ronda 13 terminada y guardada en Studio, sin publicar.** Los jugadores siguen viendo la versión 64 (ronda 11). La 12 y la 13 van juntas en la próxima publicación.
+
+**Siguiente paso:** que una persona juegue una partida completa con audífonos. Nadie ha oído todavía la música, los efectos ni las 97 voces nuevas: se revisaron con mediciones. Después, publicar.
+
+**Antes de publicar:** revisar el cuestionario de clasificación (ver "Clasificación").
+
+**Falta probar:** 2 a 4 jugadores (sobre todo el teléfono que avisa al que está en el patio y la espera de la cinemática en grupo) y un celular de verdad.
+
+**Qué gustó y qué no.** A Rodrigo le gustan los monstruos no humanos y los sustos creativos que no se sientan raros. No le gusta que algo tape la pantalla o provoque clics por error, los monstruos que se mueven tiesos de frente, los que aparecen de la nada, ni las voces que suenan a robot.
 
 ## Ronda 13: qué se hizo
 

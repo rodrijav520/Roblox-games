@@ -20,11 +20,13 @@ task.spawn(function()
 	local creatures = assets and assets:WaitForChild("Creatures", 15)
 	if creatures then
 		-- Bajar la textura no basta: la primera vez que sale en pantalla tarda varios segundos en dibujarse, y el monstruo se
-		-- asomaba sin cara. Se dejan puestas en un pixel que no se nota, para que ya esten listas
+		-- asomaba sin cara. Se dejan puestas las caras en un pixel que no se nota, para que ya esten listas. En celular no: son
+		-- 90 MB, y ahi la cinematica del principio ya las dibujo
 		local warm = Instance.new("ScreenGui")
 		warm.Name, warm.ResetOnSpawn, warm.IgnoreGuiInset, warm.DisplayOrder = "WarmTextures", false, true, -100
 		local seen, list = {}, {}
-		for _, wanted in ipairs({"Head", "UpperTorso"}) do
+		local touch = game:GetService("UserInputService").PreferredInput == Enum.PreferredInput.Touch
+		for _, wanted in ipairs(if touch then {} else {"Head"}) do
 			for _, name in ipairs({"Tomas", "Pete", "Carla"}) do
 				local model = creatures:FindFirstChild(name)
 				local part = model and model:FindFirstChild(wanted)
