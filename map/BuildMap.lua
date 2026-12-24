@@ -2727,7 +2727,6 @@ end
 wallSign("NoLoitering", Vector3.new(-19.93, 9.9, -4.8), Vector3.new(1, 0, 0), Vector3.new(2.6, 1.0, 0.04), Color3.fromRGB(235, 235, 228), Color3.fromRGB(170, 30, 28), "NO LOITERING", SIGN_FONT)
 wallSign("CashOnly", Vector3.new(-3.2, 9.3, -7.46), INSIDE, Vector3.new(2.2, 0.9, 0.04), Color3.fromRGB(28, 60, 48), Color3.fromRGB(235, 220, 170), "CASH ONLY", SIGN_FONT)
 wallSign("Holidays", Vector3.new(-14.2, 10.3, -7.46), INSIDE, Vector3.new(4.6, 0.9, 0.04), Color3.fromRGB(110, 28, 28), Color3.fromRGB(215, 190, 110), "HAPPY HOLIDAYS", CHALK_FONT)
-wallSign("Deliveries", Vector3.new(14.5, 6.6, 20.43), Vector3.new(0, 0, -1), Vector3.new(2.6, 0.7, 0.04), Color3.fromRGB(235, 235, 228), Color3.fromRGB(30, 30, 34), "DELIVERIES AT THE BACK", TAG_FONT)
 wallSign("AtmFee", Vector3.new(18.55, if shop12.find("ATM") then 6.75 else 6.0, 20.43), Vector3.new(0, 0, -1), Vector3.new(1.6, 0.6, 0.04), Color3.fromRGB(28, 80, 150), Color3.fromRGB(240, 245, 250), "ATM  FEE $2.50", TAG_FONT)
 wallSign("IceCreamAd", Vector3.new(-19.93, 8.2, 17.9), Vector3.new(1, 0, 0), Vector3.new(3.4, 1.4, 0.04), Color3.fromRGB(220, 60, 100), Color3.fromRGB(255, 245, 240), "ICE CREAM\nALL FLAVORS", SIGN_FONT)
 end
@@ -4022,11 +4021,8 @@ local yardMarkers = store:FindFirstChild("Markers")
 
 local X0, X1, Z0, Z1 = -4, 33, 21.5, 37
 local DARK = Color3.fromRGB(34, 36, 40)
-local STEELY = Color3.fromRGB(96, 100, 104)
-local RUST = Color3.fromRGB(110, 68, 42)
 local YBRICK = Color3.fromRGB(96, 62, 50)
-local METALM, WOODM, CARDM = Enum.Material.Metal, Enum.Material.Wood, Enum.Material.Cardboard
-local PLANKM, FABRICM = Enum.Material.WoodPlanks, Enum.Material.Fabric
+local METALM, WOODM = Enum.Material.Metal, Enum.Material.Wood
 
 local function group(name)
 	return model(yard, name)
@@ -4052,14 +4048,6 @@ local function cyl(parent, name, height, diameter, x, y, z, color, props)
 	p.Shape = Enum.PartType.Cylinder
 	return p
 end
--- Ovalo plano (charcos, manchas): una bola aplastada con SpecialMesh
-local function oval(parent, name, w, l, x, y, z, turn, color, props)
-	local p = d(parent, name, Vector3.new(w, 0.02, l), at(x, y, z) * CFrame.Angles(0, turn, 0), color, props)
-	local mesh = Instance.new("SpecialMesh")
-	mesh.MeshType = Enum.MeshType.Sphere
-	mesh.Parent = p
-	return p
-end
 -- Choque invisible de x0..x1, z0..z1 desde el piso hasta top
 local function blocker(name, x0, x1, z0, z1, top)
 	slab(yard, name, x0, x1, 0, top or H, z0, z1, Color3.new(1, 1, 1),
@@ -4070,80 +4058,62 @@ end
 zone(yard, "Zone", Vector3.new(X1 - X0, H, Z1 - Z0), Vector3.new((X0 + X1) / 2, H / 2, (Z0 + Z1) / 2))
 
 ---------------------------------------------------------------------
--- Piso: asfalto mojado con parches, grietas, charcos, coladera y humedad
+-- Modelos propios (ReplicatedStorage.Assets.Yard): se hacen con tools/yard/ (surfaces.py y yard.py) y se arman con
+-- tools/yard/armar.js. Cada pieza ya trae su lugar exacto en el mapa. Aqui solo se clonan y se ponen los choques.
 ---------------------------------------------------------------------
-do
-	local ground = group("Ground")
-	local asphalt = slab(ground, "Asphalt", X0, X1, -0.3, 0, Z0, Z1, Color3.fromRGB(38, 40, 44), {Material = Enum.Material.Asphalt, CastShadow = false})
-	asphalt.Reflectance = 0.05
-	for i, p in ipairs({{3, 24.5, 4.2, 2.6}, {19, 28, 5, 3.4}, {27, 24, 3, 2.2}, {8, 34, 3.6, 2.8}, {25, 30, 2.4, 2}, {-1, 29, 2.6, 4}}) do
-		d(ground, "Patch", Vector3.new(p[3], 0.02, p[4]), at(p[1], 0.01, p[2]) * CFrame.Angles(0, math.rad(i * 23 % 17 - 8), 0),
-			if i % 2 == 0 then Color3.fromRGB(33, 35, 39) else Color3.fromRGB(43, 45, 49), {Material = Enum.Material.Asphalt, Reflectance = 0.03})
-	end
-	for _, c in ipairs({{6, 27, 20}, {7.4, 27.8, 55}, {8.3, 29.1, 80}, {17, 33, -35}, {18.3, 32.3, -10}, {2, 31, 110}, {26, 35, 15}, {12, 35.5, -60}, {11, 34.6, -30}, {21, 24.5, 40}}) do
-		d(ground, "Crack", Vector3.new(1.7, 0.012, 0.06), at(c[1], 0.022, c[2]) * CFrame.Angles(0, math.rad(c[3]), 0), Color3.fromRGB(10, 10, 12))
-	end
-	for i, p in ipairs({{7, 25.5, 3.6, 2.2}, {15, 30.5, 4.6, 2.6}, {26.5, 27.5, 2.4, 3.2}, {1, 34, 3, 1.8}, {19.5, 23.6, 1.8, 1.3}}) do
-		local puddle = oval(ground, "YardPuddle", p[3], p[4], p[1], 0.022, p[2], math.rad(i * 37), Color3.fromRGB(52, 62, 76), {Material = Enum.Material.SmoothPlastic, Transparency = 0.3})
-		puddle.Reflectance = 0.42
-		-- Orilla mojada: el asfalto se oscurece alrededor del agua
-		oval(ground, "WetEdge", p[3] * 1.28, p[4] * 1.32, p[1], 0.016, p[2], math.rad(i * 37 + 6), Color3.fromRGB(20, 21, 25), {Transparency = 0.45})
-	end
-	-- Coladera
-	box(ground, "DrainFrame", Vector3.new(1.8, 0.03, 1.8), 12, 0.02, 31.5, STEELY, {Material = METALM})
-	for i = -2, 2 do
-		box(ground, "DrainSlot", Vector3.new(1.4, 0.012, 0.14), 12, 0.042, 31.5 + i * 0.3, Color3.fromRGB(8, 8, 9))
-	end
-	-- Linea de humedad al pie de los muros
-	for _, s in ipairs({{X0, 11.8, Z0, Z0 + 0.04}, {17.2, X1, Z0, Z0 + 0.04}, {X0, X0 + 0.04, Z0, Z1}, {X1 - 0.04, X1, Z0, Z1}}) do
-		dslab(ground, "Damp", s[1], s[2], 0, 0.9, s[3], s[4], Color3.fromRGB(22, 24, 22), {Transparency = 0.45})
-	end
-	-- Maleza en las grietas y junto a los muros
-	for i, w in ipairs({{-3.6, 24}, {-3.5, 33}, {-1.5, 36.6}, {5, 36.5}, {13, 36.7}, {21, 36.6}, {27, 36.5}, {32.6, 30}, {32.5, 23}, {8.6, 29.4}, {17.4, 32.8}, {6.3, 26.9}, {2.2, 31.2}}) do
-		for k = 0, 1 do
-			d(ground, "Weed", Vector3.new(0.07, 0.5 + (i % 3) * 0.2, 0.22), at(w[1] + k * 0.18, 0.22 + (i % 3) * 0.08, w[2] + k * 0.1) * CFrame.Angles(math.rad(14 - k * 30), math.rad(i * 53 + k * 90), math.rad(k * 22 - 10)),
-				Color3.fromRGB(58, 78 + i % 3 * 8, 40), {Material = Enum.Material.Grass})
+local yardAssets = game:GetService("ReplicatedStorage"):FindFirstChild("Assets")
+yardAssets = yardAssets and yardAssets:FindFirstChild("Yard")
+if not yardAssets then
+	warn("[BuildMap] falta ReplicatedStorage.Assets.Yard: el patio queda sin piso ni muebles a la vista (ver docs/ASSETS.md)")
+end
+-- parent: donde queda. names: piezas. shadow: si tira sombra
+local function yardPiece(parent, name, shadow, newName)
+	local template = yardAssets and yardAssets:FindFirstChild(name)
+	if not template then
+		if yardAssets then
+			warn("[BuildMap] falta Assets.Yard." .. name)
 		end
+		return nil
 	end
+	local p = template:Clone()
+	p.Name = newName or name
+	p.Anchored = true
+	p.CanCollide, p.CanQuery, p.CanTouch = false, false, false
+	p.CastShadow = shadow == true
+	p.Parent = parent
+	return p
 end
 
----------------------------------------------------------------------
--- Muros: ladrillo a los lados, tablones al fondo y el porton entreabierto. Muros invisibles hasta y 30.
----------------------------------------------------------------------
+-- Piso y muros: lo que se ve es la malla; el choque es liso e invisible
 do
+	local ground = group("Ground")
+	slab(ground, "Asphalt", X0, X1, -0.6, 0, Z0, Z1, Color3.fromRGB(38, 40, 44), {Material = Enum.Material.Asphalt, Transparency = 1, CastShadow = false})
+	for i = 1, 3 do
+		yardPiece(ground, "Ground" .. i)
+	end
+	yardPiece(ground, "Drain")
+	yardPiece(ground, "Debris")
+	local step = workspace.Street:FindFirstChild("BackStep")
+	if step then
+		step.Transparency = 1 -- el escalon que se ve viene en Copings
+	end
+
 	local walls = group("Fence")
-	for _, x in ipairs({{X0 - 1, X0}, {X1, X1 + 1}}) do
+	for _, x in ipairs({{X0 - 1, X0 - 0.36}, {X1 + 0.36, X1 + 1}}) do
 		slab(walls, "SideWall", x[1], x[2], 0, 10, Z0, Z1 + 0.5, YBRICK, {Material = Enum.Material.Brick, CastShadow = true})
-		dslab(walls, "SideCap", x[1] - 0.15, x[2] + 0.15, 10, 10.35, Z0, Z1 + 0.6, Color3.fromRGB(90, 90, 88), {Material = Enum.Material.Concrete})
 	end
-	-- Tablones (x -4 a 29): anchos, altos y tonos distintos
-	for i = 0, 21 do
-		local x = X0 + 0.75 + i * 1.5
-		local h = 8.7 + (i * 7 % 5) * 0.14
-		box(walls, "Plank", Vector3.new(1.4, h, 0.22), x, h / 2, Z1 + 0.16, Color3.fromRGB(70 + i * 13 % 18, 52 + i * 7 % 12, 36), {Material = PLANKM})
+	for _, name in ipairs({"WallWest", "WallEast", "WallBack1", "WallBack2", "Copings"}) do
+		yardPiece(walls, name)
 	end
-	for _, y in ipairs({1.6, 7.2}) do
-		box(walls, "Rail", Vector3.new(33, 0.3, 0.2), 12.5, y, Z1 - 0.02, Color3.fromRGB(58, 42, 30), {Material = WOODM})
-	end
-	for _, x in ipairs({X0 + 0.25, 4, 12.5, 21, 28.9}) do
-		box(walls, "Post", Vector3.new(0.45, 9.4, 0.45), x, 4.7, Z1 - 0.15, Color3.fromRGB(48, 36, 26), {Material = WOODM})
-	end
-	-- Porton de lamina entreabierto y, detras, un hueco oscuro que dobla la esquina
-	local hinge = at(29.1, 0, Z1)
-	local leaf = hinge * CFrame.Angles(0, math.rad(38), 0)
-	d(walls, "GateLeaf", Vector3.new(2.6, 8.4, 0.18), leaf * at(1.3, 4.3, 0), Color3.fromRGB(52, 60, 58), {Material = Enum.Material.CorrodedMetal})
-	for _, y in ipairs({1.4, 4.3, 7.2}) do
-		d(walls, "GateBrace", Vector3.new(2.6, 0.18, 0.06), leaf * at(1.3, y, -0.12), DARK, {Material = METALM})
-	end
-	box(walls, "GatePost", Vector3.new(0.4, 9.2, 0.4), 32.8, 4.6, Z1, DARK, {Material = METALM})
-	box(walls, "GateLintel", Vector3.new(4, 0.3, 0.3), 31, 9.2, Z1, DARK, {Material = METALM})
+	yardPiece(walls, "Fence", true, "Planks")
+	yardPiece(walls, "Gate", true)
+	-- Detras del porton, un hueco oscuro que dobla la esquina
 	local BLACK = Color3.fromRGB(9, 9, 11)
 	dslab(walls, "AlcoveFloor", 28.5, 34, -0.3, 0, Z1, 45, BLACK, {Material = Enum.Material.Asphalt})
 	dslab(walls, "AlcoveLeft", 28.3, 28.8, 0, 10, Z1 + 0.3, 41, Color3.fromRGB(30, 22, 20), {Material = Enum.Material.Brick})
 	dslab(walls, "AlcoveRight", X1, X1 + 1, 0, 10, Z1 + 0.5, 45, Color3.fromRGB(30, 22, 20), {Material = Enum.Material.Brick})
 	dslab(walls, "AlcoveBack", 23, 34, 0, 10, 45, 45.4, BLACK, {Material = Enum.Material.Brick})
 	dslab(walls, "AlcoveRoof", 28.3, 34, 9.4, 9.6, Z1 + 0.2, 45, BLACK, {Material = METALM})
-
 	-- Nadie sale ni trepa (con "Wall" en el nombre, como los demas limites)
 	for _, w in ipairs({{X0 - 1, X0, Z0, Z1 + 0.5}, {X1, X1 + 1, Z0, Z1 + 0.5}, {X0 - 1, X1 + 1, Z1, Z1 + 0.5}}) do
 		slab(walls, "YardWall", w[1], w[2], 0, 30, w[3], w[4], Color3.new(1, 1, 1), {Transparency = 1, CanQuery = false, CanTouch = false, CastShadow = false})
@@ -4152,214 +4122,60 @@ do
 	slab(walls, "YardWallTop", X0 - 1, X1 + 1, H + 1, 30, Z0 - 0.6, Z0 - 0.1, Color3.new(1, 1, 1), {Transparency = 1, CanQuery = false, CanTouch = false, CastShadow = false})
 end
 
----------------------------------------------------------------------
--- Contenedor grande (tapa con bisagra atras: ChoreService la abre) y bolsas
----------------------------------------------------------------------
+-- Muebles. ChoreService abre Dumpster.Lid y baja Meter.Lever: esos nombres no se cambian
 do
 	local bin = group("Dumpster")
-	local GREEN = Color3.fromRGB(38, 68, 50)
-	-- Caja hueca: fondo y cuatro lados, para que la bolsa entre de verdad
-	box(bin, "Bottom", Vector3.new(6, 0.2, 3), 23, 0.45, 34, GREEN, {Material = METALM})
-	box(bin, "Front", Vector3.new(6, 3, 0.2), 23, 1.95, 32.6, GREEN, {Material = METALM, CastShadow = true})
-	box(bin, "Back", Vector3.new(6, 3.3, 0.2), 23, 2.1, 35.4, GREEN, {Material = METALM, CastShadow = true})
-	for _, s in ipairs({-1, 1}) do
-		box(bin, "Side", Vector3.new(0.2, 3.1, 2.8), 23 + s * 2.9, 2, 34, GREEN, {Material = METALM, CastShadow = true})
-		box(bin, "Rib", Vector3.new(0.3, 2.8, 0.12), 23 + s * 1.5, 1.95, 32.45, Color3.fromRGB(28, 50, 38), {Material = METALM})
-		box(bin, "Pocket", Vector3.new(0.4, 0.5, 1.2), 23 + s * 3.15, 2.7, 34, DARK, {Material = METALM})
-		for _, z in ipairs({32.9, 35.1}) do
-			cyl(bin, "Wheel", 0.4, 0.45, 23 + s * 2.5, 0.22, z, Color3.fromRGB(14, 14, 15))
-		end
-	end
-	box(bin, "Rim", Vector3.new(6.2, 0.15, 0.25), 23, 3.52, 32.6, STEELY, {Material = METALM})
-	box(bin, "Rust", Vector3.new(1.3, 0.8, 0.02), 24.6, 1.1, 32.48, RUST, {Material = Enum.Material.CorrodedMetal, Transparency = 0.25})
-	box(bin, "Lid", Vector3.new(6.1, 0.16, 3), 23, 3.68, 34, Color3.fromRGB(26, 34, 30), {Material = Enum.Material.Plastic, CastShadow = true})
-	for i, b in ipairs({{19.2, 0.6, 34.8, 1.3}, {18.3, 0.5, 35.8, 1.1}, {19, 1.45, 35.6, 0.9}, {27, 0.55, 35.6, 1.2}}) do
-		box(bin, "TrashBag", Vector3.new(b[4], b[4], b[4]), b[1], b[2], b[3], Color3.fromRGB(16, 17, 19), {Material = FABRICM, Shape = Enum.PartType.Ball})
-		cyl(bin, "BagKnot", 0.3, 0.2, b[1], b[2] + b[4] / 2 + 0.08, b[3], Color3.fromRGB(26, 27, 30), {Material = FABRICM})
-	end
+	yardPiece(bin, "Dumpster", true, "Body")
+	yardPiece(bin, "Lid", true)
+	yardPiece(bin, "Bags", true)
 	blocker("DumpsterBlock", 19.9, 26.1, 32.4, 35.6)
-	blocker("BagBlock", 17.7, 19.9, 34.2, 36.4)
-end
-
----------------------------------------------------------------------
--- Pared de la tienda: congelador de hielo, medidor, aire acondicionado, bajante y escalera de incendios
----------------------------------------------------------------------
-do
-	local ice = group("IceFreezer")
-	local WHITE = Color3.fromRGB(198, 206, 212)
-	box(ice, "Body", Vector3.new(2.4, 3.6, 4.2), 31.7, 1.9, 26, WHITE, {Material = METALM, CastShadow = true})
-	box(ice, "Top", Vector3.new(2.6, 0.35, 4.4), 31.7, 3.87, 26, Color3.fromRGB(70, 92, 130), {Material = METALM})
-	for _, z in ipairs({24.95, 27.05}) do
-		box(ice, "IceDoor", Vector3.new(0.08, 2.7, 1.9), 30.47, 2, z, Color3.fromRGB(176, 188, 198), {Material = METALM})
-		box(ice, "Handle", Vector3.new(0.1, 0.9, 0.12), 30.38, 2.3, z + (if z < 26 then 0.75 else -0.75), DARK, {Material = METALM})
-	end
-	textPanel(ice, "IceSign", Vector3.new(3.4, 0.6, 0.05), facing(Vector3.new(30.4, 3.55, 26), Vector3.new(-1, 0, 0)), Color3.fromRGB(30, 62, 120), Color3.fromRGB(225, 240, 255), "ICE", SIGN_FONT)
-	box(ice, "Grill", Vector3.new(0.05, 0.3, 3.6), 30.47, 0.4, 26, DARK, {Material = METALM})
-	blocker("IceBlock", 30.3, X1, 23.8, 28.2)
+	blocker("BagBlock", 17.4, 19.9, 34.2, 36.6)
+	blocker("BagBlock", 26.1, 27.9, 34.1, 36.4)
 
 	local meter = group("Meter")
-	box(meter, "Box", Vector3.new(1.8, 2.4, 0.5), 20.6, 4.4, Z0 + 0.25, Color3.fromRGB(104, 108, 104), {Material = METALM})
-	box(meter, "MeterDoor", Vector3.new(0.85, 1.4, 0.06), 20.2, 4.1, Z0 + 0.53, Color3.fromRGB(88, 92, 90), {Material = METALM})
-	local dial = d(meter, "Dial", Vector3.new(0.3, 0.75, 0.75), at(21.05, 4.9, Z0 + 0.6) * CFrame.Angles(0, math.rad(90), 0), Color3.fromRGB(190, 200, 196), {Material = Enum.Material.Glass, Transparency = 0.25})
-	dial.Shape = Enum.PartType.Cylinder
-	for _, x in ipairs({20.2, 21.0}) do
-		cyl(meter, "Conduit", 5.8, 0.22, x, 8.45, Z0 + 0.18, STEELY, {Material = METALM})
-		cyl(meter, "Conduit", 3.2, 0.22, x, 1.6, Z0 + 0.18, STEELY, {Material = METALM})
-	end
-	for _, y in ipairs({1.4, 7.4}) do
-		box(meter, "Clamp", Vector3.new(1.3, 0.14, 0.34), 20.6, y, Z0 + 0.18, DARK, {Material = METALM})
-	end
-	box(meter, "Warning", Vector3.new(0.45, 0.35, 0.03), 20.2, 4.5, Z0 + 0.58, Color3.fromRGB(215, 180, 40))
-	-- Palanca: gira sobre su base (ChoreService)
-	box(meter, "Lever", Vector3.new(0.16, 0.9, 0.16), 21.7, 4.6, Z0 + 0.55, Color3.fromRGB(150, 30, 26), {Material = METALM})
-	box(meter, "LeverBase", Vector3.new(0.4, 0.4, 0.3), 21.7, 4.15, Z0 + 0.4, DARK, {Material = METALM})
+	yardPiece(meter, "Meter", false, "Box")
+	yardPiece(meter, "Lever")
+	yardPiece(group("AirConditioner"), "AirConditioner", true, "Unit")
+	yardPiece(group("Downpipe"), "Downpipe", false, "Pipe")
+	yardPiece(group("FireEscape"), "FireEscape", true, "Stair")
 
-	local ac = group("AirConditioner")
-	box(ac, "Body", Vector3.new(3.4, 2.2, 1.6), 9.5, 7.2, Z0 + 0.8, Color3.fromRGB(150, 152, 146), {Material = METALM, CastShadow = true})
-	local ring = d(ac, "FanHole", Vector3.new(0.06, 1.8, 1.8), at(8.9, 7.2, Z0 + 1.63) * CFrame.Angles(0, math.rad(90), 0), Color3.fromRGB(20, 22, 24))
-	ring.Shape = Enum.PartType.Cylinder
-	for i = 0, 2 do
-		d(ac, "Blade", Vector3.new(0.34, 0.82, 0.04), at(8.9, 7.2, Z0 + 1.68) * CFrame.Angles(0, 0, math.rad(i * 120 + 15)) * at(0, 0.42, 0), STEELY, {Material = METALM})
-	end
-	for i = -1, 1 do
-		box(ac, "Guard", Vector3.new(1.9, 0.05, 0.05), 8.9, 7.2 + i * 0.45, Z0 + 1.75, DARK, {Material = METALM})
-		box(ac, "Vent", Vector3.new(1, 0.08, 0.04), 10.5, 7.2 + i * 0.4, Z0 + 1.62, DARK)
-	end
-	for _, x in ipairs({8.2, 10.8}) do
-		box(ac, "Bracket", Vector3.new(0.15, 0.15, 1.5), x, 6, Z0 + 0.75, DARK, {Material = METALM})
-	end
+	yardPiece(group("GasTank"), "GasTank", true, "Tank")
+	blocker("GasBlock", X0, -2, 21.8, 24.6)
+	yardPiece(group("SodaCrates"), "SodaCrates", true, "Crates")
+	blocker("CrateBlock", X0, -1.7, 26.2, 29.5)
+	yardPiece(group("Tires"), "Tires", true, "Stack")
+	blocker("TireBlock", X0, -1.5, 30.2, 34.6)
+	yardPiece(group("ShoppingCart"), "ShoppingCart", true, "Cart")
+	blocker("CartBlock", 2.0, 5.2, 31.2, 34.0)
+	yardPiece(group("Pallets"), "Pallets", true, "Stack")
+	blocker("PalletBlock", 29.3, X1, 30.4, 33.6)
 
-	local pipe = group("Downpipe")
-	cyl(pipe, "Pipe", 11.6, 0.45, -2.6, 6.1, Z0 + 0.3, Color3.fromRGB(78, 84, 86), {Material = METALM})
-	d(pipe, "Elbow", Vector3.new(0.45, 0.45, 1.1), at(-2.6, 0.45, Z0 + 0.7) * CFrame.Angles(math.rad(25), 0, 0), Color3.fromRGB(78, 84, 86), {Material = METALM})
-	for _, y in ipairs({2.5, 6.5, 10.5}) do
-		box(pipe, "Strap", Vector3.new(0.7, 0.14, 0.55), -2.6, y, Z0 + 0.28, DARK, {Material = METALM})
+	-- El congelador de hielo es el mismo modelo de la tienda, con el frente hacia el patio
+	local frozen = shop12.place(yard, "IceFreezer", "IceFreezer", CFrame.lookAt(Vector3.new(31.5, 0, 26), Vector3.new(20, 0, 26)))
+	if not frozen then
+		box(group("IceFreezer"), "Body", Vector3.new(2.4, 6.4, 3.4), 31.7, 3.2, 26, Color3.fromRGB(198, 206, 212), {Material = METALM, CastShadow = true})
 	end
-
-	-- Escalera de incendios: queda arriba, no se alcanza
-	local fire = group("FireEscape")
-	local IRONY = Color3.fromRGB(40, 42, 44)
-	box(fire, "Landing", Vector3.new(6, 0.2, 1.7), 2.5, 8.7, Z0 + 0.85, IRONY, {Material = Enum.Material.DiamondPlate, CastShadow = true})
-	box(fire, "Rail", Vector3.new(6, 0.12, 0.12), 2.5, 10.7, Z0 + 1.65, IRONY, {Material = METALM})
-	for i = 0, 6 do
-		box(fire, "Baluster", Vector3.new(0.09, 2, 0.09), -0.4 + i * 0.97, 9.75, Z0 + 1.65, IRONY, {Material = METALM})
-	end
-	for _, x in ipairs({3.9, 5.1}) do
-		box(fire, "LadderRail", Vector3.new(0.12, 3.2, 0.12), x, 7.3, Z0 + 1.75, RUST, {Material = Enum.Material.CorrodedMetal})
-	end
-	for i = 0, 3 do
-		box(fire, "Rung", Vector3.new(1.2, 0.09, 0.09), 4.5, 6 + i * 0.75, Z0 + 1.75, RUST, {Material = Enum.Material.CorrodedMetal})
-	end
-	for _, x in ipairs({-0.3, 5.3}) do
-		d(fire, "Strut", Vector3.new(0.12, 2.2, 0.12), at(x, 7.95, Z0 + 0.8) * CFrame.Angles(math.rad(50), 0, 0), IRONY, {Material = METALM})
-	end
+	blocker("IceBlock", 30.0, X1, 24.1, 27.9)
 end
 
----------------------------------------------------------------------
--- Lado izquierdo: tanque de gas, cajas de refresco, llantas y el carrito tirado
----------------------------------------------------------------------
+-- Arboles secos (uno adentro; los otros, el mismo girado, detras de la cerca), postes y cable
 do
-	local gas = group("GasTank")
-	local TANK = Color3.fromRGB(168, 160, 140)
-	cyl(gas, "Tank", 3, 1.5, -2.9, 1.7, 23.6, TANK, {Material = METALM, CastShadow = true})
-	d(gas, "Dome", Vector3.new(1.5, 1.5, 1.5), at(-2.9, 3.2, 23.6), TANK, {Material = METALM, Shape = Enum.PartType.Ball})
-	cyl(gas, "Valve", 0.45, 0.3, -2.9, 4.1, 23.6, RUST, {Material = METALM})
-	cyl(gas, "Guard", 0.12, 0.8, -2.9, 4.3, 23.6, DARK, {Material = METALM})
-	box(gas, "Chain", Vector3.new(1.7, 0.08, 0.06), -3, 2.3, 24.38, DARK, {Material = METALM})
-	box(gas, "Stripe", Vector3.new(0.9, 0.5, 0.03), -2.9, 1.9, 24.36, Color3.fromRGB(190, 48, 36))
-	blocker("GasBlock", X0, -2, 22.7, 24.6)
-
-	local soda = group("SodaCrates")
-	for i, c in ipairs({{-2.8, 0.55, 27, Color3.fromRGB(150, 36, 32)}, {-2.7, 1.55, 27.1, Color3.fromRGB(34, 76, 130)}, {-2.6, 0.55, 28.6, Color3.fromRGB(160, 130, 30)}}) do
-		local cf = at(c[1], c[2], c[3]) * CFrame.Angles(0, math.rad(i * 9 - 16), 0)
-		d(soda, "Crate", Vector3.new(1.6, 0.95, 1.4), cf, c[4], {Material = Enum.Material.Plastic, CastShadow = true})
-		d(soda, "Slot", Vector3.new(1.62, 0.22, 0.9), cf * at(0, 0.1, 0), DARK)
-		for k = 0, 2 do
-			d(soda, "Neck", Vector3.new(0.18, 0.3, 0.18), cf * at(-0.5 + k * 0.5, 0.6, (k % 2) * 0.4 - 0.2), Color3.fromRGB(70, 110, 80), {Material = Enum.Material.Glass, Transparency = 0.25})
+	yardPiece(group("Tree1"), "Tree", true, "Trunk")
+	blocker("TreeBlock", 6.9, 8.1, 35.0, 36.2)
+	for i, t in ipairs({{-1, 42, 100, 1.35}, {12.5, 44, 215, 1.6}, {23.5, 41.5, 320, 1.25}}) do
+		local tree = yardPiece(group("Tree" .. i + 1), "Tree", false, "Trunk")
+		if tree then
+			local lift = tree.Position.Y * t[4]
+			tree.Size *= t[4]
+			tree.CFrame = CFrame.new(t[1], lift, t[2]) * CFrame.Angles(0, math.rad(t[3]), 0) * tree.CFrame.Rotation
 		end
 	end
-	blocker("CrateBlock", X0, -1.7, 26.2, 29.4)
-
-	local tires = group("Tires")
-	local RUBBER = Color3.fromRGB(16, 16, 18)
-	for i = 0, 2 do
-		cyl(tires, "Tire", 0.65, 2.2, -2.7 + i * 0.08, 0.34 + i * 0.66, 31.4, RUBBER)
-	end
-	cyl(tires, "Hub", 0.02, 1, -2.54, 2, 31.4, Color3.fromRGB(40, 42, 44), {Material = METALM})
-	local lean = d(tires, "Tire", Vector3.new(0.65, 2.1, 2.1), at(-3.5, 1.05, 33.3) * CFrame.Angles(0, 0, math.rad(12)), RUBBER)
-	lean.Shape = Enum.PartType.Cylinder
-	blocker("TireBlock", X0, -1.5, 30.2, 34.4)
-
-	-- Carrito de compras volcado de lado
-	local cart = group("ShoppingCart")
-	local base = at(3.6, 1, 32.6) * CFrame.Angles(0, math.rad(32), 0) * CFrame.Angles(0, 0, math.rad(84))
-	local WIRE = Color3.fromRGB(128, 132, 136)
-	local function bar(size, offset)
-		d(cart, "Wire", size, base * CFrame.new(offset), WIRE, {Material = METALM})
-	end
-	for _, y in ipairs({-0.75, 0, 0.75}) do
-		for _, z in ipairs({-0.95, 0.95}) do
-			bar(Vector3.new(2.6, 0.08, 0.08), Vector3.new(0, y, z))
-		end
-	end
-	for _, x in ipairs({-1.3, -0.45, 0.45, 1.3}) do
-		bar(Vector3.new(0.08, 1.6, 0.08), Vector3.new(x, 0, -0.95))
-		bar(Vector3.new(0.08, 0.08, 1.9), Vector3.new(x, -0.75, 0))
-	end
-	d(cart, "Handle", Vector3.new(0.18, 0.18, 2.1), base * at(1.5, 0.9, 0), Color3.fromRGB(150, 36, 32), {Material = Enum.Material.Plastic})
-	for _, x in ipairs({-1, 1}) do
-		local wheel = d(cart, "Wheel", Vector3.new(0.18, 0.45, 0.45), base * at(x, -1.15, 0.8), RUBBER)
-		wheel.Shape = Enum.PartType.Cylinder
-	end
-	blocker("CartBlock", 2.2, 5, 31.4, 33.8, 2.2)
-	blocker("CartTop", 2.2, 5, 31.4, 33.8, H)
-end
-
----------------------------------------------------------------------
--- Tarimas y cajas junto al porton (tapan a medias el hueco)
----------------------------------------------------------------------
-do
-	local stack = group("Pallets")
-	for level = 0, 2 do
-		local y = 0.14 + level * 0.5
-		local turn = CFrame.Angles(0, math.rad(level * 7 - 6), 0)
-		local cf = at(31, y, 32) * turn
-		for i = -1, 1 do
-			d(stack, "Slat", Vector3.new(3, 0.14, 0.75), cf * at(0, 0.3, i * 1.05), Color3.fromRGB(132, 104, 70), {Material = PLANKM})
-			d(stack, "Block", Vector3.new(0.4, 0.3, 2.9), cf * at(i * 1.25, 0.08, 0), Color3.fromRGB(104, 80, 54), {Material = WOODM})
-		end
-	end
-	for i, c in ipairs({{30.5, 2.2, 31.4, 1.4}, {31.8, 2.1, 32.5, 1.2}, {30.7, 3.4, 31.6, 1}}) do
-		local cf = at(c[1], c[2], c[3]) * CFrame.Angles(0, math.rad(i * 27 - 40), 0)
-		d(stack, "Box", Vector3.new(c[4], c[4], c[4]), cf, CARDBOARD, {Material = CARDM, CastShadow = true})
-		d(stack, "Tape", Vector3.new(c[4] + 0.02, 0.03, 0.22), cf * at(0, c[4] / 2, 0), Color3.fromRGB(176, 150, 104))
-	end
-	blocker("PalletBlock", 29.4, X1, 30.4, 33.6)
-end
-
----------------------------------------------------------------------
--- Arboles y postes oscuros (uno adentro, junto a la esquina; el resto detras de la cerca)
----------------------------------------------------------------------
-do
-	local BARK = Color3.fromRGB(34, 28, 24)
-	for i, t in ipairs({{7.5, 35.6, 9}, {0, 41, 14}, {13, 43, 16}, {24, 40.5, 13}}) do
-		local tree = group("Tree" .. i)
-		cyl(tree, "Trunk", t[3], if i == 1 then 0.8 else 1.1, t[1], t[3] / 2, t[2], BARK, {Material = WOODM, CastShadow = i == 1})
-		for b = 1, 4 do
-			local a = math.rad(b * 93 + i * 31)
-			local from = Vector3.new(t[1], t[3] * 0.62 + b * t[3] * 0.08, t[2])
-			local dir = Vector3.new(math.cos(a), 0.75, math.sin(a) * 0.55).Unit
-			local len = if i == 1 then 2.4 else 4.2
-			d(tree, "Branch", Vector3.new(0.22, 0.22, len), CFrame.lookAt(from + dir * len / 2, from + dir * len), BARK, {Material = WOODM})
-		end
-	end
-	blocker("TreeBlock", 7, 8, 35.1, 36.1)
 	for _, x in ipairs({-3, 20}) do
 		local pole = group("Pole")
-		cyl(pole, "Pole", 18, 0.6, x, 9, 39, Color3.fromRGB(30, 28, 26), {Material = WOODM})
-		box(pole, "CrossArm", Vector3.new(2.2, 0.2, 0.2), x, 16.8, 39, BARK, {Material = WOODM})
+		cyl(pole, "Pole", 18, 0.6, x, 9, 39.6, Color3.fromRGB(30, 28, 26), {Material = WOODM})
+		box(pole, "CrossArm", Vector3.new(2.2, 0.2, 0.2), x, 16.8, 39.6, Color3.fromRGB(34, 28, 24), {Material = WOODM})
 	end
-	box(group("Wire"), "Cable", Vector3.new(23, 0.06, 0.06), 8.5, 16.9, 39, Color3.fromRGB(8, 8, 8))
+	box(group("Wire"), "Cable", Vector3.new(23, 0.06, 0.06), 8.5, 16.9, 39.6, Color3.fromRGB(8, 8, 8))
 end
 
 ---------------------------------------------------------------------
@@ -4367,7 +4183,6 @@ end
 ---------------------------------------------------------------------
 do
 	local weather = group("Weather")
-	box(weather, "Grate", Vector3.new(1.4, 0.04, 1.4), 16.5, 0.03, 34.5, DARK, {Material = Enum.Material.DiamondPlate})
 	local mouth = box(weather, "SteamMouth", Vector3.new(1, 0.1, 1), 16.5, 0.1, 34.5, DARK, {Transparency = 1})
 	local steam = Instance.new("ParticleEmitter")
 	steam.Name = "Steam"
@@ -4397,23 +4212,45 @@ do
 end
 
 ---------------------------------------------------------------------
--- Luces (2 en total): sodio sobre la puerta con sombra y una fria tenue al fondo. En Store.Lights para los apagones.
+-- Luces: la lampara de la puerta (con sombra, se mece con el viento), el poste frio del fondo y el neon de la tienda.
+-- Van en Store.Lights para que los apagones las alcancen. YardClient las anima en cada jugador (vaiven, fallas del neon,
+-- faros que pasan por la calle) y lee el atributo NeonMode de Store.Yard ("Lie": solo quedan prendidas L, I y E).
 ---------------------------------------------------------------------
 do
 	local fixtures = group("Fixtures")
-	box(fixtures, "LampHood", Vector3.new(1.3, 0.3, 0.9), 14.5, 10.45, Z0 + 0.45, DARK, {Material = METALM})
-	local bulb = deco(yardLights, "YardLampBulb", Vector3.new(0.7, 0.25, 0.45), Vector3.new(14.5, 10.18, Z0 + 0.55), Color3.fromRGB(255, 184, 96), {Material = Enum.Material.Neon, CastShadow = false})
+	yardPiece(fixtures, "LampArm")
+	yardPiece(fixtures, "LampShade")
+	yardPiece(fixtures, "LampPost", true)
+	yardPiece(fixtures, "NeonFrame")
+	local neon = group("Neon")
+	for _, name in ipairs({"NeonA", "NeonL", "NeonI", "NeonC", "NeonE", "NeonS"}) do
+		local tube = yardPiece(neon, name)
+		if tube then
+			tube.Material = Enum.Material.Neon
+			tube.Color = Color3.fromRGB(255, 62, 92)
+		end
+	end
+	local hours = yardPiece(neon, "Neon24")
+	if hours then
+		hours.Material = Enum.Material.Neon
+		hours.Color = Color3.fromRGB(110, 214, 255)
+	end
+
+	local bulb = deco(yardLights, "YardLampBulb", Vector3.new(0.42, 0.42, 0.42), Vector3.new(14.5, 10.44, Z0 + 1.76), Color3.fromRGB(255, 196, 112), {Material = Enum.Material.Neon, Shape = Enum.PartType.Ball, CastShadow = false})
 	local sodium = Instance.new("SpotLight")
 	sodium.Face = Enum.NormalId.Bottom
-	sodium.Angle = 140
-	sodium.Range = 38
-	sodium.Brightness = 4.6
+	sodium.Angle = 128
+	sodium.Range = 36
+	sodium.Brightness = 4.4
 	sodium.Color = Color3.fromRGB(255, 172, 84)
 	sodium.Shadows = true
 	sodium.Parent = bulb
-	cyl(fixtures, "LampPost", 8, 0.3, 16, 4, 36.6, DARK, {Material = METALM})
-	local far = deco(yardLights, "YardFarBulb", Vector3.new(0.45, 0.45, 0.45), Vector3.new(16, 8.2, 36.6), Color3.fromRGB(176, 204, 255), {Material = Enum.Material.Neon, Shape = Enum.PartType.Ball, CastShadow = false})
-	pointLight(far, 28, 1.5, Color3.fromRGB(140, 172, 232), false)
+
+	local far = deco(yardLights, "YardFarBulb", Vector3.new(0.4, 0.4, 0.4), Vector3.new(16, 8.42, 35.55), Color3.fromRGB(176, 204, 255), {Material = Enum.Material.Neon, Shape = Enum.PartType.Ball, CastShadow = false})
+	pointLight(far, 26, 1.25, Color3.fromRGB(140, 172, 232), false)
+
+	local glow = deco(yardLights, "YardNeonGlow", Vector3.new(0.4, 0.4, 0.4), Vector3.new(26.2, 8.4, Z0 + 1.6), Color3.fromRGB(255, 62, 92), {Transparency = 1, CastShadow = false})
+	pointLight(glow, 24, 2.6, Color3.fromRGB(255, 58, 96), false)
 end
 
 ---------------------------------------------------------------------
@@ -4430,7 +4267,7 @@ do
 	spot("YardIce", Vector3.new(29.4, 2.6, 26))
 	spot("YardCrate", Vector3.new(4, 0.5, 27))
 	spot("YardMeter", Vector3.new(21.2, 4, Z0 + 1.6))
-	spot("YardLamp", Vector3.new(14.5, 9.2, Z0 + 1.6))
+	spot("YardLamp", Vector3.new(14.5, 9.2, Z0 + 2.4))
 	spot("YardExit", Vector3.new(31, 0.5, Z1))
 	spot("YardExitHide", Vector3.new(31, 0.5, Z1 + 6))
 	for i, pos in ipairs({

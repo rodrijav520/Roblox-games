@@ -1,0 +1,4 @@
+# Pesados y se vuelven a generar con tools/yard (surfaces.py + yard.py); en el juego estan subidos (docs/ASSETS.md)
+YardGround.glb
+YardWalls.glb
+*.png

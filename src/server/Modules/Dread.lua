@@ -378,8 +378,13 @@ local function marker(name)
 	return m and m.CFrame
 end
 
+-- Al apagarse la lampara y el poste, del neon solo quedan prendidas L, I y E (lo pinta YardClient)
 local function yardLights(on)
 	local lights = workspace.Store:FindFirstChild("Lights")
+	local yard = workspace.Store:FindFirstChild("Yard")
+	if yard then
+		yard:SetAttribute("NeonMode", if on then nil else "Lie")
+	end
 	for _, name in ipairs({"YardLampBulb", "YardFarBulb"}) do
 		local bulb = lights and lights:FindFirstChild(name, true)
 		if bulb then

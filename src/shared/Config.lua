@@ -202,6 +202,9 @@ Config.Siege = {
 
 -- Sustos sueltos de la noche (Dread): segundos entre uno y otro, y probabilidad de susto al salir al patio
 Config.Dread = {Gap = {34, 62}, FasterPerNight = 3, Outdoor = 0.62, Silhouette = 0.45}
+-- Luz del patio (YardClient): vaiven de la lampara en grados, segundos entre fallas del neon y entre carros que pasan,
+-- y que tan seguido el neon se queda en "LIE" o los faros encuentran a alguien parado detras de la cerca
+Config.Yard = {LampSwing = 7, NeonEvery = {9, 22}, NeonLieChance = 0.45, CarEvery = {22, 46}, CarGuestChance = 0.4}
 Config.ResumeTime = 3.5          -- respiro despues de una persecucion antes de que todo siga
 
 -- Linterna

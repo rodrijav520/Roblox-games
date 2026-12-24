@@ -416,7 +416,12 @@ local function carry(job, o)
 	end
 end
 
--- Tapa del contenedor: la bisagra esta en la orilla de atras (+Z)
+-- Las mallas importadas llegan giradas media vuelta: 1 si el Z de la pieza es el del mapa, -1 si va al reves
+local function facingSign(cf)
+	return if cf.LookVector.Z > 0 then -1 else 1
+end
+
+-- Tapa del contenedor: la bisagra esta en la orilla de atras (+Z del mapa)
 local function setLid(open)
 	local lid = find("Yard", "Dumpster", "Lid")
 	if not lid then
@@ -427,8 +432,8 @@ local function setLid(open)
 		closed = lid.CFrame
 		lid:SetAttribute("ClosedCFrame", closed)
 	end
-	local half = lid.Size.Z / 2
-	local goal = if open then closed * CFrame.new(0, 0, half) * CFrame.Angles(math.rad(100), 0, 0) * CFrame.new(0, 0, -half) else closed
+	local half = lid.Size.Z / 2 * facingSign(closed)
+	local goal = if open then closed * CFrame.new(0, 0, half) * CFrame.Angles(math.rad(100) * facingSign(closed), 0, 0) * CFrame.new(0, 0, -half) else closed
 	sound(lid, if open then "DoorOpen" else "DoorClose", {Volume = 0.45, PlaybackSpeed = 0.75})
 	TweenService:Create(lid, TweenInfo.new(0.4, Enum.EasingStyle.Quad), {CFrame = goal}):Play()
 end
@@ -583,7 +588,7 @@ builders.Meter = {
 					lever:SetAttribute("RestCFrame", rest)
 				end
 				local half = lever.Size.Y / 2
-				local down = rest * CFrame.new(0, -half, 0) * CFrame.Angles(math.rad(125), 0, 0) * CFrame.new(0, half, 0)
+				local down = rest * CFrame.new(0, -half, 0) * CFrame.Angles(math.rad(125) * facingSign(rest), 0, 0) * CFrame.new(0, half, 0)
 				TweenService:Create(lever, TweenInfo.new(0.18, Enum.EasingStyle.Back), {CFrame = down}):Play()
 				task.delay(4, function()
 					TweenService:Create(lever, TweenInfo.new(0.6), {CFrame = rest}):Play()
