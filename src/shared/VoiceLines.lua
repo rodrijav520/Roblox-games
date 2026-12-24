@@ -448,4 +448,9 @@ VoiceLines.Index = {
 
 -- END GENERATED
 
+-- Voces de la ronda 13 (tools/voice/nuevas.py): la carta por reglas, los cuatro vecinos nuevos, los Copycats, el telefono y las
+-- cinematicas. Lo escribe tools/sound/ids.py. Se piden por id.
+-- BEGIN NUEVAS
+-- END NUEVAS
+
 return VoiceLines

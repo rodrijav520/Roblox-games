@@ -37,7 +37,7 @@ root.CFrame = CFrame.new(0, 3, 0)
 root.Anchored = true
 root.CanCollide, root.CanQuery, root.CanTouch, root.CastShadow = false, false, false, false
 root.Parent = model
-local TURN = CFrame.Angles(0, math.pi, 0) -- el GLB llega mirando a +Z
+local TURN = CFrame.identity -- el importador ya gira la malla: su frente queda en -Z
 local world, offset, made, missing, joints = {}, {}, {}, {}, 0
 local function v(t)
 	return Vector3.new(t[1], t[2], t[3])

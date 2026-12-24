@@ -30,6 +30,20 @@ local roomSound = Sounds.Loop("RoomTone") -- motores y aire de una tienda cerrad
 -- Capa grave que solo aparece cuando sube la tension
 local deepSound = Sounds.Loop("AmbientDrone", nil, {PlaybackSpeed = 0.55, Volume = 0})
 
+-- En celular, la mitad de gotas: desde la ventanilla casi no se nota y son cientos de particulas menos
+if game:GetService("UserInputService").PreferredInput == Enum.PreferredInput.Touch then
+	task.spawn(function()
+		local street = workspace:WaitForChild("Street", 30)
+		for _, root in ipairs({street, workspace:WaitForChild("Store", 30)}) do
+			for _, d in ipairs(root:GetDescendants()) do
+				if d:IsA("ParticleEmitter") and (d.Name == "Drizzle" or d.Name == "Splashes") then
+					d.Rate *= 0.5
+				end
+			end
+		end
+	end)
+end
+
 local buzz = nil
 local lampLight = nil
 local tubeHum, tubeLight = nil, nil -- el zumbido del tubo viejo (se arma mas abajo)

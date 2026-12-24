@@ -92,7 +92,7 @@ def field_mesh(fn, lo, hi, vox):
     g = openvdb.FloatGrid(3 * vox)
     g.copyFromArray(A)
     pts, quads = g.convertToQuads(isovalue=0.0)
-    return pts * vox + lo, quads
+    return pts * vox + lo, quads[:, ::-1]      # convertToQuads las deja mirando hacia adentro: en Roblox se veia el modelo por dentro
 
 def normals_of(fn, P, e=.012):
     g = np.stack([fn(P + V(*(e if i == j else 0 for j in range(3)))) - fn(P - V(*(e if i == j else 0 for j in range(3)))) for i in range(3)], 1)

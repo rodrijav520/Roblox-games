@@ -3184,7 +3184,7 @@ local function printedRow(parent, kind, cx, s, y, z0, z1, level)
 					local x = cx + s * (1.1 - size.Z / 2 - (row - 1) * (size.Z + 0.03) - rnd() * 0.05)
 					local at = Vector3.new(x, y + size.Y / 2, z + size.X / 2)
 					local unit = mesh11(parent, name, kind .. "Pack", size, CFrame.lookAt(at, at + Vector3.new(s, 0, 0)) * CFrame.Angles(0, (rnd() - 0.5) * 0.12, 0))
-					unit.CastShadow = row == 1
+					unit:SetAttribute("NoShadow", row > 1 or nil) -- las filas de atras no se ven: su sombra tampoco (pase de sombras, abajo)
 				end
 			end
 		end
@@ -3974,7 +3974,7 @@ for _, p in ipairs(store:GetDescendants()) do
 	if p:IsA("BasePart") and not p:IsDescendantOf(wear) and not p:IsDescendantOf(productFolder) and not p:IsDescendantOf(stockFolder) then
 		local s = p.Size
 		local area = math.max(s.X * s.Y, s.Y * s.Z, s.X * s.Z)
-		p.CastShadow = area >= 0.6 and p.Transparency < 0.5 and p.Material ~= Enum.Material.Neon
+		p.CastShadow = area >= 0.6 and not p:GetAttribute("NoShadow") and p.Transparency < 0.5 and p.Material ~= Enum.Material.Neon
 	end
 end
 

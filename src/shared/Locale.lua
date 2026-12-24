@@ -542,6 +542,7 @@ local ES = {
 	["Hold on until 5 AM"] = "Aguanta hasta las 5 AM",
 	["Then you can go home."] = "Después te vas a casa.",
 	["READ ME"] = "LÉEME",
+	["Music: Kevin MacLeod (incompetech.com), CC BY 4.0"] = "Música: Kevin MacLeod (incompetech.com), CC BY 4.0",
 	["You can't reach the window from out here."] = "Desde aquí afuera no alcanzas la ventanilla.",
 	["Note in the cart"] = "Nota en el carrito",
 	["If you hear the gate rattle three times, come back inside. I mean it.\n\n- Alice"] = "Si oyes que el portón se sacude tres veces, vuelve adentro. Va en serio.\n\n- Alice",
