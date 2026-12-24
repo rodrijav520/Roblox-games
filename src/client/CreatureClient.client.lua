@@ -5,6 +5,7 @@
 -- Tambien mueve a las mascotas: siguen a su dueno sin pasar por la red (antes las arrastraba el servidor a saltos).
 
 local CollectionService = game:GetService("CollectionService")
+local ContentProvider = game:GetService("ContentProvider")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -12,6 +13,17 @@ local RunService = game:GetService("RunService")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local CreatureRig = require(Shared:WaitForChild("CreatureRig"))
 local Sounds = require(Shared:WaitForChild("Sounds"))
+
+-- Las texturas de los monstruos se piden desde el arranque: sin esto salian blancos los primeros segundos
+task.spawn(function()
+	local assets = ReplicatedStorage:WaitForChild("Assets", 30)
+	local creatures = assets and assets:WaitForChild("Creatures", 15)
+	if creatures then
+		for _, model in ipairs(creatures:GetChildren()) do
+			ContentProvider:PreloadAsync(model:GetDescendants())
+		end
+	end
+end)
 
 local FAR = 130           -- mas lejos que esto no se anima
 local rigs = {}           -- [modelo] = rig (monstruos)

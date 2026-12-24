@@ -14,6 +14,10 @@ local old = folder:FindFirstChild(NAME)
 if old then
 	old:Destroy()
 end
+local BASE = {
+	Tomas = Color3.fromRGB(30, 28, 33), Pete = Color3.fromRGB(44, 41, 37), PeteHead = Color3.fromRGB(129, 122, 106),
+	Carla = Color3.fromRGB(26, 22, 25), CarlaHead = Color3.fromRGB(140, 130, 122),
+}
 local REACH = {Carla = {LowerMid = 3.55, LowerLeg = 3.75}}
 local meshes = {}
 for _, d in src:GetDescendants() do
@@ -80,7 +84,8 @@ while #left > 0 do
 					w.C0 = offset[e.Parent]:Inverse() * offset[e.Name]
 					w.Parent = p
 				else
-					p.Color = Color3.new(1, 1, 1)
+					-- Mientras la textura carga se ve este color: nunca blanco
+					p.Color = BASE[NAME .. "Head"] and e.Name == "Head" and BASE[NAME .. "Head"] or BASE[NAME] or Color3.new(1, 1, 1)
 					p.Material = Enum.Material.SmoothPlastic
 					local m = Instance.new("Motor6D")
 					m.Name = e.Name

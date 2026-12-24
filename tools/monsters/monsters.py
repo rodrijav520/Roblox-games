@@ -192,7 +192,7 @@ def dark_skin(base, hi, seed, fade=None):
 
 # ================================================================= TOMAS: masa negra, hombros sobre la cabeza
 def tomas():
-    ink, ink2 = (5, 5, 7), (34, 32, 38)
+    ink, ink2 = (17, 16, 20), (92, 86, 98)
     R = np.random.default_rng(3)
     # tiras que envuelven el cuerpo, como raices o tela retorcida
     def wrap(P, seed, k=1.0):
@@ -224,7 +224,7 @@ def tomas():
         d = smin(d, ell(P, (0, -.35, -.42), (.42, .36, .4)), .18)
         for s in (-1, 1): d = smin(d, cap(P, (.3 * s, 0, .55), (.52 * s, .2, 1.05), .13, .025), .12)
         return d + wrap(P, 3, .55)
-    part('Head', head, dark_skin((5, 5, 6), (30, 29, 33), 3), (-1, -1.1, -1.1), (1, .95, 1.35), .035, 900, 'UpperTorso', (0, -.62, 2.35))
+    part('Head', head, dark_skin((13, 12, 15), (78, 73, 84), 3), (-1, -1.1, -1.1), (1, .95, 1.35), .035, 900, 'UpperTorso', (0, -.62, 2.35))
     # cara garabateada: ojos y sonrisa a rayones, chueca
     def on_face(x, z): return -.2 - .60 * math.sqrt(max(.03, 1 - (x / .70) ** 2 - ((z - .08) / .82) ** 2)) - .02
     strokes = []
