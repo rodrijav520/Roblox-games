@@ -800,8 +800,8 @@ local function openPendingNote()
 end
 
 Remotes.Note.OnClientEvent:Connect(function(title, text)
-	if lastState and lastState.Chase == true then
-		return -- con un monstruo adentro no se lee nada
+	if lastState and lastState.Phase == "Night" and lastState.Chase == true then
+		return -- con un monstruo adentro no se lee nada (la del final si: ya termino la noche)
 	end
 	if cinematicPlaying() or (recap and recap:IsOpen()) then
 		pendingNote = {Title = title, Text = text}

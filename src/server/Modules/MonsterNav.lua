@@ -1465,7 +1465,7 @@ function MonsterNav.ClimbIn(actor, land, dir, o)
 end
 
 -- Se va por encima de la cerca desde donde este. speed 1 = normal
-function MonsterNav.ClimbOut(actor, pos, facing, speed)
+function MonsterNav.ClimbOut(actor, pos, facing, speed, pose)
 	speed = speed or 1
 	local outward = Vector3.new(0, 0, 1)
 	pos = flat(pos)
@@ -1478,7 +1478,7 @@ function MonsterNav.ClimbOut(actor, pos, facing, speed)
 				best = c
 			end
 		end
-		pos, heading = MonsterNav.Walk(actor, pos, facing, Vector3.new(best, 0, 34.4), 11 * speed, {Time = 7, Reach = 1.2})
+		pos, heading = MonsterNav.Walk(actor, pos, facing, Vector3.new(best, 0, 34.4), 11 * speed, {Time = 7, Reach = 1.2, Pose = pose})
 		x = pos.X
 	end
 	local top = face(Vector3.new(x, FENCE_TOP, FENCE_Z), outward)
@@ -1497,7 +1497,7 @@ function MonsterNav.Leave(actor, pos, facing, fix, o)
 	local region = StoreService.RegionOf(pos)
 	if region == "Yard" then
 		-- Se quedo afuera (le cerraron la puerta): se va por la cerca. Antes se desvanecia en un apagon
-		MonsterNav.ClimbOut(actor, pos, facing, math.clamp((o.Speed or 12) / 12, 0.8, 1.6))
+		MonsterNav.ClimbOut(actor, pos, facing, math.clamp((o.Speed or 12) / 12, 0.8, 1.6), o.Pose)
 		return
 	end
 	if region and region ~= "Shop" and region ~= "Yard" and not StoreService.IsDoorOpen(region) then

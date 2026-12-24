@@ -428,6 +428,8 @@ local function startChase(reason, duration, speed, forced)
 			else
 				setMessage(name .. " left... for now.")
 			end
+		else
+			requestBroadcast()
 		end
 	end)
 	if not started then
@@ -684,7 +686,9 @@ end)
 local introWatching = {} -- [userId] = true: todavia ve la cinematica inicial (modo rapido)
 ReadyEvent.OnServerEvent:Connect(function(player, what)
 	if what == "Intro" then
-		introWatching[tostring(player.UserId)] = nil
+		if state.Phase == "Briefing" and PlayerService.Allow(player, "ReadyIntro", 0.5) then
+			introWatching[tostring(player.UserId)] = nil
+		end
 		return
 	end
 	if not PlayerService.Allow(player, "Ready", 0.5) then
@@ -1560,9 +1564,16 @@ local function runMatch(mode, gameMode)
 	local left = Config.BriefingTime
 	-- Modo rapido: todos ven la historia y la cuenta espera a que termine el ultimo (o a que pase el tope)
 	table.clear(introWatching)
-	if not endless then
+	local seen = {}
+	local function addWatchers() -- tambien quien entra a media cuenta: su pantalla pone la cinematica igual
+		if endless then
+			return
+		end
 		for _, player in ipairs(PlayerService.MatchPlayers()) do
-			introWatching[tostring(player.UserId)] = true
+			local key = tostring(player.UserId)
+			if not seen[key] then
+				seen[key], introWatching[key] = true, true
+			end
 		end
 	end
 	local introUntil = os.clock() + Config.IntroMaxTime
@@ -1581,6 +1592,8 @@ local function runMatch(mode, gameMode)
 		if #PlayerService.MatchPlayers() == 0 then
 			return
 		end
+		addWatchers()
+		state.WaitingIntro = watching()
 		state.BriefingLeft = math.ceil(left)
 		state.PlayerCount = #PlayerService.MatchPlayers()
 		state.Message = "Read the rules and the tab book, then press Ready."
@@ -1591,6 +1604,7 @@ local function runMatch(mode, gameMode)
 		end
 	end
 	state.BriefingLeft = 0
+	state.WaitingIntro = false
 	state.Ready = {}
 
 	local n = debugStartNight or 1

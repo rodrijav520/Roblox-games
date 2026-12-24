@@ -604,6 +604,8 @@ function Letter:Update(state)
 		self.Status.Text = string.format("The shift starts in %d:%02d", left // 60, left % 60)
 	elseif count >= total then
 		self.Status.Text = string.format("Everyone is ready (%d/%d)", count, total)
+	elseif state.WaitingIntro and total > 1 then
+		self.Status.Text = "Waiting for your group..."
 	elseif left > 0 then
 		self.Status.Text = string.format("%d/%d ready  ·  starts in %d:%02d", count, total, left // 60, left % 60)
 	else
