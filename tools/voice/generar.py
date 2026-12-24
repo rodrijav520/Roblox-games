@@ -1,7 +1,8 @@
 # Genera las voces de nuevas.py con Chatterbox Multilingual en la tarjeta grafica (cabe en 4 GB). Se corre con el Python de su
 # propio entorno (ver README de tools/voice):
 #   .venv/Scripts/python.exe generar.py <en|es> <carpeta de pesos> <carpeta de referencias> [ids...]
-# Deja voice/bruto/<idioma>_<id>.wav; los que ya existen no se repiten (borrar el archivo para otra toma).
+# Deja voice/bruto/<idioma>_<id>.wav; los que ya existen no se repiten. Si una frase no se entiende: TOMAS=4 generar.py es . . <id>
+# hace cuatro tomas en voice/tomas/ y elegir.py se queda con la que mejor se entiende.
 import sys, os, time, json, warnings; warnings.filterwarnings('ignore')
 import torch, soundfile as sf
 from pathlib import Path
@@ -15,7 +16,10 @@ here = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, here)
 from nuevas import CAST, LINES
 lang, W, REF, only = sys.argv[1], Path(sys.argv[2]), Path(sys.argv[3]), sys.argv[4:]
 OUT = os.path.join(here, 'voice', 'bruto'); os.makedirs(OUT, exist_ok=True); dev = 'cuda'
-todo = [l for l in LINES if (not only or l[0] in only) and not os.path.exists(os.path.join(OUT, '%s_%s.wav' % (lang, l[0])))]
+TOMAS = int(os.environ.get('TOMAS', 0))
+if TOMAS: OUT = os.path.join(here, 'voice', 'tomas'); os.makedirs(OUT, exist_ok=True)
+name = lambda lid, k: '%s_%s%s.wav' % (lang, lid, '@%d' % k if TOMAS else '')
+todo = [l for l in LINES if (not only or l[0] in only) and (TOMAS or not os.path.exists(os.path.join(OUT, name(l[0], 0))))]
 todo.sort(key=lambda l: l[1])      # por hablante: la referencia se prepara una sola vez
 if not todo: sys.exit(print('nada pendiente'))
 t0 = time.time()
@@ -43,8 +47,9 @@ for l in todo:
     p = REF / (c[lang] + '_enhanced.wav')
     if not p.exists(): p = REF / (c[lang] + '.wav')
     if voz != who: m.prepare_conditionals(str(p), exaggeration=ex); voz = who
-    torch.manual_seed(7 + sum(map(ord, lid)))
-    with torch.inference_mode(), torch.autocast('cuda', dtype=torch.float16):
-        w = m.generate(text, language_id=lang, exaggeration=ex, cfg_weight=c['cfg'], temperature=.7)
-    x = w.squeeze().float().cpu().numpy(); sf.write(os.path.join(OUT, '%s_%s.wav' % (lang, lid)), x, m.sr)
-    print('%s %s %.1f s de voz en %.1f s' % (lang, lid, len(x) / m.sr, time.time() - t1), flush=True)
+    for k in range(max(1, TOMAS)):
+        t1 = time.time(); torch.manual_seed(7 + sum(map(ord, lid)) + 1000 * k)
+        with torch.inference_mode(), torch.autocast('cuda', dtype=torch.float16):
+            w = m.generate(text, language_id=lang, exaggeration=ex, cfg_weight=c['cfg'], temperature=.7)
+        x = w.squeeze().float().cpu().numpy(); sf.write(os.path.join(OUT, name(lid, k)), x, m.sr)
+        print('%s %s %d %.1f s de voz en %.1f s' % (lang, lid, k, len(x) / m.sr, time.time() - t1), flush=True)

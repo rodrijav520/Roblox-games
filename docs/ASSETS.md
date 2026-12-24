@@ -133,9 +133,11 @@ Se generan por código, se suben con `node tools/studio-bridge/subir.js Nombre=r
 
 | Modelo | Asset id |
 |---|---|
-| Tomas | 95980371164568 |
-| Pete | 76975131013585 |
-| Carla | 101641979124792 |
+| Tomas | 112916279731406 |
+| Pete | 86021701836505 |
+| Carla | 85430729391665 |
+| Dog (mascota) | 71116120482183 |
+| Cat (mascota) | 133733620542540 |
 
 **Muebles** (`Assets.Shop12`). Generar: `tools/props/props.py`.
 
