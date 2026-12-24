@@ -133,7 +133,7 @@ Se generan por código, se suben con `node tools/studio-bridge/subir.js Nombre=r
 
 | Modelo | Asset id |
 |---|---|
-| Tomas | 112916279731406 |
+| Tomas | 122066774807300 |
 | Pete | 86021701836505 |
 | Carla | 85430729391665 |
 | Dog (mascota) | 71116120482183 |
@@ -157,6 +157,6 @@ Se generan por código, se suben con `node tools/studio-bridge/subir.js Nombre=r
 | YardWalls | Muros, pared de la tienda y cerca | 101104330132251 |
 | YardBin | Contenedor, tapa, bolsas, llantas, tarimas | 106500670872928 |
 | YardWall | Aire acondicionado, medidor, palanca, canaleta, escalera, lámpara, poste, base del neón | 95159144848766 |
-| YardJunk | Tanque, cajas de refresco, carrito, árbol, portón, rejas, basura | 116617781830443 |
+| YardJunk | Tanque, cajas de refresco, carrito, árbol, portón (hoja aparte, `GateLeaf`), rejas, basura | 97618949558998 |
 | YardNeon | Letras del letrero, una por una | 103183140012635 |
 | YardKit | Bolsa, caja y hielo que se llevan en las manos | 87755217400829 |

@@ -26,7 +26,11 @@
 
 **Cinemática final** (`UI/Ending`). La cuenta Mr. Frank, el cartero: conoció a los tres y la noche que tocaron todas las puertas también los oyó y no abrió. Al amanecer se van con la luz.
 
-**Patio** (`YardScares`). Vigila a quien sale, sea por una tarea o por curiosidad, y sube con el tiempo: a los 6 s, cosas que se mueven solas (el carrito trae una nota, la basura regresa, el neón dice ICE); a los 24 s, alguien (un brazo de más en el árbol, tres carros que lo muestran más cerca, la lámpara que barre, cierran desde adentro, suena el teléfono de la tienda); a los 65 s, el portón. Ningún monstruo aparece ni se borra: entran y salen trepando la cerca, por el portón o por la tienda. Nada de eso atrapa. Números en `Config.YardWatch`.
+**Patio** (`YardScares`). Vigila a quien sale, sea por una tarea o por curiosidad, y sube con el tiempo: a los 6 s, cosas que se mueven solas (el carrito trae una nota, la basura regresa, el neón dice ICE); a los 24 s, alguien (un brazo de más en el árbol, tres carros que lo muestran más cerca, la lámpara que barre, cierran desde adentro, suena el teléfono de la tienda); a los 65 s, el portón. Ningún monstruo aparece ni se borra: entran y salen trepando la cerca, por el portón o por la tienda. Nada de eso atrapa. Números en `Config.YardWatch`. El portón tiene hoja con bisagra (`GateLeaf`): se abre solo hacia lo oscuro, sale Tomas, y se cierra cuando se va.
+
+**Voces, cómo se revisaron.** Cada frase se transcribe y se compara con su texto (`tools/voice/elegir.py`). Las siete dudosas en español se repitieron cuatro veces y quedó la que mejor se entiende. Falta que una persona las oiga.
+
+**Memoria de la PC (7.4 GB).** Studio, Blender y el modelo de voz van de uno en uno. Al juntarlos se trabó la tarjeta de video y hubo que reiniciar. Mientras estuvo mal, Tomas se veía blanco en Studio; con la PC reiniciada las mismas texturas se ven bien.
 
 **Otros arreglos.** Un monstruo encerrado en el patio se desvanecía; ahora se va por la cerca. Desde el patio ya no se puede vender ni bajar la cortina. Menos sombras escondidas y la mitad de gotas de lluvia en celular.
 
