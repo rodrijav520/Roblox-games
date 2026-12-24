@@ -695,7 +695,7 @@ def g_junk(a):
     tree("Tree", m["bark"], 7.5, 35.6, 9.5, 5)
 
     # porton de lamina con cadena, y sus postes
-    K = "Gate"
+    # La hoja va aparte y cerrada: en el juego gira sobre su bisagra (29.1, Z1) y se queda entreabierta
     since = len(P.PARTS)
     v_, f_, n = [], [], 60
     for i in range(n + 1):
@@ -706,14 +706,15 @@ def g_junk(a):
         for j in range(3):
             q = (i * 4 + j, i * 4 + j + 1, (i + 1) * 4 + j + 1, (i + 1) * 4 + j)
             f_ += [q, tuple(reversed(q))]
-    P.obj(K, v_, f_, m["iron"], smooth=False)
+    P.obj("GateLeaf", v_, f_, m["iron"], smooth=False)
     for yy in (0.6, 4.3, 8.1):
-        Bx(K, m["dark"], (1.3, yy, -0.1), (2.6, 0.18, 0.1), 0.01)
-    Tu(K, m["dark"], [(0.1, 0.65, -0.12), (2.5, 4.25, -0.12)], 0.06, 4)
-    Tu(K, m["dark"], [(0.1, 4.35, -0.12), (2.5, 8.05, -0.12)], 0.06, 4)
-    Tu(K, m["steel"], [(2.45, 4.5, -0.15), (2.66, 4.3, -0.25), (2.58, 3.8, -0.2), (2.62, 3.3, -0.24)], 0.05, 5, 4)
-    Bx(K, m["yellow"], (2.62, 3.12, -0.24), (0.26, 0.28, 0.12), 0.03)
-    move(since, at(29.1, 0, Z1, 38))
+        Bx("GateLeaf", m["dark"], (1.3, yy, -0.1), (2.6, 0.18, 0.1), 0.01)
+    Tu("GateLeaf", m["dark"], [(0.1, 0.65, -0.12), (2.5, 4.25, -0.12)], 0.06, 4)
+    Tu("GateLeaf", m["dark"], [(0.1, 4.35, -0.12), (2.5, 8.05, -0.12)], 0.06, 4)
+    Tu("GateLeaf", m["steel"], [(2.45, 4.5, -0.15), (2.66, 4.3, -0.25), (2.58, 3.8, -0.2), (2.62, 3.3, -0.24)], 0.05, 5, 4)
+    Bx("GateLeaf", m["yellow"], (2.62, 3.12, -0.24), (0.26, 0.28, 0.12), 0.03)
+    move(since, at(29.1, 0, Z1))
+    K = "Gate"
     for px in (29.0, 32.8):
         Bx(K, m["dark"], (px, 4.7, Z1), (0.34, 9.4, 0.34), 0.03)
         Bx(K, m["conc"], (px, 0.1, Z1), (0.8, 0.3, 0.8), 0.06)
@@ -793,7 +794,7 @@ def g_junk(a):
                 fs.append(q)
                 uv.append([((t // (nn + 1)) / nn, 1 - (t % (nn + 1)) / nn) for t in q])
         P.obj(Q, [B(M_ @ v) for v in vs], fs, m["paper"], uv)
-    return ["GasTank", "SodaCrates", "ShoppingCart", "Tree", "Gate", "Drain", "Debris"]
+    return ["GasTank", "SodaCrates", "ShoppingCart", "Tree", "Gate", "GateLeaf", "Drain", "Debris"]
 
 
 def g_kit(a):
@@ -898,7 +899,7 @@ def main():
         for n, o in pieces.items():
             for x in objs:
                 x.hide_render = x is not o
-            yaw = 25 if o.name in ("Dumpster", "Lid", "Bags", "Pallets", "Gate") else 205
+            yaw = 25 if o.name in ("Dumpster", "Lid", "Bags", "Pallets", "Gate", "GateLeaf") else 205
             P.shoot([o], n, [("ver", yaw, 20)])
             for x in [x for x in bpy.data.objects if x.type in ("LIGHT", "CAMERA")]:
                 bpy.data.objects.remove(x)

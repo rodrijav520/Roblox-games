@@ -4126,6 +4126,14 @@ do
 	end
 	yardPiece(walls, "Fence", true, "Planks")
 	yardPiece(walls, "Gate", true)
+	-- La hoja cuelga de su bisagra, entreabierta. YardScares la gira (atributos Hinge y Closed)
+	local leaf = yardPiece(walls, "GateLeaf", true)
+	if leaf then
+		local hinge = CFrame.new(29.1, 0, Z1)
+		leaf:SetAttribute("Hinge", hinge)
+		leaf:SetAttribute("Closed", hinge:ToObjectSpace(leaf.CFrame))
+		leaf.CFrame = hinge * CFrame.Angles(0, math.rad(38), 0) * leaf:GetAttribute("Closed")
+	end
 	-- Detras del porton, un hueco oscuro que dobla la esquina
 	local BLACK = Color3.fromRGB(9, 9, 11)
 	dslab(walls, "AlcoveFloor", 28.5, 34, -0.3, 0, Z1, 45, BLACK, {Material = Enum.Material.Asphalt})

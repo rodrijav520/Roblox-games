@@ -434,7 +434,7 @@ SCARES.Fence = {Tier = 1, Run = function(entry, ctx)
 	if not cf then
 		return false
 	end
-	local spot = cf.Position
+	local spot = V(cf.X, cf.Y, math.max(cf.Z, 39.6)) -- separado de los tablones: el cuerpo no puede atravesarlos
 	local kind = if ctx.Night >= 2 then "Smiler" else "MrBag"
 	local actor = actorOf(kind)
 	local feet = face(flat(spot) + V(0, spot.Y - 9.2, 0), entry.Root.Position - spot)
@@ -786,7 +786,23 @@ end}
 ---------------------------------------------------------------------
 -- 11. El porton: tres sacudidas y sale alguien. El aviso de la nota del carrito
 ---------------------------------------------------------------------
+-- La hoja gira sobre su bisagra. Grados: 38 = entreabierta hacia el patio, como siempre; -92 = abierta hacia lo oscuro
+local AJAR, WIDE = 38, -92
+local function swingGate(leaf, degrees, seconds)
+	local hinge, closed = leaf:GetAttribute("Hinge"), leaf:GetAttribute("Closed")
+	local from = leaf:GetAttribute("Angle") or AJAR
+	leaf:SetAttribute("Angle", degrees)
+	local t0 = os.clock()
+	repeat
+		RunService.Heartbeat:Wait()
+		local k = math.min(1, (os.clock() - t0) / seconds)
+		local e = k * k * (3 - 2 * k)
+		leaf.CFrame = hinge * CFrame.Angles(0, math.rad(from + (degrees - from) * e), 0) * closed
+	until k >= 1
+end
+
 SCARES.Gate = {Tier = 3, Once = true, Run = function(entry, ctx)
+	local leaf = yardPart("Fence", "GateLeaf")
 	local gate = yardPart("Fence", "Gate")
 	if not gate then
 		return false
@@ -794,7 +810,7 @@ SCARES.Gate = {Tier = 3, Once = true, Run = function(entry, ctx)
 	local far = workspace.Store.Lights:FindFirstChild("YardFarBulb", true)
 	for i = 1, 3 do
 		Sounds.Play("MetalPound", gate, {Volume = 0.35 + i * 0.18, PlaybackSpeed = 0.9, Duration = 0.9})
-		task.spawn(MonsterNav.Shake, gate, 0.7, 0.05 + i * 0.05)
+		task.spawn(MonsterNav.Shake, leaf or gate, 0.7, 0.05 + i * 0.05)
 		if i == 2 and far then
 			Sounds.Play("Zap", far, {Volume = 0.4})
 		end
@@ -802,6 +818,15 @@ SCARES.Gate = {Tier = 3, Once = true, Run = function(entry, ctx)
 			glance(e, gate.Position + V(0, 1, 0), 1, 0.35 + i * 0.15)
 		end
 		if not pause(ctx, 3.6) then
+			return true
+		end
+	end
+	-- Se abre sola hacia lo oscuro y no sale nadie. Un segundo despues, si
+	if leaf then
+		Sounds.Play("DoorOpen", gate, {Volume = 0.9, PlaybackSpeed = 0.55})
+		swingGate(leaf, WIDE, 2.4)
+		if not pause(ctx, 1.1) then
+			swingGate(leaf, AJAR, 0.8)
 			return true
 		end
 	end
@@ -870,9 +895,12 @@ SCARES.Gate = {Tier = 3, Once = true, Run = function(entry, ctx)
 			{At = face(mouth, V(0, 0, 1)), T = 0.8, Pose = {Crouch = 0.8}},
 			{At = face(hiding, V(0, 0, 1)), T = 1, Pose = {Crouch = 0.9}},
 		})
-		Sounds.Play("MetalKnock", gate, {Volume = 0.6, PlaybackSpeed = 0.8})
 	end)
 	actor.Destroy()
+	if leaf then
+		swingGate(leaf, AJAR, 0.7)
+		Sounds.Play("MetalHit", gate, {Volume = 0.7, PlaybackSpeed = 0.8})
+	end
 	lights(true)
 	if not ok then
 		warn("YardScares gate: " .. tostring(err))
