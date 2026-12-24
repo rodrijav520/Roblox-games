@@ -1,6 +1,6 @@
 # Patio trasero (Store.Yard) modelado por codigo, ya en las medidas y el lugar que ocupa en el juego.
-#   blender -b -P tools/yard/yard.py -- ground|walls|bin|wall|junk|neon [preview]
-# ground y walls usan las texturas de tools/yard/surfaces.py (correrlo antes). bin, wall y junk se hornean aqui.
+#   blender -b -P tools/yard/yard.py -- ground|walls|bin|wall|junk|neon|kit [preview]
+# ground y walls usan las texturas de tools/yard/surfaces.py (correrlo antes). bin, wall, junk y kit se hornean aqui.
 # Deja docs/modelos/yard/<Grupo>.glb y .json (centro y tamano de cada pieza en coordenadas del mapa).
 # Los puntos se escriben en ejes de Roblox (X derecha, Y arriba, Z hacia el fondo) y se pasan a Blender con B().
 import bpy, bmesh, json, math, os, random, sys
@@ -243,6 +243,7 @@ def arts():
         "dial": A("dial", 512, 512, Wh, [("disc", 256, 256, 250, (60, 62, 62)), ("disc", 256, 256, 232, Wh), ("rect", 256, 330, 260, 74, Bk), ("text", 256, 330, 60, "0 4 1 7 9", Wh, "mono", 240), ("text", 256, 222, 34, "KILOWATT HOURS", Bk, "bold", 300), ("rect", 256, 150, 300, 12, (120, 120, 118)), ("rect", 220, 150, 26, 34, Re)]),
         "gas": A("gas", 512, 384, Wh, [("text", 256, 292, 96, "PROPANE", Re, "tall", 470), ("rect", 256, 210, 470, 12, Re), ("text", 256, 140, 44, "FLAMMABLE GAS", Bk, "bold", 440), ("text", 256, 66, 40, "NO SMOKING", Bk, "bold", 420)]),
         "fragile": A("fragile", 512, 256, (164, 126, 84), [("text", 256, 176, 92, "FRAGILE", (120, 36, 28), "tall", 420), ("text", 256, 70, 46, "ALICE'S 24/7", (60, 44, 30), "bold", 420)]),
+        "iced": A("iced", 384, 320, (30, 72, 140), [("rect", 192, 160, 356, 292, Wh), ("rect", 192, 160, 336, 272, (30, 72, 140)), ("text", 192, 188, 170, "ICE", Wh, "tall", 300), ("text", 192, 62, 40, "10 LB BAG", Wh, "bold", 280)]),
         "zing": A("zing", 512, 160, (150, 34, 30), [("text", 256, 80, 104, "FIZZ", Wh, "tall", 400)]),
         "paper": A("paper", 512, 640, (200, 194, 176), [("text", 256, 586, 62, "THE NIGHT POST", Bk, "bold", 470), ("rect", 256, 545, 480, 5, Bk), ("text", 256, 500, 44, "STILL MISSING", Bk, "bold", 440), ("rect", 140, 380, 210, 170, (96, 94, 88))]
                    + [("rect", 376, 455 - i * 22, 210, 8, (110, 106, 96)) for i in range(8)] + [("rect", 140, 270 - i * 22, 210, 8, (110, 106, 96)) for i in range(12)] + [("rect", 376, 270 - i * 22, 210, 8, (110, 106, 96)) for i in range(12)]),
@@ -282,6 +283,7 @@ def mats(a):
         "dry": M("dry", (134, 118, 66), 0.4, 0.4),
         "brick": M("brick", (120, 66, 50), 0.35, 0.7, 0.5, (160, 120, 100), floor=0.3),
         "enamel": M("enamel", (36, 62, 56), 0.15, 0.6, 0.9, (150, 148, 138), 0.2, rust=0.3),
+        "ice": M("ice", (176, 204, 222), 0.5, 0.35, 0.8, (236, 244, 250)),
         "white": M("white", (206, 202, 188), 0.15, 0.6),
         **{k: M("a_" + k, image=v, var=0.14, dirt=0.4, scratch=0.35) for k, v in a.items()},
     }
@@ -472,7 +474,9 @@ def g_wall(a):
         Cy(T, m["steel"], (mx - 0.85, yy, W + 0.53), 0.04, 0.22, "Y", 8)
     Cy(T, m["steel"], (mx - 0.1, 4.05, W + 0.56), 0.06, 0.06, "Z", 10, 0.01)
     Cy(T, m["steel"], (mx + 0.45, 4.95, W + 0.54), 0.44, 0.14, "Z", 24, 0.03)
-    Dc(T, m["dial"], (mx + 0.45, 4.95, W + 0.625), 0.74, 0.74, "+Z")
+    ring_ = [(math.cos(t * math.pi / 12), math.sin(t * math.pi / 12)) for t in range(24)]  # caratula redonda
+    P.obj(T, [B((mx + 0.45 + c * 0.39, 4.95 + s_ * 0.39, W + 0.625)) for c, s_ in ring_], [tuple(range(24))], m["dial"],
+          [[(0.5 + c * 0.49, 0.5 + s_ * 0.49) for c, s_ in ring_]], smooth=False)
     Tu(T, m["steel"], [(mx + 0.45 + math.cos(t * math.pi / 14) * 0.4, 4.95 + math.sin(t * math.pi / 14) * 0.4, W + 0.63) for t in range(29)], 0.035, 5, 0, False)
     Dc(T, m["volt"], (mx - 0.42, 4.36, W + 0.54), 0.42, 0.56, "+Z")
     for xx in (mx - 0.45, mx + 0.35):
@@ -792,6 +796,33 @@ def g_junk(a):
     return ["GasTank", "SodaCrates", "ShoppingCart", "Tree", "Gate", "Drain", "Debris"]
 
 
+def g_kit(a):
+    """Lo que se carga en las manos (ChoreService): bolsa de basura, caja del pedido y bolsa de hielo. Centradas en el origen."""
+    m = mats(a)
+    bag("TrashBag", m["bag"], 0, -0.62, 0, 0.72, 31)
+    dent(cut(Bx("Parcel", m["card"], (6, 0, 0), (1.6, 1.15, 1.3), 0.03), 5), 0.05, 1.6, 41)
+    Bx("Parcel", m["tape"], (6, 0.585, 0), (1.62, 0.014, 0.2), 0)
+    for s in (-1, 1):
+        Bx("Parcel", m["tape"], (6 + s * 0.812, 0.42, 0), (0.014, 0.34, 0.2), 0)
+    Dc("Parcel", m["fragile"], (6, 0.02, -0.69), 0.95, 0.475, "-Z")
+    Dc("Parcel", m["fragile"], (6, 0.02, 0.69), 0.95, 0.475, "+Z")
+    # bolsa de hielo: cojin con bultos de cubitos, cuello amarrado y etiqueta
+    bm = bmesh.new()
+    bmesh.ops.create_icosphere(bm, subdivisions=4, radius=1)
+    for v in bm.verts:
+        p = v.co.normalized()
+        q = Vector([math.copysign(abs(c) ** 0.55, c) for c in p])
+        cube = noise.cell(p * 3.4 + Vector((9, 9, 9))) * 0.07
+        neck = max(0, (p.z - 0.86) / 0.14)
+        v.co = Vector((q.x * (0.44 + cube) * (1 - 0.72 * neck), q.y * (0.30 + cube) * (1 - 0.62 * neck), q.z * 0.52 + 0.24 * neck))
+    o = P.from_bm("IceBag", bm, m["ice"])
+    o.data.transform(Matrix.Translation(B((12, 0, 0))))
+    Tu("IceBag", m["blue"], [(12 + math.cos(t * 0.5236) * 0.15, 0.62, math.sin(t * 0.5236) * 0.13) for t in range(13)], 0.03, 5, 0, False)
+    for s, f in ((-1, "-Z"), (1, "+Z")):
+        Dc("IceBag", m["iced"], (12, 0.02, s * 0.375), 0.62, 0.5, f)
+    return ["TrashBag", "Parcel", "IceBag"]
+
+
 GLYPH = {  # trazos de cada letra en una caja de 1 x 1 (x derecha, y arriba)
     "A": [[(0.0, 0), (0.42, 1.0), (0.58, 1.0), (1.0, 0)], [(0.2, 0.36), (0.8, 0.36)]],
     "L": [[(0.12, 1), (0.12, 0.0), (0.9, 0.0)]],
@@ -834,14 +865,14 @@ def neon():
     return ["NeonA", "NeonL", "NeonI", "NeonC", "NeonE", "NeonS", "Neon24"]
 
 
-GROUPS = {"ground": "YardGround", "walls": "YardWalls", "bin": "YardBin", "wall": "YardWall", "junk": "YardJunk", "neon": "YardNeon"}
+GROUPS = {"ground": "YardGround", "walls": "YardWalls", "bin": "YardBin", "wall": "YardWall", "junk": "YardJunk", "neon": "YardNeon", "kit": "YardKit"}
 
 
 def main():
     args = sys.argv[sys.argv.index("--") + 1:]
     kind, preview = args[0], "preview" in args
     name = GROUPS[kind]
-    baked = kind in ("bin", "wall", "junk")
+    baked = kind in ("bin", "wall", "junk", "kit")
     a = arts() if baked else None
     P.reset()
     if kind == "ground":
@@ -853,7 +884,7 @@ def main():
     elif kind == "neon":
         P.ORDER = neon()
     else:
-        P.ORDER = {"bin": g_bin, "wall": g_wall, "junk": g_junk}[kind](a)
+        P.ORDER = {"bin": g_bin, "wall": g_wall, "junk": g_junk, "kit": g_kit}[kind](a)
         P.fix_label_uv()
     pieces = P.join_pieces()
     objs = list(pieces.values())
@@ -874,8 +905,9 @@ def main():
         print("LISTO")
         return
     if baked:
-        P.unwrap(objs, 2048)
-        img = P.bake(objs, name, 2048)
+        res = 1024 if kind == "kit" else 2048
+        P.unwrap(objs, res)
+        img = P.bake(objs, name, res)
         P.final_material(objs, name, img)
     info = {"Pieces": {n: dict(Triangles=P.tris(o), **P.rblx(*P.bounds([o]))) for n, o in pieces.items()}}
     with open(os.path.join(P.DEST, name + ".json"), "w", newline="\n") as f:

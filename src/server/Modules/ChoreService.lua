@@ -95,6 +95,21 @@ local function piece(parent, size, cf, color, props)
 	return p
 end
 
+-- Modelo de Assets.Yard (tools/yard) para lo que se lleva en las manos. nil si falta: se arma con piezas
+local function carried(parent, name, cf)
+	local assets = ReplicatedStorage:FindFirstChild("Assets")
+	local template = assets and assets:FindFirstChild("Yard") and assets.Yard:FindFirstChild(name)
+	if not template then
+		return nil
+	end
+	local p = template:Clone()
+	p.Anchored = true
+	p.CanCollide, p.CanQuery, p.CanTouch, p.CastShadow = false, false, false, false
+	p.CFrame = cf
+	p.Parent = parent
+	return p
+end
+
 local function hidden(parent, position)
 	return piece(parent, Vector3.new(0.2, 0.2, 0.2), CFrame.new(position), Color3.new(), {Transparency = 1})
 end
@@ -454,9 +469,12 @@ builders.Trash = {
 			dropAt = Vector3.new(matPos.X, 1.6, matPos.Z)
 		end
 		local black = Color3.fromRGB(26, 30, 28)
-		local bag = piece(job.Folder, Vector3.new(1.15, 1.15, 1.15), home, black, {Material = Enum.Material.Fabric})
-		bag.Shape = Enum.PartType.Ball
-		local knot = piece(job.Folder, Vector3.new(0.3, 0.35, 0.3), home, black, {Material = Enum.Material.Fabric})
+		local bag, extras = carried(job.Folder, "TrashBag", home), {}
+		if not bag then
+			bag = piece(job.Folder, Vector3.new(1.15, 1.15, 1.15), home, black, {Material = Enum.Material.Fabric})
+			bag.Shape = Enum.PartType.Ball
+			extras = {{Part = piece(job.Folder, Vector3.new(0.3, 0.35, 0.3), home, black, {Material = Enum.Material.Fabric}), Offset = CFrame.new(0, 0.65, 0)}}
+		end
 
 		local lidOpen = false
 		local function lid(open)
@@ -473,7 +491,7 @@ builders.Trash = {
 		end)
 
 		local who = carry(job, {
-			Main = bag, Extras = {{Part = knot, Offset = CFrame.new(0, 0.65, 0)}},
+			Main = bag, Extras = extras,
 			Home = home, Grip = CFrame.new(0, -0.7, 0), Sound = "BagRustle", Object = "Trash",
 			TakeAt = home.Position + Vector3.new(0, 1, 0), TakeText = "Take bag",
 			DropAt = dropAt, DropText = "Drop bag", DropOutside = outside,
@@ -483,7 +501,11 @@ builders.Trash = {
 				-- La bolsa cae dentro y despues se cierra la tapa
 				local inside = CFrame.new(dropAt.X, 1.4, dropAt.Z + 2.6)
 				local props = choreFolder()
-				for _, e in ipairs({{bag, inside}, {knot, inside * CFrame.new(0, 0.65, 0)}}) do
+				local falling = {{bag, inside}}
+				for _, e in ipairs(extras) do
+					table.insert(falling, {e.Part, inside * e.Offset})
+				end
+				for _, e in ipairs(falling) do
 					e[1].Parent = props
 					TweenService:Create(e[1], TweenInfo.new(0.45, Enum.EasingStyle.Quad, Enum.EasingDirection.In), {CFrame = e[2]}):Play()
 					task.delay(1.1, function()
@@ -526,11 +548,15 @@ builders.Ice = {
 		local takeAt = yardPoint("YardIce", Vector3.new(29.4, 2.6, 26))
 		local freezerPos, freezerSize = boxOf(find("Decor", "Freezer"), Vector3.new(-18.45, 1.55, 17.9), Vector3.new(2.6, 3.1, 4.2))
 		local home = CFrame.new(takeAt + Vector3.new(0.5, -0.8, 0))
-		local bag = piece(job.Folder, Vector3.new(0.8, 1.2, 1.1), home, Color3.fromRGB(196, 224, 244), {Material = Enum.Material.Glass, Transparency = 0.25, Reflectance = 0.15})
-		local label = piece(job.Folder, Vector3.new(0.84, 0.4, 1.14), home, Color3.fromRGB(34, 82, 160))
-		local top = piece(job.Folder, Vector3.new(0.35, 0.3, 0.5), home, Color3.fromRGB(220, 236, 248), {Transparency = 0.2})
+		local bag, extras = carried(job.Folder, "IceBag", home), {}
+		if not bag then
+			bag = piece(job.Folder, Vector3.new(0.8, 1.2, 1.1), home, Color3.fromRGB(196, 224, 244), {Material = Enum.Material.Glass, Transparency = 0.25, Reflectance = 0.15})
+			local label = piece(job.Folder, Vector3.new(0.84, 0.4, 1.14), home, Color3.fromRGB(34, 82, 160))
+			local top = piece(job.Folder, Vector3.new(0.35, 0.3, 0.5), home, Color3.fromRGB(220, 236, 248), {Transparency = 0.2})
+			extras = {{Part = label, Offset = CFrame.new()}, {Part = top, Offset = CFrame.new(0, 0.72, 0)}}
+		end
 		carry(job, {
-			Main = bag, Extras = {{Part = label, Offset = CFrame.new()}, {Part = top, Offset = CFrame.new(0, 0.72, 0)}},
+			Main = bag, Extras = extras,
 			Home = home, HiddenAtHome = true, Grip = CFrame.new(0, -0.7, 0), Sound = "BagRustle", Object = "Ice bag",
 			TakeAt = takeAt, TakeText = "Take ice", TakeOutside = true,
 			DropAt = freezerPos + Vector3.new(freezerSize.X / 2 + 0.4, freezerSize.Y / 2, 0), DropText = "Put ice",
@@ -544,9 +570,13 @@ builders.Delivery = {
 	Build = function(job)
 		local spot = yardPoint("YardCrate", Vector3.new(4, 0.5, 27))
 		local home = CFrame.new(spot.X, 0.6, spot.Z) * CFrame.Angles(0, R.Number(-0.4, 0.4), 0)
-		local box = piece(job.Folder, Vector3.new(1.6, 1.15, 1.3), home, Color3.fromRGB(156, 116, 72), {Material = Enum.Material.Cardboard})
-		local tape = piece(job.Folder, Vector3.new(1.62, 0.04, 0.24), home, Color3.fromRGB(186, 160, 110))
-		local slip = piece(job.Folder, Vector3.new(0.5, 0.35, 0.02), home, Color3.fromRGB(226, 220, 204))
+		local box, extras = carried(job.Folder, "Parcel", home), {}
+		if not box then
+			box = piece(job.Folder, Vector3.new(1.6, 1.15, 1.3), home, Color3.fromRGB(156, 116, 72), {Material = Enum.Material.Cardboard})
+			local tape = piece(job.Folder, Vector3.new(1.62, 0.04, 0.24), home, Color3.fromRGB(186, 160, 110))
+			local slip = piece(job.Folder, Vector3.new(0.5, 0.35, 0.02), home, Color3.fromRGB(226, 220, 204))
+			extras = {{Part = tape, Offset = CFrame.new(0, 0.59, 0)}, {Part = slip, Offset = CFrame.new(0.3, 0.1, -0.66)}}
+		end
 		-- Donde se deja: una marca de cinta en el piso de la bodega
 		local down = Vector3.new(-26, 1.2, 16)
 		for _, s in ipairs({-1, 1}) do
@@ -554,7 +584,7 @@ builders.Delivery = {
 			piece(job.Folder, Vector3.new(0.14, 0.02, 1.84), CFrame.new(down.X + s * 1.07, 0.03, down.Z), Color3.fromRGB(216, 180, 50))
 		end
 		carry(job, {
-			Main = box, Extras = {{Part = tape, Offset = CFrame.new(0, 0.59, 0)}, {Part = slip, Offset = CFrame.new(0.3, 0.1, -0.66)}},
+			Main = box, Extras = extras,
 			Home = home, Grip = CFrame.new(0.5, -0.4, -0.8), Sound = "PaperRustle", Object = "Delivery",
 			TakeAt = spot + Vector3.new(0, 1.3, 0), TakeText = "Pick up box", TakeOutside = true,
 			DropAt = down, DropText = "Put down box",

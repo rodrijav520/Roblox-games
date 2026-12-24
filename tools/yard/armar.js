@@ -1,11 +1,11 @@
 // Pasa los modelos importados del patio (workspace.Import_Yard*) a ReplicatedStorage.Assets.Yard, cada pieza en su lugar
 // del mapa segun docs/modelos/yard/<Grupo>.json. Despues hay que volver a correr map/BuildMap.lua.
-//   node tools/yard/armar.js [YardBin YardWall ...]      (sin nombres: los seis grupos)
+//   node tools/yard/armar.js [YardBin YardWall ...]      (sin nombres: todos los grupos)
 const fs = require("fs");
 const path = require("path");
 const { openSession, textOf, firstStudioId } = require("../studio-bridge/mcp.js");
 const DEST = path.join(__dirname, "..", "..", "docs", "modelos", "yard");
-const groups = process.argv.length > 2 ? process.argv.slice(2) : ["YardGround", "YardWalls", "YardBin", "YardWall", "YardJunk", "YardNeon"];
+const groups = process.argv.length > 2 ? process.argv.slice(2) : ["YardGround", "YardWalls", "YardBin", "YardWall", "YardJunk", "YardNeon", "YardKit"];
 
 const LUAU = `
 local Assets = game:GetService("ReplicatedStorage").Assets
@@ -22,19 +22,18 @@ for _, d in root:GetDescendants() do
 		if name then parts[name] = d else table.insert(out, "sin pareja: " .. d:GetFullName()) end
 	end
 end
--- ¿llego girado? se compara la separacion entre dos piezas con la del diseno
+-- Studio inserta el modelo girado hacia donde mira la camara. La malla en su lugar siempre queda a (0, 180, 0): se quita
+-- lo demas y se comprueba con la separacion entre dos piezas
 local names = {}
 for n in parts do table.insert(names, n) end
 table.sort(names)
-local turn = CFrame.identity
+local REST = CFrame.Angles(0, math.pi, 0)
+local turn = REST * parts[names[1]].CFrame.Rotation:Inverse()
 if #names >= 2 then
 	local a, b = names[1], names[2]
 	local want = Vector3.new(table.unpack(info[b].Center)) - Vector3.new(table.unpack(info[a].Center))
-	local got = parts[b].Position - parts[a].Position
-	if (got - want).Magnitude > (Vector3.new(-got.X, got.Y, -got.Z) - want).Magnitude then
-		turn = CFrame.Angles(0, math.pi, 0)
-	end
-	table.insert(out, string.format("%s girado=%s error=%.3f", GROUP, tostring(turn ~= CFrame.identity), ((turn * got) - want).Magnitude))
+	local got = turn * (parts[b].Position - parts[a].Position)
+	table.insert(out, string.format("%s error=%.3f%s", GROUP, (got - want).Magnitude, if (got - want).Magnitude > 0.05 then "  <- REVISAR" else ""))
 end
 for n, i in info do
 	local p = parts[n]
@@ -54,7 +53,7 @@ end
 root:Destroy()
 return table.concat(out, "\\n")
 `;
-const COLORS = `{Ground1={48,47,46},Ground2={48,47,46},Ground3={48,47,46},WallWest={74,64,54},WallEast={70,52,44},WallBack1={100,98,82},WallBack2={100,98,82},Fence={58,46,36},Dumpster={44,66,52},Lid={34,38,36},Bags={30,31,34},Tires={28,28,29},Pallets={120,96,68},Tree={62,52,44},Copings={118,114,106}}`;
+const COLORS = `{Ground1={48,47,46},Ground2={48,47,46},Ground3={48,47,46},WallWest={74,64,54},WallEast={70,52,44},WallBack1={100,98,82},WallBack2={100,98,82},Fence={58,46,36},Dumpster={44,66,52},Lid={34,38,36},Bags={30,31,34},Tires={28,28,29},Pallets={120,96,68},Tree={62,52,44},Copings={118,114,106},TrashBag={30,31,34},Parcel={150,116,78},IceBag={176,204,222}}`;
 
 (async () => {
   const s = openSession({ warmupMs: 2000, timeoutMs: 60000 });

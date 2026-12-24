@@ -381,8 +381,8 @@ def brick(name, w, hgt, seed, preview, art=None, scratch=None, holes=()):
         pl = pl * 0
     ph = 0.105 + (mid - 0.5) * 0.02 + (fine - 0.5) * 0.006
     h = h * (1 - pl) + np.maximum(h, ph) * pl
-    e2, _, _ = f.cells(9, 1.7, (wx * 10, wy * 10))
-    pc = step(0.02 - e2 * 0.5, 0, 0.015) * pl
+    e2, _, _ = f.cells(9, 2.4, ((f.noise(13, 0.6, 9, 1.6) - 0.5) * 0.9, (f.noise(14, 0.6, 9, 1.6) - 0.5) * 0.9))
+    pc = step(0.014 - e2 * 0.5, 0, 0.01) * pl
     h -= pc * 0.03
     col = mix(col, rgb(142, 134, 114) * (0.6 + 0.55 * mid)[..., None], pl)
     col = mix(col, rgb(36, 32, 28), pc * 0.8)
@@ -461,8 +461,8 @@ def back(preview):
     damp = step(1.5 + (big - 0.5) * 3 + (mid - 0.5) - up, 0, 1.0)
     col = mix(col * (1 - 0.35 * damp)[..., None], rgb(46, 42, 30), damp * 0.4)
     rough -= damp * 0.18
-    e2, _, _ = f.cells(6, 5.5, ((mid - 0.5) * 1.6, (f.noise(7, 0.5, 5, 1.2) - 0.5) * 1.6))
-    cr = step(0.03 - e2 * 0.5, 0, 0.02) * step(big, 0.45, 0.56)
+    e2, _, _ = f.cells(6, 6.5, ((f.noise(10, 0.4, 9, 1.7) - 0.5) * 1.5, (f.noise(7, 0.4, 9, 1.7) - 0.5) * 1.5))
+    cr = step(0.022 - e2 * 0.5, 0, 0.016) * step(big, 0.42, 0.54)
     h -= cr * 0.04
     col = mix(col, rgb(24, 22, 20), cr * 0.85)
     moss = step(f.noise(8, 0.8, 14, 0.8) + 0.33 * step(1.0 - up, 0, 1.0), 0.78, 0.88)
@@ -528,8 +528,20 @@ def planks(preview):
     save(f, "planks", h, col, 0.88 - 0.12 * damp, (2048, 2048), 1.0, preview)
 
 
+def lighten():
+    """Relieve y brillo a 1024: el color se queda en 2048. Ahorra memoria de video en telefonos."""
+    for n in ("ground0", "ground1", "ground2", "west", "east", "back0", "back1", "planks"):
+        for t in ("normal", "orm"):
+            path = os.path.join(OUT, "%s_%s.jpg" % (n, t))
+            if os.path.exists(path):
+                im = Image.open(path).convert("RGB")
+                if im.size[0] > 1024:
+                    im.resize((1024, 1024), Image.LANCZOS).save(path, quality=90, subsampling=0)
+
+
 if __name__ == "__main__":
     todo = {"ground": ground, "west": west, "east": east, "back": back, "planks": planks}
     for a in sys.argv[1:]:
         if a in todo:
             todo[a]("preview" in sys.argv)
+    lighten()
