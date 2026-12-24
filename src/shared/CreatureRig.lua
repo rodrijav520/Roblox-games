@@ -751,8 +751,10 @@ function CreatureRig.Animate(rig, dt, root, state, direct)
 		rig.Acc = 0
 		rig.HeldRoot = root
 	end
-	rig.Clock += dt
 	local frozen = state.Frozen == true
+	if not frozen then
+		rig.Clock += dt -- congelado (Pete, cuando lo miran) no se mueve ni una mano
+	end
 	local k = rig.Scale
 
 	-- Posturas suavizadas
@@ -927,15 +929,18 @@ function CreatureRig.Animate(rig, dt, root, state, direct)
 			limb.Raw, limb.Bend, limb.Aim, limb.Grip = nil, nil, nil, nil
 		else
 			-- Si la meta brinca (baja a cuatro patas, suelta la puerta, se congela), la punta viaja hasta alla en vez de aparecer
+			-- Un salto es una pisada nueva (footholds crea otra tabla) o algo mas rapido que un paso a la carrera
 			local rel = root:PointToObjectSpace(target)
+			local plant = rig.Plants[limb]
 			if limb.Raw then
-				if (rel - limb.Raw).Magnitude > 0.6 * k then
+				if plant ~= limb.Plant or (rel - limb.Raw).Magnitude > 0.6 * k + 30 * dt then
 					limb.Off = limb.Shown - rel
 				end
 				limb.Off *= exp(-dt * 9)
 			else
 				limb.Off = ZERO
 			end
+			limb.Plant = plant
 			limb.Raw, limb.Shown = rel, rel + limb.Off
 			target = root:PointToWorldSpace(limb.Shown)
 		end
