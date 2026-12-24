@@ -438,20 +438,20 @@ SCARES.Fence = {Tier = 1, Run = function(entry, ctx)
 	-- Separado de los tablones: el cuerpo no puede atravesarlos. Tomas mas lejos, porque lleva los brazos por delante
 	local spot = V(cf.Position.X, cf.Position.Y, math.max(cf.Position.Z, if kind == "Smiler" then 39.6 else 41.4))
 	local actor = actorOf(kind)
-	-- Los ojos quedan por encima de los tablones (llegan a 9.1). Pete va mas alto que lo justo porque esta mas atras
+	-- Los ojos quedan por encima de los tablones (llegan a 9.1). Tomas va mas alto que lo justo porque esta mas atras
 	local feet = face(flat(spot) + V(0, if kind == "Smiler" then 3.4 else 4.5, 0), entry.Root.Position - spot)
 	local ok, err = pcall(function()
 		local function pose()
 			return {LookAt = eyes(entry), Tilt = 0.7}
 		end
-		actor.Pose(feet * CFrame.new(0, -5, 0), pose())
+		actor.Pose(feet * CFrame.new(0, -6.5, 0), pose())
 		actor.Show()
 		soundAt("DoorOpen", spot, {Volume = 0.6, PlaybackSpeed = 1.5})
 		glance(entry, spot, 1.6, 0.8)
 		local t0 = os.clock()
 		while os.clock() - t0 < 0.9 do
 			local k = (os.clock() - t0) / 0.9
-			actor.Pose(feet * CFrame.new(0, -5 + 5 * k * (2 - k), 0), pose())
+			actor.Pose(feet * CFrame.new(0, -6.5 + 6.5 * k * (2 - k), 0), pose())
 			RunService.Heartbeat:Wait()
 		end
 		if kind == "Smiler" then
@@ -461,7 +461,7 @@ SCARES.Fence = {Tier = 1, Run = function(entry, ctx)
 		t0 = os.clock()
 		while os.clock() - t0 < 0.32 do
 			local k = (os.clock() - t0) / 0.32
-			actor.Pose(feet * CFrame.new(0, -5 * k * k, 0), pose())
+			actor.Pose(feet * CFrame.new(0, -6.5 * k * k, 0), pose())
 			RunService.Heartbeat:Wait()
 		end
 	end)
