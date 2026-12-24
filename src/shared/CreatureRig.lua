@@ -239,6 +239,35 @@ end
 ---------------------------------------------------------------------
 -- Armado: lee las articulaciones de un modelo (recien clonado o llegado del servidor)
 ---------------------------------------------------------------------
+-- Una pieza con textura que todavia no baja se dibuja blanca. Se le quita hasta que llegue: mientras, se ve de su color (oscuro)
+local ContentProvider = game:GetService("ContentProvider")
+local function dress(model)
+	local waiting = {}
+	for _, d in ipairs(model:GetDescendants()) do
+		if d:IsA("MeshPart") and d.TextureID ~= "" and ContentProvider:GetAssetFetchStatus(d.TextureID) ~= Enum.AssetFetchStatus.Success then
+			local id = d.TextureID
+			waiting[id] = waiting[id] or {}
+			table.insert(waiting[id], d)
+			d.TextureID = ""
+		end
+	end
+	for id, parts in pairs(waiting) do
+		task.spawn(function()
+			local ask = Instance.new("Decal")
+			ask.Texture = id
+			local stop = os.clock() + 12
+			ContentProvider:PreloadAsync({ask})
+			while ContentProvider:GetAssetFetchStatus(id) == Enum.AssetFetchStatus.Loading and os.clock() < stop do
+				task.wait(0.1)
+			end
+			ask:Destroy()
+			for _, p in ipairs(parts) do
+				p.TextureID = id
+			end
+		end)
+	end
+end
+
 local function readRig(model, name)
 	local rig = {
 		Model = model, Mode = "creature", Name = name, Spec = SPECS[name], Root = model:FindFirstChild("HumanoidRootPart"),
@@ -311,6 +340,9 @@ local function readRig(model, name)
 		if not isLimb[j.Name] then
 			table.insert(rig.BodyOrder, j)
 		end
+	end
+	if RunService:IsClient() and not RunService:IsServer() then
+		dress(model)
 	end
 	rig.HeadPart = model:FindFirstChild("Head")
 	rig.Height = rig.Spec.Height * rig.Scale

@@ -14,7 +14,7 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local CreatureRig = require(Shared:WaitForChild("CreatureRig"))
 local Sounds = require(Shared:WaitForChild("Sounds"))
 
--- Las texturas de los monstruos se piden desde el arranque: sin esto salian blancos los primeros segundos
+-- Las texturas de los monstruos se piden desde el arranque. Llevan un solo mapa a proposito (ver tools/monsters/unmapa.py)
 task.spawn(function()
 	local assets = ReplicatedStorage:WaitForChild("Assets", 30)
 	local creatures = assets and assets:WaitForChild("Creatures", 15)
