@@ -4241,7 +4241,7 @@ do
 	sodium.Face = Enum.NormalId.Bottom
 	sodium.Angle = 128
 	sodium.Range = 36
-	sodium.Brightness = 4.4
+	sodium.Brightness = 5.2
 	sodium.Color = Color3.fromRGB(255, 172, 84)
 	sodium.Shadows = true
 	sodium.Parent = bulb
@@ -4250,7 +4250,7 @@ do
 	pointLight(far, 26, 1.25, Color3.fromRGB(140, 172, 232), false)
 
 	local glow = deco(yardLights, "YardNeonGlow", Vector3.new(0.4, 0.4, 0.4), Vector3.new(26.2, 8.4, Z0 + 1.6), Color3.fromRGB(255, 62, 92), {Transparency = 1, CastShadow = false})
-	pointLight(glow, 24, 2.6, Color3.fromRGB(255, 58, 96), false)
+	pointLight(glow, 19, 1.35, Color3.fromRGB(255, 70, 110), false)
 end
 
 ---------------------------------------------------------------------

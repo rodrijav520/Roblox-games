@@ -582,7 +582,7 @@ def tree(piece, m, x, z, height, seed):
         n = 5 if depth < 2 else 3
         pts, rad = [Vector(p)], [r]
         for i in range(n):
-            d = (d + Vector((q.uniform(-1, 1), q.uniform(-0.3, 0.5), q.uniform(-1, 1))) * (0.20 + depth * 0.09)).normalized()
+            d = (d + Vector((q.uniform(-1, 1), q.uniform(-0.3, 0.5), q.uniform(-1, 1))) * (0.09 if depth == 0 else 0.20 + depth * 0.09)).normalized()
             pts.append(pts[-1] + d * length / n)
             rad.append(r * (1 - (0.86 if depth == 0 else 0.62) * (i + 1) / n))
         o = P.tube(piece, m, [B(v) for v in pts], rad, (10, 6, 5, 3)[depth], True)
