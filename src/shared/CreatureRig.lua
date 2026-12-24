@@ -750,6 +750,8 @@ function CreatureRig.Animate(rig, dt, root, state, direct)
 		dt = math.max(dt, rig.Acc)
 		rig.Acc = 0
 		rig.HeldRoot = root
+	else
+		rig.HeldRoot, rig.Acc = nil, 0 -- al volver a trabarse no puede saltar a donde estaba hace rato
 	end
 	local frozen = state.Frozen == true
 	if not frozen then
