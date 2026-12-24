@@ -129,15 +129,17 @@ Qué vecino usa cada uno está en la tabla `STYLES` de `src/server/Modules/Neigh
 
 Se generan por código, se suben con `node tools/studio-bridge/subir.js Nombre=ruta.glb` (quedan en `workspace.Import_<Nombre>`) y se arman. Si ya están subidos, `subir.js Nombre=<asset id>` solo los inserta. La carpeta `docs/modelos` tiene que estar compartida en Asistente > Permisos de MCP > Acceso a archivos locales.
 
+**Un solo mapa por textura.** Después de generar, pasar `tools/monsters/unmapa.py` (pinta el relieve dentro del color) y `achicar.py` (deja en 2048 solo caras y piso). Con tres mapas Roblox a veces no arma el paquete y la pieza sale blanca.
+
 **Monstruos** (`Assets.Creatures`). Generar: `tools/monsters/monsters.py`. Armar: `tools/monsters/armar.luau`.
 
 | Modelo | Asset id |
 |---|---|
-| Tomas | 122066774807300 |
-| Pete | 86021701836505 |
-| Carla | 85430729391665 |
-| Dog (mascota) | 71116120482183 |
-| Cat (mascota) | 133733620542540 |
+| Tomas | 124031090165095 |
+| Pete | 129843429363760 |
+| Carla | 77878831894630 |
+| Dog (mascota) | 124140571599144 |
+| Cat (mascota) | 86713513764424 |
 
 **Muebles** (`Assets.Shop12`). Generar: `tools/props/props.py`.
 
@@ -153,8 +155,8 @@ Se generan por código, se suben con `node tools/studio-bridge/subir.js Nombre=r
 
 | Grupo | Qué trae | Asset id |
 |---|---|---|
-| YardGround | Piso en tres partes | 135195197266241 |
-| YardWalls | Muros, pared de la tienda y cerca | 101104330132251 |
+| YardGround | Piso en tres partes | 112400224945919 |
+| YardWalls | Muros, pared de la tienda y cerca | 85930247176612 |
 | YardBin | Contenedor, tapa, bolsas, llantas, tarimas | 106500670872928 |
 | YardWall | Aire acondicionado, medidor, palanca, canaleta, escalera, lámpara, poste, base del neón | 95159144848766 |
 | YardJunk | Tanque, cajas de refresco, carrito, árbol, portón (hoja aparte, `GateLeaf`), rejas, basura | 97618949558998 |
