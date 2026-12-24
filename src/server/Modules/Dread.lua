@@ -521,6 +521,19 @@ function YARD.Door(entry)
 	return true
 end
 
+-- Pasa un carro por la calle de atras y sus faros proyectan en la pared a alguien parado detras de la cerca
+function YARD.Car(entry)
+	local yard = workspace.Store:FindFirstChild("Yard")
+	if not yard then
+		return false
+	end
+	yard:SetAttribute("CarPass", (yard:GetAttribute("CarPass") or 0) + 1)
+	task.wait(1.1)
+	glance({entry.Player}, Vector3.new(14.5, 6.5, 21.5), 1.8, 0.7)
+	task.wait(2.6)
+	return true
+end
+
 -- Amago: un ruido detras del contenedor. No hay nada.
 function YARD.Nothing(entry)
 	local at = marker("YardScare1")
@@ -534,7 +547,7 @@ function YARD.Nothing(entry)
 	return true
 end
 
-local YARD_WEIGHTS = {Fence = 3, Lamp = 3, Crawl = 2.5, Door = 2, Nothing = 2}
+local YARD_WEIGHTS = {Car = 3, Fence = 3, Lamp = 3, Crawl = 2.5, Door = 2, Nothing = 2}
 local lastYard, yardBusy, yardQuiet = nil, false, 0
 local current = nil -- contexto de la noche en curso
 

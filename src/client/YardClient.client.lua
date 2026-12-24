@@ -197,16 +197,14 @@ task.spawn(function()
 		return figure
 	end
 
-	while true do
-		task.wait(Y.CarEvery[1] + math.random() * (Y.CarEvery[2] - Y.CarEvery[1]))
-		-- Con las luces cortadas a proposito (apagon, susto) la calle tambien se queda a oscuras
-		local lamp = lights:FindFirstChild("YardLampBulb")
-		local lampLight = lamp and lamp:FindFirstChildOfClass("SpotLight")
-		if not near(34) or not (lampLight and lampLight.Enabled) then
-			continue
+	local passing = false
+	local function pass(withGuest)
+		if passing then
+			return
 		end
+		passing = true
 		local dir = if math.random() < 0.5 then 1 else -1
-		local guest = if math.random() < Y.CarGuestChance then standIn(6 + math.random() * 14) else nil
+		local guest = if withGuest then standIn(6 + math.random() * 14) else nil
 		local hum = Sounds.Play("Wind", beamPart, {Volume = 0.8, PlaybackSpeed = 1.7, Duration = 5})
 		beam.Enabled = true
 		local seconds, t0 = 3.6, os.clock()
@@ -227,6 +225,24 @@ task.spawn(function()
 		end
 		if guest then
 			guest:Destroy()
+		end
+		passing = false
+	end
+
+	-- Dread lo pide como susto (atributo CarPass de Store.Yard): ese siempre trae a alguien parado
+	yard:GetAttributeChangedSignal("CarPass"):Connect(function()
+		if near(60) then
+			pass(true)
+		end
+	end)
+
+	while true do
+		task.wait(Y.CarEvery[1] + math.random() * (Y.CarEvery[2] - Y.CarEvery[1]))
+		-- Con las luces cortadas a proposito (apagon, susto) la calle tambien se queda a oscuras
+		local lamp = lights:FindFirstChild("YardLampBulb")
+		local lampLight = lamp and lamp:FindFirstChildOfClass("SpotLight")
+		if near(34) and lampLight and lampLight.Enabled then
+			pass(math.random() < Y.CarGuestChance)
 		end
 	end
 end)
