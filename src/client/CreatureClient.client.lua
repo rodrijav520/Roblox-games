@@ -25,8 +25,7 @@ task.spawn(function()
 		local warm = Instance.new("ScreenGui")
 		warm.Name, warm.ResetOnSpawn, warm.IgnoreGuiInset, warm.DisplayOrder = "WarmTextures", false, true, -100
 		local seen, list = {}, {}
-		local touch = game:GetService("UserInputService").PreferredInput == Enum.PreferredInput.Touch
-		for _, wanted in ipairs(if touch then {} else {"Head"}) do
+		for _, wanted in ipairs({"Head"}) do
 			for _, name in ipairs({"Tomas", "Pete", "Carla"}) do
 				local model = creatures:FindFirstChild(name)
 				local part = model and model:FindFirstChild(wanted)
@@ -40,7 +39,14 @@ task.spawn(function()
 				end
 			end
 		end
+		-- PreferredInput tarda un momento en decir Touch al arrancar: por eso se escucha el cambio y no solo se pregunta
+		local input = game:GetService("UserInputService")
+		local function dropOnTouch()
+			if input.PreferredInput == Enum.PreferredInput.Touch then warm:Destroy() end
+		end
 		warm.Parent = Players.LocalPlayer:WaitForChild("PlayerGui")
+		input:GetPropertyChangedSignal("PreferredInput"):Connect(dropOnTouch)
+		dropOnTouch()
 		ContentProvider:PreloadAsync(list)
 		for _, model in ipairs(creatures:GetChildren()) do
 			ContentProvider:PreloadAsync(model:GetDescendants())
