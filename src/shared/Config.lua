@@ -186,7 +186,7 @@ Config.MrBag = {
 }
 
 -- Luz de la tienda (1 = a plena luz). Baja de Start a End durante la noche, y PerNight mas en cada noche.
-Config.Light = {Start = 0.78, End = 0.62, PerNight = 0.035, Min = 0.5, Chase = 0.62}
+Config.Light = {Start = 0.64, End = 0.5, PerNight = 0.03, Min = 0.4, Chase = 0.68}
 
 -- Aguantar la puerta de la bodega o del cuarto frio (DoorSiege). Barra de 0 a 1: a cero, entra.
 Config.Siege = {
