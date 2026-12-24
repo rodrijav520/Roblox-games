@@ -22,7 +22,7 @@
 - Con texturas de 2048 en todos los mapas, Studio se cae por memoria de video ("Device removed"). Lo guardado en Team Create no se pierde.
 - Lo que pase de dos minutos, en segundo plano. No abre servidor y 2 clientes a la vez: el modo de varios jugadores se prueba con personas.
 - Windows bloquea ejecutables sin firma: buscar versión en Python o Node antes de compilar.
-- Cerrar solo los programas que uno abrió.
+- Cerrar solo los programas que uno abrió. Si Studio lo abrió el dueño y hace falta la memoria, guardar y pedirle que lo cierre.
 
 ## Agentes
 

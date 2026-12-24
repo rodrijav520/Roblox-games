@@ -8,7 +8,7 @@ const { execFileSync } = require("child_process");
 const path = require("path");
 const { openSession, textOf } = require("./mcp");
 
-const PLACE_ID = 96932212060485; // el place de Don't Trust the Neighbors
+const PLACE_ID = Number(process.env.ROBLOX_PLACE || 96932212060485); // Don't Trust the Neighbors. En otro juego, cambiarlo aqui
 const ROOT = path.resolve(__dirname, "..", "..");
 // La raiz del repo; si no, ../roblox-games (junto al repo o junto a la carpeta de estos scripts)
 const CANDIDATES = [ROOT, path.resolve(ROOT, "..", "roblox-games"), path.resolve(__dirname, "..", "roblox-games")];
@@ -88,6 +88,13 @@ for (const service of Object.keys(project.tree)) {
   walk(project.tree[service], [{ name: service, cls: null }]);
 }
 
+// Una ruta mal escrita antes daba "Sincronizado:" sin escribir nada
+const lost = wanted.filter((w) => w !== "all" && w !== "map/BuildMap.lua" && !ops.some((o) => o.file === w));
+if (lost.length || !wanted.length) {
+  console.error(wanted.length ? `No son scripts de ese commit: ${lost.join(", ")}. No se escribio nada.` : "Falta decir all o las rutas. No se escribio nada.");
+  process.exit(1);
+}
+
 let code = `
 if game.PlaceId ~= ${PLACE_ID} then error("Este Studio no es el place ${PLACE_ID}: no se escribe nada") end
 local function ensure(parent, name, cls)
@@ -156,7 +163,7 @@ end
 if ((all || wanted.includes("map/BuildMap.lua")) && tree.includes("map/BuildMap.lua")) {
   code += `;(function()\n${show("map/BuildMap.lua")}\nend)()\ntable.insert(log, "mapa reconstruido")\n`;
 }
-code += `return "Sincronizado: " .. table.concat(log, ", ")\n`;
+code += `return "Sincronizado ${sha.slice(0, 7)}: " .. table.concat(log, ", ")\n`;
 
 // El id del Studio que tiene abierto el place del juego (nunca "el primero que haya")
 async function gameStudioId(session) {

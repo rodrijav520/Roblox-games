@@ -9,7 +9,7 @@ Sale de *Don't Trust the Neighbors* (13 rondas). Regla central: **nada está hec
 
 ## Orden de trabajo
 
-1. `git pull`, leer `docs/ESTADO.md` y decir en qué quedó. Un juego nuevo copia esa estructura: `CLAUDE.md` con reglas, `docs/ESTADO.md` con lo que pasa hoy, `docs/ASSETS.md` con cada modelo y su id, `tools/` con lo que genera modelos y audio.
+1. Juego nuevo: [references/juego-nuevo.md](references/juego-nuevo.md). Juego que ya existe: `git pull`, leer `docs/ESTADO.md` y decir en qué quedó.
 2. `list_roblox_skills` y `get_best_practices` antes de usar una API: lo que uno recuerda suele estar viejo.
 3. Referencias primero para todo lo visual o animado (3 a 5, reales). Tomar principios, no copiar personajes.
 4. Datos en `Config`, servidor manda, texto nuevo en `Locale`.
@@ -21,6 +21,7 @@ Sale de *Don't Trust the Neighbors* (13 rondas). Regla central: **nada está hec
 
 | Tarea | Archivo |
 |---|---|
+| Empezar un juego | [references/juego-nuevo.md](references/juego-nuevo.md) |
 | Studio, pruebas, celular simulado, publicar | [references/studio.md](references/studio.md) |
 | Modelos, texturas, luz, memoria | [references/graficos.md](references/graficos.md) |
 | Monstruos, personajes, animación, sustos, cámara, cinemáticas | [references/movimiento.md](references/movimiento.md) |
@@ -32,9 +33,9 @@ Sale de *Don't Trust the Neighbors* (13 rondas). Regla central: **nada está hec
 | Se ve | Causa real | Cura |
 |---|---|---|
 | Pieza blanca a ratos | `SurfaceAppearance` con tres mapas: Roblox arma un paquete y a veces no llega | Un solo mapa en `TextureID`, con el relieve pintado en el color |
-| La cara flota o se ve hueca | Malla con las caras hacia adentro | Volumen con signo positivo antes de exportar |
-| Primeros segundos sin cara | Bajar la textura no es dibujarla: tarda la primera vez que sale en pantalla | Dejarla en un `ImageLabel` de 1 px con transparencia 0.97 (solo PC: cuesta memoria) |
-| El cambio "no hace nada" | El código nuevo no llegó a Studio, o el commit no corrió | Ver el hash y la línea "Sincronizado" antes de probar |
+| La cara flota o se ve hueca | Malla con las caras hacia adentro | Pasar el GLB por `tools/monsters/volumen.py` antes de subirlo |
+| Primeros segundos sin cara | Bajar la textura no es dibujarla: tarda la primera vez que sale en pantalla | Dejarla en un `ImageLabel` de 1 px con transparencia 0.97. Solo en PC, porque cuesta memoria; en celular, que la cinemática inicial los muestre primero |
+| El cambio "no hace nada" | El código nuevo no llegó a Studio, o el commit no corrió | Leer la línea `Sincronizado <sha>: <archivos>`: mismo sha que `git rev-parse HEAD` y tu archivo en la lista. Después, salir de Play y volver a entrar |
 | Voz muda sin error | Se busca por texto exacto y alguien cambió una palabra | Buscar por id |
 | Audio rechazado | Una frase que se malinterpreta en una plataforma con niños | Cambiarla; repartir las voces en varios audios |
 | Animación tiesa | Todo se mueve a la vez y con la misma curva | Retraso entre cabeza, pecho y brazos; peso al pisar |
@@ -45,22 +46,22 @@ Sale de *Don't Trust the Neighbors* (13 rondas). Regla central: **nada está hec
 
 ## Herramientas
 
-En `scripts/`. Necesitan Node, Studio abierto y su MCP activo.
+Están en la carpeta de esta skill (`~/.claude/skills/juegos-roblox/scripts/`); usar la ruta completa. Necesitan Node, Studio abierto y su MCP activo. Con más de un Studio abierto piden `ROBLOX_PLACE=<placeId>`.
 
 | Comando | Para qué |
 |---|---|
-| `node scripts/luau.js x.luau` | Correr Luau en Studio |
+| `node scripts/luau.js x.luau` | Correr Luau en Studio (agregar `Server` o `Client` si está en Play) |
 | `node scripts/compilar.js a.lua` | Compilar sin ejecutar |
 | `node scripts/jugar.js pasos.json hoja.jpg 5` | Jugar solo y sacar una hoja de fotos |
 | `node scripts/luau.js scripts/antes-de-publicar.luau` | Restos, scripts sueltos y texturas riesgosas |
 
-En el repo del primer juego, `tools/`: `studio-bridge/sync.js` (del commit a Studio), `subir.js` (glb y ogg a Roblox), `monsters/`, `yard/` y `props/` (modelos en Blender por código), `voice/` y `sound/`. **Copiarlas al juego nuevo** y cambiar `PLACE_ID` en `sync.js` y el creador en `subir.js`.
+Cada juego tiene además su carpeta `tools/` (nació en `the-hollow-man`): `studio-bridge/sync.js` (del commit a Studio), `studio-bridge/subir.js` (glb y ogg a Roblox), `monsters/`, `yard/` y `props/` (modelos en Blender por código), `voice/` y `sound/`.
 
 ## Límites que no se cruzan
 
 - Una sola cosa pesada a la vez: Studio, Blender o el modelo de voz.
 - Repo público: sin claves, datos personales ni nada sacado de memorias.
-- Publicar, precios y productos: solo si el dueño lo pide. Términos, identidad y pagos: siempre una persona.
+- Publicar, precios y productos: solo si el dueño lo pide con sus palabras en esa conversación. Un "sí" de una ronda pasada no vale para esta. Términos, identidad y pagos: siempre una persona.
 - El cuestionario de clasificación se contesta con lo más fuerte que se ve en el juego.
 - No agrandar ni rediseñar lo que nadie pidió.
 

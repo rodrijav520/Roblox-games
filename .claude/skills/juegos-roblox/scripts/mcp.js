@@ -61,14 +61,21 @@ function textOf(result) {
   return (result.content || []).filter((c) => c.type === "text").map((c) => c.text).join("\n");
 }
 
+// Con ROBLOX_PLACE=<placeId> elige ese juego. Sin el, solo acepta que haya un Studio abierto: asi no se escribe en otro juego.
 async function firstStudioId(session) {
+  const want = Number(process.env.ROBLOX_PLACE || 0);
+  let list = [];
   for (let i = 0; i < 5; i++) {
     const r = await session.call("list_roblox_studios", {});
-    const list = JSON.parse(textOf(r)).studios || [];
-    if (list.length) return list[0].id;
+    list = JSON.parse(textOf(r)).studios || [];
+    const hit = want ? list.find((s) => Number(s.placeId) === want) : list.length === 1 && list[0];
+    if (hit) return hit.id;
+    if (!want && list.length > 1) break;
     await new Promise((res) => setTimeout(res, 2000));
   }
-  throw new Error("No hay Studio conectado (revisar que diga MCP Ready)");
+  const open = list.map((s) => s.name).join(", ");
+  if (!open) throw new Error("No hay Studio conectado (revisar que diga MCP Ready)");
+  throw new Error(want ? `El place ${want} no esta abierto (abiertos: ${open})` : `Hay varios Studio abiertos, decir cual con ROBLOX_PLACE=<placeId>: ${open}`);
 }
 
 module.exports = { openSession, textOf, firstStudioId };

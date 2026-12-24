@@ -7,10 +7,21 @@ Claude no oye. Puede medir y transcribir, y eso atrapa mucho, pero **una persona
 Chatterbox Multilingual en la PC (licencia MIT, 4 GB de video) con voces de referencia donadas CC0. Pasos en `tools/voice/README.md`.
 
 - La voz de robot casi siempre es entonación plana. Medir cuánto sube y baja el tono: 2.8 semitonos sonaba plano; las grabaciones buenas andaban en 4.4.
-- Más emoción (`exaggeration` 0.75 a 1.05) y menos ajuste (`cfg` cerca de 0.3), varias tomas por frase, y `elegir.py` se queda con la más viva entre las que se entienden.
-- Transcribir cada toma con faster-whisper y compararla con el texto. Las frases de dos palabras son las que más fallan.
+- Se corrige en `nuevas.py`: `ex` (emoción) de 0.75 a 1.05 y `cfg` cerca de 0.3. Luego varias tomas y que `elegir.py` se quede con la más viva entre las que se entienden (mide el tono y transcribe con faster-whisper):
+
+```bash
+# con Studio cerrado, con el Python del entorno de voces
+TOMAS=3 python tools/voice/generar.py es <pesos> <referencias> [ids...]
+python tools/voice/elegir.py        # imprime comprensión y variación en semitonos
+python tools/voice/juntar.py        # tools/sound/out/VozN_<idioma>.ogg
+# con Studio abierto
+node tools/studio-bridge/subir.js Voz5_es=tools/sound/out/Voz5_es.ogg
+python tools/sound/ids.py Voz5_es=<id>      # escribe ids y tiempos; después commit y sync
+```
+
+- Correr `ids.py` siempre que se vuelva a juntar: los tiempos cambian aunque el id sea el mismo. Las frases de dos palabras son las que más fallan.
 - Escribir como se habla: frases cortas, pausas, puntuación que dirija.
-- No clonar voces ajenas ni las de otro servicio. No ponerle otra voz a un personaje que ya tiene una.
+- No clonar voces ajenas ni las de otro servicio. No regrabar ni ponerle otra voz a un personaje que ya tiene una.
 - Cada frase con su id. Buscar por texto exacto se rompe en silencio.
 
 ## Subir

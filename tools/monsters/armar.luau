@@ -1,4 +1,4 @@
--- Arma una criatura importada (ver tools/monsters/README.md). Se corre en Studio, modo edicion, con:
+-- Arma una criatura importada. Lo corre tools/monsters/armar.js, que le pone delante:
 --   NAME = "Pete", JSON = contenido de docs/modelos/Pete.json, y el GLB ya insertado en workspace como "Import_Pete".
 -- Deja ReplicatedStorage.Assets.Creatures.<NAME> con sus articulaciones listas para CreatureRig.
 local NAME, JSON = ...

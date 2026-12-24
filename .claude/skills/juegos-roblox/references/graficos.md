@@ -6,11 +6,18 @@ Modelar por código en Blender sin ventana (`blender -b -P script.py`): criatura
 
 1. Referencias y silueta. Si no se reconoce en negro sólido, no sirve.
 2. SDF a malla, reducir polígonos, una pieza por hueso con la articulación en (0,0,0).
-3. **Comprobar volumen con signo positivo** en cada pieza.
-4. Hornear color, relieve y brillo.
-5. `unmapa.py`: meter el relieve dentro del color y quedarse con un mapa. `achicar.py`: 2048 solo para caras y piso, 1024 lo demás.
-6. `subir.js Nombre=ruta.glb`, esperar la moderación, armar con `armar.luau`, borrar el `Import_*`.
-7. Verlo en el juego, con su luz, en PC y en celular simulado.
+3. Hornear, revisar, dejar un solo mapa, subir y armar. Desde la raíz del repo:
+
+```bash
+blender -b -P tools/monsters/monsters.py -- Pete          # con Studio cerrado; deja docs/modelos/Pete.glb y .json
+python tools/monsters/volumen.py docs/modelos/Pete.glb    # caras hacia adentro
+python tools/monsters/unmapa.py Pete                      # mete el relieve dentro del color y quita los otros mapas
+python tools/monsters/achicar.py Pete                     # 2048 solo la cara, 1024 lo demás
+node tools/studio-bridge/subir.js Pete=docs/modelos/Pete.glb   # con Studio abierto; espera la moderación
+node tools/monsters/armar.js Pete                         # a ReplicatedStorage.Assets.Creatures, y borra el Import_
+```
+
+4. Anotar el id en `docs/ASSETS.md`, guardar el place y verlo en el juego, con su luz, en PC y en celular simulado. Un GLB de un solo mapa llega como `TextureID`; si trae `SurfaceAppearance`, faltó `unmapa.py`.
 
 Objetos sueltos realistas: `generate_mesh` de una pieza y luego `generate_texture` alta, de uno en uno.
 
