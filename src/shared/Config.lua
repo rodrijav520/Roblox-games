@@ -635,11 +635,11 @@ Config.Notes = {
 -- Las reglas tal como se ven en la carta: una tarjeta por regla, que se enciende mientras Ms. Alice la dice (Voice = id
 -- en VoiceLines). A_R0 es el saludo. El texto completo de arriba (Notes[1]) sigue siendo el del cuaderno.
 Config.RuleCards = {
-	{Icon = "book", Title = "Check the tab book", Text = "Clothes, glasses, hat, pet and debt.", Voice = "A_R1"},
+	{Icon = "book", Title = "Check the tab book", Text = "Clothes, glasses, pet and debt.", Voice = "A_R1"},
 	{Icon = "shutter", Title = "Something's off? Shutter down", Text = "Don't argue with it.", Voice = "A_R2"},
 	{Icon = "camera", Title = "Keep the gate shut", Text = "Never open it after midnight.", Voice = "A_R3"},
 	{Icon = "report", Title = "Report what changes", Text = "Press R, then click it.", TouchText = "Tap REPORT, then tap it.", Voice = "A_R4"},
-	{Icon = "door", Title = "Lights out? Hide", Text = "Storeroom or cooler. Shut the door.", Voice = "A_R5"},
+	{Icon = "door", Title = "Lights out? Hide", Text = "Storeroom or cooler, door shut.", Voice = "A_R5"},
 	{Icon = "light", Title = "Your light keeps him back", Text = "The battery doesn't last.", Voice = "A_R6"},
 	{Icon = "bell", Title = "Ms. Alice never comes at night", Text = "If you see her, it isn't her.", Voice = "A_R7"},
 	{Icon = "clock", Title = "Hold on until 5 AM", Text = "Then you can go home.", Voice = "A_R8"},
