@@ -179,13 +179,22 @@ end
 
 -- Ganancias del equipo. Entre mas jugadores, un poco menos por cosa (Rewards.TeamScale): lo que sobra de redondear
 -- se guarda para la siguiente, asi las monedas en pantalla siempre son las que se cobran.
-local function addCoins(amount)
+-- kind = renglon del resumen ("Sales", "Copycats", "Reports", "Tasks", "Night"). Devuelve lo que cambio de verdad.
+local function addCoins(amount, kind)
 	if amount > 0 then
 		coinCarry += amount * (Config.Rewards.TeamScale[currentMode] or 1)
 		amount = math.floor(coinCarry + 0.001)
 		coinCarry -= amount
 	end
+	local before = state.Coins
 	state.Coins = math.max(0, state.Coins + amount)
+	local delta = state.Coins - before
+	if delta > 0 and kind then
+		nightStats.Coins[kind] += delta
+	elseif delta < 0 then
+		nightStats.TeamFines -= delta
+	end
+	return delta
 end
 
 -- Multa de una sola persona: sale de su parte, no de la de los demas
@@ -198,6 +207,22 @@ local function fine(player, amount)
 	end
 	fines[key] = (fines[key] or 0) + math.abs(amount)
 	return true
+end
+
+local function lostText(amount)
+	return "-" .. amount .. (if amount == 1 then " coin." else " coins.")
+end
+
+-- Multa y le dice a esa persona por que y cuanto. Con multa 0 (noche 1) no pasa nada ni gasta la excusa.
+local function penalize(player, amount, why)
+	if amount <= 0 then
+		return
+	end
+	if fine(player, amount) then
+		notify(player, why .. " " .. lostText(amount))
+	else
+		notify(player, why .. " Your excuse worked: no coins lost.")
+	end
 end
 
 local function resetCoins()
@@ -271,7 +296,12 @@ local function anomalyName(id)
 end
 
 local function newStats()
-	return {Sold = 0, CopycatsCaught = 0, CopycatsSold = {}, AnomaliesFound = 0, Missed = {}}
+	return {
+		Sold = 0, CopycatsCaught = 0, CopycatsSold = {}, AnomaliesFound = 0, TasksDone = 0, Missed = {},
+		Coins = {Sales = 0, Copycats = 0, Reports = 0, Tasks = 0, Night = 0}, -- lo que entro al equipo
+		TeamFines = 0,     -- lo que salio del equipo (vecinos sin atender)
+		CaughtFined = {},  -- [userId] = true: ser atrapado se cobra una vez por noche
+	}
 end
 nightStats = newStats()
 
@@ -305,7 +335,8 @@ local function recordCopycatSold(visit)
 	})
 end
 
-local function buildRecap()
+-- pay = {[userId] = {Fines, Floor, Bonus, Total}}: la cuenta de cada quien
+local function buildRecap(pay)
 	local missed = {}
 	for i = 1, math.min(RECAP_MAX, #nightStats.Missed) do
 		missed[i] = nightStats.Missed[i]
@@ -316,6 +347,9 @@ local function buildRecap()
 		CopycatsSold = nightStats.CopycatsSold,
 		AnomaliesFound = nightStats.AnomaliesFound,
 		AnomaliesMissed = missed,
+		TasksDone = nightStats.TasksDone,
+		Coins = nightStats.Coins,
+		Pay = pay,
 	}
 end
 
@@ -329,6 +363,12 @@ local function monsterCatch(kind)
 			return
 		end
 		lastCatcher = kind
+		-- Solo una multa por noche: revivir pagando y caer otra vez no cobra de nuevo
+		local key = tostring(player.UserId)
+		if nightRunning and not nightStats.CaughtFined[key] then
+			nightStats.CaughtFined[key] = true
+			penalize(player, params.Fines.Caught, "You were caught.")
+		end
 		-- Un espectador no se queda con productos en la mano
 		StoreService.ClearHeld(player)
 		syncHeld(player)
@@ -464,12 +504,13 @@ DecisionEvent.OnServerEvent:Connect(function(player, action)
 		visit.Decided = true
 		if action == "Sell" then
 			recordCopycatSold(visit)
+			penalize(player, params.Fines.CopycatSold, "You sold to a Copycat.")
 			CustomerService.Say(visit, "Thank you, sweetie...")
 			startChase("That was NOT Ms. Alice!", Config.MrBag.FinaleChaseTime, Config.MrBag.FinaleSpeed, "MrBag")
 		else
 			StoreService.ShutterDown()
 			nightStats.CopycatsCaught += 1
-			addCoins(Config.Rewards.LichaCaught)
+			addCoins(Config.Rewards.LichaCaught, "Copycats")
 			CustomerService.Say(visit, "...")
 			setMessage("Ms. Alice never comes at night. Good call.")
 		end
@@ -512,11 +553,12 @@ DecisionEvent.OnServerEvent:Connect(function(player, action)
 		refreshOrder()
 		if visit.IsCopycat then
 			recordCopycatSold(visit)
+			penalize(player, params.Fines.CopycatSold, "You sold to a Copycat.")
 			CustomerService.Say(visit, CustomerService.ThanksLine(visit))
 			startChase("That was not " .. visit.Neighbor.Name .. "! Something got in...")
 		else
 			nightStats.Sold += 1
-			addCoins(Config.Rewards.GoodSale + (if #visit.Items > 1 then Config.Rewards.DoubleSaleBonus else 0))
+			addCoins(Config.Rewards.GoodSale + (if #visit.Items > 1 then Config.Rewards.DoubleSaleBonus else 0), "Sales")
 			CustomerService.Say(visit, CustomerService.ThanksLine(visit))
 			setMessage("Sold to " .. visit.Neighbor.Name .. ".")
 		end
@@ -525,11 +567,11 @@ DecisionEvent.OnServerEvent:Connect(function(player, action)
 		StoreService.ShutterDown()
 		if visit.IsCopycat then
 			nightStats.CopycatsCaught += 1
-			addCoins(Config.Rewards.CaughtCopycat)
+			addCoins(Config.Rewards.CaughtCopycat, "Copycats")
 			CustomerService.Say(visit, CustomerService.RefuseLine(visit))
 			setMessage("Good call. That was a Copycat.")
 		else
-			fine(player, Config.Rewards.WrongShutter)
+			penalize(player, params.Fines.WrongShutter, "That was a real neighbor.")
 			CustomerService.Say(visit, CustomerService.RefuseLine(visit))
 			setMessage("Oops. That was the real " .. visit.Neighbor.Name .. ".")
 		end
@@ -590,12 +632,11 @@ ReportEvent.OnServerEvent:Connect(function(player, target, position)
 
 	if reportedId then
 		nightStats.AnomaliesFound += 1
-		addCoins(Config.Rewards.ReportOk)
+		addCoins(Config.Rewards.ReportOk, "Reports")
 		discoverForMatch("Anomalies", reportedId)
 		setMessage(player.DisplayName .. " reported: " .. anomalyName(reportedId) .. ".")
 	else
-		local cost = fine(player, params.FalseReport or Config.Rewards.FalseReport)
-		notify(player, if cost then "Nothing strange there. You lost a few coins." else "Nothing strange there. Your excuse worked: no coins lost.")
+		penalize(player, params.Fines.FalseReport, "Nothing strange there.")
 		requestBroadcast()
 	end
 end)
@@ -786,9 +827,9 @@ local function customerLoop(id)
 			elseif visit.IsCopycat then
 				CustomerService.Say(visit, "...")
 			else
-				addCoins(Config.Rewards.IgnoredNeighbor)
+				local lost = -addCoins(-params.Fines.IgnoredNeighbor)
 				CustomerService.Say(visit, "Nobody is attending? I'll come back later.")
-				setMessage(visit.Neighbor.Name .. " got tired of waiting.")
+				setMessage(visit.Neighbor.Name .. " got tired of waiting." .. (if lost > 0 then " " .. lostText(lost) else ""))
 			end
 		end
 
@@ -1046,7 +1087,8 @@ local function directorLoop(id, plan)
 end
 
 local function onChoreDone(player, chore)
-	addCoins(chore.Coins or 0)
+	nightStats.TasksDone += 1
+	addCoins(chore.Coins or 0, "Tasks")
 	PlayerService.AddNoise(player, 0.5, 1)
 	markEvent()
 	requestBroadcast()
@@ -1204,25 +1246,41 @@ local function runNight(n)
 		if state.GameMode == "Endless" then
 			-- Esconderse toda la noche sin atender no paga ni cuenta para el record
 			if workedTonight() then
-				addCoins(Config.Endless.NightBonus + Config.Endless.NightBonusPerTier * params.Tier)
+				addCoins(Config.Endless.NightBonus + Config.Endless.NightBonusPerTier * params.Tier, "Night")
 			end
 		else
-			addCoins(Config.Rewards.NightSurvived)
+			addCoins(Config.Rewards.NightSurvived, "Night")
 		end
 	end
-	-- Cada quien recibe lo que gano el equipo menos sus propias multas
+	-- Cada quien recibe lo que gano el equipo menos sus propias multas. Si la noche se supero y el equipo trabajo,
+	-- hay una paga minima para que un mal turno no se vaya en cero.
 	local earned = state.Coins - coinsAtStart
+	local gross = 0
+	for _, amount in pairs(nightStats.Coins) do
+		gross += amount
+	end
+	local floor = if result == "Won" and workedTonight() then Config.Rewards.NightFloor else 0
+	local pay = {}
 	for _, player in ipairs(PlayerService.MatchPlayers()) do
 		local key = tostring(player.UserId)
-		local share = math.max(0, earned - (fines[key] or 0))
-		if share > 0 then
-			paid[key] = (paid[key] or 0) + share
-			PlayerService.AddCoins(player, share)
+		local personal = fines[key] or 0
+		local share = math.max(0, earned - personal)
+		local due = math.max(share, floor)
+		local total = 0
+		if due > 0 then
+			paid[key] = (paid[key] or 0) + due
+			total = PlayerService.AddCoins(player, due) -- con su multiplicador
 		end
+		pay[key] = {
+			Fines = math.min(gross, nightStats.TeamFines + personal), -- lo que de verdad se le desconto
+			Floor = due - share,
+			Bonus = math.max(0, total - due),
+			Total = total,
+		}
 	end
 	coinsAtStart = state.Coins
 	fines = {}
-	state.Recap = buildRecap()
+	state.Recap = buildRecap(pay)
 	MonetizationService.OnNightEnd()
 	PlayerService.SaveAll()
 	PlayerService.ReviveAll()

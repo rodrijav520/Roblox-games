@@ -31,7 +31,7 @@ local TOWER = {X = 23.5, Z = 27, Height = 44}   -- centro de la espiral (coorden
 local TOUR_FROM = 17            -- desde este paso el recorrido sale de la torre y cruza la plaza
 local TOUR_Y = 20               -- fuera del foso, por encima de esta altura solo se puede estar en la vuelta
 local FALL_Y = -1               -- por debajo de esta altura dentro del foso = caida (parado en el fondo se esta a ~-3)
-local REWARD = 40               -- monedas por terminar, una vez por jugador y servidor
+local REWARD = 20               -- monedas por terminar, una vez por jugador y servidor
 local THICK = 1.2
 local BAR_TOP = 1.25            -- altura que gana quien se para sobre una barra giratoria
 local WALL_TOP = 11

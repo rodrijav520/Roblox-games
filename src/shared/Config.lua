@@ -52,25 +52,25 @@ Config.MaxActiveAnomalies = 3
 -- AnomalyBurst: probabilidad de que salga una segunda casi pegada. Lull: probabilidad de que una espera sea mucho mas larga
 --   (el silencio tambien da miedo y rompe el patron "un cliente, una anomalia").
 -- MaxAnomalies: con cuantas sin reportar entra un monstruo. EasyOnly: solo las marcadas Easy.
--- Path: flechas en el piso hasta el producto. FalseReport: monedas que cuesta un reporte falso.
+-- Path: flechas en el piso hasta el producto. Lo que cuestan los errores de cada noche esta en Config.Fines.
 -- SubtleChance: que el cambio del Copycat sea dificil de ver. DoubleOrder: que pidan 2 productos.
 -- Chores: tareas de la tienda que salen en la noche {min, max}. Intrusion: probabilidad de que un monstruo entre sin motivo.
 -- Blackout: probabilidad de un rayo que apaga la luz unos segundos.
 Config.Nights = {
 	{Length = 260, Patience = 120, CustomerGap = {9, 15}, OpeningCalm = 28, AnomalyStart = {42, 60}, AnomalyGap = {34, 56},
-		AnomalyBurst = 0, Lull = 0.10, MaxAnomalies = 3, EasyOnly = true, Path = true, FalseReport = -1, Chores = {3, 4}, Intrusion = 0, Blackout = 0,
+		AnomalyBurst = 0, Lull = 0.10, MaxAnomalies = 3, EasyOnly = true, Path = true, Chores = {3, 4}, Intrusion = 0, Blackout = 0,
 		CopycatChance = 0.30, Changes = {1, 1}, SubtleChance = 0.00, ChaseTime = 13, BagSpeed = 8, FirstScare = 48, DoubleOrder = 0},
 	{Length = 255, Patience = 100, CustomerGap = {8, 14}, OpeningCalm = 8, AnomalyStart = {28, 44}, AnomalyGap = {27, 46},
-		AnomalyBurst = 0.10, Lull = 0.12, MaxAnomalies = 3, EasyOnly = true, Path = true, FalseReport = -2, Chores = {3, 5}, Intrusion = 0.25, Blackout = 0.5,
+		AnomalyBurst = 0.10, Lull = 0.12, MaxAnomalies = 3, EasyOnly = true, Path = true, Chores = {3, 5}, Intrusion = 0.25, Blackout = 0.5,
 		CopycatChance = 0.35, Changes = {1, 1}, SubtleChance = 0.10, ChaseTime = 15, BagSpeed = 9, FirstScare = 55, DoubleOrder = 0.10},
 	{Length = 250, Patience = 80, CustomerGap = {6, 12}, AnomalyStart = {20, 34}, AnomalyGap = {20, 38},
-		AnomalyBurst = 0.18, Lull = 0.14, MaxAnomalies = 3, Path = true, FalseReport = -2, Chores = {4, 5}, Intrusion = 0.40, Blackout = 0.35,
+		AnomalyBurst = 0.18, Lull = 0.14, MaxAnomalies = 3, Path = true, Chores = {4, 5}, Intrusion = 0.40, Blackout = 0.35,
 		CopycatChance = 0.38, Changes = {1, 2}, SubtleChance = 0.28, ChaseTime = 18, BagSpeed = 10, FirstScare = 35, DoubleOrder = 0.20},
 	{Length = 250, Patience = 70, CustomerGap = {5, 11}, AnomalyStart = {16, 30}, AnomalyGap = {17, 33},
-		AnomalyBurst = 0.24, Lull = 0.15, MaxAnomalies = 3, Path = true, FalseReport = -3, Chores = {4, 6}, Intrusion = 0.50, Blackout = 0.5,
+		AnomalyBurst = 0.24, Lull = 0.15, MaxAnomalies = 3, Path = true, Chores = {4, 6}, Intrusion = 0.50, Blackout = 0.5,
 		CopycatChance = 0.42, Changes = {1, 2}, SubtleChance = 0.45, ChaseTime = 20, BagSpeed = 11, FirstScare = 50, DoubleOrder = 0.30},
 	{Length = 250, Patience = 65, CustomerGap = {5, 10}, AnomalyStart = {14, 26}, AnomalyGap = {15, 30},
-		AnomalyBurst = 0.30, Lull = 0.15, MaxAnomalies = 3, Path = true, FalseReport = -3, Chores = {4, 6}, Intrusion = 0.60, Blackout = 0.6,
+		AnomalyBurst = 0.30, Lull = 0.15, MaxAnomalies = 3, Path = true, Chores = {4, 6}, Intrusion = 0.60, Blackout = 0.6,
 		CopycatChance = 0.46, Changes = {2, 2}, SubtleChance = 0.55, ChaseTime = 22, BagSpeed = 12, FirstScare = 45, DoubleOrder = 0.45, Licha = true},
 }
 
@@ -88,7 +88,7 @@ Config.ArrivalWait = 40         -- segundos que la partida espera a que lleguen 
 -- Cada 5 noches hay una noche especial. Mult multiplica valores de la noche; Set los fija.
 Config.Endless = {
 	TierNights = 3, TierMax = 6, SpecialEvery = 5, TwoModifiersFrom = 7,
-	NightBonus = 6, NightBonusPerTier = 2,    -- monedas por noche superada
+	NightBonus = 5, NightBonusPerTier = 1,    -- monedas por noche superada (las multas suben en Config.Fines)
 	Modifiers = {
 		{Id = "Restless", Name = "Restless store", Desc = "Things won't stay where you left them.", Mult = {AnomalyGap = 0.72}},
 		{Id = "RushHour", Name = "Rush hour", Desc = "The whole street is hungry tonight.", Mult = {CustomerGap = 0.6}},
@@ -156,18 +156,30 @@ Config.Flashlight = {
 	Cone = 0.72,                -- coseno del angulo del cono (mas alto = mas angosto)
 }
 
--- Monedas. Meta: 220 a 260 por partida rapida completa (la cuenta esta en docs/MONETIZATION.md)
+-- Monedas. Meta: unas 150 a 165 por partida rapida completa jugando normal (tools/economy_sim.py hace la cuenta)
 Config.Rewards = {
-	GoodSale = 4,
-	DoubleSaleBonus = 2,        -- extra por entregar un pedido doble completo
-	CaughtCopycat = 4,
-	ReportOk = 2,
-	FalseReport = -2,           -- respaldo: cada noche trae el suyo
-	WrongShutter = -3,
-	IgnoredNeighbor = -2,
-	NightSurvived = 6,
-	LichaCaught = 12,
+	GoodSale = 3,
+	DoubleSaleBonus = 1,        -- extra por entregar un pedido doble completo
+	CaughtCopycat = 3,
+	ReportOk = 1.5,             -- se acumula la fraccion; en pantalla y al cobrar son enteros
+	NightSurvived = 5,
+	LichaCaught = 10,
+	NightFloor = 15,            -- paga minima por noche superada si el equipo trabajo (antes del multiplicador)
 	TeamScale = {1, 0.9, 0.82, 0.76}, -- por jugadores: todos cobran lo del equipo, y entre mas son mas pasa
+}
+
+-- Multas por noche (noches 1 a 5). IgnoredNeighbor sale de las monedas del equipo; las demas, de quien se equivoco.
+-- Caught se cobra una sola vez por noche a cada jugador, aunque reviva y lo vuelvan a atrapar.
+-- En infinito se usa la columna de la dificultad de la noche y desde el escalon 3 suben 1 por escalon, con tope.
+Config.Fines = {
+	PerNight = {
+		FalseReport = {1, 3, 3, 4, 4},
+		WrongShutter = {3, 5, 5, 6, 6},
+		IgnoredNeighbor = {2, 3, 3, 4, 4},
+		CopycatSold = {0, 4, 5, 6, 6},
+		Caught = {0, 3, 3, 4, 4},
+	},
+	EndlessExtraMax = 2,
 }
 
 Config.DataStoreName = "DTN_Players_v1"
@@ -206,16 +218,16 @@ Config.Monetization = {
 
 -- Recompensa diaria: 7 dias. Si se salta un dia (UTC), vuelve al dia 1.
 Config.DailyRewards = {
+	{Type = "Coins", Amount = 30, Label = "30 Coins"},
 	{Type = "Coins", Amount = 40, Label = "40 Coins"},
-	{Type = "Coins", Amount = 60, Label = "60 Coins"},
 	{Type = "Tips", Amount = 1, Label = "+10% tips", Desc = "One night. 10% more coins at the end of the shift."},
-	{Type = "Coins", Amount = 90, Label = "90 Coins"},
+	{Type = "Coins", Amount = 60, Label = "60 Coins"},
 	{Type = "Battery", Amount = 1, Label = "Extra battery", Desc = "One night. +25% flashlight battery."},
 	{Type = "ExtraLife", Amount = 1, Label = "Extra Life", Desc = "Come back once after Tall Tomas gets you."},
-	{Type = "Coins", Amount = 160, Label = "160 Coins + Extra Life", Extra = "ExtraLife"},
+	{Type = "Coins", Amount = 100, Label = "100 Coins + Extra Life", Extra = "ExtraLife"},
 }
 
--- Tienda. Una partida rapida deja unas 240 monedas: los precios se piensan en partidas.
+-- Tienda. Una partida rapida normal deja unas 150 a 165 monedas: los precios se piensan en partidas.
 -- El dibujo de cada articulo se busca por su Id en las laminas de BookArt; Icon es el respaldo.
 Config.Shop = {
 	-- Consumibles de una noche. Se guardan como contador en Boosts[Key]. Auto = se gasta uno solo al empezar la noche
@@ -226,22 +238,22 @@ Config.Shop = {
 		{Id = "SupplyCoffee", Key = "SupplyCoffee", Name = "Strong Coffee", Desc = "Walk 12% faster for one night.", Price = 20, Auto = true},
 		{Id = "SupplyCandy", Key = "SupplyCandy", Name = "Candy Jar", Desc = "Neighbors wait 20% longer. Helps the whole team.", Price = 25, Auto = true},
 		{Id = "SupplyMagnifier", Key = "SupplyMagnifier", Name = "Magnifying Glass", Desc = "3 uses in one night. Points to the closest anomaly.", Price = 35, Icon = "report"},
-		{Id = "SupplyLife", Key = "ExtraLives", Name = "Extra Life", Desc = "Come back when a monster catches you. One per night.", Price = 350},
+		{Id = "SupplyLife", Key = "ExtraLives", Name = "Extra Life", Desc = "Come back when a monster catches you. One per night.", Price = 460},
 	},
 	-- Mejoras con monedas del juego
 	BatteryUpgrades = {
 		{Id = "Battery1", Name = "Spare Batteries I", Desc = "+15% flashlight battery", Price = 120, Icon = "light", Bonus = 0.15},
-		{Id = "Battery2", Name = "Spare Batteries II", Desc = "+15% flashlight battery", Price = 240, Icon = "light", Bonus = 0.15, Requires = "Battery1"},
-		{Id = "Battery3", Name = "Spare Batteries III", Desc = "+15% flashlight battery", Price = 400, Icon = "light", Bonus = 0.15, Requires = "Battery2"},
+		{Id = "Battery2", Name = "Spare Batteries II", Desc = "+15% flashlight battery", Price = 260, Icon = "light", Bonus = 0.15, Requires = "Battery1"},
+		{Id = "Battery3", Name = "Spare Batteries III", Desc = "+15% flashlight battery", Price = 440, Icon = "light", Bonus = 0.15, Requires = "Battery2"},
 	},
 	Upgrades = {
 		{Id = "Bell", Name = "Door Bell", Desc = "A bell rings when a neighbor reaches the window.", Price = 120},
-		{Id = "GateCamera", Name = "Gate Camera", Desc = "Press C once per night to see who is at the gate.", Price = 200, Icon = "camera"},
-		{Id = "GateCamera2", Name = "Spare Film", Desc = "Use the Gate Camera twice per night.", Price = 250, Requires = "GateCamera", Icon = "camera"},
-		{Id = "Excuse", Name = "Good Excuse", Desc = "Your first mistake each night costs no coins.", Price = 200},
-		{Id = "QuickHands", Name = "Quick Hands", Desc = "Store tasks take 30% less time.", Price = 350, Icon = "task"},
-		{Id = "Pockets", Name = "Deep Pockets", Desc = "Carry 3 products instead of 2.", Price = 500},
-		{Id = "TipJar", Name = "Tip Jar", Desc = "+10% coins every night, forever.", Price = 900, Icon = "coin"},
+		{Id = "GateCamera", Name = "Gate Camera", Desc = "Press C once per night to see who is at the gate.", Price = 220, Icon = "camera"},
+		{Id = "GateCamera2", Name = "Spare Film", Desc = "Use the Gate Camera twice per night.", Price = 280, Requires = "GateCamera", Icon = "camera"},
+		{Id = "Excuse", Name = "Good Excuse", Desc = "Your first mistake each night costs no coins.", Price = 250},
+		{Id = "QuickHands", Name = "Quick Hands", Desc = "Store tasks take 30% less time.", Price = 390, Icon = "task"},
+		{Id = "Pockets", Name = "Deep Pockets", Desc = "Carry 3 products instead of 2.", Price = 550},
+		{Id = "TipJar", Name = "Tip Jar", Desc = "+10% coins every night, forever.", Price = 1000, Icon = "coin"},
 	},
 	Cosmetics = {
 		{Id = "FlashRed", Slot = "FlashColor", Name = "Red Flashlight", Price = 120, Color = Color3.fromRGB(255, 120, 110)},
@@ -253,7 +265,7 @@ Config.Shop = {
 		{Id = "FlashPink", Slot = "FlashColor", Name = "Pink Flashlight", Price = 120, Color = Color3.fromRGB(255, 150, 205)},
 		{Id = "FlashIce", Slot = "FlashColor", Name = "Ice Flashlight", Price = 160, Color = Color3.fromRGB(170, 245, 255)},
 		-- Rainbow = la linterna cambia de color sola (la arma PlayerService.buildFlashlight); Color es el de arranque
-		{Id = "FlashRainbow", Slot = "FlashColor", Name = "Rainbow Flashlight", Price = 1200, Color = Color3.fromRGB(255, 150, 150), Rainbow = true},
+		{Id = "FlashRainbow", Slot = "FlashColor", Name = "Rainbow Flashlight", Price = 1300, Color = Color3.fromRGB(255, 150, 150), Rainbow = true},
 		{Id = "CapBlack", Slot = "Hat", Name = "Black Cap", Price = 80, Color = Color3.fromRGB(28, 28, 32)},
 		{Id = "CapRed", Slot = "Hat", Name = "Red Cap", Price = 80, Color = Color3.fromRGB(160, 36, 32)},
 		{Id = "CapGreen", Slot = "Hat", Name = "Green Cap", Price = 80, Color = Color3.fromRGB(40, 110, 62)},
@@ -262,20 +274,20 @@ Config.Shop = {
 		{Id = "CapPink", Slot = "Hat", Name = "Pink Cap", Price = 80, Color = Color3.fromRGB(222, 118, 164)},
 		{Id = "CapPurple", Slot = "Hat", Name = "Purple Cap", Price = 80, Color = Color3.fromRGB(104, 62, 140)},
 		{Id = "CapWhite", Slot = "Hat", Name = "White Cap", Price = 120, Color = Color3.fromRGB(236, 234, 226)},
-		{Id = "CapGuard", Slot = "Hat", Name = "Night Guard Cap", Price = 200, Color = Color3.fromRGB(30, 44, 80)},
+		{Id = "CapGuard", Slot = "Hat", Name = "Night Guard Cap", Price = 220, Color = Color3.fromRGB(30, 44, 80)},
 		{Id = "VestGreen", Slot = "Uniform", Name = "Employee Vest", Price = 180, Color = Color3.fromRGB(46, 120, 70)},
-		{Id = "VestNavy", Slot = "Uniform", Name = "Night Shift Uniform", Price = 220, Color = Color3.fromRGB(34, 48, 84)},
-		{Id = "VestOrange", Slot = "Uniform", Name = "Hi-Vis Vest", Price = 260, Color = Color3.fromRGB(230, 120, 30)},
+		{Id = "VestNavy", Slot = "Uniform", Name = "Night Shift Uniform", Price = 240, Color = Color3.fromRGB(34, 48, 84)},
+		{Id = "VestOrange", Slot = "Uniform", Name = "Hi-Vis Vest", Price = 290, Color = Color3.fromRGB(230, 120, 30)},
 		-- Mascotas companeras (Assets.PetsReal.<Pet>): solo apariencia. Perch = va en el hombro.
-		{Id = "PetCat", Slot = "Companion", Name = "Shop Cat", Desc = "Follows you everywhere.", Price = 400, Pet = "Cat"},
-		{Id = "PetBird", Slot = "Companion", Name = "Parakeet", Desc = "Rides on your shoulder.", Price = 500, Pet = "Bird", Perch = true},
-		{Id = "PetDog", Slot = "Companion", Name = "Stray Dog", Desc = "Follows you everywhere.", Price = 600, Pet = "Dog"},
+		{Id = "PetCat", Slot = "Companion", Name = "Shop Cat", Desc = "Follows you everywhere.", Price = 440, Pet = "Cat"},
+		{Id = "PetBird", Slot = "Companion", Name = "Parakeet", Desc = "Rides on your shoulder.", Price = 550, Pet = "Bird", Perch = true},
+		{Id = "PetDog", Slot = "Companion", Name = "Stray Dog", Desc = "Follows you everywhere.", Price = 660, Pet = "Dog"},
 		-- Titulos sobre la cabeza. Color = tono de la placa.
 		{Id = "TitleNewHire", Slot = "Title", Name = "New Hire", Price = 50, Color = Color3.fromRGB(92, 98, 104)},
 		{Id = "TitleNightOwl", Slot = "Title", Name = "Night Owl", Price = 120, Color = Color3.fromRGB(44, 58, 104)},
-		{Id = "TitleHunter", Slot = "Title", Name = "Copycat Hunter", Price = 250, Color = Color3.fromRGB(116, 34, 30)},
-		{Id = "TitleEmployee", Slot = "Title", Name = "Employee of the Month", Price = 500, Color = Color3.fromRGB(34, 88, 58)},
-		{Id = "TitleManager", Slot = "Title", Name = "Store Manager", Price = 1000, Color = Color3.fromRGB(122, 84, 22)},
+		{Id = "TitleHunter", Slot = "Title", Name = "Copycat Hunter", Price = 280, Color = Color3.fromRGB(116, 34, 30)},
+		{Id = "TitleEmployee", Slot = "Title", Name = "Employee of the Month", Price = 550, Color = Color3.fromRGB(34, 88, 58)},
+		{Id = "TitleManager", Slot = "Title", Name = "Store Manager", Price = 1100, Color = Color3.fromRGB(122, 84, 22)},
 	},
 	-- Robux. Key = clave en Config.Monetization.Passes o Products. El paquete de 5,000 ya no se vende; su id sigue en
 	-- Monetization solo para entregar un recibo viejo.
@@ -604,6 +616,13 @@ function Config.Difficulty(players, night, gameMode, rules)
 	local extra = players - 1
 	local anomalyScale = (1 - 0.15 * extra) * (1 - 0.05 * over)     -- 4 jugadores: 45% mas seguidas
 	local customerScale = (1 - 0.10 * extra) * (1 - 0.04 * over)    -- 4 jugadores: 30% mas seguidos
+	-- Multas: la columna de la noche (en infinito, la de su dificultad) mas un poco por escalon, con tope
+	local fineNight = if endless and night > 3 then math.min(#Config.Nights, 3 + tier) else math.min(#Config.Nights, night)
+	local fineExtra = math.min(Config.Fines.EndlessExtraMax, over)
+	local fines = {}
+	for kind, list in pairs(Config.Fines.PerNight) do
+		fines[kind] = if list[fineNight] > 0 then list[fineNight] + fineExtra else 0
+	end
 	local p = {
 		Mode = players, Night = night, GameMode = gameMode or Config.DefaultGameMode, Tier = tier,
 		Length = base.Length or Config.NightLength,
@@ -620,7 +639,7 @@ function Config.Difficulty(players, night, gameMode, rules)
 		MaxActiveAnomalies = (base.MaxAnomalies or Config.MaxActiveAnomalies) + (if players >= 3 then 1 else 0),
 		EasyOnly = base.EasyOnly == true,
 		Path = base.Path == true,
-		FalseReport = base.FalseReport or Config.Rewards.FalseReport,
+		Fines = fines,
 		DoubleOrderChance = if base.DoubleOrder > 0 then math.min(0.7, base.DoubleOrder + 0.08 * extra) else 0,
 		Chores = {base.Chores[1] + extra, base.Chores[2] + extra * 2},
 		Intrusion = math.min(1, base.Intrusion + (if night >= 2 then 0.10 * extra else 0)),
