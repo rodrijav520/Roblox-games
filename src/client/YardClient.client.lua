@@ -176,19 +176,41 @@ task.spawn(function()
 	beam.Parent = beamPart
 	beamPart.Parent = workspace
 
-	-- Los faros y su halo: esferas brillantes una dentro de otra. Se ven por las rendijas y encima de la cerca aunque el
-	-- telefono no dibuje sombras
-	local halo = {}
-	for _, h in ipairs({{1.1, 0, -1.9}, {1.1, 0, 1.9}, {6, 0.72, 0}, {13, 0.86, 0}, {24, 0.93, 0}}) do
+	-- Los dos faros y la niebla que alumbran. Se ven por las rendijas y encima de la cerca aunque el telefono no dibuje
+	-- sombras
+	local bulbs = {}
+	for _, side in ipairs({-1.9, 1.9}) do
 		local ball = Instance.new("Part")
-		ball.Name = "HeadlightGlow"
+		ball.Name = "Headlight"
 		ball.Shape = Enum.PartType.Ball
 		ball.Material = Enum.Material.Neon
-		ball.Color = Color3.fromRGB(255, 238, 206)
-		ball.Size = Vector3.one * h[1]
+		ball.Color = Color3.fromRGB(255, 244, 220)
+		ball.Size = Vector3.one * 1.2
 		ball.Anchored, ball.CanCollide, ball.CanQuery, ball.CanTouch, ball.CastShadow = true, false, false, false, false
-		table.insert(halo, {Part = ball, Clear = h[2], Side = h[3]})
+		table.insert(bulbs, {Part = ball, Side = side})
 	end
+	local function mist(size, clear, rate)
+		local e = Instance.new("ParticleEmitter")
+		e.Texture = "rbxasset://textures/particles/smoke_main.dds"
+		e.LockedToPart = true
+		e.LightEmission = 1
+		e.LightInfluence = 0
+		e.Brightness = 2.4
+		e.Color = ColorSequence.new(Color3.fromRGB(255, 232, 192))
+		e.Size = NumberSequence.new(size)
+		e.Transparency = NumberSequence.new({
+			NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(0.3, clear), NumberSequenceKeypoint.new(0.7, clear), NumberSequenceKeypoint.new(1, 1),
+		})
+		e.Speed = NumberRange.new(0)
+		e.Lifetime = NumberRange.new(0.7, 1)
+		e.Rotation = NumberRange.new(0, 360)
+		e.RotSpeed = NumberRange.new(-12, 12)
+		e.Rate = rate
+		e.Enabled = false
+		e.Parent = beamPart
+		return e
+	end
+	local mists = {mist(9, 0.55, 16), mist(24, 0.78, 14)}
 
 	local creatures = ReplicatedStorage:FindFirstChild("Assets") and ReplicatedStorage.Assets:FindFirstChild("Creatures")
 	local function standIn(x)
@@ -208,7 +230,7 @@ task.spawn(function()
 			end
 		end
 		local box, size = figure:GetBoundingBox()
-		figure:PivotTo(CFrame.new(x, size.Y / 2 + 0.5, 39.6) * (box:Inverse() * figure:GetPivot()))
+		figure:PivotTo(CFrame.new(x, size.Y / 2 + 2.6, 40) * (box:Inverse() * figure:GetPivot()))
 		figure.Parent = workspace
 		return figure
 	end
@@ -223,8 +245,11 @@ task.spawn(function()
 		local guest = if withGuest then standIn(guestX or 9 + math.random() * 12) else nil
 		local hum = Sounds.Play("Wind", beamPart, {Volume = 0.8, PlaybackSpeed = 1.7, Duration = 5})
 		beam.Enabled = true
-		for _, h in ipairs(halo) do
-			h.Part.Parent = workspace
+		for _, b in ipairs(bulbs) do
+			b.Part.Parent = workspace
+		end
+		for _, e in ipairs(mists) do
+			e.Enabled = true
 		end
 		local seconds, t0 = 3.8, os.clock()
 		while true do
@@ -238,15 +263,18 @@ task.spawn(function()
 			local at = Vector3.new(x, 7.5 + glare * 2.5, 58)
 			beamPart.CFrame = CFrame.lookAt(at, Vector3.new(14.5 + (x - 14.5) * 0.28, 5, 24))
 			beam.Brightness = 2.2 * glare
-			for _, h in ipairs(halo) do
-				h.Part.Position = at + Vector3.new(h.Side, 0, 0)
-				h.Part.Transparency = 1 - (1 - h.Clear) * math.min(1, glare * 1.6)
+			for _, b in ipairs(bulbs) do
+				b.Part.Position = at + Vector3.new(b.Side, 0, 0)
 			end
 			RunService.PreRender:Wait()
 		end
 		beam.Enabled = false
-		for _, h in ipairs(halo) do
-			h.Part.Parent = nil
+		for _, b in ipairs(bulbs) do
+			b.Part.Parent = nil
+		end
+		for _, e in ipairs(mists) do
+			e.Enabled = false
+			e:Clear()
 		end
 		if hum then
 			hum:Destroy()
