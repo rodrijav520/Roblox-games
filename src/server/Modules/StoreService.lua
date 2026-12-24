@@ -253,6 +253,10 @@ local softDim = false
 local haunted = {} -- [entry] = true mientras un monstruo esta cerca
 local lightsOutToken = 0
 
+function StoreService.IsLightsOut()
+	return lightsOut == true
+end
+
 function StoreService.Flicker(times)
 	local lights = storeLights()
 	if #lights == 0 then

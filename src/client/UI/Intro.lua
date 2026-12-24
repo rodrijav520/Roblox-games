@@ -113,7 +113,7 @@ local SHOTS = {
 		Act = function(stage, at)
 			local carla = stage:Monster("Listener")
 			return function(t)
-				local z = 5.5 + 15 * math.clamp((t - 0.3) / 3.6, 0, 1)
+				local z = 5.5 + 15 * math.clamp((t - 0.3) / 4.6, 0, 1)
 				carla:Pose(CFrame.lookAt(at(14.6, 0, z), at(14.4, 0, z + 5)), {})
 			end
 		end},
@@ -131,7 +131,7 @@ local SHOTS = {
 		end},
 	-- 8. La calle, pegados a la ventanilla: los tres, mas cerca con cada relampago, cuentan por que vienen
 	{Anchor = SIGN, Time = 10, Rain = true, Flash = {0.9, 4.1, 7.6}, Move = "line", Roll = 2, End = "black",
-		CamA = Vector3.new(0.6, 4.6, -8.6), CamB = Vector3.new(0.2, 4.4, -9.4), LookA = Vector3.new(0, 4.6, -30), LookB = Vector3.new(0, 5.2, -20), FovA = 46, FovB = 52,
+		CamA = Vector3.new(0.6, 4.6, -8.6), CamB = Vector3.new(0.2, 4.4, -9.4), LookA = Vector3.new(0, 4.6, -30), LookB = Vector3.new(0, 5.0, -20), FovA = 44, FovB = 54,
 		Lines = {
 			{At = 1.5, Id = "W_1", Text = "We used to live on this street."},
 			{At = 4.7, Id = "W_2", Text = "One cold night, we knocked. Nobody answered."},
@@ -139,9 +139,9 @@ local SHOTS = {
 		},
 		Act = function(stage, at, shot)
 			local cast = {
-				{Actor = stage:Monster("MrBag"), Spots = {Vector3.new(-8, 0, -43), Vector3.new(-4.6, 0, -27), Vector3.new(-2.1, 0, -15.4)}, Tilt = 0.35},
-				{Actor = stage:Monster("Listener"), Spots = {Vector3.new(7.5, 0, -44), Vector3.new(5.2, 0, -26), Vector3.new(2.6, 0, -14.6)}, Tilt = -0.3},
-				{Actor = stage:Monster("Smiler"), Spots = {Vector3.new(0.6, 0, -46), Vector3.new(0.8, 0, -30), Vector3.new(0.5, 0, -17.2)}, Tilt = 0.7},
+				{Actor = stage:Monster("MrBag"), Spots = {Vector3.new(-8, 0, -43), Vector3.new(-4.6, 0, -27), Vector3.new(-3.0, 0, -18.6)}, Tilt = 0.35},
+				{Actor = stage:Monster("Listener"), Spots = {Vector3.new(7.5, 0, -44), Vector3.new(5.2, 0, -26), Vector3.new(3.5, 0, -16.4)}, Tilt = -0.3},
+				{Actor = stage:Monster("Smiler"), Spots = {Vector3.new(0.6, 0, -46), Vector3.new(0.8, 0, -30), Vector3.new(0.6, 0, -20.2)}, Tilt = 0.7},
 			}
 			for _, one in ipairs(cast) do
 				one.Actor:Fade(1)

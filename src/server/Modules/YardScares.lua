@@ -133,6 +133,14 @@ end
 
 -- Lampara y poste. Al apagarse, del neon solo quedan prendidas L, I y E (lo pinta YardClient)
 local function lights(on, mode)
+	if on and StoreService.IsLightsOut() then
+		-- Hay apagon en la tienda: el repone estas luces al terminar
+		local dark = yardPart()
+		if dark then
+			dark:SetAttribute("NeonMode", nil)
+		end
+		return
+	end
 	local folder = workspace.Store:FindFirstChild("Lights")
 	local yard = yardPart()
 	if yard then
@@ -505,7 +513,7 @@ SCARES.Tree = {Tier = 2, Run = function(entry, ctx)
 			end)
 			if safe then
 				hold(ctx, actor, spot, {Cower = 1}, 0.6)
-			else
+			elseif ctx.Keep() and ctx.Calm() then
 				lights(false)
 				soundAt("ScareHit", spot.Position + V(0, 5, 0), {Volume = 0.6})
 				hold(ctx, actor, spot, {Reach = 1, Push = 0.8, LookAt = eyes(who)}, 0.45)
@@ -550,13 +558,13 @@ SCARES.Cars = {Tier = 2, MinNight = 2, Run = function(entry, ctx)
 	if not pause(ctx, 5.4) then
 		return true
 	end
-	carPass(18, 38.4)
+	carPass(14.5, 38.4)
 	if not pause(ctx, 5) then
 		return true
 	end
 	withActor("Smiler", function(actor, back)
-		soundAt("DoorOpen", V(27, 9, 37), {Volume = 0.6, PlaybackSpeed = 1.3})
-		local spot = MonsterNav.ClimbIn(actor, V(28.2, 0, 34.7), V(-0.8, 0, -1))
+		soundAt("DoorOpen", V(15, 9, 37), {Volume = 0.6, PlaybackSpeed = 1.3})
+		local spot = MonsterNav.ClimbIn(actor, V(14.5, 0, 34.4), V(-0.3, 0, -1))
 		carPass(false)
 		local grin = os.clock() + 1.6
 		local at = spot
@@ -607,7 +615,7 @@ SCARES.Lamp = {Tier = 2, MinNight = 2, Run = function(entry, ctx)
 	yard:SetAttribute("LampGust", 3)
 	soundAt("DoorOpen", V(14.5, 10, 23), {Volume = 0.4, PlaybackSpeed = 0.8})
 	withActor("Smiler", function(actor, back)
-		local at = MonsterNav.ClimbIn(actor, V(0.4, 0, 35.2), V(1, 0, -1), {Quiet = true})
+		local at = MonsterNav.ClimbIn(actor, V(11.5, 0, 35), V(0, 0, -1), {Quiet = true})
 		local nextStep, stop, lightFor, result = os.clock() + 2, os.clock() + 14, 0, nil
 		while os.clock() < stop and ctx.Keep() and ctx.Calm() and not result do
 			local d = (flat(entry.Root.Position) - flat(at.Position)).Magnitude
@@ -677,8 +685,10 @@ SCARES.Inside = {Tier = 2, MinNight = 2, Run = function(_, ctx)
 		end
 		local who = nearest(frame)
 		hold(ctx, actor, face(frame, V(0, 0, 1)), {Crouch = 0.55, Tilt = 0.5, LookAt = who and eyes(who) or nil}, 1.6)
-		StoreService.SetYardDoor(false)
-		Sounds.Play("DoorClose", StoreService.YardDoorPart(), {Volume = 0.5, PlaybackSpeed = 0.8})
+		if ctx.Keep() and ctx.Calm() then
+			StoreService.SetYardDoor(false)
+			Sounds.Play("DoorClose", StoreService.YardDoorPart(), {Volume = 0.5, PlaybackSpeed = 0.8})
+		end
 		-- Ya a puerta cerrada, se va por el ducto. Quien abra enseguida lo ve de espaldas
 		task.spawn(function()
 			if pause(ctx, 5) and not StoreService.IsYardDoorOpen() then
@@ -802,12 +812,13 @@ SCARES.Gate = {Tier = 3, Once = true, Run = function(entry, ctx)
 		actor.Pose(face(hiding, V(0, 0, -1)), {Crouch = 0.9})
 		actor.Show()
 		Sounds.Play("TomasBreath", actor.Anchor(), {Volume = 1, PlaybackSpeed = 0.85})
-		local mouth, yardIn = V(31, 0, 38), V(29.2, 0, 34.8)
+		local mouth, yardIn, open = V(31, 0, 38), V(29.2, 0, 34.8), V(27.5, 0, 30.8) -- open: ya fuera de las tarimas y las bolsas
 		MonsterNav.Path(actor, face(hiding, V(0, 0, -1)), {Crouch = 0.9}, {
 			{At = face(mouth, V(-0.3, 0, -1)), T = 1.5, Pose = {Crouch = 0.9, Reach = 0.3}},
 			{At = face(yardIn, V(-1, 0, -0.6)), T = 1.1, Pose = {Crouch = 0.6}},
+			{At = face(open, V(-1, 0, -0.6)), T = 1.1, Pose = {Crouch = 0.3}},
 		})
-		local at = face(yardIn, V(-1, 0, -0.6))
+		local at = face(open, V(-1, 0, -0.6))
 		local lightFor, untilTime, result = 0, os.clock() + 14, nil
 		while os.clock() < untilTime and ctx.Keep() and ctx.Calm() and not result do
 			local who, d = nearest(at.Position)
@@ -853,8 +864,9 @@ SCARES.Gate = {Tier = 3, Once = true, Run = function(entry, ctx)
 			end
 		end
 		-- Vuelve al hueco por donde vino
-		local pos, dir = MonsterNav.Walk(actor, at.Position, at.LookVector, yardIn, 9, {Time = 6, Reach = 1.2})
+		local pos, dir = MonsterNav.Walk(actor, at.Position, at.LookVector, open, 9, {Time = 6, Reach = 1.2})
 		MonsterNav.Path(actor, face(pos, dir), {Crouch = 0.4}, {
+			{At = face(yardIn, V(0.3, 0, 1)), T = 0.8, Pose = {Crouch = 0.5}},
 			{At = face(mouth, V(0, 0, 1)), T = 0.8, Pose = {Crouch = 0.8}},
 			{At = face(hiding, V(0, 0, 1)), T = 1, Pose = {Crouch = 0.9}},
 		})

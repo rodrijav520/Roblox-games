@@ -1004,7 +1004,7 @@ def build():
         lows.append(lo); highs.append(hi)
         print('  %-16s alta %6d  baja %5d' % (p['name'], tris, len(lo.data.polygons)), flush=True)
     # Dos laminas: la cabeza (se ve de cerca) y todo lo demas
-    bk = sc.render.bake; bk.use_selected_to_active = True; bk.cage_extrusion = .03; bk.max_ray_distance = .09; bk.margin = 2; bk.use_clear = False
+    bk = sc.render.bake; bk.use_selected_to_active = True; bk.cage_extrusion = .07 if WHO == "Pete" else .03; bk.max_ray_distance = .16 if WHO == "Pete" else .09; bk.margin = 2; bk.use_clear = False
     for kind in ('Head', 'Body'):
         idx = [i for i, l in enumerate(lows) if l and (l.name == 'Head') == (kind == 'Head')]
         bpy.ops.object.select_all(action='DESELECT')

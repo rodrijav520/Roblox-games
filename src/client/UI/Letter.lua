@@ -280,6 +280,9 @@ function Letter:BuildRule(grid, i, rule)
 		TextYAlignment = Enum.TextYAlignment.Top, ZIndex = 33,
 		Text = if rule.TouchText then Common.Pick(rule.Text, rule.TouchText) else rule.Text,
 	})
+	-- En espanol y en pantallas angostas la letra baja un poco antes que partirse en dos lineas
+	Common.fit(head, 12, 17)
+	Common.fit(text, 12, 15)
 	cell.Activated:Connect(function()
 		local at = table.find(self.Queue, rule.Voice)
 		if at then
@@ -342,10 +345,10 @@ function Letter:Layout(Z)
 		local left = icon + (if c then 14 else 26)
 		card.Head.Position = UDim2.fromOffset(left, 0)
 		card.Head.Size = UDim2.new(1, -left - 4, 0.5, 0)
-		card.Head.TextSize = if c then 14 else 17
+		card.Head:FindFirstChildOfClass("UITextSizeConstraint").MaxTextSize = if c then 14 else 17
 		card.Text.Position = UDim2.new(0, left, 0.5, 1)
 		card.Text.Size = UDim2.new(1, -left - 4, 0.5, -1)
-		card.Text.TextSize = if c then 12 else 15
+		card.Text:FindFirstChildOfClass("UITextSizeConstraint").MaxTextSize = if c then 13 else 15
 	end
 	local inset = UDim.new(0, if c then 14 else 28)
 	self.SheetPad.PaddingLeft, self.SheetPad.PaddingRight = inset, inset

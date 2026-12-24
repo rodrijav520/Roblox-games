@@ -4,10 +4,31 @@
 
 ## En qué quedamos
 
-- **Ronda 12 lista para que ustedes la jueguen, sin publicar** (24 de diciembre, madrugada). Lo publicado sigue siendo la versión 64 (ronda 11). Repo y Studio están iguales y el place quedó guardado.
-- **Siguiente paso:** jugarla los dos, anotar lo que no guste y decidir si se publica.
-- **Antes de publicar:** volver a contestar el cuestionario de clasificación. Hay más sustos, bocas deformes y una silueta tras la cerca.
-- **Sin hacer:** perro y gato nuevos y el pelo fino de Carla. `Dog.glb` está generado pero nadie lo ha revisado. En el juego siguen las mascotas de antes. Se generan con `blender -b -P tools/monsters/monsters.py -- Dog|Cat|Carla preview`, de uno en uno.
+<<QUEDAMOS>>
+
+## Ronda 13: qué se hizo
+
+**Los modelos se veían por dentro.** Las mallas de los tres monstruos y las mascotas salían con las caras hacia adentro y giradas media vuelta. Roblox dibujaba el interior, como una máscara hueca: por eso la cara de Tomas parecía salirse de la cabeza. Corregido en `monsters.py` y `armar.luau`, y horneados otra vez los cinco. Además, los trazos de la cara se proyectan sobre la malla final, y en el susto las piezas sueltas (cara, pelo, bigotes) ya siguen a la cabeza (`CreatureRig`).
+
+**Mascotas y Carla.** Perro sabueso con collar rojo y gata atigrada, nuevos. Carla tiene el pelo en 384 hebras finas.
+
+**Cámara.** `CameraGuard` la acerca cuando va a meterse en un estante, góndola, anaquel, refri o mueble del patio, o a cruzar la cerca. No cambia nada del mapa.
+
+**Carta de reglas.** Ya no está en el mostrador: cuelga en una tabla de la pared, debajo del reloj, y se abre manteniendo el botón. Mientras se reporta, ningún aviso de "agarrar" o "leer" estorba. La pantalla es una grabadora con casete: ocho tarjetas que se encienden mientras Ms. Alice las dice. Empieza sola, se puede pausar, tocar una regla la repite, y se calla al dar "Estoy listo". Si entra un monstruo, se quita sola.
+
+**Por qué no sonaba.** Las cartas se buscan por su texto exacto. En la ronda 11 se quitó "pedido" de la regla 1 y la grabación dejó de coincidir. Se rescató la misma voz con `tools/voice/carta.py`.
+
+**Voces nuevas** en español e inglés (`tools/voice`, gratis, hechas en la PC): los cuatro vecinos nuevos con sus quejas, los favores y rarezas de los Copycats (al pedir un favor les cambia la voz: es otra pista), la llamada del teléfono y las cinemáticas. No se tocó ninguna de las anteriores.
+
+**Sonido propio** (`tools/sound`). Persecución distinta para cada monstruo, suspenso, ambiente de tienda, neón, viento, música para las dos cinemáticas y 33 efectos cortos. Cada uno con un solo papel: Tomas pisa pesado y respira grave, Carla castañetea y se oyen sus patas, Pete se ríe. Los créditos de la música salen debajo del menú de modos: la licencia lo pide, no quitarlos.
+
+**Cinemática inicial** (`UI/Intro`, `UI/Stage`). Va siempre al empezar el modo rápido, solo o en grupo, y nunca en el infinito. La cuenta para leer la carta espera a que todos terminen de verla. Una vecina ladea la cabeza de más, una lata rueda sola, Carla cruza frente al cuarto frío, Tomas se da la vuelta y al final los tres cuentan por qué vienen, más cerca con cada relámpago. En celular hacen falta dos toques para saltarla.
+
+**Cinemática final** (`UI/Ending`). La cuenta Mr. Frank, el cartero: conoció a los tres y la noche que tocaron todas las puertas también los oyó y no abrió. Al amanecer se van con la luz.
+
+**Patio** (`YardScares`). Vigila a quien sale, sea por una tarea o por curiosidad, y sube con el tiempo: a los 6 s, cosas que se mueven solas (el carrito trae una nota, la basura regresa, el neón dice ICE); a los 24 s, alguien (un brazo de más en el árbol, tres carros que lo muestran más cerca, la lámpara que barre, cierran desde adentro, suena el teléfono de la tienda); a los 65 s, el portón. Ningún monstruo aparece ni se borra: entran y salen trepando la cerca, por el portón o por la tienda. Nada de eso atrapa. Números en `Config.YardWatch`.
+
+**Otros arreglos.** Un monstruo encerrado en el patio se desvanecía; ahora se va por la cerca. Desde el patio ya no se puede vender ni bajar la cortina. Menos sombras escondidas y la mitad de gotas de lluvia en celular.
 
 ## Ronda 12: qué se hizo
 
@@ -146,9 +167,10 @@ El cuestionario se contesta con lo más fuerte que un jugador puede ver, y menti
 - [ ] Prueba publicada: guardado del récord y una compra real.
 - [ ] Segunda parte del aspecto: forma del cuerpo de los vecinos, cajas de las góndolas, fachada, pisos y paredes con materiales propios.
 - [x] Avatar propio para Creaky Carla.
-- [ ] Voz para los favores de los Copycats (hoy solo texto).
+- [x] Voz para los favores de los Copycats.
 - [x] Iconos de los pases y productos a la venta.
-- [ ] Voces para las líneas nuevas: 2 de la cinemática inicial, 6 de la final y los 4 vecinos nuevos.
+- [x] Voces para las líneas nuevas: cinemáticas y los 4 vecinos nuevos.
+- [ ] Voz para los 50 comentarios sobre anomalías. No se hicieron: los 20 vecinos de siempre tienen voces de ElevenLabs que no se pueden repetir gratis, y otra voz en el mismo vecino parecería pista de Copycat.
 - [ ] La voz de la cinemática inicial en español todavía dice "tiendita de la esquina". Cambiarla al grabar las voces que faltan.
 - [ ] Parkour: la segunda mitad (la vuelta a la plaza) solo está comprobada por cálculo.
 - [ ] Oír la música de persecución con audio de verdad: en Studio solo se comprobó que carga y suena.
@@ -161,7 +183,6 @@ El cuestionario se contesta con lo más fuerte que un jugador puede ver, y menti
 | Roblox limita cuántas texturas PBR sube esta cuenta por hora (error 429) | Studio | Generar pocas piezas por sesión y revisar la consola |
 | Con la espalda pegada al mostrador, la cámara puede salirse por la ventanilla | Mapa | Menor |
 | Los letreros de los aros SOLO tapan parte de la pantalla del lobby desde ciertos ángulos | `LobbyService` | Menor |
-| Con la espalda pegada al estante del fondo, la cámara se mete entre las repisas y tapa la vista | Mapa | Se nota más al quedar atrapado ahí. Falta que esas repisas empujen la cámara |
 | Imagen `81504106` no existe | Un modelo de la Creator Store | Solo aviso en consola |
 
 ## Falta probar
@@ -208,6 +229,9 @@ Place `96932212060485`, experiencia `10791468333`, dueño `baitman0218`, Team Cr
 | 23 dic | Con un monstruo adentro se detiene todo el turno, incluido el reloj |
 | 23 dic | Una partida normal deja unas 160 monedas (anula las 240) |
 | 23 dic | Los monstruos no pueden parecer personas |
+| 24 dic | Las reglas de Ms. Alice van en la pared, nunca en el mostrador |
+| 24 dic | Un monstruo nunca aparece ni desaparece a la vista: siempre entra y sale con animación, también en el patio |
+| 24 dic | La cinemática inicial va siempre en el modo rápido y nunca en el infinito |
 | 24 dic | El suelo, los muros y los objetos del patio van modelados en Blender, no con piezas de Roblox |
 
 ## Qué gusta y qué no
@@ -222,6 +246,11 @@ Place `96932212060485`, experiencia `10791468333`, dueño `baitman0218`, Team Cr
 
 ## Lo que aprendimos (sirve para los próximos juegos)
 
+- Un modelo con las caras al revés casi parece normal: se ve su interior. Antes de subir una malla hecha por código, comprobar que su volumen con signo sea positivo.
+- En el mundo, las piezas unidas de un personaje no se colocan una por una: mover una mueve a todas. Se animan con los motores.
+- Buscar una voz por su texto exacto se rompe en silencio al cambiar una palabra. Usar ids.
+- Windows bloquea los programas compilados en la PC sin firma. Buscar una versión en Python antes de compilar.
+- Studio, Blender y un modelo de voz no caben juntos en 8 GB de memoria: uno a la vez.
 - Un `pcall` mudo esconde errores durante días. Si algo visual "no cambió", leer la propiedad en Studio.
 - Un modelo gratis puede ser más pesado y más feo que uno propio: cada caja de galletas tiene 78 piezas lisas, 1,248 en total.
 - Las texturas de la Creator Store pueden no estar aprobadas para nuestra cuenta. Revisar la consola después de insertar.
