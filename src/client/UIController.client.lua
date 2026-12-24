@@ -1685,6 +1685,7 @@ Remotes.State.OnClientEvent:Connect(function(state)
 	-- Reglas de la noche (modo infinito): se anuncian una vez y quedan en la pestana de reglas del cuaderno
 	if state.Phase == "Night" and state.Night ~= lastNight then
 		lastNight = state.Night
+		chores:Forget()
 		book:SetRulesText(fullRules())
 		for _, rule in ipairs(state.Rules or {}) do
 			notice:Push(string.format("Tonight: %s", tostring(rule.Name)), {Sub = rule.Desc, Icon = "goal", Duration = 5})

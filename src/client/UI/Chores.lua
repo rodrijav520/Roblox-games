@@ -127,6 +127,14 @@ function Chores:Layout(Z)
 	end
 end
 
+-- Noche nueva: en celular las tareas vuelven a contar como nuevas
+function Chores:Forget()
+	self.Known = {}
+	if Common.Z.Compact then
+		self.Signature = ""
+	end
+end
+
 function Chores:Row(i)
 	local row = self.Rows[i]
 	if row then
@@ -200,8 +208,9 @@ function Chores:Update(chores, visible)
 		local new, known = false, {}
 		for _, chore in ipairs(chores) do
 			local id = tostring(chore.Id)
-			known[id] = true
-			new = new or not self.Known[id]
+			known[id] = chore.Done == true
+			-- Nueva: no estaba, o ya estaba hecha y volvio a salir
+			new = new or self.Known[id] == nil or (self.Known[id] and not chore.Done)
 		end
 		self.Known = known
 		if #chores > 0 and (new or not phone) then
