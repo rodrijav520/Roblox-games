@@ -29,7 +29,7 @@ Waiting for others: 1/2 ready  ·  shift starts in 1:12
 Waiting for others: 1/2 ready
 TUTORIAL  -  Step 2 of 8
 FLASHLIGHT\nPress F to turn it on. Shine it at The Hollow Man to push him back. It reaches about 22 steps in front of you.\nThe battery lasts 14 seconds of light. It only drains while the light is on, and it refills every night.\nSave it for when he is chasing you.
-CONTROLS\nQ opens the tab book. R starts a report. F turns the flashlight on or off. E grabs products and opens doors.
+CONTROLS\nQ opens the tab book. R starts a report. F turns the flashlight on or off. E grabs products and opens doors. G grabs the one on the shelf below.
 Find Mr. Tony in the book and compare everything: shirt, pants, glasses, hat, pet, what they ask for and what they owe. Press Next when you are done.
 Grab what they asked for. Find it: Cooler. Press E when you are close.
 Grab what they asked for. Find it: Cooler + Shelf. Tap the grab button when you are close.

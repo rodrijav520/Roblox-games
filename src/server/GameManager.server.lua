@@ -422,7 +422,16 @@ StoreService.SetupProducts(function(player, product, dropped)
 end, function(player)
 	-- Solo agarra quien juega la partida y no es espectador
 	return (state.Phase == "Night" or state.Phase == "Briefing") and PlayerService.InMatch(player) and not PlayerService.IsCaught(player)
-end, MonetizationService.HeldLimit)
+end, MonetizationService.HeldLimit, {
+	Allow = PlayerService.Allow,
+	Repeat = function(player)
+		if PlayerService.Allow(player, "GrabRepeat", 1.5) then
+			notify(player, "You already have it.")
+		end
+	end,
+})
+-- Toque o clic directo sobre el producto (ProductPicker): mismas comprobaciones que el aviso
+PlayerService.Remote("GrabProduct").OnServerEvent:Connect(StoreService.Grab)
 StoreService.SetupDoors()
 StoreService.SetupNote(function(player, index)
 	local note = Config.Notes[index]

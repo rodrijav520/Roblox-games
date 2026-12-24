@@ -36,8 +36,13 @@ local held = {} -- [player] = {productId, ...} (hasta Config.MaxHeld, el mas vie
 -- onGrab(player, product, dropped): dropped es el producto que solto por llevar las manos llenas (o nil)
 -- canGrab(player): opcional, devuelve false si ese jugador no puede agarrar ahora (espectador, fuera de la partida)
 -- limitOf(player): opcional, cuantos puede llevar (mejora Deep Pockets); si no, Config.MaxHeld
-function StoreService.SetupProducts(onGrab, canGrab, limitOf)
+-- hooks: {Allow(player, clave, segundos) -> bool, Repeat(player, product)} (limite de frecuencia y "ya lo llevas")
+-- El aviso de "Grab" y el toque directo (StoreService.Grab) pasan por la misma comprobacion.
+local grabbers = {} -- [productId] = function(player)
+
+function StoreService.SetupProducts(onGrab, canGrab, limitOf, hooks)
 	local folder = store:WaitForChild("Products")
+	local rules = Config.Grab
 	for _, product in ipairs(Config.Products) do
 		local part = folder:FindFirstChild(product.Id)
 		if part then
@@ -45,11 +50,31 @@ function StoreService.SetupProducts(onGrab, canGrab, limitOf)
 			prompt.ActionText = "Grab"
 			prompt.ObjectText = product.Name
 			prompt.HoldDuration = 0
-			prompt.MaxActivationDistance = 8
+			prompt.MaxActivationDistance = rules.Distance
 			prompt.RequiresLineOfSight = false
+			-- Apilados: el de abajo usa otra tecla y se corre hacia abajo, para que se vean los dos
+			if Config.IsLowerProduct(product.Id) then
+				prompt.KeyboardKeyCode = rules.LowerKey
+				prompt.GamepadKeyCode = rules.LowerPad
+				prompt.UIOffset = Vector2.new(0, -rules.Offset)
+			elseif rules.Under[product.Id] then
+				prompt.UIOffset = Vector2.new(0, rules.Offset)
+			end
 			prompt.Parent = part
-			prompt.Triggered:Connect(function(player)
+
+			local function grab(player)
 				if canGrab and not canGrab(player) then
+					return
+				end
+				-- Apagado = el producto no esta (anomalia MissingProduct)
+				if not prompt.Enabled then
+					return
+				end
+				local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
+				if not root or (root.Position - part.Position).Magnitude > rules.Distance + rules.Slack then
+					return
+				end
+				if hooks and hooks.Allow and not hooks.Allow(player, "Grab", rules.Cooldown) then
 					return
 				end
 				local list = held[player]
@@ -58,6 +83,9 @@ function StoreService.SetupProducts(onGrab, canGrab, limitOf)
 					held[player] = list
 				end
 				if table.find(list, product.Id) then
+					if hooks and hooks.Repeat then
+						hooks.Repeat(player, product)
+					end
 					return
 				end
 				local dropped = nil
@@ -68,10 +96,20 @@ function StoreService.SetupProducts(onGrab, canGrab, limitOf)
 				if onGrab then
 					onGrab(player, product, if dropped then Config.GetProduct(dropped) else nil)
 				end
-			end)
+			end
+			grabbers[product.Id] = grab
+			prompt.Triggered:Connect(grab)
 		else
 			warn("Missing product part: " .. product.Id)
 		end
+	end
+end
+
+-- Agarre pedido por el cliente al tocar el producto (remoto GrabProduct). id no es de fiar.
+function StoreService.Grab(player, id)
+	local grab = type(id) == "string" and grabbers[id]
+	if grab then
+		grab(player)
 	end
 end
 

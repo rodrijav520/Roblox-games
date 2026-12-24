@@ -42,6 +42,28 @@ Config.GapMax = 10
 Config.MaxHeld = 2              -- productos que un jugador puede llevar a la vez
 Config.DoubleOrderExtraTime = 30 -- segundos extra de paciencia en un pedido doble (2 productos)
 
+-- Agarre de productos (StoreService valida, ProductPicker elige cual se ve)
+Config.Grab = {
+	Distance = 8,   -- alcance del aviso de cada producto
+	Slack = 4,      -- margen del servidor por retraso de red
+	Cooldown = 0.2, -- segundos entre agarres de un jugador
+	Offset = 30,    -- pixeles que se separan los avisos de dos productos apilados
+	LowerKey = Enum.KeyCode.G,
+	LowerPad = Enum.KeyCode.ButtonY,
+	-- [producto de arriba] = producto que tiene debajo en la misma repisa
+	Under = {Donuts = "Bread", Cookies = "CrunchyChips", Soup = "ToiletPaper", Coffee = "ToiletPaper"},
+}
+
+-- true si el producto es el de abajo de una pila (usa otra tecla para que se vean los dos avisos)
+function Config.IsLowerProduct(id)
+	for _, lower in pairs(Config.Grab.Under) do
+		if lower == id then
+			return true
+		end
+	end
+	return false
+end
+
 -- Anomalias: si se juntan estas sin reportar, entra Tall Tomas
 Config.MaxActiveAnomalies = 3
 

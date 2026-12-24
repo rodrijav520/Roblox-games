@@ -591,8 +591,8 @@ end
 
 local function controlsHelp()
 	return Common.Pick(
-		"CONTROLS\nQ opens the tab book. R starts a report. F turns the flashlight on or off. E grabs products and opens doors.",
-		"CONTROLS\nUse the BOOK, REPORT and LIGHT buttons on the right side of the screen. Tap the prompts on the screen to grab products and use doors.")
+		"CONTROLS\nQ opens the tab book. R starts a report. F turns the flashlight on or off. E grabs products and opens doors. G grabs the one on the shelf below.",
+		"CONTROLS\nUse the BOOK, REPORT and LIGHT buttons on the right side of the screen. Tap the prompts on the screen to grab products and use doors. You can also tap a product on the shelf.")
 end
 
 -- Reglas de la noche (modo infinito), arriba de las de siempre
@@ -668,9 +668,14 @@ report = Report.new(gui, {
 		if book:IsOpen() then
 			closeBook()
 		end
+		player:SetAttribute("ReportMode", true) -- ProductPicker no agarra mientras se reporta
 		refreshMobile()
 	end,
-	OnStop = refreshMobile,
+	OnStop = function()
+		player:SetAttribute("ReportMode", nil)
+		player:SetAttribute("ReportClosedAt", os.clock())
+		refreshMobile()
+	end,
 	OnMiss = function()
 		notice:Push("Nothing there. Aim at something in the store.")
 	end,
