@@ -1,13 +1,13 @@
 # Estado del juego
 
-Última actualización: 23 de diciembre de 2026. Se actualiza al cerrar cada turno (reglas en `CLAUDE.md`).
+Última actualización: 24 de diciembre de 2026. Se actualiza al cerrar cada turno (reglas en `CLAUDE.md`).
 
 ## En qué quedamos
 
-- **Ronda 12 en marcha, sin publicar** (23 de diciembre, noche). Lo publicado sigue siendo la versión 64 (ronda 11). El código y el mapa nuevos ya están en Studio y en el repo.
-- **Lo que detiene la ronda:** faltan por importar los modelos de Blender. El dueño comparte la carpeta `docs/modelos` en Studio (Asistente > Permisos de MCP > Acceso a archivos locales), se suben los GLB, se arman con `tools/monsters/armar.luau` en `Assets.Creatures` y los muebles van en `Assets.Shop12`. Mientras falten, el juego usa los avatares y muebles de la ronda 11.
-- **Falta generar** el perro (`Dog.glb` puede estar a medias), el gato y el pelo fino de Carla: `blender -b -P tools/monsters/monsters.py -- Dog|Cat|Carla preview`, de uno en uno (3 minutos y 1.5 GB cada uno).
-- **Antes de publicar:** revisar con agentes, probar entradas y salidas con los modelos nuevos, y volver a contestar el cuestionario de clasificación: ahora hay más sustos y bocas deformes.
+- **Ronda 12 lista para que ustedes la jueguen, sin publicar** (24 de diciembre, madrugada). Lo publicado sigue siendo la versión 64 (ronda 11). Repo y Studio están iguales y el place quedó guardado.
+- **Siguiente paso:** jugarla los dos, anotar lo que no guste y decidir si se publica.
+- **Antes de publicar:** volver a contestar el cuestionario de clasificación. Hay más sustos, bocas deformes y una silueta tras la cerca.
+- **Sin hacer:** perro y gato nuevos y el pelo fino de Carla. `Dog.glb` está generado pero nadie lo ha revisado. En el juego siguen las mascotas de antes. Se generan con `blender -b -P tools/monsters/monsters.py -- Dog|Cat|Carla preview`, de uno en uno.
 
 ## Ronda 12: qué se hizo
 
@@ -21,7 +21,9 @@
 
 **Miedo** (`Dread`). La tienda ya no está a plena luz y se oscurece con la hora (`Config.Light`). Apagones de 3 a 5 s, bajones de corriente, luces que se apagan en fila, pasos detrás, alguien que se asoma. A veces el relámpago enseña una silueta que en el siguiente ya no está. El susto de captura es nuevo.
 
-**Patio trasero.** Puerta de atrás usable, contenedor, congelador de hielo, medidor. Tareas: basura, hielo, pedido y medidor. Cerca de 6 de cada 10 salidas traen un susto; la primera siempre.
+**Patio trasero.** Puerta de atrás usable y cuatro tareas afuera: basura, hielo, pedido y medidor. Cerca de 6 de cada 10 salidas traen un susto; la primera siempre. Todo lo que se ve está modelado: asfalto con grietas, baches y charcos, muro de ladrillo con un anuncio viejo de Alice's, pared de bloque, cerca de tablones quebrados, contenedor, bolsas, llantas, tarimas, carrito, tanque, árbol, portón, medidor y lo que se lleva en las manos. Una pared dice "SHE IS NOT ALICE" con tiza.
+
+**Luz del patio** (`YardClient`, números en `Config.Yard`). La lámpara de la puerta se mece con el viento. El neón "ALICE'S 24/7" falla, y en los sustos solo quedan prendidas L, I y E. Pasan carros por la calle de atrás: la luz entra por las rendijas y a veces recorta a alguien parado detrás de la cerca.
 
 **Celular.** Barra delgada, botones solo con icono, cinta del cliente que se abre junto a la ventanilla, tareas en un contador. Los productos apilados salen con dos botones (E y G en PC) y también se pueden tocar en el estante.
 
@@ -29,9 +31,11 @@
 
 **Muebles.** Teléfono, cajero, nevera de hielo, tablero eléctrico y bebidas, en `tools/props/props.py`.
 
-**Probado en Studio con 1 jugador, con los avatares viejos:** los tres asedios (ganar con 5 toques por segundo deja la barra en 0.22; sin tocar, la puerta cae en unos 4 s), el reloj en pausa, apagón, asomos y tres sustos del patio, y la interfaz en un Galaxy A16 simulado.
+**Revisión con agentes.** Dos revisores encontraron ocho fallos y todos se corrigieron. El peor: si atrapaban a quien llevaba la basura, el hielo o el pedido, esa tarea quedaba trabada toda la noche. Los demás: la linterna no espantaba a Tomas si ya estaba en la puerta, Carla castigaba a destiempo, quien estaba afuera entraba al minijuego, dos monstruos podían pisarse en la misma puerta y se podía reportar en pausa.
 
-**Falta probar:** modelos nuevos, salidas a la vista, mascotas, tareas del patio completas, resumen con multas en celular, 2 a 4 jugadores.
+**Probado en Studio con 1 jugador y los monstruos nuevos:** entradas y salidas por ventana, puerta, ducto y ventanilla; persecución de Tomas; los tres asedios (dos ganados y uno perdido); el susto al atrapar de los tres; las cuatro tareas del patio completas; tres sustos del patio; 60 cuadros por segundo en el patio en PC y con un Galaxy A16 simulado.
+
+**Falta probar:** 2 a 4 jugadores, un celular de verdad, el resumen con multas en celular y una partida completa sin adelantar el reloj. Las correcciones de linterna, de quien está afuera y de dos monstruos necesitan más de un jugador.
 
 ## Antes: ronda 11
 
@@ -141,7 +145,7 @@ El cuestionario se contesta con lo más fuerte que un jugador puede ver, y menti
 - [x] Pases y productos a la venta.
 - [ ] Prueba publicada: guardado del récord y una compra real.
 - [ ] Segunda parte del aspecto: forma del cuerpo de los vecinos, cajas de las góndolas, fachada, pisos y paredes con materiales propios.
-- [ ] Avatar propio para Creaky Carla (hoy usa el de Tomas oscurecido, que se ve bien). Faltan referencias.
+- [x] Avatar propio para Creaky Carla.
 - [ ] Voz para los favores de los Copycats (hoy solo texto).
 - [x] Iconos de los pases y productos a la venta.
 - [ ] Voces para las líneas nuevas: 2 de la cinemática inicial, 6 de la final y los 4 vecinos nuevos.
@@ -203,6 +207,7 @@ Place `96932212060485`, experiencia `10791468333`, dueño `baitman0218`, Team Cr
 | 23 dic | Con un monstruo adentro se detiene todo el turno, incluido el reloj |
 | 23 dic | Una partida normal deja unas 160 monedas (anula las 240) |
 | 23 dic | Los monstruos no pueden parecer personas |
+| 24 dic | El suelo, los muros y los objetos del patio van modelados en Blender, no con piezas de Roblox |
 
 ## Qué gusta y qué no
 
@@ -252,6 +257,13 @@ Place `96932212060485`, experiencia `10791468333`, dueño `baitman0218`, Team Cr
 - Modelar con campos de distancia (SDF) en Blender y hornear color, relieve y brillo da criaturas detalladas sin pagar nada.
 - Con Studio minimizado las capturas salen grises: restaurar la ventana.
 - Para publicar: con Studio al frente, Alt+P. El menú Archivo se cierra si se captura la pantalla.
+
+- Las texturas de 2048 están bien para el color; relieve y brillo a 1024. Con todo a 2048, Studio se cayó por memoria de video.
+- Al insertar un modelo por id, Studio lo gira hacia donde mira la cámara. Hay que enderezarlo antes de colocarlo.
+- Las mallas importadas llegan giradas media vuelta: lo que gire por código (tapas, palancas) tiene que tomarlo en cuenta.
+- Las sombras de una luz no se ven en calidad baja. Un susto que dependa de ellas no existe en un celular: usar siluetas a contraluz.
+- Mientras una textura carga, la pieza se ve de su color base. Ponerle el color promedio y pedir las texturas al arrancar.
+- Una captura aérea no dice nada: probar todo a la altura y con la luz del jugador.
 
 ## Historial
 

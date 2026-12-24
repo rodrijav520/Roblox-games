@@ -1017,13 +1017,18 @@ end)
 -- Sustos: un monstruo entra (todos) o te atrapa (solo a ti). Suaves: un parpadeo oscuro y un vistazo de menos de
 -- 0.6 s, sin sacudida ni estatica y con el sonido bajo; despues un mensaje tranquilo. Sin sangre.
 ---------------------------------------------------------------------
+-- Pantalla propia: tapa todo, tambien la barra de arriba
+local scareScreen = make("ScreenGui", {
+	Name = "ScareGui", ResetOnSpawn = false, IgnoreGuiInset = true, DisplayOrder = 45,
+	ScreenInsets = Enum.ScreenInsets.None,
+}, player:WaitForChild("PlayerGui"))
 local scare = make("Frame", {
 	Size = UDim2.new(1, 0, 1, 0),
 	BackgroundColor3 = Color3.fromRGB(5, 5, 8),
 	BackgroundTransparency = 1,
 	Visible = false,
 	ZIndex = 50,
-}, gui)
+}, scareScreen)
 -- Primer plano del monstruo, un poco lejos y translucido
 local scareView = make("ViewportFrame", {
 	Size = UDim2.new(1, 0, 1, 0),
@@ -1081,6 +1086,7 @@ Remotes.Scare.OnClientEvent:Connect(function(kind, who)
 	scare.Visible = true
 	if kind == "caught" then
 		caughtBy = who
+		player:SetAttribute("InScare", true) -- la tarjeta de revivir espera (ShopController)
 		scareView.Visible = false
 		scare.BackgroundColor3 = Color3.fromRGB(4, 4, 6)
 		scare.BackgroundTransparency = 0
@@ -1138,6 +1144,7 @@ Remotes.Scare.OnClientEvent:Connect(function(kind, who)
 	if scareToken ~= myToken then
 		return
 	end
+	player:SetAttribute("InScare", nil)
 	TweenService:Create(scare, TweenInfo.new(0.4), {BackgroundTransparency = 1}):Play()
 	TweenService:Create(scareView, TweenInfo.new(0.3), {ImageTransparency = 1}):Play()
 	task.wait(0.4)

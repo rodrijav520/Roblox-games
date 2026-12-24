@@ -313,7 +313,17 @@ Remotes:WaitForChild("Offer").OnClientEvent:Connect(function(o)
 		offerTitle.Text = string.format("%s got you!", Config.MonsterName(caughtBy))
 		offerText.Text = "Come back now with an Extra Life."
 		reviveButton.Text = offerButtonText()
-		offerPanel.Visible = true
+		-- Primero el susto completo (atributo InScare de UIController); la tarjeta no le tapa la cara al monstruo
+		task.spawn(function()
+			local limit = os.clock() + 2.5
+			task.wait(0.15)
+			while player:GetAttribute("InScare") and os.clock() < limit do
+				task.wait()
+			end
+			if offerData == o then
+				offerPanel.Visible = true
+			end
+		end)
 	elseif o.Type == "Close" then
 		offerPanel.Visible = false
 		waitingPurchase = false

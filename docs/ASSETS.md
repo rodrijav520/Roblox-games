@@ -124,3 +124,37 @@ En el Output salen avisos "ContentId ... No asset content representation found" 
 Ronda 7: 20 vecinos. Los 8 nuevos (Ms. Diana, Mr. Hank, Lily, Sam, Mrs. Chen, Dr. Patel, Mr. Omar, Granny Mae) reutilizan los mismos ids de pelo, lentes, gorras y barba de arriba, combinados distinto. El color de pelo cambia con `HairTint` (se pinta el accesorio; sin textura) y `Bald = true` deja al vecino sin pelo (Mr. Hank, solo barba y gorra). No se agregaron ids nuevos del catálogo.
 
 Qué vecino usa cada uno está en la tabla `STYLES` de `src/server/Modules/NeighborRig.lua`. Los retratos del cuaderno los arma el servidor en `ReplicatedStorage.NeighborPortraits/<Id>` (los lee `src/shared/PortraitSource.lua`).
+
+## Ronda 12: modelos propios de Blender
+
+Se generan por código, se suben con `node tools/studio-bridge/subir.js Nombre=ruta.glb` (quedan en `workspace.Import_<Nombre>`) y se arman. Si ya están subidos, `subir.js Nombre=<asset id>` solo los inserta. La carpeta `docs/modelos` tiene que estar compartida en Asistente > Permisos de MCP > Acceso a archivos locales.
+
+**Monstruos** (`Assets.Creatures`). Generar: `tools/monsters/monsters.py`. Armar: `tools/monsters/armar.luau`.
+
+| Modelo | Asset id |
+|---|---|
+| Tomas | 95980371164568 |
+| Pete | 76975131013585 |
+| Carla | 101641979124792 |
+
+**Muebles** (`Assets.Shop12`). Generar: `tools/props/props.py`.
+
+| Modelo | Asset id |
+|---|---|
+| Phone | 126549555451776 |
+| ATM | 98520113601517 |
+| IceFreezer (también está en el patio) | 94266539565162 |
+| FuseBox | 91125427381764 |
+| DrinksFridge | 99804194871151 |
+
+**Patio** (`Assets.Yard`, 40 piezas). Generar: `python tools/yard/surfaces.py ground west east back planks` y luego `blender -b -P tools/yard/yard.py -- <grupo>`. Armar: `node tools/yard/armar.js`, y después volver a correr `map/BuildMap.lua`. `YardGround.glb` y `YardWalls.glb` no están en el repo porque pesan; salen de esos dos scripts.
+
+| Grupo | Qué trae | Asset id |
+|---|---|---|
+| YardGround | Piso en tres partes | 135195197266241 |
+| YardWalls | Muros, pared de la tienda y cerca | 101104330132251 |
+| YardBin | Contenedor, tapa, bolsas, llantas, tarimas | 106500670872928 |
+| YardWall | Aire acondicionado, medidor, palanca, canaleta, escalera, lámpara, poste, base del neón | 95159144848766 |
+| YardJunk | Tanque, cajas de refresco, carrito, árbol, portón, rejas, basura | 116617781830443 |
+| YardNeon | Letras del letrero, una por una | 103183140012635 |
+| YardKit | Bolsa, caja y hielo que se llevan en las manos | 87755217400829 |
