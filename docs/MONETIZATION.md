@@ -70,7 +70,7 @@ Son números calculados, no medidos. El 60 % de anomalías encontradas es de ant
 | Clave en Config | Nombre | Qué da | Precio propuesto |
 |---|---|---|---|
 | VIP | VIP | Monedas x2 para siempre, etiqueta VIP sobre la cabeza, linterna dorada | 299 R$ |
-| GuardDog | Guard Dog | Un perro te sigue en la noche. Una vez por noche gruñe si una anomalía lleva más de 10 s sin reportar y te dice la zona ("something changed by the window"). No marca el objeto exacto. (En las noches 1 y 2 el juego ya avisa la zona a todos al aparecer la anomalía; el perro sigue sirviendo desde la noche 3.) | 149 R$ |
+| GuardDog | Guard Dog | Un perro te sigue en la noche. Una vez por noche gruñe si una anomalía lleva más de 10 s sin reportar. No dice qué ni dónde. (En las noches 1 y 2 el juego ya avisa la zona a todos al aparecer la anomalía; el perro sigue sirviendo desde la noche 3.) | 149 R$ |
 | ProFlashlight | Pro Flashlight | +50% de batería, haz más ancho (cono -0.08) y +4 de alcance | 149 R$ |
 
 El pase llamativo que propongo es el perro: es lo que la gente quiere enseñar a sus amigos, se ve en pantalla y la ayuda es chica. La cámara de la puerta quedó como mejora con monedas (más abajo) para no repetir idea.

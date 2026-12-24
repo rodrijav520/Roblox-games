@@ -4,13 +4,22 @@
 
 ## En qué quedamos
 
-- **Ronda 11 publicada y juego abierto al público** (23 de diciembre, versión 63). Respaldo: versión 42 (ronda 10).
+- **Ronda 11 publicada y juego abierto al público** (23 de diciembre, versión 64). Respaldo: versión 42 (ronda 10).
 - **Quién puede entrar:** jugadores de 16 años o más con edad comprobada. Para bajar a menores, ver "Clasificación".
 - **Servidor:** máximo 20 jugadores (antes 50).
 - **Ventas activas:** 3 pases y 5 productos. El paquete de 5,000 sigue fuera.
 - **Ícono y miniatura** nuevos en `docs/arte/`: el mismo vecino dos veces en la ventanilla. Se subieron desde Studio: Archivo > Administrar audiencia.
 - **Tres miniaturas más** en `docs/miniaturas/` (1920x1080, sin subir): Tall Tomas detrás de un vecino en la ventanilla, Tomas entrando por la cortina y Peekaboo Pete en el cuarto frío como grabación de cámara. Hechas con IA (fal.ai) a partir de capturas del juego; el título se puso aparte. Ícono a juego en `docs/miniaturas/icono_512.png` (sin subir): media cara del vecino y media de Tomas.
 - **Siguiente paso:** probar con 2 y 3 jugadores, y hacer una compra real barata.
+
+## Página del juego y compras (23 de diciembre, tarde)
+
+- **Ícono y miniaturas:** los de `docs/miniaturas/`, aprobados por Roblox. Se suben desde Studio: Archivo > Administrar audiencia > Editar detalles. Cada miniatura nueva se agrega al principio de la lista.
+- **Descripción** nueva en inglés; Roblox la traduce sola.
+- **Iconos de pases y productos:** listos en `docs/tienda/` (8 imágenes, generadas con `tools/icons/tarjetas.py`). **Falta subirlos:** hay que compartir esa carpeta en Studio (Configuración del Asistente > Permisos de MCP > Acceso a archivos locales) o subirlos a mano en el panel de Roblox.
+- **Compras probadas en Studio** con la ventana real de Roblox en modo prueba: 500 y 1,500 monedas, 2x, Vida extra (guardada y comprada estando atrapado) y el crédito de Revivir a un amigo. Todo se entrega exacto y queda guardado. VIP da etiqueta y x2; el perro sale y gruñe.
+- **Fallo corregido:** al revivir pagando, el monstruo seguía adentro y volvía a atrapar al jugador con la ventana de compra en pantalla. Ahora el monstruo se va y hay protección mientras sale (`PlayerService.OnRevived`, `ReviveShield` 8 s).
+- **Falta:** usar Revivir a un amigo con 2 jugadores reales. Esta PC no tiene memoria para abrir servidor y 2 clientes a la vez.
 
 ## Clasificación
 
