@@ -4,11 +4,15 @@
 
 ## En qué quedamos
 
-**Ronda 13 terminada y guardada en Studio, sin publicar.** Los jugadores siguen viendo la versión 64 (ronda 11). La 12 y la 13 van juntas en la próxima publicación.
+**Rondas 12 y 13 publicadas** (24 de diciembre, versión 108). Respaldo: versión 64 (ronda 11). Sigue siendo para jugadores de 16 años o más.
 
-**Siguiente paso:** que una persona juegue una partida completa con audífonos. Nadie ha oído todavía la música, los efectos ni las 97 voces nuevas: se revisaron con mediciones. Después, publicar.
+**Siguiente paso:** que una persona juegue una partida completa con audífonos. Nadie ha oído todavía la música, los efectos ni las 97 voces nuevas: se revisaron con mediciones y transcripción.
 
-**Antes de publicar:** revisar el cuestionario de clasificación (ver "Clasificación").
+**Pendiente de una persona:** revisar el cuestionario de clasificación con los monstruos, sustos y sonidos nuevos (ver "Clasificación").
+
+**Aviso al publicar resuelto.** El "1 recurso tiene problemas" que salía desde la ronda 11 era la bolsa de papas vieja del catálogo (imagen 9593827153, marcada con infracción). Ya no se usaba y se quitó del place.
+
+**Lo aprendido** en todas las rondas está en la skill `juegos-roblox` (`.claude/skills/juegos-roblox`): flujo de trabajo, fallos con su causa y cura, y herramientas de prueba. Al cerrar cada ronda se actualiza ahí.
 
 **Falta probar:** 2 a 4 jugadores (sobre todo el teléfono que avisa al que está en el patio y la espera de la cinemática en grupo) y un celular de verdad.
 
@@ -263,6 +267,8 @@ Place `96932212060485`, experiencia `10791468333`, dueño `baitman0218`, Team Cr
 **No gusta:** iconos hechos con círculos y rectángulos, letra pequeña, ropa que es un cubo, no poder quitarse algo comprado, no saber cómo se va un monstruo, el nombre "Tiendita", pantalla llena de letras, pantalla muy oscura en celular, objetos que parecen bloques, texturas planas, carteles de texto negro sobre blanco, el reloj, el brillo de las anomalías, los nombres de los monstruos, que un monstruo aparezca de la nada, que todo se sienta predecible.
 
 ## Lo que aprendimos (sirve para los próximos juegos)
+
+Lo nuevo se escribe en la skill `juegos-roblox`. Esta lista se queda como historial.
 
 - Un modelo con las caras al revés casi parece normal: se ve su interior. Antes de subir una malla hecha por código, comprobar que su volumen con signo sea positivo.
 - En el mundo, las piezas unidas de un personaje no se colocan una por una: mover una mueve a todas. Se animan con los motores.

@@ -2,7 +2,8 @@
 *.rbxlx.lock
 /build/
 sourcemap.json
-/.claude/
+/.claude/*
+!/.claude/skills/
 /tools/studio-bridge/out/
 
 # Audios de trabajo de las voces (se bajan con tools/voice/voicebuild.js)

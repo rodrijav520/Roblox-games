@@ -2,6 +2,8 @@
 
 Reglas del proyecto. Lo que está pasando ahora (hecho, pendiente, errores, siguiente paso) vive en `docs/ESTADO.md`, no aquí.
 
+**Antes de tocar modelos, monstruos, sonido, Studio o publicar, cargar la skill `juegos-roblox`** (`.claude/skills/juegos-roblox`). Ahí está lo aprendido, con herramientas para probar.
+
 ## Turnos: dos personas, dos computadoras, un repo
 
 Trabajan dos personas por turnos, cada una con su Claude. GitHub es el único punto en común: lo que no se sube, la otra persona no lo ve.

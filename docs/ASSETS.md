@@ -66,7 +66,7 @@ Viven dentro del place (`ReplicatedStorage.Assets`), no en el repo. El mapa y Mr
 | BubbleSoda | 12427623814 | 3 |
 | Donuts | 4674491193 | 83 |
 | Eggs | 8831271822 | 5 |
-| CrunchyChips | 9595151125 | 1 |
+| CrunchyChips | 9595151125 | Quitado el 24 de diciembre: su imagen tiene una infracción de Roblox. No volver a insertarlo |
 | Bread | 13702423214 | 3 |
 | Cookies | 9325774246 | 78 |
 | Coffee | 1767034381 | 3 |
