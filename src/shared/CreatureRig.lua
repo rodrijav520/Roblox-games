@@ -53,7 +53,7 @@ local function pair(list, upper, lower, tip, o)
 			Upper = side .. upper, Lower = side .. lower, End = tip and (side .. tip), Side = s,
 			Home = V(h.X * s, h.Y, h.Z), Pole = V(p.X * s, p.Y, p.Z), Sign = o.Sign or 1,
 			Group = if s < 0 then o.Group else 1 - o.Group, Stride = o.Stride or 1.6, Lift = o.Lift or 0.6,
-			StepTime = o.StepTime or 0.24, Free = o.Free, Swing = o.Swing or 0, Kind = o.Kind, Hand = o.Hand,
+			StepTime = o.StepTime or 0.24, Free = o.Free, Damp = o.Damp or 0.5, Swing = o.Swing or 0, Kind = o.Kind, Hand = o.Hand,
 		})
 	end
 	return list
