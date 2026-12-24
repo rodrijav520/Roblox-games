@@ -19,7 +19,7 @@ OUT = os.path.join(here, 'voice', 'bruto'); os.makedirs(OUT, exist_ok=True); dev
 TOMAS = int(os.environ.get('TOMAS', 0))
 if TOMAS: OUT = os.path.join(here, 'voice', 'tomas'); os.makedirs(OUT, exist_ok=True)
 name = lambda lid, k: '%s_%s%s.wav' % (lang, lid, '@%d' % k if TOMAS else '')
-todo = [l for l in LINES if (not only or l[0] in only) and (TOMAS or not os.path.exists(os.path.join(OUT, name(l[0], 0))))]
+todo = [l for l in LINES if (not only or l[0] in only) and (not TOMAS or not os.path.exists(os.path.join(OUT, name(l[0], TOMAS - 1)))) and (TOMAS or not os.path.exists(os.path.join(OUT, name(l[0], 0))))]
 todo.sort(key=lambda l: l[1])      # por hablante: la referencia se prepara una sola vez
 if not todo: sys.exit(print('nada pendiente'))
 t0 = time.time()
@@ -50,6 +50,6 @@ for l in todo:
     for k in range(max(1, TOMAS)):
         t1 = time.time(); torch.manual_seed(7 + sum(map(ord, lid)) + 1000 * k)
         with torch.inference_mode(), torch.autocast('cuda', dtype=torch.float16):
-            w = m.generate(text, language_id=lang, exaggeration=ex, cfg_weight=c['cfg'], temperature=.7)
+            w = m.generate(text, language_id=lang, exaggeration=ex, cfg_weight=c['cfg'], temperature=.7 + .12 * k)
         x = w.squeeze().float().cpu().numpy(); sf.write(os.path.join(OUT, name(lid, k)), x, m.sr)
         print('%s %s %d %.1f s de voz en %.1f s' % (lang, lid, k, len(x) / m.sr, time.time() - t1), flush=True)
