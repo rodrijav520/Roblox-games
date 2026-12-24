@@ -22,7 +22,7 @@ LINES = [
     ('END_3', 'Frank', "Tomas, Pete and Carla. One cold night, they knocked on every door.", "Tomás, Pete y Carla. Una noche de frío tocaron todas las puertas."),
     ('END_4', 'Frank', "Nobody opened. I was home. I heard them too.", "Nadie abrió. Yo estaba en casa. También los oí.", .7),
     ('END_5', 'Frank', "That's why Alice keeps a light on. So somebody always answers.", "Por eso Alice deja una luz prendida. Para que siempre haya alguien que conteste."),
-    ('END_6', 'Frank', "And tonight, that was you. Go home, kid. Get some sleep.", "Y esta noche fuiste tú. Vete a casa. Duerme un poco."),
+    ('END_6', 'Frank', "And tonight, that was you. Go home. Get some sleep.", "Y esta noche fuiste tú. Vete a casa. Duerme un poco."),
     ('W_1', 'Tomas', "We used to live on this street.", "Nosotros vivíamos en esta calle."),
     ('W_2', 'Carla', "One cold night, we knocked. Nobody answered.", "Una noche de frío tocamos la puerta. Nadie contestó."),
     ('W_3', 'Pete', "Now, we want to come in.", "Ahora, queremos entrar."),
@@ -39,7 +39,7 @@ LINES = [
     ('N_NurseKim_T', 'Kim', "You're a lifesaver. And I would know.", "Me salvaste la vida. Y de eso sé."),
     ('N_NurseKim_H', 'Kim', "Excuse me? It's Kim! I just want to go to bed!", "¿Perdón? ¡Soy Kim! ¡Solo quiero irme a dormir!", .9),
     ('N_Rico_1', 'Rico', "Yo, Rico here! I skated all the way. Fell twice.", "¡Ey, soy Rico! Vine en patineta. Me caí dos veces."),
-    ('N_Rico_2', 'Rico', "What's up? It's Rico. My mom thinks I'm asleep.", "¿Qué onda? Soy Rico. Mi mamá cree que estoy dormido."),
+    ('N_Rico_2', 'Rico', "What's up? It's Rico. My board squeaks more than I do.", "¿Qué onda? Soy Rico. Mi patineta rechina más que yo."),
     ('N_Rico_3', 'Rico', "Rico at the window! Nice pajamas. Oh, that's your uniform.", "¡Rico en la ventanilla! Linda pijama. Ah, es tu uniforme."),
     ('N_Rico_T', 'Rico', "Sweet, thanks! Catch you later!", "¡Buenísimo, gracias! ¡Nos vemos!"),
     ('N_Rico_H', 'Rico', "Bro! It's Rico! Why are you shutting me out?", "¡Hermano! ¡Soy Rico! ¿Por qué me cierras?", 1.0),
@@ -55,22 +55,22 @@ WAIT = [
     ("It's cold out here...", "Hace frío aquí afuera..."),
     ("Is anyone working tonight?", "¿Alguien trabaja esta noche?"),
     ("Everything okay in there?", "¿Todo bien ahí adentro?"),
-    ("I'll catch my death out here.", "Me voy a congelar aquí afuera."),
+    ("I'm turning into an icicle out here.", "Me voy a congelar aquí afuera."),
 ]
 for nid, who in (('MrFrank', 'Frank'), ('NurseKim', 'Kim'), ('Rico', 'Rico'), ('MrsDolores', 'Dolores')):
     for i, (en, es) in enumerate(WAIT): LINES.append(('N_%s_W%d' % (nid, i + 1), who, en, es))
 FAVORS = [
     ("Could you open the gate? I only want to warm my hands.", "¿Me abres la reja? Solo quiero calentarme las manos."),
     ("Let me in for a second. I promise to use the door.", "Déjame entrar un segundo. Prometo usar la puerta."),
-    ("Come outside, would you? I want to show you something.", "¿Sales un momento? Quiero enseñarte algo."),
+    ("Could you turn the sign to closed? Closed forever.", "¿Le das vuelta al letrero? Que diga cerrado. Para siempre."),
     ("Turn the lights off, please. They bother me.", "Apaga las luces, por favor. Me molestan."),
-    ("Put your hand through the bars. Just a little.", "Saca la mano por los barrotes. Solo un poquito."),
-    ("Can I count your fingers? I keep losing count of mine.", "¿Puedo contarte los dedos? Siempre pierdo la cuenta de los míos."),
-    ("What time do you fall asleep? Just asking.", "¿A qué hora te duermes? Es solo curiosidad."),
-    ("May I use your bathroom? I've never used one.", "¿Me prestas el baño? Nunca he usado uno."),
-    ("Could you leave the back door unlocked tonight?", "¿Podrías dejar sin llave la puerta de atrás esta noche?"),
+    ("Could you tell the clock to stop? It's so loud.", "¿Le dices al reloj que pare? Hace mucho ruido."),
+    ("How many fingers do people have? I put on six.", "¿Cuántos dedos lleva la gente? Yo me puse seis."),
+    ("Am I smiling right? I've been practicing.", "¿Estoy sonriendo bien? He estado practicando."),
+    ("Do you sell names? Mine ran out.", "¿Venden nombres? El mío ya se gastó."),
+    ("Could you ring the bell again? I like the bell.", "¿Tocas la campanita otra vez? Me gusta la campanita."),
     ("Say my name three times. It helps me remember it.", "Di mi nombre tres veces. Me ayuda a recordarlo."),
-    ("Is it only you in there? Good. That's good.", "¿Solo estás tú ahí adentro? Bien. Qué bien."),
+    ("Do the cans still talk at night? They used to.", "¿Las latas todavía hablan de noche? Antes hablaban."),
     ("Can I borrow your face? Your uniform, I mean.", "¿Me prestas tu cara? Digo, tu uniforme."),
 ]
 STARE = [

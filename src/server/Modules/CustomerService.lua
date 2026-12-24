@@ -386,7 +386,7 @@ local NEW_LINES = {
 		Huh = "Excuse me? It's Kim! I just want to go to bed!",
 	},
 	Rico = {
-		Greet = {"Yo, Rico here! I skated all the way. Fell twice.", "What's up? It's Rico. My mom thinks I'm asleep.", "Rico at the window! Nice pajamas. Oh, that's your uniform."},
+		Greet = {"Yo, Rico here! I skated all the way. Fell twice.", "What's up? It's Rico. My board squeaks more than I do.", "Rico at the window! Nice pajamas. Oh, that's your uniform."},
 		Thanks = "Sweet, thanks! Catch you later!",
 		Huh = "Bro! It's Rico! Why are you shutting me out?",
 	},
@@ -469,7 +469,7 @@ local IMPATIENT_REAL = {
 	"It's cold out here...",
 	"Is anyone working tonight?",
 	"Everything okay in there?",
-	"I'll catch my death out here.",
+	"I'm turning into an icicle out here.",
 }
 local IMPATIENT_COPY = {
 	"I can wait. I can wait a long time.",

@@ -11,7 +11,7 @@ local Sounds = {}
 -- Audios propios de la ronda 13 (tools/sound: fuentes, licencias y recortes). Van en tres archivos: ID = sus ids y
 -- AT = {archivo, segundo donde empieza, lo que dura}. Los escribe tools/sound/ids.py.
 -- BEGIN IDS
-local ID = {}
+local ID = {Sfx = "rbxassetid://84141931543514", Bucles = "rbxassetid://107749531178397", Musica = "rbxassetid://112607135520356"}
 local AT = {
 	ChaseTomas = {"Musica", 0, 69.8182},
 	ChasePete = {"Musica", 70.4182, 96.1926},

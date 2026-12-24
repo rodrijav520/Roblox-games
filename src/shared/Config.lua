@@ -420,15 +420,15 @@ Config.FakeProducts = {"Blue Moon Juice", "Glow Gum", "Square Eggs", "Invisible 
 Config.CopycatRequests = {
 	"Could you open the gate? I only want to warm my hands.",
 	"Let me in for a second. I promise to use the door.",
-	"Come outside, would you? I want to show you something.",
+	"Could you turn the sign to closed? Closed forever.",
 	"Turn the lights off, please. They bother me.",
-	"Put your hand through the bars. Just a little.",
-	"Can I count your fingers? I keep losing count of mine.",
-	"What time do you fall asleep? Just asking.",
-	"May I use your bathroom? I've never used one.",
-	"Could you leave the back door unlocked tonight?",
+	"Could you tell the clock to stop? It's so loud.",
+	"How many fingers do people have? I put on six.",
+	"Am I smiling right? I've been practicing.",
+	"Do you sell names? Mine ran out.",
+	"Could you ring the bell again? I like the bell.",
 	"Say my name three times. It helps me remember it.",
-	"Is it only you in there? Good. That's good.",
+	"Do the cans still talk at night? They used to.",
 	"Can I borrow your face? Your uniform, I mean.",
 }
 
