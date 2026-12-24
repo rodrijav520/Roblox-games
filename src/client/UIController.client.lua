@@ -11,6 +11,8 @@
 --   arriba a la izquierda: tareas (contador plegable)
 --   arriba a la derecha: columna de botones (Libro, Reportar, Linterna) y a su izquierda la camara y revivir
 --   abajo al centro: pedido (o espectador / vida extra cuando te atrapan)
+-- En celular (modo compacto): HUD en una linea, botones solo con icono, y el pedido es una cinta (UI/Ribbon) que se abre
+-- completa junto a la ventanilla o al tocarla. En una persecucion se esconden la cinta y las tareas.
 --   abajo a la izquierda (joystick) y abajo a la derecha (salto) quedan libres
 -- Los textos se escriben siempre en ingles y se guardan en variables: LocalizeController los traduce en pantalla.
 
@@ -54,6 +56,7 @@ local Notice = require(UI:WaitForChild("Notice"))
 local Chores = require(UI:WaitForChild("Chores"))
 local Recap = require(UI:WaitForChild("Recap"))
 local Ending = require(UI:WaitForChild("Ending"))
+local Ribbon = require(UI:WaitForChild("Ribbon"))
 
 local player = Players.LocalPlayer
 local playerGui = player:WaitForChild("PlayerGui")
@@ -130,10 +133,9 @@ local top = make("Frame", {
 	Visible = false, -- aparece con el primer estado (en el lobby tampoco se ve)
 	ZIndex = 2,
 }, gui)
-Common.plate(top)
-
 -- Piezas y acomodo de la placa
-local hudBar = {Pips = {}, Cells = {}, X = {0, 0.375, 0.72, 1}}
+local hudBar = {Pips = {}, Cells = {}, Rules = {}, X = {0, 0.375, 0.72, 1}, PhoneX = {0, 0.39, 0.7, 1}}
+hudBar.Stroke = Common.plate(top)
 hudBar.Root = make("Frame", {Name = "Root", BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1)}, topScreen)
 hudBar.Scale = make("UIScale", {Scale = 1}, hudBar.Root)
 for i = 1, 3 do
@@ -144,7 +146,7 @@ for i = 1, 3 do
 		ZIndex = 3,
 	}, top)
 	if i > 1 then
-		make("Frame", {
+		hudBar.Rules[i] = make("Frame", {
 			Name = "Rule",
 			AnchorPoint = Vector2.new(0.5, 0.5),
 			Position = UDim2.fromScale(hudBar.X[i], 0.5),
@@ -210,8 +212,14 @@ function hudBar.SetNight(night)
 	end
 	hudBar.Night, hudBar.Drawn = night, true
 	hudBar.PipRow.Visible = night ~= nil
-	nightLabel.Size = if night then UDim2.new(1, -12, 1, -16) else UDim2.new(1, -12, 1, 0)
-	nightLabel.Position = UDim2.new(0, 6, 0, if night then 3 else 0)
+	-- Celular: la noche son solo los puntitos, centrados (el texto sale cuando no hay puntitos)
+	local phone = Common.Z.Compact
+	nightLabel.Visible = not (phone and night ~= nil)
+	nightLabel.Size = if night and not phone then UDim2.new(1, -12, 1, -16) else UDim2.new(1, -12, 1, 0)
+	nightLabel.Position = UDim2.new(0, 6, 0, if night and not phone then 3 else 0)
+	hudBar.PipRow.AnchorPoint = Vector2.new(0.5, if phone then 0.5 else 1)
+	hudBar.PipRow.Position = if phone then UDim2.fromScale(0.5, 0.5) else UDim2.new(0.5, 0, 1, -8)
+	hudBar.PipRow.Size = if phone then UDim2.new(1, -4, 0, 7) else UDim2.new(1, -12, 0, 5)
 	for i, pip in ipairs(hudBar.Pips) do
 		pip.BackgroundColor3 = if night and i < night then Common.BRASS
 			elseif i == night then Common.BRASS_LIVE
@@ -232,9 +240,9 @@ function hudBar.Place(Z)
 	if Common.HudInTopbar then
 		local area = topScreen.AbsoluteSize
 		if area.X / s < w + 8 then
-			w = Common.HUD_MIN_W
+			w = math.min(w, Common.HUD_MIN_W)
 		end
-		h = math.clamp(math.floor(area.Y / s) - 4, 26, h + 2)
+		h = math.clamp(math.floor(area.Y / s) - 4, 26, if Z.Compact then h else h + 2)
 		hudBar.Scale.Scale = s
 		hudBar.Root.Size = UDim2.fromScale(1 / s, 1 / s)
 		-- Al centro de la pantalla mientras no toque los botones de Roblox
@@ -252,11 +260,32 @@ function hudBar.Place(Z)
 	top.Size = UDim2.fromOffset(w, h)
 	-- Angosto: se quita el reloj dibujado y la hora usa todo su espacio
 	local roomy = w >= 280
-	local icon = if Z.Compact then 18 else 22
+	local phone = Z.Compact
+	local icon = if phone then 14 else 22
+	-- Celular: una linea casi sin caja; el texto lleva contorno para leerse sobre cualquier fondo
+	local cuts = if phone then hudBar.PhoneX else hudBar.X
+	for i, cell in ipairs(hudBar.Cells) do
+		cell.Position = UDim2.fromScale(cuts[i], 0)
+		cell.Size = UDim2.fromScale(cuts[i + 1] - cuts[i], 1)
+		if hudBar.Rules[i] then
+			hudBar.Rules[i].Position = UDim2.fromScale(cuts[i], 0.5)
+			hudBar.Rules[i].Visible = not phone
+		end
+	end
+	top.BackgroundTransparency = if phone then 0.6 else Common.PLATE_ALPHA
+	hudBar.Stroke.Transparency = if phone then 1 else Common.BRASS_ALPHA
+	for _, l in ipairs({clockLabel, nightLabel, coinsLabel}) do
+		l.TextStrokeTransparency = if phone then 0.4 else 1
+		local limit = l:FindFirstChildOfClass("UITextSizeConstraint")
+		if limit then
+			limit.MinTextSize = if phone then 13 else 12
+		end
+	end
+	hudBar.CoinIcon.Position = UDim2.new(0, if phone then 4 else 8, 0.5, 0)
 	hudBar.ClockIcon.Visible = roomy
 	hudBar.ClockIcon.Size = UDim2.fromOffset(icon, icon)
 	hudBar.CoinIcon.Size = UDim2.fromOffset(icon, icon)
-	local inset = icon + 12
+	local inset = icon + (if phone then 8 else 12)
 	clockLabel.Position = UDim2.fromOffset(if roomy then inset else 4, 0)
 	clockLabel.Size = UDim2.new(1, -(if roomy then inset + 4 else 8), 1, 0)
 	coinsLabel.Position = UDim2.fromOffset(inset, 0)
@@ -265,8 +294,14 @@ function hudBar.Place(Z)
 	maxSize(coinsLabel, Z.FontHud)
 	maxSize(nightLabel, Z.FontHud - 2)
 	for _, pip in ipairs(hudBar.Pips) do
-		pip.Size = UDim2.fromOffset(if not roomy then 10 elseif Z.Compact then 13 else 18, 5)
+		pip.Size = if phone then UDim2.fromOffset(7, 7) else UDim2.fromOffset(if not roomy then 10 else 18, 5)
+		local round = pip:FindFirstChildOfClass("UICorner")
+		if round then
+			round.CornerRadius = UDim.new(0, if phone then 4 else 2)
+		end
 	end
+	hudBar.Drawn = false -- la noche se redibuja segun el modo
+	hudBar.SetNight(hudBar.Night)
 end
 
 ---------------------------------------------------------------------
@@ -543,6 +578,14 @@ end
 local sellButton, sellText, sellIcon = decisionButton("Sell", Common.ENAMEL_GREEN_DEEP, "sell", 0)
 local shutterButton, shutterText, shutterIcon = decisionButton("Shutter", Common.ENAMEL_RED, "shutter", 0.5)
 
+-- Celular: el pedido vive como cinta (UI/Ribbon) y la comanda completa se abre junto a la ventanilla o al tocarla.
+-- orderUi.Refresh se arma mas abajo (necesita las tareas y el tutorial).
+local orderUi = {Active = false, Near = false, Closed = false, TapUntil = 0, Hinted = false}
+local ribbon = Ribbon.new(gui, function()
+	orderUi.TapUntil, orderUi.Closed = os.clock() + 8, false
+	orderUi.Refresh()
+end)
+
 local orderCollapsed = false
 local shownRows = 0
 local function applyCollapse()
@@ -550,6 +593,12 @@ local function applyCollapse()
 	Common.paintIcon(tabIcon, if orderCollapsed then "up" else "down", Common.CREAM)
 end
 orderTab.Activated:Connect(function()
+	if Common.Z.Compact then
+		-- En celular plegar es volver a la cinta
+		orderUi.TapUntil, orderUi.Closed = 0, true
+		orderUi.Refresh()
+		return
+	end
 	orderCollapsed = not orderCollapsed
 	applyCollapse()
 end)
@@ -758,6 +807,50 @@ end)
 
 recap = Recap.new(gui, {myId = myId, OnClose = openPendingNote})
 local chores = Chores.new(gui)
+
+-- Studs en el piso hasta la ventanilla (marcador CustomerSpot, del lado de adentro)
+function orderUi.Distance()
+	local char = player.Character
+	local root = char and char:FindFirstChild("HumanoidRootPart")
+	if not root then
+		return math.huge
+	end
+	local store = workspace:FindFirstChild("Store")
+	local markers = store and store:FindFirstChild("Markers")
+	local spot = markers and markers:FindFirstChild("CustomerSpot")
+	local x, z = 0, -7.5
+	if spot and spot:IsA("BasePart") then
+		x, z = spot.Position.X, math.max(spot.Position.Z, -7.5)
+	end
+	return Vector2.new(root.Position.X - x, root.Position.Z - z).Magnitude
+end
+
+-- Comanda completa o cinta, y que se esconde para que nada se cruce
+function orderUi.Refresh()
+	local Z = Common.Z
+	local chase = Z.Compact and lastState ~= nil and lastState.Chase == true
+	local near = orderUi.Active and Z.Compact and orderUi.Distance() < (if orderUi.Near then 12.5 else 11)
+	if orderUi.Near and not near then
+		orderUi.TapUntil, orderUi.Closed = 0, false -- al alejarse vuelve a cinta
+	end
+	orderUi.Near = near
+	local full = orderUi.Active
+	if Z.Compact then
+		-- Paso 5 del tutorial: senala Vender y Cerrar, tienen que estar a la vista
+		full = orderUi.Active and not chase and ((near and not orderUi.Closed) or os.clock() < orderUi.TapUntil
+			or (tutorial ~= nil and tutorial.Step == 5))
+	end
+	orderRoot.Visible = full
+	ribbon:SetShown(Z.Compact and orderUi.Active and not full and not chase)
+	local overlap = (Z.W - Z.OrderW) / 2 < Z.Margin + Z.ChoreW + 4
+	chores:SetBlocked(chase, Z.Compact and full and overlap)
+end
+task.spawn(function()
+	while true do
+		task.wait(0.15)
+		orderUi.Refresh()
+	end
+end)
 
 ---------------------------------------------------------------------
 -- Cuenta regresiva de la lectura de reglas (aviso fijo en el hueco de avisos)
@@ -1289,7 +1382,7 @@ player:GetAttributeChangedSignal("ObjectiveDist"):Connect(updateObjective)
 
 -- La barra de paciencia baja suave entre actualizaciones del servidor
 RunService.RenderStepped:Connect(function(dt)
-	if orderRoot.Visible then
+	if orderUi.Active then
 		local chasing = lastState and lastState.Chase
 		if not chasing then
 			local total = (lastState and lastState.Order and tonumber(lastState.Order.Time)) or Config.DecisionTime
@@ -1302,6 +1395,7 @@ RunService.RenderStepped:Connect(function(dt)
 			else PATIENCE_COLORS.Out
 		patienceFill.Size = UDim2.new(math.clamp(p, 0, 1), 0, 1, 0)
 		patienceFill.BackgroundColor3 = color
+		ribbon:SetPatience(p, color)
 	end
 end)
 
@@ -1425,6 +1519,12 @@ local function applyZones(Z)
 	maxSize(holdingLabel, Z.FontSmall + 1)
 	shutterText.Text = if Z.Compact then "Shutter" else "Close the shutter"
 	sizeOrderPanel()
+	ribbon:Layout(Z)
+	if Z.Compact then
+		orderCollapsed = false
+		applyCollapse()
+	end
+	orderUi.Refresh()
 
 	-- Espectador (mismo lugar que el pedido, nunca coinciden)
 	spectate.Size = UDim2.new(0, Z.SpecW, 0, Z.SpecH)
@@ -1623,8 +1723,9 @@ Remotes.State.OnClientEvent:Connect(function(state)
 	local customer = state.Customer
 	if inNight and customer then
 		-- Se compara con la frase del servidor, no con el texto del label (LocalizeController lo puede traducir)
-		if not orderRoot.Visible or shownLine ~= customer.Line then
+		if not orderUi.Active or shownLine ~= customer.Line then
 			patienceShown = customer.Patience or 1
+			orderUi.Closed, orderUi.TapUntil = false, 0
 			orderCollapsed = false -- cada vecino nuevo abre el pedido
 			applyCollapse()
 		end
@@ -1634,12 +1735,24 @@ Remotes.State.OnClientEvent:Connect(function(state)
 		end
 		shownLine = customer.Line
 		nameText.Text = tostring(customer.Name or "")
-		orderRoot.Visible = true
+		orderUi.Active = true
 		sellText.Text = customer.SellText or "Sell"
 		patienceTarget = customer.Patience or 1
 		updateOrder(state, customer)
+		-- La cinta: palomita cuando ya lo llevas o ya se entrego
+		local order, items = state.Order, {}
+		local mine = state.HeldItems and state.HeldItems[myId] or {}
+		if order and type(order.Items) == "table" then
+			for _, id in ipairs(order.Items) do
+				local done = (order.Delivered and order.Delivered[id] == true) or table.find(mine, id) ~= nil
+				table.insert(items, {Id = id, Done = done})
+			end
+		elseif customer.Location then
+			items[1] = {Done = false}
+		end
+		ribbon:SetOrder(tostring(customer.Name or ""), items)
 	else
-		orderRoot.Visible = false
+		orderUi.Active = false
 	end
 	holdingLabel.Text = string.format("Holding: %s", state.Held and state.Held[myId] or "nothing")
 
@@ -1652,5 +1765,13 @@ Remotes.State.OnClientEvent:Connect(function(state)
 	if tutorial then
 		tutorial:Update(state)
 	end
+	-- Celular: los primeros segundos de la noche 1 los botones dicen su nombre
+	if state.Phase == "Lobby" then
+		orderUi.Hinted = false
+	elseif state.Phase == "Night" and state.Night == 1 and not orderUi.Hinted then
+		orderUi.Hinted = true
+		mobile:ShowHints(20)
+	end
+	orderUi.Refresh()
 	updateSpectate()
 end)

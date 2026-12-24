@@ -10,6 +10,8 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local UserInputService = game:GetService("UserInputService")
 local ProximityPromptService = game:GetService("ProximityPromptService")
 local RunService = game:GetService("RunService")
+local TweenService = game:GetService("TweenService")
+local GuiService = game:GetService("GuiService")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared:WaitForChild("Config"))
@@ -349,6 +351,23 @@ local function refreshFriends()
 			end
 		end
 	end
+	-- Celular: como mucho dos botones (primero los que ya estaban)
+	if Common.Z.Compact then
+		local ids = {}
+		for idStr in pairs(wanted) do
+			table.insert(ids, idStr)
+		end
+		table.sort(ids, function(a, b)
+			local oldA, oldB = friendButtons[a] ~= nil, friendButtons[b] ~= nil
+			if oldA ~= oldB then
+				return oldA
+			end
+			return a < b
+		end)
+		for i = 3, #ids do
+			wanted[ids[i]] = nil
+		end
+	end
 	for idStr, b in pairs(friendButtons) do
 		if not wanted[idStr] then
 			b:Destroy()
@@ -391,9 +410,6 @@ stroke(cameraButton, Color3.fromRGB(235, 225, 200), 1.5, 0.55)
 local cameraIcon = Common.icon(cameraButton, "camera", 26)
 cameraIcon.AnchorPoint = Vector2.new(0.5, 0.5)
 cameraIcon.Position = UDim2.fromScale(0.5, 0.5)
-cameraButton.Activated:Connect(function()
-	send("Camera")
-end)
 
 ---------------------------------------------------------------------
 -- Lupa (V): al lado de la camara, con los usos que quedan
@@ -416,8 +432,94 @@ lensIcon.AnchorPoint = Vector2.new(0.5, 0.5)
 lensIcon.Position = UDim2.fromScale(0.5, 0.5)
 local lensCount = label(lensButton, {AnchorPoint = Vector2.new(1, 1), Position = UDim2.new(1, 4, 1, 4), Size = UDim2.fromOffset(20, 20), BackgroundTransparency = 0, BackgroundColor3 = Color3.fromRGB(142, 34, 26), Font = Common.UI_BOLD, TextSize = 13, TextWrapped = false, ZIndex = 30})
 corner(lensCount, 10)
+---------------------------------------------------------------------
+-- Bandeja (solo celular): los articulos comprados no ocupan otra columna. Un boton chico con contador, debajo de la
+-- columna, abre los iconos hacia la izquierda; se cierra al usar uno o a los pocos segundos.
+---------------------------------------------------------------------
+local TRAY_TIME = 4
+local tray = {Open = false, Token = 0, Camera = false, Lens = false}
+do
+	local button = make("TextButton", {
+		Name = "PerkTray",
+		AnchorPoint = Vector2.new(1, 0),
+		Size = UDim2.fromOffset(46, 46),
+		BackgroundTransparency = 1,
+		Text = "",
+		Visible = false,
+		ZIndex = 20,
+	}, gui)
+	local face = make("Frame", {
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = UDim2.fromScale(0.5, 0.5),
+		Size = UDim2.fromOffset(36, 36),
+		BackgroundColor3 = Common.PLATE,
+		BackgroundTransparency = 0.3,
+		BorderSizePixel = 0,
+		ZIndex = 21,
+	}, button)
+	corner(face, 18)
+	stroke(face, Common.BRASS, 1.5, Common.BRASS_ALPHA)
+	-- Cuatro cuadritos: "mis cosas"
+	for i = 0, 3 do
+		local square = make("Frame", {
+			Position = UDim2.fromOffset(10 + (i % 2) * 9, 10 + (i // 2) * 9),
+			Size = UDim2.fromOffset(7, 7),
+			BackgroundColor3 = Common.CREAM,
+			BorderSizePixel = 0,
+			ZIndex = 22,
+		}, face)
+		corner(square, 2)
+	end
+	local count = label(button, {AnchorPoint = Vector2.new(1, 1), Position = UDim2.new(1, 0, 1, 0), Size = UDim2.fromOffset(20, 20), BackgroundTransparency = 0, BackgroundColor3 = Color3.fromRGB(142, 34, 26), Font = Common.UI_BOLD, TextSize = 13, TextWrapped = false, ZIndex = 30})
+	corner(count, 10)
+	tray.Button, tray.Count = button, count
+end
+
+local function closeTray()
+	if tray.Open then
+		tray.Open = false
+		updatePerks()
+	end
+end
+
+local function openTray()
+	tray.Open = true
+	tray.Token += 1
+	local token = tray.Token
+	updatePerks()
+	-- Los iconos salen desde la bandeja hacia la izquierda
+	for _, b in ipairs({cameraButton, lensButton}) do
+		if b.Visible and not GuiService.ReducedMotionEnabled then
+			local goal = b.Position
+			b.Position = tray.Button.Position
+			TweenService:Create(b, TweenInfo.new(0.18, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {Position = goal}):Play()
+		end
+	end
+	task.delay(TRAY_TIME, function()
+		if tray.Token == token then
+			closeTray()
+		end
+	end)
+end
+
+tray.Button.Activated:Connect(function()
+	if tray.Open then
+		closeTray()
+	else
+		openTray()
+	end
+end)
+
+-- Usar un articulo (boton o tecla): la bandeja se cierra sola
+local function usePerk(action)
+	send(action)
+	closeTray()
+end
+cameraButton.Activated:Connect(function()
+	usePerk("Camera")
+end)
 lensButton.Activated:Connect(function()
-	send("Magnifier")
+	usePerk("Magnifier")
 end)
 
 function updatePerks()
@@ -427,18 +529,40 @@ function updatePerks()
 		tag.Enabled = not inNight()
 	end
 	local free = inNight() and not bookOpen()
-	cameraButton.Visible = free and (data and data.CameraLeft or 0) > 0
+	local cameraUses = data and data.CameraLeft or 0
 	local uses = data and data.MagnifierLeft or 0
-	lensButton.Visible = free and uses > 0
+	tray.Camera = free and cameraUses > 0
+	tray.Lens = free and uses > 0
 	lensCount.Text = tostring(uses)
-	-- Sin camara, la lupa ocupa su lugar
-	local side = Common.Z.Margin + Common.Z.ColW + 6
-	-- En celular va debajo de la camara: al lado taparia los avisos del centro
-	local shift = if cameraButton.Visible then Common.Z.BtnH + 6 else 0
-	lensButton.Position = if Common.Z.Compact
-		then UDim2.new(1, -side, 0, Common.Z.ColTop + shift)
-		else UDim2.new(1, -(side + shift), 0, Common.Z.ColTop)
-	lensButton.Size = UDim2.fromOffset(Common.Z.BtnH, Common.Z.BtnH)
+	local Z = Common.Z
+	local side = Z.Margin + Z.ColW + 6
+	lensButton.Size = UDim2.fromOffset(Z.BtnH, Z.BtnH)
+	cameraButton.Size = UDim2.fromOffset(Z.BtnH, Z.BtnH)
+	if not Z.Compact then
+		tray.Button.Visible = false
+		tray.Open = false
+		cameraButton.Visible = tray.Camera
+		lensButton.Visible = tray.Lens
+		cameraButton.Position = UDim2.new(1, -side, 0, Z.ColTop)
+		-- Sin camara, la lupa ocupa su lugar
+		local shift = if tray.Camera then Z.BtnH + 6 else 0
+		lensButton.Position = UDim2.new(1, -(side + shift), 0, Z.ColTop)
+		return
+	end
+	-- Celular: en una persecucion la bandeja tambien se esconde
+	local chase = lastState ~= nil and lastState.Chase == true
+	local any = (tray.Camera or tray.Lens) and not chase
+	if not any then
+		tray.Open = false
+	end
+	local y = Z.ColTop + (Z.BtnH + Z.BtnGap) * 3 -- debajo de Libro, Reportar y Linterna
+	tray.Button.Visible = any
+	tray.Button.Position = UDim2.new(1, -Z.Margin, 0, y)
+	tray.Count.Text = tostring((if tray.Camera then cameraUses else 0) + (if tray.Lens then uses else 0))
+	cameraButton.Visible = tray.Open and tray.Camera
+	lensButton.Visible = tray.Open and tray.Lens
+	cameraButton.Position = UDim2.new(1, -side, 0, y)
+	lensButton.Position = UDim2.new(1, -(side + (if tray.Camera then Z.BtnH + Z.BtnGap else 0)), 0, y)
 end
 
 -- Quick Hands: cada quien acorta su propio boton de mantener (el servidor sigue decidiendo si la tarea cuenta)
@@ -453,10 +577,10 @@ UserInputService.InputBegan:Connect(function(input, processed)
 	if processed or not inNight() or inCinematic() then
 		return
 	end
-	if input.KeyCode == Enum.KeyCode.C and cameraButton.Visible then
-		send("Camera")
-	elseif input.KeyCode == Enum.KeyCode.V and lensButton.Visible then
-		send("Magnifier")
+	if input.KeyCode == Enum.KeyCode.C and tray.Camera then
+		usePerk("Camera")
+	elseif input.KeyCode == Enum.KeyCode.V and tray.Lens then
+		usePerk("Magnifier")
 	end
 end)
 
@@ -557,10 +681,10 @@ local function layout()
 
 	-- Camara y revivir
 	local side = Z.Margin + Z.ColW + 6
-	cameraButton.Position = UDim2.new(1, -side, 0, Z.ColTop)
-	cameraButton.Size = UDim2.fromOffset(Z.BtnH, Z.BtnH)
 	updatePerks()
-	friendBox.Position = UDim2.new(1, -side, 0, if Z.Compact then Z.ColTop + (Z.BtnH + 6) * 2 else Z.SlotY + 56)
+	refreshFriends()
+	-- En celular revivir va arriba, junto a la columna (la bandeja queda mas abajo)
+	friendBox.Position = UDim2.new(1, -side, 0, if Z.Compact then Z.ColTop else Z.SlotY + 56)
 	friendBox.Size = UDim2.new(0, Z.SideW, 0, 0)
 	for _, b in pairs(friendButtons) do
 		b.Size = UDim2.new(1, 0, 0, Z.SideBtnH)

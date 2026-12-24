@@ -130,18 +130,21 @@ function Common.Zones(vp)
 	local Z = {Compact = compact, Scale = s, W = w, H = h}
 	if compact then
 		Z.Margin = 8
-		Z.HudY, Z.HudH = 2, 38
-		Z.HudW = 288
-		Z.ColW, Z.BtnH, Z.BtnGap = 68, 50, 6
+		Z.HudY, Z.HudH = 2, 28 -- una sola linea delgada
+		Z.HudW = 228
+		Z.ColW, Z.BtnH, Z.BtnGap = 46, 46, 8 -- solo iconos
 		Z.ColTop = 4
 		Z.SideW, Z.SideBtnH = 112, 46
-		Z.ChoreW = 200
+		Z.ChoreW = 168
 		Z.FontHud, Z.FontNotice, Z.FontRow, Z.FontSmall, Z.FontButton, Z.FontBody = 17, 14, 14, 12, 14, 14
-		Z.OrderW = math.clamp(w * 0.6, 360, 450)
-		Z.OrderHead, Z.OrderTile, Z.OrderBtnW, Z.OrderBtnH = 32, 40, 70, 56
+		Z.OrderW = math.clamp(w * 0.52, 360, 420)
+		Z.OrderHead, Z.OrderTile, Z.OrderBtnW, Z.OrderBtnH = 28, 36, 66, 56
+		-- Cinta del cliente (pedido plegado, lejos de la ventanilla)
+		Z.CardW, Z.CardH = math.clamp(w * 0.42, 300, 350), 46
 		Z.SpecW, Z.SpecH = math.clamp(w * 0.46, 300, 420), 46
 		Z.Bottom = 4
 		Z.SlotMaxW = math.clamp(w - 250, 300, 440) -- deja libres las esquinas (tareas y camara)
+		Z.PillW = math.clamp(w - 420, 280, 380) -- aviso normal: pildora mas corta
 	else
 		Z.Margin = 12
 		Z.HudY, Z.HudH = 6, 42
