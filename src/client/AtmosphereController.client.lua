@@ -26,6 +26,7 @@ local player = Players.LocalPlayer
 local rainSound = Sounds.Loop("Rain")
 local windSound = Sounds.Loop("Wind")
 local droneSound = Sounds.Loop("AmbientDrone")
+task.spawn(Sounds.Preload)
 local roomSound = Sounds.Loop("RoomTone") -- motores y aire de una tienda cerrada
 -- Capa grave que solo aparece cuando sube la tension
 local deepSound = Sounds.Loop("AmbientDrone", nil, {PlaybackSpeed = 0.55, Volume = 0})
@@ -157,9 +158,6 @@ local function updateMood(dt, closeness)
 		local entry = music[kind]
 		if not entry then
 			local sound = Sounds.Loop(current.Music, nil, {Volume = 0})
-			if sound then
-				sound.TimePosition = Sounds.List[current.Music].Start or 0
-			end
 			entry = {Sound = sound, Level = 0}
 			music[kind] = entry
 		end
@@ -180,7 +178,7 @@ local function updateMood(dt, closeness)
 			end
 			music[id] = nil
 		elseif entry.Sound then
-			entry.Sound.Volume = Sounds.List[MOODS[id].Music].Volume * entry.Level
+			entry.Sound.Volume = Sounds.VolumeOf(MOODS[id].Music) * entry.Level
 		end
 	end
 end

@@ -471,7 +471,7 @@ end
 builders.Trash = {
 	Done = "BagRustle",
 	Build = function(job)
-		local canPos = boxOf(find("Clutter", "TrashCan"), Vector3.new(-10.4, 0.8, -6.95))
+		local canPos = boxOf(find("Clutter", "TrashCan"), Vector3.new(5.55, 0.8, -6.95))
 		local home = CFrame.new(canPos.X, 0.6, canPos.Z + 1.25)
 		local outside = yardReady()
 		local dropAt

@@ -1,6 +1,6 @@
 # Arma los audios del juego a partir de tools/sound/raw. Salida en tools/sound/out:
-#   musica y bucles, uno por archivo, y todos los efectos cortos juntos en sfx.ogg (regiones.json dice donde esta cada uno;
-#   asi se gasta una sola subida). Todo a -15 LUFS la musica y con el pico de cada efecto a -3 dB. Uso: python armar.py
+#   tres archivos: Sfx (efectos cortos), Bucles (ambientes) y Musica. regiones.json dice donde esta cada cosa. Asi se gastan
+#   tres subidas y no treinta: Roblox limita cuantos audios se suben al mes. Todo a -15 LUFS la musica y con el pico de cada efecto a -3 dB. Uso: python armar.py
 import subprocess, json, os, glob, numpy as np
 D = os.path.dirname(os.path.abspath(__file__)); RAW = os.path.join(D, 'raw'); OUT = os.path.join(D, 'out'); os.makedirs(OUT, exist_ok=True)
 KIT = os.path.expanduser('~/claude-setup/sound-kit'); SR = 44100
@@ -20,10 +20,22 @@ def place(total, *parts):
         i = int(t * SR); n = min(len(x), len(y) - i); y[i:i + n] += x[:n]
     return y
 wav = lambda x: x.astype(np.float32).tobytes()
-def save(name, x, lufs=None, ch=1, q='4'):
-    af = ['-af', 'loudnorm=I=%s:TP=-1.5:LRA=11,aresample=%d' % (lufs, SR)] if lufs else []
-    ff('-f', 'f32le', '-ar', str(SR), '-ac', str(ch), '-i', '-', *af, '-c:a', 'libvorbis', '-q:a', q, os.path.join(OUT, name + '.ogg'), inp=wav(x))
-    print('%-14s %6.1f s %5d KB' % (name, len(x) / SR / ch, os.path.getsize(os.path.join(OUT, name + '.ogg')) // 1024))
+def save(name, x, ch=1, q='4'):
+    ff('-f', 'f32le', '-ar', str(SR), '-ac', str(ch), '-i', '-', '-c:a', 'libvorbis', '-q:a', q, os.path.join(OUT, name + '.ogg'), inp=wav(x))
+    print('%-10s %6.1f s %5d KB' % (name, len(x) / SR / ch, os.path.getsize(os.path.join(OUT, name + '.ogg')) // 1024))
+def level(x, lufs):
+    """Mismo volumen percibido, con una ganancia fija: loudnorm en vivo cambiaria el principio del bucle respecto del final."""
+    ch = x.shape[1] if x.ndim > 1 else 1
+    r = subprocess.run(['ffmpeg', '-hide_banner', '-nostats', '-f', 'f32le', '-ar', str(SR), '-ac', str(ch), '-i', '-', '-af', 'ebur128', '-f', 'null', '-'], input=wav(x.ravel()), capture_output=True).stderr.decode('utf8', 'ignore')
+    now = float([l for l in r.splitlines() if l.strip().startswith('I:')][-1].split()[1]); g = 10 ** ((lufs - now) / 20)
+    return x * min(g, .89 / max(1e-6, np.abs(x).max()))
+R = {}
+def join(name, tracks, ch, gap=.6, q='4'):
+    y, t = [], 0.0
+    for k, x in tracks:
+        x = x if x.ndim > 1 or ch == 1 else np.repeat(x[:, None], 2, 1)
+        R[k] = [name, round(t, 4), round(len(x) / SR, 4)]; z = np.zeros((int(gap * SR),) + x.shape[1:], np.float32); y += [x, z]; t += (len(x) + len(z)) / SR
+    save(name, np.concatenate(y).ravel(), ch, q)
 def stereo(n, a, b, af='anull'):
     return np.frombuffer(ff('-ss', str(a), '-t', str(b - a), '-i', src(n), '-ac', '2', '-ar', str(SR), '-af', af, '-f', 'f32le', '-'), np.float32).copy().reshape(-1, 2)
 def loop(x, xf=.05):
@@ -31,23 +43,25 @@ def loop(x, xf=.05):
     n = int(xf * SR); w = np.linspace(0, 1, n)[:, None] if x.ndim > 1 else np.linspace(0, 1, n)
     y = x[:-n].copy(); y[:n] = y[:n] * np.sqrt(w) + x[-n:] * np.sqrt(1 - w); return y
 
-# ---------------- musica y bucles (python armar.py sfx se los salta)
-import sys
-if 'sfx' in sys.argv: save = lambda n, *a, _s=save, **k: _s(n, *a, **k) if n == 'Sfx' else None
+# ---------------- musica y bucles
 bar = lambda bpm: 240 / bpm
-save('ChaseTomas', loop(stereo('chase_pulse_faster', 0, 60 * bar(165) + .05)).ravel(), -15, 2)
 dr = stereo('drone', 20, 20 + 60 * bar(168) * 2 ** (2 / 12) + .5)
-wz = stereo('scheming_weasel', 0, 60 * bar(168), 'asetrate=%d,aresample=%d' % (SR * 2 ** (-2 / 12), SR))[:]   # dos semitonos mas grave: menos caricatura
+wz = stereo('scheming_weasel', 0, 60 * bar(168), 'asetrate=%d,aresample=%d' % (SR * 2 ** (-2 / 12), SR))      # dos semitonos mas grave: menos caricatura
 n = min(len(wz), len(dr)); wz, dr = wz[:n], dr[:n]
-save('ChasePete', loop(wz / np.abs(wz).max() * .75 + dr / np.abs(dr).max() * .30, .02).ravel(), -15, 2)
-save('ChaseCarla', loop(stereo('malicious', 64 * bar(140), 96 * bar(140) + .05)).ravel(), -15, 2)
-save('Lurk', loop(stereo('creepyloop', 0, 58.8), .4).ravel(), -17, 2)
-save('IntroMusic', fade(cut('dark_intro', 0, 78), .01, 3), -16)
-save('EndingMusic', fade(cut('end_of_hope', 1.8, 84), .01, 4), -17)
-save('Drone', loop(cut('drone', 0, 118), 3), -20, q='3')
-save('RoomTone', loop(cut('closed_store', 2, 32), 1.5), -24, q='3')
-save('NeonHum', loop(cut('neon', 10, 22), .5), -22, q='3')
-save('YardWind', loop(cut('wind_loop', 0, 23.8), .8), -20, q='3')
+join('Musica', [
+    ('ChaseTomas', level(loop(stereo('chase_pulse_faster', 0, 48 * bar(165) + .05)), -15)),
+    ('ChasePete', level(loop(wz / np.abs(wz).max() * .75 + dr / np.abs(dr).max() * .30, .02), -15)),
+    ('ChaseCarla', level(loop(stereo('malicious', 64 * bar(140), 96 * bar(140) + .05)), -15)),
+    ('IntroMusic', level(fade(cut('dark_intro', 0, 76), .01, 3), -16)),
+    ('EndingMusic', level(fade(cut('end_of_hope', 1.8, 72), .01, 4), -17)),
+], 2)
+join('Bucles', [
+    ('Lurk', level(loop(cut('creepyloop', 0, 58.8), .4), -17)),
+    ('Drone', level(loop(cut('drone', 0, 118), 3), -20)),
+    ('RoomTone', level(loop(cut('closed_store', 2, 32), 1.5), -24)),
+    ('NeonHum', level(loop(cut('neon', 10, 22), .5), -22)),
+    ('YardWind', level(loop(cut('wind_loop', 0, 23.8), .8), -20)),
+], 1, q='4')
 
 # ---------------- efectos cortos, todos en un archivo
 S = {}
@@ -55,8 +69,11 @@ for i, (a, b) in enumerate(((.75, 2.9), (3.1, 5.0), (5.2, 7.2))): S['Stinger%d' 
 S['StingerLong'] = fade(cut('stinger4', 7.3, 10.2), .004, .6)
 S['Scare'] = fade(cut('surprise', 0, 4.6), .002, 1.4)
 one = fade(cut('wood_knock', .752, .99), .001, .08)
+S['KnockOne'] = one
 S['Knock3'] = place(2.0, (0, one), (.46, one * .92), (.95, one))
 S['KnockDoor'] = fade(cut('wood_knock2', .455, 1.86), .001, .1)
+S['PoundOne'] = fade(cut('wood_knock2', .455, .64), .001, .06)
+S['MetalHit'] = fade(cut('metal_bang', .1, .36), .001, .1)
 S['MetalKnock'] = fade(cut('metal_bang', .1, 1.35), .001, .35)
 S['MetalPound'] = fade(cut('metal_bang', .1, 3.95), .001, .2)
 S['ShutterSlide'] = fade(cut('shutter_short', .45, 2.6), .03, .2)
@@ -83,7 +100,5 @@ if __name__ == '__main__':
     x = cut('cassette'); e = np.abs(x[:len(x) // 441 * 441]).reshape(-1, 441).max(1); on = [i / 100 for i in range(1, len(e)) if e[i] > .25 * e.max() and e[max(0, i - 12):i].max() < .2 * e.max()]
     print('golpes del casete:', on)
     a = on[0] if on else 0; S['TapeIn'] = fade(cut('cassette', max(0, a - .02), a + .75), .002, .2)
-    y, R, t = [], {}, 0
-    for k, x in S.items():
-        x = peak(x); R[k] = [round(t, 3), round(len(x) / SR, 3)]; y += [x, np.zeros(int(.25 * SR), np.float32)]; t += len(x) / SR + int(.25 * SR) / SR
-    save('Sfx', np.concatenate(y), q='5'); json.dump(R, open(os.path.join(OUT, 'regiones.json'), 'w'), indent=1); print(R)
+    join('Sfx', [(k, peak(x)) for k, x in S.items()], 1, .25, '5')
+    json.dump(R, open(os.path.join(OUT, 'regiones.json'), 'w'), indent=1)

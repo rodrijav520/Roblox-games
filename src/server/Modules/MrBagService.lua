@@ -592,7 +592,7 @@ local function glimpseBackDoor(keep)
 		if not keep() then
 			return
 		end
-		Sounds.Play("DoorPound", door, {PlaybackSpeed = 0.85 + i * 0.05, Volume = 0.7})
+		Sounds.Play("PoundOne", door, {PlaybackSpeed = 0.9 + i * 0.05, Volume = 0.8})
 		MonsterNav.Shake(door, 0.2, 0.12)
 		task.wait(0.6 + math.random() * 0.4)
 	end

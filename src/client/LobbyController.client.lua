@@ -393,11 +393,11 @@ local function setAmbience(on)
 	if on then
 		if not wind then
 			wind = Sounds.Loop("LobbyWind", nil, {Volume = 0})
-			fade(wind, Sounds.List.LobbyWind.Volume, 2)
+			fade(wind, Sounds.VolumeOf("LobbyWind"), 2)
 		end
 		if not music then
 			music = Sounds.Loop("LobbyMusic", nil, {Volume = 0})
-			fade(music, Sounds.List.LobbyMusic.Volume, 3)
+			fade(music, Sounds.VolumeOf("LobbyMusic"), 3)
 		end
 		if rain and rain:IsA("Sound") and not rainVolume then
 			rainVolume = rain.Volume

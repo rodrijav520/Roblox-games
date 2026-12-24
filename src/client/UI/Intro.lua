@@ -740,7 +740,7 @@ function Intro:Play(onDone)
 	if self.Deps.Music then
 		self.Music = self.Deps.Sounds.Loop(self.Deps.Music, nil, {Volume = 0})
 		if self.Music then
-			self:_tween(self.Music, {Volume = self.Deps.Sounds.List[self.Deps.Music].Volume or 0.5}, 2)
+			self:_tween(self.Music, {Volume = self.Deps.Sounds.VolumeOf(self.Deps.Music)}, 2)
 		end
 	end
 

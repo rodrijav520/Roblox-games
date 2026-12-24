@@ -16,6 +16,7 @@ os.makedirs(TMP, exist_ok=True)
 argv = sys.argv[sys.argv.index('--') + 1:] if '--' in sys.argv else ['Pete']
 WHO, PREVIEW = argv[0], 'preview' in argv
 TEX = 2048          # una lamina para la cabeza y otra para el cuerpo
+PET_TRIS = .5 if WHO in ('Dog', 'Cat') else 1       # las mascotas se ven chicas: la mitad de triangulos
 FINE = .58          # voxel mas chico que el de cada pieza: mas detalle en la malla alta
 FINE_HEAD = .48     # la cabeza se ve de cerca
 DENSE = 1.45        # triangulos de la malla final respecto de lo anotado en cada pieza
@@ -981,7 +982,7 @@ def build():
         lo.data.materials.clear()
         bpy.context.view_layer.objects.active = lo
         tris = len(Q) * 2
-        d = lo.modifiers.new('d', 'DECIMATE'); d.ratio = min(1, p['tris'] * DENSE / tris); d.use_collapse_triangulate = True
+        d = lo.modifiers.new('d', 'DECIMATE'); d.ratio = min(1, (p['tris'] * PET_TRIS) * DENSE / tris); d.use_collapse_triangulate = True
         bpy.ops.object.select_all(action='DESELECT'); lo.select_set(True)
         bpy.ops.object.modifier_apply(modifier='d')
         lo.data.name = p['name']

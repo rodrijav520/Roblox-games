@@ -173,7 +173,7 @@ function DoorSiege.Run(room, o)
 		hits += 1
 		hold -= damage
 		door:SetAttribute("SiegeHit", hits)
-		Sounds.Play("MetalKnock", door, {PlaybackSpeed = 0.8 + math.random() * 0.15, Volume = (volume or 1) * 0.8})
+		Sounds.Play("MetalHit", door, {PlaybackSpeed = 0.8 + math.random() * 0.15, Volume = (volume or 1) * 0.8})
 		Sounds.Play("DoorBurst", door, {PlaybackSpeed = 0.75, Volume = (volume or 1) * 0.35, Duration = 1})
 		StoreService.Flicker(3)
 	end

@@ -1163,7 +1163,7 @@ function ENTER.BackDoor(actor, entry, fix)
 	if door and not StoreService.IsYardDoorOpen() then
 		-- Golpea, cede un poco, y la abre de par en par
 		for i = 1, 3 do
-			Sounds.Play("DoorPound", door, {PlaybackSpeed = 0.95 - i * 0.05, Volume = 0.7 + i * 0.12})
+			Sounds.Play("PoundOne", door, {PlaybackSpeed = 1 - i * 0.05, Volume = 0.7 + i * 0.12})
 			task.spawn(shake, door, 0.22, 0.1 + i * 0.07)
 			MonsterNav.Hold(actor, face(outside, inward), if i == 3 then 0.55 else 0.4, {Push = 1})
 		end

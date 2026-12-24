@@ -3,7 +3,7 @@
 -- La camara no se mete adentro de los muebles. Los estantes, gondolas y muebles chocan con cajas lisas invisibles (para que
 -- nadie los trepe), y la camara de Roblox ignora lo invisible: dandole la espalda a un estante quedaba entre las repisas.
 -- Aqui, despues de la camara de siempre, se lanza una esfera desde la cabeza hacia la camara contra esas cajas y, si topa,
--- la camara se acerca. No cambia nada del mapa. Vale tambien para quien esta de espectador.
+-- la camara se acerca. Va despues de CameraMood (+1) y DreadCamera (+3), que tambien la mueven. No cambia nada del mapa. Vale tambien para quien esta de espectador.
 
 local RunService = game:GetService("RunService")
 
@@ -81,7 +81,7 @@ local function follow(model)
 	end
 end
 
-RunService:BindToRenderStep("CameraGuard", Enum.RenderPriority.Camera.Value + 1, function()
+RunService:BindToRenderStep("CameraGuard", Enum.RenderPriority.Camera.Value + 4, function()
 	local cam = workspace.CurrentCamera
 	if not cam or cam.CameraType ~= Enum.CameraType.Custom or #solids == 0 then
 		setHidden(0)

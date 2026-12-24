@@ -6,7 +6,7 @@ import subprocess, json, os, sys, numpy as np
 D = os.path.dirname(os.path.abspath(__file__)); V = os.path.join(D, 'voice'); OUT = os.path.join(D, '..', 'sound', 'out'); SR = 44100
 sys.path.insert(0, D)
 from nuevas import CAST, LINES
-GAP, MAX = .35, 400
+GAP, MAX = .2, 415
 def ff(*a, inp=None): return subprocess.run(['ffmpeg', '-v', 'error', '-y', *a], input=inp, capture_output=True, check=True).stdout
 FX = {      # retoques: hueca (Copycats), muy grave (Tomas), cerca y con aire (susurros)
     'hollow': 'highpass=f=170,aecho=.8:.55:23|37:.32|.22',

@@ -8,34 +8,84 @@ local RunService = game:GetService("RunService")
 
 local Sounds = {}
 
--- Audios propios de la ronda 13 (tools/sound: fuentes, licencias y recortes). Los escribe tools/sound/ids.py.
+-- Audios propios de la ronda 13 (tools/sound: fuentes, licencias y recortes). Van en tres archivos: ID = sus ids y
+-- AT = {archivo, segundo donde empieza, lo que dura}. Los escribe tools/sound/ids.py.
 -- BEGIN IDS
-local ID = {Sfx = "", ChaseTomas = "", ChasePete = "", ChaseCarla = "", Lurk = "", IntroMusic = "", EndingMusic = "", Drone = "", RoomTone = "", NeonHum = "", YardWind = ""}
+local ID = {}
+local AT = {
+	ChaseTomas = {"Musica", 0, 69.8182},
+	ChasePete = {"Musica", 70.4182, 96.1926},
+	ChaseCarla = {"Musica", 167.211, 54.8571},
+	IntroMusic = {"Musica", 222.668, 76},
+	EndingMusic = {"Musica", 299.268, 70.2},
+	Lurk = {"Bucles", 0, 58.4},
+	Drone = {"Bucles", 59, 115},
+	RoomTone = {"Bucles", 174.6, 28.5},
+	NeonHum = {"Bucles", 203.7, 11.5},
+	YardWind = {"Bucles", 215.8, 23},
+	Stinger1 = {"Sfx", 0, 2.15},
+	Stinger2 = {"Sfx", 2.4, 1.9},
+	Stinger3 = {"Sfx", 4.55, 2},
+	StingerLong = {"Sfx", 6.8, 2.9},
+	Scare = {"Sfx", 9.95, 4.6},
+	KnockOne = {"Sfx", 14.8, 0.238},
+	Knock3 = {"Sfx", 15.288, 2},
+	KnockDoor = {"Sfx", 17.538, 1.405},
+	PoundOne = {"Sfx", 19.193, 0.185},
+	MetalHit = {"Sfx", 19.628, 0.26},
+	MetalKnock = {"Sfx", 20.138, 1.25},
+	MetalPound = {"Sfx", 21.638, 3.85},
+	ShutterSlide = {"Sfx", 25.738, 2.15},
+	GlassTap = {"Sfx", 28.138, 1.3},
+	GlassShatter = {"Sfx", 29.688, 1.075},
+	TomasBreath = {"Sfx", 31.013, 5.9217},
+	PlayerBreath = {"Sfx", 37.1847, 5.25},
+	CarlaChatter = {"Sfx", 42.6847, 5.6},
+	SpiderSteps = {"Sfx", 48.5347, 4.1},
+	PeteLaugh = {"Sfx", 52.8847, 1.4865},
+	BagMove = {"Sfx", 54.6212, 2.1},
+	BinOpen = {"Sfx", 56.9712, 1.23},
+	BinClose = {"Sfx", 58.4512, 0.39},
+	PaperTear = {"Sfx", 59.0912, 2},
+	ShopBell = {"Sfx", 61.3412, 1.82},
+	CarPass = {"Sfx", 63.4112, 5.6},
+	WhisperNear = {"Sfx", 69.2612, 3.2},
+	TapeIn = {"Sfx", 72.7112, 0.77},
+	CanRoll = {"Sfx", 73.7312, 3.8},
+	Step1 = {"Sfx", 77.7812, 0.103},
+	Step2 = {"Sfx", 78.1342, 0.1047},
+	Step3 = {"Sfx", 78.489, 0.1099},
+	HeavyStep1 = {"Sfx", 78.8489, 1},
+	HeavyStep2 = {"Sfx", 80.0989, 1},
+	HeavyStep3 = {"Sfx", 81.3489, 1},
+	Zap = {"Sfx", 82.5989, 1.2},
+}
 -- END IDS
-local SFX = ID.Sfx -- todos los efectos cortos van en un solo audio: At = segundo donde empieza cada uno, Length = lo que dura
 
--- Id, Volume, Looped, Range (alcance en studs si es 3D), Duration (corta el audio), At y Length (tramo del audio), Variants
--- (se toca uno de esos al azar). Cada sonido tiene un solo papel: nada de estirar el mismo para diez cosas distintas.
+-- Own = nombre en AT (audio propio); Id = audio de Roblox, que con Own solo se usa si el propio todavia no se ha subido
+-- (OldSpeed, OldStart, OldVolume: como se tocaba ese). Ademas Volume, Looped, Range (alcance en studs si es 3D), Duration
+-- (corta el audio de Roblox) y Variants (se toca uno de esos al azar).
+-- Cada sonido tiene un solo papel: nada de estirar el mismo para diez cosas distintas.
 Sounds.List = {
 	-- Ambiente (en bucle)
 	Rain = {Id = "rbxassetid://9112853422", Volume = 0.35, Looped = true},
-	RoomTone = {Id = ID.RoomTone, Volume = 0.35, Looped = true},                       -- la tienda cerrada de noche
-	AmbientDrone = {Id = ID.Drone, Volume = 0.3, Looped = true},
-	Wind = {Id = ID.YardWind, Volume = 0.3, Looped = true},
-	LobbyWind = {Id = ID.YardWind, Volume = 0.6, Looped = true},
+	RoomTone = {Own = "RoomTone", Volume = 0.35, Looped = true},                       -- la tienda cerrada de noche
+	AmbientDrone = {Own = "Drone", Id = "rbxassetid://9112775375", Volume = 0.3, Looped = true},
+	Wind = {Own = "YardWind", Id = "rbxassetid://9113732233", Volume = 0.3, Looped = true},
+	LobbyWind = {Own = "YardWind", Id = "rbxassetid://9113732233", Volume = 0.6, Looped = true},
 	LampBuzz = {Id = "rbxassetid://9112823813", Volume = 0.18, Looped = true, Range = 28},
-	NeonHum = {Id = ID.NeonHum, Volume = 0.35, Looped = true, Range = 26},
+	NeonHum = {Own = "NeonHum", Id = "rbxassetid://9112823813", Volume = 0.35, Looped = true, Range = 26},
 	Heartbeat = {Id = "rbxassetid://9043365842", Volume = 0.6, Looped = true},
 	LobbyMusic = {Id = "rbxassetid://117654061589364", Volume = 0.22, Looped = true},  -- caja musical navideña (APM)
 	-- Musica de cada monstruo mientras esta adentro (Kevin MacLeod, CC BY 4.0: los creditos salen en la tienda). La mezcla
 	-- AtmosphereController. Todas estan al mismo nivel.
-	ChaseTomas = {Id = ID.ChaseTomas, Volume = 0.75, Looped = true},                   -- "Chase Pulse (faster)": pesado, parejo
-	ChasePete = {Id = ID.ChasePete, Volume = 0.8, Looped = true},                      -- "Scheming Weasel" dos semitonos abajo, sobre un zumbido
-	ChaseCarla = {Id = ID.ChaseCarla, Volume = 0.7, Looped = true},                    -- "Malicious": cuerdas y percusion
-	Lurk = {Id = ID.Lurk, Volume = 0.7, Looped = true},                                -- suspenso cuando solo se asoma
+	ChaseTomas = {Own = "ChaseTomas", Id = "rbxassetid://1846059805", OldVolume = 2.2, OldStart = 3, Volume = 0.75, Looped = true},                   -- "Chase Pulse (faster)": pesado, parejo
+	ChasePete = {Own = "ChasePete", Id = "rbxassetid://1846266539", OldVolume = 2.6, OldStart = 22, Volume = 0.8, Looped = true},                      -- "Scheming Weasel" dos semitonos abajo, sobre un zumbido
+	ChaseCarla = {Own = "ChaseCarla", Id = "rbxassetid://9044407196", OldVolume = 1.8, OldStart = 2, Volume = 0.7, Looped = true},                    -- "Malicious": cuerdas y percusion
+	Lurk = {Own = "Lurk", Id = "rbxassetid://1846048839", OldVolume = 1.4, Volume = 0.7, Looped = true},                                -- suspenso cuando solo se asoma
 	-- Cinematicas (CC0)
-	IntroMusic = {Id = ID.IntroMusic, Volume = 0.5, Looped = true},
-	EndingMusic = {Id = ID.EndingMusic, Volume = 0.45, Looped = true},
+	IntroMusic = {Own = "IntroMusic", Id = "rbxassetid://1846048839", OldVolume = 1.2, Volume = 0.5, Looped = true},
+	EndingMusic = {Own = "EndingMusic", Id = "rbxassetid://117654061589364", Volume = 0.45, Looped = true},
 	-- Peekaboo Pete: estatica mientras se mueve y su risita
 	SmilerStatic = {Id = "rbxassetid://133315589251772", Volume = 0.45, Looped = true, Range = 45},
 	Breaker = {Id = "rbxassetid://9119717286", Volume = 0.8, Range = 40, Duration = 2},
@@ -52,67 +102,93 @@ Sounds.List = {
 	MetalScreech = {Id = "rbxassetid://9125685549", Volume = 0.9, Range = 90, Duration = 3},
 	Thunder = {Id = "rbxassetid://9120018411", Volume = 0.6, Duration = 8},
 	-- Golpes
-	Knock = {Id = SFX, At = 14.8, Length = 2, Volume = 0.9, Range = 60},  -- tres toques en madera
-	WoodKnock = {Id = SFX, At = 14.8, Length = 2, Volume = 0.9, Range = 60},
-	DoorPound = {Id = SFX, At = 17.05, Length = 1.405, Volume = 0.9, Range = 80},  -- a punetazos, seguido
-	MetalKnock = {Id = SFX, At = 18.705, Length = 1.25, Volume = 0.8, Range = 60},  -- cortina o lamina
-	MetalPound = {Id = SFX, At = 20.205, Length = 3.85, Volume = 0.8, Range = 80},
-	GlassTap = {Id = SFX, At = 26.705, Length = 1.3, Volume = 0.6, Range = 45},  -- una una en el vidrio
-	ShutterDown = {Id = SFX, At = 24.305, Length = 2.15, Volume = 0.8, Range = 50},
+	Knock = {Own = "Knock3", Id = "rbxassetid://9116635173", Volume = 0.9, Range = 60},  -- tres toques en madera
+	KnockOne = {Own = "KnockOne", Id = "rbxassetid://9116635173", Volume = 0.9, Range = 60, Duration = 0.5},  -- un solo golpe: para los que se repiten por codigo
+	PoundOne = {Own = "PoundOne", Id = "rbxassetid://9116635173", OldSpeed = 0.8, Volume = 0.9, Range = 80, Duration = 0.5},
+	MetalHit = {Own = "MetalHit", Id = "rbxassetid://9116635173", OldSpeed = 0.6, Volume = 0.8, Range = 70, Duration = 0.6},
+	WoodKnock = {Own = "Knock3", Id = "rbxassetid://9116635173", Volume = 0.9, Range = 60},
+	DoorPound = {Own = "KnockDoor", Id = "rbxassetid://9116635173", Volume = 0.9, Range = 80},  -- a punetazos, seguido
+	MetalKnock = {Own = "MetalKnock", Id = "rbxassetid://9116635173", OldSpeed = 0.9, Volume = 0.8, Range = 60},  -- cortina o lamina
+	MetalPound = {Own = "MetalPound", Id = "rbxassetid://9120805690", Volume = 0.8, Range = 80},
+	GlassTap = {Own = "GlassTap", Id = "rbxassetid://9116635173", OldSpeed = 1.6, Volume = 0.6, Range = 45},  -- una una en el vidrio
+	ShutterDown = {Own = "ShutterSlide", Id = "rbxassetid://121979367830736", Volume = 0.8, Range = 50},
 	-- Sustos
 	Stinger = {Variants = {"Stinger1", "Stinger2", "Stinger3"}},
-	Stinger1 = {Id = SFX, At = 0, Length = 2.15, Volume = 0.8},
-	Stinger2 = {Id = SFX, At = 2.4, Length = 1.9, Volume = 0.8},
-	Stinger3 = {Id = SFX, At = 4.55, Length = 2, Volume = 0.8},
-	StingerLong = {Id = SFX, At = 6.8, Length = 2.9, Volume = 0.8},
-	ScareHit = {Id = SFX, At = 9.95, Length = 4.6, Volume = 0.8},
+	Stinger1 = {Own = "Stinger1", Id = "rbxassetid://92700004957359", Volume = 0.8},
+	Stinger2 = {Own = "Stinger2", Id = "rbxassetid://92700004957359", Volume = 0.8},
+	Stinger3 = {Own = "Stinger3", Id = "rbxassetid://92700004957359", Volume = 0.8},
+	StingerLong = {Own = "StingerLong", Id = "rbxassetid://92700004957359", Volume = 0.8},
+	ScareHit = {Own = "Scare", Id = "rbxassetid://92700004957359", Volume = 0.8},
 	-- Pasos: gente, Tomas y Carla suenan distinto
 	Footstep = {Variants = {"Step1", "Step2", "Step3"}},
-	Step1 = {Id = SFX, At = 76.348, Length = 0.103, Volume = 0.45, Range = 30},
-	Step2 = {Id = SFX, At = 76.701, Length = 0.105, Volume = 0.45, Range = 30},
-	Step3 = {Id = SFX, At = 77.056, Length = 0.11, Volume = 0.45, Range = 30},
+	Step1 = {Own = "Step1", Id = "rbxassetid://87061775498714", Volume = 0.45, Range = 30},
+	Step2 = {Own = "Step2", Id = "rbxassetid://87061775498714", Volume = 0.45, Range = 30},
+	Step3 = {Own = "Step3", Id = "rbxassetid://87061775498714", Volume = 0.45, Range = 30},
 	HeavyStep = {Variants = {"HeavyStep1", "HeavyStep2", "HeavyStep3"}},
-	HeavyStep1 = {Id = SFX, At = 77.416, Length = 1, Volume = 0.6, Range = 55},
-	HeavyStep2 = {Id = SFX, At = 78.666, Length = 1, Volume = 0.6, Range = 55},
-	HeavyStep3 = {Id = SFX, At = 79.916, Length = 1, Volume = 0.6, Range = 55},
-	SpiderSteps = {Id = SFX, At = 47.102, Length = 4.1, Volume = 0.8, Range = 45},
+	HeavyStep1 = {Own = "HeavyStep1", Id = "rbxassetid://87061775498714", OldSpeed = 0.6, Volume = 0.6, Range = 55},
+	HeavyStep2 = {Own = "HeavyStep2", Id = "rbxassetid://87061775498714", OldSpeed = 0.65, Volume = 0.6, Range = 55},
+	HeavyStep3 = {Own = "HeavyStep3", Id = "rbxassetid://87061775498714", OldSpeed = 0.7, Volume = 0.6, Range = 55},
+	SpiderSteps = {Own = "SpiderSteps", Id = "rbxassetid://9116892636", OldSpeed = 1.5, Volume = 0.8, Range = 45},
 	-- Voces de los monstruos y de quien se esconde
-	TomasBreath = {Id = SFX, At = 29.58, Length = 5.922, Volume = 0.7, Range = 34},
-	CarlaChatter = {Id = SFX, At = 41.252, Length = 5.6, Volume = 0.8, Range = 36},
-	SmilerLaugh = {Id = SFX, At = 51.452, Length = 1.487, Volume = 0.6, Range = 45},
-	PlayerBreath = {Id = SFX, At = 35.752, Length = 5.25, Volume = 0.4},
-	Whisper = {Id = SFX, At = 67.828, Length = 3.2, Volume = 0.4, Range = 25},
+	TomasBreath = {Own = "TomasBreath", Id = "rbxassetid://9113984056", OldSpeed = 0.65, Volume = 0.7, Range = 34},
+	CarlaChatter = {Own = "CarlaChatter", Id = "rbxassetid://9113984056", OldSpeed = 1.4, Volume = 0.8, Range = 36},
+	SmilerLaugh = {Own = "PeteLaugh", Id = "rbxassetid://7491116690", Volume = 0.6, Range = 45},
+	PlayerBreath = {Own = "PlayerBreath", Id = "rbxassetid://9113984056", OldSpeed = 1.5, Volume = 0.4},
+	Whisper = {Own = "WhisperNear", Id = "rbxassetid://9126213995", Volume = 0.4, Range = 25},
 	-- Cosas
-	BagRustle = {Id = SFX, At = 53.188, Length = 2.1, Volume = 0.6, Range = 40},  -- solo bolsas de verdad
-	BinOpen = {Id = SFX, At = 55.538, Length = 1.23, Volume = 0.7, Range = 45},
-	BinClose = {Id = SFX, At = 57.018, Length = 0.39, Volume = 0.8, Range = 45},
-	PaperRustle = {Id = SFX, At = 57.658, Length = 2, Volume = 0.6},
-	CustomerBell = {Id = SFX, At = 59.908, Length = 1.82, Volume = 0.5, Range = 50},
-	ShopBell = {Id = SFX, At = 59.908, Length = 1.82, Volume = 0.5},
-	CarPass = {Id = SFX, At = 61.978, Length = 5.6, Volume = 0.7, Range = 90},
-	TapeIn = {Id = SFX, At = 71.278, Length = 0.77, Volume = 0.6},
-	CanRoll = {Id = SFX, At = 72.298, Length = 3.8, Volume = 0.6, Range = 40},
-	Zap = {Id = SFX, At = 81.166, Length = 1.2, Volume = 0.5, Range = 40},
+	BagRustle = {Own = "BagMove", Id = "rbxassetid://9117511078", Volume = 0.6, Range = 40},  -- solo bolsas de verdad
+	BinOpen = {Own = "BinOpen", Id = "rbxassetid://9120839581", Volume = 0.7, Range = 45},
+	BinClose = {Own = "BinClose", Id = "rbxassetid://9120839871", Volume = 0.8, Range = 45},
+	PaperRustle = {Own = "PaperTear", Id = "rbxassetid://9117233449", Volume = 0.6},
+	CustomerBell = {Own = "ShopBell", Id = "rbxassetid://9119081659", Volume = 0.5, Range = 50},
+	ShopBell = {Own = "ShopBell", Id = "rbxassetid://9119081659", Volume = 0.5},
+	CarPass = {Own = "CarPass", Id = "rbxassetid://9113732233", OldSpeed = 1.7, Volume = 0.7, Range = 90},
+	TapeIn = {Own = "TapeIn", Id = "rbxassetid://9114479857", Volume = 0.6},
+	CanRoll = {Own = "CanRoll", Id = "rbxassetid://9116892636", OldSpeed = 1.6, Volume = 0.6, Range = 40},
+	Zap = {Own = "Zap", Id = "rbxassetid://9125516674", Volume = 0.5, Range = 40},
 }
 
-local function make(name, parent, opts)
+-- De donde sale un sonido: (ficha, id, tramo del audio propio o nil, velocidad y volumen con que se toca)
+local function source(name)
 	local info = Sounds.List[name]
 	if info and info.Variants then
 		info = Sounds.List[info.Variants[math.random(1, #info.Variants)]]
 	end
-	if not info or info.Id == "" then
+	if not info then
+		return nil
+	end
+	local cut = info.Own and AT[info.Own]
+	local own = cut and ID[cut[1]]
+	if own and own ~= "" then
+		return info, own, {At = cut[2], Length = cut[3]}, 1, info.Volume
+	end
+	if not info.Id then
+		return nil
+	end
+	return info, info.Id, nil, info.OldSpeed or 1, info.OldVolume or info.Volume
+end
+
+-- Volumen normal de un sonido (para quien lo sube y lo baja por su cuenta)
+function Sounds.VolumeOf(name)
+	local info, _, _, _, volume = source(name)
+	return if info then volume or 0.5 else 0
+end
+
+local function make(name, parent, opts)
+	local info, id, cut, speed, volume = source(name)
+	if not info then
 		return nil
 	end
 	opts = opts or {}
 	local s = Instance.new("Sound")
 	s.Name = name
-	s.SoundId = info.Id
-	s.Volume = opts.Volume or info.Volume or 0.5
+	s.SoundId = id
+	s.Volume = opts.Volume or volume or 0.5
 	s.Looped = if opts.Looped ~= nil then opts.Looped else (info.Looped == true)
-	s.PlaybackSpeed = opts.PlaybackSpeed or 1
-	if info.At then
+	s.PlaybackSpeed = (opts.PlaybackSpeed or 1) * speed
+	if cut then
 		s.PlaybackRegionsEnabled = true
-		s.PlaybackRegion = NumberRange.new(info.At, info.At + info.Length)
+		s.PlaybackRegion = NumberRange.new(cut.At, cut.At + cut.Length)
 		s.LoopRegion = s.PlaybackRegion
 	end
 	if info.Range then
@@ -120,24 +196,32 @@ local function make(name, parent, opts)
 		s.RollOffMinDistance = math.min(8, info.Range / 4)
 	end
 	s.Parent = parent or (if RunService:IsClient() then SoundService else workspace)
-	return s, info
+	return s, if cut then cut.At else info.OldStart or 0, if cut then cut.Length / s.PlaybackSpeed + 0.6 else info.Duration or 30
+end
+
+-- Baja los audios propios desde el principio: el primer golpe no puede llegar tarde (lo llama AtmosphereController)
+function Sounds.Preload()
+	local list = {}
+	for _, id in pairs(ID) do
+		local s = Instance.new("Sound")
+		s.SoundId = id
+		table.insert(list, s)
+	end
+	game:GetService("ContentProvider"):PreloadAsync(list)
 end
 
 -- Toca un sonido una vez y lo borra al terminar. Devuelve el Sound o nil.
 function Sounds.Play(name, parent, opts)
-	local s, info = make(name, parent, opts)
+	local s, from, life = make(name, parent, opts)
 	if not s then
 		return nil
 	end
 	s.Looped = false
-	if info.At then
-		s.TimePosition = info.At
-	end
+	s.TimePosition = from
 	s:Play()
 	s.Ended:Once(function()
 		s:Destroy()
 	end)
-	local life = if info.Length then info.Length / s.PlaybackSpeed + 0.6 else info.Duration or 30
 	task.delay((opts and opts.Duration) or life, function()
 		if s.Parent then
 			s:Destroy()
@@ -148,14 +232,12 @@ end
 
 -- Empieza un sonido en bucle y lo devuelve para poder pararlo (s:Destroy()). Devuelve nil si no hay Id.
 function Sounds.Loop(name, parent, opts)
-	local s, info = make(name, parent, opts)
+	local s, from = make(name, parent, opts)
 	if not s then
 		return nil
 	end
 	s.Looped = true
-	if info.At then
-		s.TimePosition = info.At
-	end
+	s.TimePosition = from
 	s:Play()
 	return s
 end

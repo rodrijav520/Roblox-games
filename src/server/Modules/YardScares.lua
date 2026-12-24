@@ -411,7 +411,7 @@ SCARES.Ice = {Tier = 1, Run = function(entry, ctx)
 	if pause(ctx, 1.3) then
 		glance(entry, pos, 1.4, 0.5)
 		for i = 1, 3 do
-			soundAt("MetalKnock", pos, {Volume = 0.55 + i * 0.1, PlaybackSpeed = 0.75})
+			soundAt("MetalHit", pos, {Volume = 0.6 + i * 0.1, PlaybackSpeed = 0.75})
 			if not pause(ctx, 0.95) then
 				break
 			end
