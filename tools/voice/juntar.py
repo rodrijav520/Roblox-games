@@ -35,9 +35,13 @@ if __name__ == '__main__':
         def flush():
             x = np.concatenate(buf); f = os.path.join(OUT, 'Voz%d_%s.ogg' % (n, lang))
             ff('-f', 'f32le', '-ar', str(SR), '-ac', '1', '-i', '-', '-c:a', 'libvorbis', '-q:a', '5', f, inp=x.astype(np.float32).tobytes()); print(os.path.basename(f), round(len(x) / SR), 's', os.path.getsize(f) // 1024, 'KB')
+        # Tres audios por idioma (carta y narracion, vecinos, Copycats): si Roblox rechaza uno, los otros siguen sonando
+        kind = lambda lid: {'N': 1, 'C': 2}.get(lid[0], 0)
+        clips.sort(key=lambda c: kind(c[0])); last = 0
         for lid, p, o in clips:
             x = clean(p, **o)
-            if t + len(x) / SR > MAX: flush(); n += 1; t, buf = 0.0, []
+            if kind(lid) != last or t + len(x) / SR > MAX: flush(); n += 1; t, buf = 0.0, []
+            last = kind(lid)
             man.setdefault(lid, {})[lang] = {'s': n, 't': round(t, 3), 'd': round(len(x) / SR, 3)}
             g = np.zeros(int(GAP * SR), np.float32); buf += [x, g]; t += (len(x) + len(g)) / SR
         flush()

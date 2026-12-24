@@ -1,5 +1,5 @@
 # Escribe en el juego los ids de los audios subidos. Uso:
-#   python ids.py Sfx=123 Bucles=456 Musica=789 Voz4_en=... Voz4_es=...
+#   python ids.py Sfx=123 Bucles=456 Musica=789 Voz4_en=... Voz5_en=... Voz6_en=... Voz4_es=...
 # Los que no se nombran se quedan como estaban (guardados en ids.json).
 import json, os, re, sys
 D = os.path.dirname(os.path.abspath(__file__)); R = os.path.join(D, '..', '..'); J = os.path.join(D, 'ids.json')
@@ -18,8 +18,8 @@ M = os.path.join(D, '..', 'voice', 'voice', 'manifest_nuevas.json')
 if os.path.exists(M):
     man = json.load(open(M)); out = ''
     for lang in ('en', 'es'):
-        n = 4
-        while ids.get('Voz%d_%s' % (n, lang)): out += 'VoiceLines.Sprites.%s[%d] = %s\n' % (lang, n, u('Voz%d_%s' % (n, lang))); n += 1
+        # Un audio sin id (rechazado o sin subir) queda vacio: esas frases van mudas y las demas suenan
+        for n in range(4, 1 + max([3] + [m[lang]['s'] for m in man.values() if lang in m])): out += 'VoiceLines.Sprites.%s[%d] = %s\n' % (lang, n, u('Voz%d_%s' % (n, lang)) if ids.get('Voz%d_%s' % (n, lang)) else '""')
     for k in sorted(man): out += 'VoiceLines.Lines.%s = {%s}\n' % (k, ', '.join('%s = {s = %d, t = %g, d = %g}' % (l, c['s'], c['t'], c['d']) for l, c in sorted(man[k].items())))
     block(os.path.join(R, 'src/shared/VoiceLines.lua'), 'NUEVAS', out)
-print('faltan:', [k for k in NAMES + ['Voz4_en', 'Voz4_es'] if not ids.get(k)])
+print('faltan:', [k for k in NAMES + ['Voz%d_%s' % (n, l) for l in ('en', 'es') for n in (4, 5, 6)] if not ids.get(k)])
