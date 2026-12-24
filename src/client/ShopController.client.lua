@@ -38,6 +38,9 @@ screen.ResetOnSpawn = false
 screen.DisplayOrder = 10
 Common.SafeGui(screen) -- respeta la barra de Roblox y las muescas
 screen.Parent = playerGui
+game:GetService("Players").LocalPlayer:GetAttributeChangedSignal("InSiege"):Connect(function()
+	screen.Enabled = game:GetService("Players").LocalPlayer:GetAttribute("InSiege") ~= true
+end)
 
 -- Todo vive en "gui", un marco con la escala de la pantalla (igual que GameUI: mismas zonas de Common.Zones)
 local gui = make("Frame", {Name = "Root", BackgroundTransparency = 1, Size = UDim2.new(1, 0, 1, 0)}, screen)

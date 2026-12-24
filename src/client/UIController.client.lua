@@ -1313,6 +1313,17 @@ local function monsterItem(kind, chasing, batteryLeft, serverHint)
 	return {Priority = "danger", Topic = kind, Text = title, Sub = serverHint or (data and data.Hint), Short = short, Chip = monsterProgress(kind)}
 end
 
+-- Aguantando una puerta no estorba nada: ni botones, ni avisos, ni el resalte de la puerta (DreadClient pone lo suyo)
+player:GetAttributeChangedSignal("InSiege"):Connect(function()
+	local on = player:GetAttribute("InSiege") == true
+	if not cinematicPlaying() then
+		screen.Enabled = not on
+	end
+	if on then
+		setDoorHighlights(false)
+	end
+end)
+
 local monsterNow = nil -- argumentos del aviso en pantalla, para refrescar la cuenta entre estados del servidor
 local function updateMonster(st)
 	local caught = st.Caught and st.Caught[myId]
@@ -1329,7 +1340,8 @@ local function updateMonster(st)
 	local battery = (st.Battery and st.Battery[myId]) or 100
 	monsterNow = {kind, st.Chase == true, battery, st.MonsterHint}
 	notice:Set("Monster", monsterItem(table.unpack(monsterNow, 1, 4)))
-	setDoorHighlights(st.Chase == true and kind == "MrBag")
+	-- Los tres te siguen hasta la puerta: encerrarse es una salida contra cualquiera
+	setDoorHighlights(st.Chase == true and player:GetAttribute("InSiege") ~= true)
 end
 
 task.spawn(function()
