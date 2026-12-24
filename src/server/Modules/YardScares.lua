@@ -434,11 +434,12 @@ SCARES.Fence = {Tier = 1, Run = function(entry, ctx)
 	if not cf then
 		return false
 	end
-	local spot = V(cf.Position.X, cf.Position.Y, math.max(cf.Position.Z, 39.6)) -- separado de los tablones: el cuerpo no puede atravesarlos
 	local kind = if ctx.Night >= 2 then "Smiler" else "MrBag"
+	-- Separado de los tablones: el cuerpo no puede atravesarlos. Tomas mas lejos, porque lleva los brazos por delante
+	local spot = V(cf.Position.X, cf.Position.Y, math.max(cf.Position.Z, if kind == "Smiler" then 39.6 else 41.4))
 	local actor = actorOf(kind)
 	-- Los ojos quedan por encima de los tablones (llegan a 9.1). Pete va mas alto que lo justo porque esta mas atras
-	local feet = face(flat(spot) + V(0, if kind == "Smiler" then 3.4 else 3.65, 0), entry.Root.Position - spot)
+	local feet = face(flat(spot) + V(0, if kind == "Smiler" then 3.4 else 4.5, 0), entry.Root.Position - spot)
 	local ok, err = pcall(function()
 		local function pose()
 			return {LookAt = eyes(entry), Tilt = 0.7}

@@ -19,6 +19,27 @@ task.spawn(function()
 	local assets = ReplicatedStorage:WaitForChild("Assets", 30)
 	local creatures = assets and assets:WaitForChild("Creatures", 15)
 	if creatures then
+		-- Bajar la textura no basta: la primera vez que sale en pantalla tarda varios segundos en dibujarse, y el monstruo se
+		-- asomaba sin cara. Se dejan puestas en un pixel que no se nota, para que ya esten listas
+		local warm = Instance.new("ScreenGui")
+		warm.Name, warm.ResetOnSpawn, warm.IgnoreGuiInset, warm.DisplayOrder = "WarmTextures", false, true, -100
+		local seen, list = {}, {}
+		for _, wanted in ipairs({"Head", "UpperTorso"}) do
+			for _, name in ipairs({"Tomas", "Pete", "Carla"}) do
+				local model = creatures:FindFirstChild(name)
+				local part = model and model:FindFirstChild(wanted)
+				if part and part:IsA("MeshPart") and part.TextureID ~= "" and not seen[part.TextureID] then
+					seen[part.TextureID] = true
+					local dot = Instance.new("ImageLabel")
+					dot.Image, dot.ImageTransparency, dot.BackgroundTransparency = part.TextureID, 0.97, 1
+					dot.Size, dot.Position = UDim2.fromOffset(1, 1), UDim2.new(0, #list, 1, -1)
+					dot.Parent = warm
+					table.insert(list, dot)
+				end
+			end
+		end
+		warm.Parent = Players.LocalPlayer:WaitForChild("PlayerGui")
+		ContentProvider:PreloadAsync(list)
 		for _, model in ipairs(creatures:GetChildren()) do
 			ContentProvider:PreloadAsync(model:GetDescendants())
 		end
