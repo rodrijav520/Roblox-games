@@ -1,11 +1,12 @@
 # Deja cada criatura con un solo mapa: pinta el relieve (cavidades y filos del mapa de normales) dentro del color y quita los
 # otros dos. Con tres mapas Roblox depende de armar un paquete que a veces no llega, y el monstruo salia blanco. Ademas pesa la
-# tercera parte en memoria.   python unmapa.py Tomas Pete Carla Dog Cat     (despues de monsters.py y antes de subir)
+# tercera parte en memoria.   python unmapa.py Tomas Pete Carla Dog Cat yard/YardGround yard/YardWalls     (despues de monsters.py y antes de subir)
 import io, json, os, struct, sys
 import numpy as np
 from PIL import Image
 D = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'docs', 'modelos'))
-FUERZA = {'Tomas': (1.15, .8), 'Pete': (1.1, 1.0), 'Carla': (1.3, 1.1), 'Dog': (.7, 1.0), 'Cat': (.7, 1.0)}     # relieve, brillo general
+FUERZA = {'Tomas': (1.15, .8), 'Pete': (1.1, 1.0), 'Carla': (1.3, 1.1), 'Dog': (.7, 1.0), 'Cat': (.7, 1.0),
+          'YardGround': (.9, 1.0), 'YardWalls': (.9, 1.0)}     # relieve, brillo general
 
 def blur(a, r):
     if not r: return a
@@ -39,11 +40,11 @@ for name in sys.argv[1:]:
     for m in g['materials']:
         if 'normalTexture' not in m: continue
         pb = m['pbrMetallicRoughness']; ci, ni = img(pb['baseColorTexture']), img(m['normalTexture'])
-        out = pintar(Image.open(io.BytesIO(data[ci['bufferView']])), Image.open(io.BytesIO(data[ni['bufferView']])), *FUERZA[name])
+        out = pintar(Image.open(io.BytesIO(data[ci['bufferView']])), Image.open(io.BytesIO(data[ni['bufferView']])), *FUERZA[os.path.basename(name)])
         f = io.BytesIO(); out.save(f, 'JPEG', quality=92, subsampling=0); data[ci['bufferView']] = f.getvalue()
         drop |= {ni['bufferView'], img(pb['metallicRoughnessTexture'])['bufferView']}
         m.pop('normalTexture'); pb.pop('metallicRoughnessTexture'); pb['metallicFactor'] = 0; pb['roughnessFactor'] = .7
-        out.save(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'out', '%s_%s_un.png' % (name, m['name'].split('_')[-1])))
+        out.save(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'out', '%s_%s_un.jpg' % (os.path.basename(name), m['name'].split('_')[-1])))
     keep = [i for i, im in enumerate(g['images']) if im['bufferView'] not in drop]; tk = [i for i, t in enumerate(g['textures']) if t['source'] in keep]
     g['images'] = [g['images'][i] for i in keep]; g['textures'] = [dict(g['textures'][i], source=keep.index(g['textures'][i]['source'])) for i in tk]
     for m in g['materials']:

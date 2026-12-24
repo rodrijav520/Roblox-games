@@ -434,7 +434,7 @@ SCARES.Fence = {Tier = 1, Run = function(entry, ctx)
 	if not cf then
 		return false
 	end
-	local spot = V(cf.X, cf.Y, math.max(cf.Z, 39.6)) -- separado de los tablones: el cuerpo no puede atravesarlos
+	local spot = V(cf.Position.X, cf.Position.Y, math.max(cf.Position.Z, 39.6)) -- separado de los tablones: el cuerpo no puede atravesarlos
 	local kind = if ctx.Night >= 2 then "Smiler" else "MrBag"
 	local actor = actorOf(kind)
 	local feet = face(flat(spot) + V(0, spot.Y - 9.2, 0), entry.Root.Position - spot)
