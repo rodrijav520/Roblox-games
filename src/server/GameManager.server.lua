@@ -398,6 +398,17 @@ local function startChase(reason, duration, speed, forced)
 	return true
 end
 
+-- Revivir cuesta Robux: el monstruo que lo atrapo se va, y nadie puede volver a atraparlo mientras sale. Si no, lo
+-- atrapaba otra vez con la ventana de "compra completada" todavia en pantalla.
+PlayerService.OnRevived(function(player)
+	MonsterDirector.DismissAll()
+	local id, started = nightId, os.clock()
+	while stillRunning(id) and MonsterDirector.Any() and os.clock() - started < 30 do
+		PlayerService.Shield(player, 3)
+		task.wait(0.5)
+	end
+end)
+
 ---------------------------------------------------------------------
 -- Remotes
 ---------------------------------------------------------------------

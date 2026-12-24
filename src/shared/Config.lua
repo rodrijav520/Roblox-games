@@ -183,7 +183,7 @@ Config.Monetization = {
 	StudioTest = true,          -- en Studio, un id en 0 simula la compra gratis (en el juego publicado nunca)
 	ExtraLifeOffer = 8,         -- segundos que dura el ofrecimiento al ser atrapado (y la gracia si caen todos)
 	PurchaseWaitMax = 45,       -- tope de espera mientras Roblox muestra la ventana de compra
-	ReviveShield = 5,           -- segundos sin poder ser atrapado despues de revivir
+	ReviveShield = 8,           -- segundos sin poder ser atrapado despues de revivir
 	Boost2xSeconds = 1800,      -- duracion del impulso 2x monedas
 	VipFlashColor = Color3.fromRGB(255, 205, 80),
 	ProFlashlight = {BatteryBonus = 0.5, ConeWider = 0.08, RangeBonus = 4},

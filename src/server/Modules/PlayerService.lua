@@ -29,6 +29,7 @@ local lastWrite = {}  -- [player] = os.clock() de su ultima escritura en el Data
 local scheduled = {}  -- [player] = avisos pendientes del guardado agrupado
 local batteryScale = 1 -- regla "WeakBattery" del modo infinito
 local caughtCallbacks = {}
+local revivedCallbacks = {}
 local loadedCallbacks = {}
 
 local DATA_VERSION = 2
@@ -1170,6 +1171,16 @@ function PlayerService.OnCaught(fn)
 	table.insert(caughtCallbacks, fn)
 end
 
+-- fn(player) cuando alguien revive a media noche (vida extra o un amigo)
+function PlayerService.OnRevived(fn)
+	table.insert(revivedCallbacks, fn)
+end
+
+-- Alarga la proteccion de quien acaba de revivir
+function PlayerService.Shield(player, seconds)
+	shielded[player] = math.max(shielded[player] or 0, os.clock() + seconds)
+end
+
 -- Atrapa al jugador. Devuelve false si ya estaba atrapado o si acaba de revivir y aun esta protegido.
 function PlayerService.Catch(player)
 	if caught[player] then
@@ -1229,6 +1240,9 @@ function PlayerService.Revive(player)
 	else
 		-- Sin personaje vivo: se vuelve a cargar y el resolvedor lo pone en la tienda
 		spawnCharacter(player)
+	end
+	for _, fn in ipairs(revivedCallbacks) do
+		task.spawn(fn, player)
 	end
 	return true
 end
