@@ -578,9 +578,17 @@ d.ExtraSoda = function()
 	local green = Color3.fromRGB(60, 205, 105)
 	local saved, made = {}, {}
 	for _, soda in ipairs(store:GetDescendants()) do
-		if soda:IsA("BasePart") and (soda.Name == "FridgeSoda" or soda.Name == "Bottle" or soda.Name == "Can")
+		if soda:IsA("BasePart") and (soda.Name == "FridgeSoda" or soda.Name == "Bottle" or soda.Name == "Can" or soda.Name == "Water" or soda.Name == "Juice")
 			and (soda.Position - c).Magnitude < math.max(s.X, s.Y, s.Z) then
-			saved[soda] = {soda.Color, soda.Material}
+			local skin = soda:FindFirstChildOfClass("SurfaceAppearance")
+			saved[soda] = {soda.Color, soda.Material, Texture = if soda:IsA("MeshPart") then soda.TextureID else nil, Skin = skin}
+			-- Las bebidas con etiqueta (modelo importado) solo se ven verdes sin su textura
+			if soda:IsA("MeshPart") then
+				soda.TextureID = ""
+			end
+			if skin then
+				skin.Parent = nil
+			end
 			soda.Color = green
 			soda.Material = Enum.Material.SmoothPlastic
 			target(soda)
@@ -600,6 +608,12 @@ d.ExtraSoda = function()
 		for part, v in pairs(saved) do
 			part.Color = v[1]
 			part.Material = v[2]
+			if v.Texture then
+				part.TextureID = v.Texture
+			end
+			if v.Skin then
+				v.Skin.Parent = part
+			end
 		end
 	end
 end
@@ -955,6 +969,12 @@ d.Phone = function()
 		receiver = spawnPart("LooseReceiver", Vector3.new(0.3, 1, 0.3), CFrame.new(c), Color3.fromRGB(25, 25, 25))
 		table.insert(made, receiver)
 	end
+	-- El cable en espiral del modelo importado no puede seguir al auricular: se esconde mientras cuelga
+	local coil = phone:FindFirstChild("Cord")
+	coil = if coil and coil:IsA("MeshPart") then coil else nil
+	if coil then
+		coil.Transparency = 1
+	end
 	local pivotPos = c + Vector3.new(-0.25, -0.45, 0)
 	local cord = spawnPart("HangingCord", Vector3.new(0.05, 1.8, 0.05), CFrame.new(pivotPos), Color3.fromRGB(20, 20, 20))
 	table.insert(made, cord)
@@ -963,7 +983,8 @@ d.Phone = function()
 	local stop = animate(function(_, t)
 		local swing = CFrame.new(pivotPos) * CFrame.Angles(math.sin(t * 2.2) * 0.45, 0, 0)
 		cord.CFrame = swing * CFrame.new(0, -0.9, 0)
-		receiver.CFrame = swing * CFrame.new(0, -2.2, 0)
+		-- Cuelga bajo el cable segun su largo y conserva su giro (el del modelo importado no es el del mundo)
+		receiver.CFrame = swing * CFrame.new(0, -1.7 - receiver.Size.Y / 2, 0) * (if original then original.Rotation else CFrame.identity)
 		-- Timbra dos veces cada 6 segundos
 		if t > nextRing then
 			nextRing = t + 6
@@ -985,6 +1006,9 @@ d.Phone = function()
 		destroyAll(made)
 		if original and receiver.Parent then
 			receiver.CFrame = original
+		end
+		if coil then
+			coil.Transparency = 0
 		end
 	end
 end

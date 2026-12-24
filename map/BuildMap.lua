@@ -1088,6 +1088,132 @@ local function tape(parent, name, sheetCF, size, corner)
 		Color3.fromRGB(225, 220, 195), {Transparency = 0.35})
 end
 
+---------------------------------------------------------------------
+-- Muebles de la ronda 12 (ReplicatedStorage.Assets.Shop12.<Nombre>): se modelan con tools/props/props.py y se
+-- importan desde docs/modelos/props. El frente del modelo importado mira a -Z; si llega girado, se corrige con el
+-- atributo Turn (grados) en el modelo de Assets. Si falta un modelo, queda el mueble de siempre.
+---------------------------------------------------------------------
+local shop12 = {
+	-- Caja de cada mueble respecto a su origen ("Bounds" de docs/modelos/props/<Nombre>.json). El origen es el
+	-- centro de la base, o el centro de la cara de atras de la placa en los de pared (telefono y fusibles).
+	Box = {
+		Phone = {Center = Vector3.new(0, -0.018, -0.454), Size = Vector3.new(1.5, 2.536, 0.907)},
+		ATM = {Center = Vector3.new(0, 3, -0.035), Size = Vector3.new(2.7, 6, 2.231)},
+		IceFreezer = {Center = Vector3.new(0, 3.5, 0.019), Size = Vector3.new(3.4, 7, 2.841)},
+		FuseBox = {Center = Vector3.new(0.046, 0.15, -1.167), Size = Vector3.new(2.492, 3.4, 2.334)},
+	},
+	-- Alto de cada bebida de DrinksFridge
+	Height = {Bottle = 1.2, Can = 0.62, Water = 1.12, Juice = 0.86},
+}
+do
+	local assets = game:GetService("ReplicatedStorage"):FindFirstChild("Assets")
+	shop12.Folder = assets and assets:FindFirstChild("Shop12")
+end
+
+function shop12.find(name)
+	return shop12.Folder and shop12.Folder:FindFirstChild(name)
+end
+
+-- Limites en ejes del mundo de una lista de piezas: centro y tamano
+function shop12.extents(pieces)
+	local lo, hi = Vector3.one * math.huge, Vector3.one * -math.huge
+	for _, p in ipairs(pieces) do
+		for _, x in ipairs({-0.5, 0.5}) do
+			for _, y in ipairs({-0.5, 0.5}) do
+				for _, z in ipairs({-0.5, 0.5}) do
+					local corner = p.CFrame * (p.Size * Vector3.new(x, y, z))
+					lo, hi = lo:Min(corner), hi:Max(corner)
+				end
+			end
+		end
+	end
+	return (lo + hi) / 2, hi - lo
+end
+
+-- Clona Assets.Shop12.<assetName> con su origen en cf (frente hacia -Z de cf), escalado al tamano de Box. Las piezas
+-- quedan directas en el contenedor (AnomalyService busca Store.Phone.Receiver). Devuelve nil si no hay modelo.
+function shop12.place(parent, name, assetName, cf, solid)
+	local template = shop12.find(assetName)
+	if not template then
+		return nil
+	end
+	local clone = template:Clone()
+	local pieces = if clone:IsA("BasePart") then {clone} else {}
+	for _, dsc in ipairs(clone:GetDescendants()) do
+		if dsc:IsA("LuaSourceContainer") then
+			dsc:Destroy()
+		elseif dsc:IsA("BasePart") then
+			table.insert(pieces, dsc)
+		end
+	end
+	if #pieces == 0 then
+		warn("[BuildMap] Assets.Shop12." .. assetName .. " no tiene piezas")
+		return nil
+	end
+	local center = shop12.extents(pieces)
+	local turn = CFrame.new(center) * CFrame.Angles(0, math.rad(template:GetAttribute("Turn") or 0), 0) * CFrame.new(-center)
+	for _, p in ipairs(pieces) do
+		p.CFrame = turn * p.CFrame
+	end
+	local size
+	center, size = shop12.extents(pieces)
+	local box = shop12.Box[assetName]
+	local factor = box.Size.Y / size.Y
+	if math.abs(size.X * factor - box.Size.X) > box.Size.X * 0.15 then
+		warn("[BuildMap] Assets.Shop12." .. assetName .. " no tiene las proporciones esperadas: revisa su atributo Turn")
+	end
+	local m = model(parent, name)
+	local root = propPiece(m, "Root", box.Size, cf * CFrame.new(box.Center), Color3.new(1, 1, 1), {Transparency = 1, CanQuery = false, CastShadow = false})
+	root.CanCollide = solid == true
+	m.PrimaryPart = root
+	for _, p in ipairs(pieces) do
+		local offset = box.Center + (p.Position - center) * factor
+		p.Size *= factor
+		p.CFrame = cf * CFrame.new(offset) * p.CFrame.Rotation
+		p.Anchored = true
+		p.CanCollide = false
+		p.CanTouch = false
+		p.CanQuery = true
+		p.Parent = m
+	end
+	if not clone:IsA("BasePart") then
+		clone:Destroy()
+	end
+	return m
+end
+
+-- Las cuatro bebidas de DrinksFridge ({Bottle, Can, Water, Juice}), o nil si falta el modelo o alguna
+function shop12.drinks()
+	local template = shop12.find("DrinksFridge")
+	if not template then
+		return nil
+	end
+	local set = {Turn = template:GetAttribute("Turn") or 0}
+	for name in pairs(shop12.Height) do
+		local p = template:FindFirstChild(name, true)
+		if not (p and p:IsA("BasePart")) then
+			warn("[BuildMap] a Assets.Shop12.DrinksFridge le falta la pieza " .. name)
+			return nil
+		end
+		set[name] = p
+	end
+	return set
+end
+
+-- Una bebida parada en pos (centro de su base), con la etiqueta hacia -X (la puerta del refri)
+function shop12.drink(parent, set, name, pos)
+	local p = set[name]:Clone()
+	local height = shop12.Height[name]
+	local _, size = shop12.extents({p})
+	p.Size *= height / size.Y
+	p.CFrame = facing(pos + Vector3.new(0, height / 2, 0), Vector3.new(-1, 0, 0)) * CFrame.Angles(0, math.rad(set.Turn), 0) * p.CFrame.Rotation
+	p.Anchored = true
+	p.CanCollide = false
+	p.CanTouch = false
+	p.CastShadow = false -- son muchas: sin sombra por el celular
+	p.Parent = parent
+end
+
 local INSIDE = Vector3.new(0, 0, 1) -- la pared del frente por dentro mira hacia quien atiende
 local PAPER = Color3.fromRGB(214, 202, 170)
 local INK = Color3.fromRGB(38, 30, 24)
@@ -1369,7 +1495,26 @@ else
 		piece(cab, "Rack", Vector3.new(2.1, 0.05, FR_LEN - 0.1), CFrame.new(18.75, y, FR_ZC), Color3.fromRGB(170, 175, 180), {Material = Enum.Material.Metal})
 		piece(cab, "PriceStrip", Vector3.new(0.04, 0.12, FR_LEN - 0.1), CFrame.new(17.71, y - 0.02, FR_ZC), Color3.fromRGB(235, 200, 50))
 	end
-	local n = math.floor((FR_LEN - 0.8) / 0.6)
+	local drinks = shop12.drinks()
+	if drinks then
+		-- Filas derechas: tres por puerta (sin quedar detras de los marcos) y dos de fondo
+		for _, x in ipairs({18.05, 18.6}) do
+			for k = 0, FR_DOORS - 1 do
+				for _, dz in ipairs({-0.47, 0, 0.47}) do
+					local z = FR_Z0 + (k + 0.5) * FR_LEN / FR_DOORS + dz
+					local function put(name, y)
+						shop12.drink(stockModel, drinks, name, Vector3.new(x, y + 0.025, z))
+					end
+					put("Bottle", SHELF_Y[1])
+					put("Juice", SHELF_Y[2])
+					put("Can", SHELF_Y[3])
+					put("Can", SHELF_Y[3] + shop12.Height.Can)
+					put("Water", SHELF_Y[4])
+				end
+			end
+		end
+	end
+	local n = if drinks then -1 else math.floor((FR_LEN - 0.8) / 0.6) -- -1: ya estan puestas
 	for row = 0, 1 do
 		local x = 18.15 + row * 0.6
 		for i = 0, n do
@@ -1437,7 +1582,11 @@ do
 	moveNew(snap, Vector3.new(-1, 0.6, 10.5))
 end
 
-do
+if shop12.place(store, "Phone", "Phone", facing(Vector3.new(19.98, 5, 1.5), Vector3.new(-1, 0, 0)), false) then
+	local note = textPanel(store, "PhoneNote", Vector3.new(0.42, 0.42, 0.01), facing(Vector3.new(19.96, 5.75, 2.75), Vector3.new(-1, 0, 0)),
+		Color3.fromRGB(245, 225, 120), INK, "ALICE\n555-0142", TYPE_FONT, {LightInfluence = 0.7})
+	note.CFrame = note.CFrame * CFrame.Angles(0, 0, math.rad(6))
+else
 	local snap = snapshot({store})
 	-- Pared derecha: telefono de pared (mira hacia -X), con el auricular colgado y una nota con el numero de la dueña
 	if not assetProp(store, "Phone", "Phone", Vector3.new(0.5, 1.3, 1.0), facing(Vector3.new(11.8, 4.35, 2.45), Vector3.new(-1, 0, 0))) then
@@ -2039,9 +2188,9 @@ textPanel(doorSigns, "StoreroomSign", Vector3.new(4.2, 1.5, 0.08), facing(Vector
 	Color3.fromRGB(30, 34, 38), Color3.fromRGB(240, 230, 200), "STOREROOM\nSoup, Coffee", SIGN_FONT, {LightInfluence = 0.25, Brightness = 1.5})
 textPanel(doorSigns, "CoolerSign", Vector3.new(4.2, 1.5, 0.08), facing(Vector3.new(19.93, 10.55, 14.75), Vector3.new(-1, 0, 0)),
 	Color3.fromRGB(20, 60, 100), Color3.fromRGB(240, 245, 250), "COOLER\nMilk, Eggs", SIGN_FONT, {LightInfluence = 0.25, Brightness = 1.5})
-textPanel(doorSigns, "StoreroomHide", Vector3.new(1.8, 1.2, 0.02), facing(Vector3.new(-19.95, 6.0, 17.6), Vector3.new(1, 0, 0)),
+textPanel(doorSigns, "StoreroomHide", Vector3.new(1.8, 1.2, 0.02), facing(Vector3.new(-19.95, 6.0, if shop12.find("IceFreezer") then 16.1 else 17.6), Vector3.new(1, 0, 0)), -- la nevera de hielo es alta
 	WALL, Color3.fromRGB(185, 40, 30), "HIDE HERE\nSHUT THE DOOR", TYPE_FONT, {Transparent = true, LightInfluence = 0.5})
-textPanel(doorSigns, "CoolerHide", Vector3.new(1.8, 1.2, 0.02), facing(Vector3.new(19.95, 6.0, 19.4), Vector3.new(-1, 0, 0)),
+textPanel(doorSigns, "CoolerHide", Vector3.new(1.8, 1.2, 0.02), facing(Vector3.new(19.95, if shop12.find("ATM") then 7.3 else 6.0, 19.4), Vector3.new(-1, 0, 0)), -- sobre el cajero
 	WALL, Color3.fromRGB(185, 40, 30), "HIDE HERE\nSHUT THE DOOR", TYPE_FONT, {Transparent = true, LightInfluence = 0.5})
 
 ---------------------------------------------------------------------
@@ -2242,9 +2391,33 @@ end
 -- Caja de fusibles (la usa el monstruo que corta la luz; SmilerService busca Store.FuseBox y le pone su ProximityPrompt).
 -- Va en la cara de afuera de la pared oeste de la oficina (mira hacia -X): se ve desde el mostrador y el piso de venta, a la
 -- altura del pecho, con una lucecita roja encendida siempre (para encontrarla aun en la oscuridad).
-local fuse = model(store, "FuseBox")
-local fuseCF = facing(Vector3.new(7.75, 4.7, 2.2), Vector3.new(-1, 0, 0))
-do
+local fuseOrigin = facing(Vector3.new(8, 4.7, 2.2), Vector3.new(-1, 0, 0)) -- sobre la cara de la pared
+local fuse = shop12.place(store, "FuseBox", "FuseBox", fuseOrigin, false)
+if fuse then
+	-- Los tubos del modelo siguen hasta el techo
+	for _, pipe in ipairs({{0.15, 0.22}, {-0.65, 0.17}}) do
+		local foot = (fuseOrigin * CFrame.new(pipe[1], 1.83, -0.27)).Position
+		rod(fuse, "Conduit", foot, Vector3.new(foot.X, H - 0.02, foot.Z), pipe[2], Color3.fromRGB(150, 152, 156), {Material = Enum.Material.Metal})
+	end
+	local led = fuse:FindFirstChild("Lamp")
+	if led and led:IsA("MeshPart") then
+		-- La lucecita brilla sola: sin textura y en Neon
+		led.TextureID = ""
+		local skin = led:FindFirstChildOfClass("SurfaceAppearance")
+		if skin then
+			skin:Destroy()
+		end
+		led.Color = Color3.fromRGB(255, 50, 40)
+		led.Material = Enum.Material.Neon
+		led.CastShadow = false
+		led.CanQuery = false
+		pointLight(led, 9, 0.7, Color3.fromRGB(255, 60, 45))
+	else
+		warn("[BuildMap] a Assets.Shop12.FuseBox le falta la pieza Lamp")
+	end
+else
+	fuse = model(store, "FuseBox")
+	local fuseCF = facing(Vector3.new(7.75, 4.7, 2.2), Vector3.new(-1, 0, 0))
 	local body = propPiece(fuse, "Body", Vector3.new(1.8, 2.4, 0.5), fuseCF, Color3.fromRGB(84, 88, 92), {Material = Enum.Material.Metal})
 	fuse.PrimaryPart = body
 	local fdoor = propPiece(fuse, "PanelDoor", Vector3.new(1.62, 2.2, 0.08), fuseCF * CFrame.new(0, 0, -0.29), Color3.fromRGB(122, 126, 130), {Material = Enum.Material.Metal})
@@ -2374,7 +2547,8 @@ rug("LaneRug", -4.75, -1.0, 3.2, 2, Color3.fromRGB(70, 56, 46), Color3.fromRGB(1
 -- (Sin letrero de "wet floor" ni balde de trapeador en el piso: estorbaban el paso)
 
 -- Cajero automatico contra la pared del fondo, a la derecha de la puerta de servicio
-furniture(decor, "ATM", "ATM", Vector3.new(1.8, 4.0, 1.5), facing(Vector3.new(18.8, 0, 19.7), Vector3.new(0, 0, -1)), true, function(m, cf)
+local newATM = shop12.place(decor, "ATM", "ATM", facing(Vector3.new(18.55, 0, 19.35), Vector3.new(0, 0, -1)), true)
+local _ = newATM or furniture(decor, "ATM", "ATM", Vector3.new(1.8, 4.0, 1.5), facing(Vector3.new(18.8, 0, 19.7), Vector3.new(0, 0, -1)), true, function(m, cf)
 	local G = Color3.fromRGB(70, 74, 80)
 	local body = piece(m, "Body", Vector3.new(1.7, 3.3, 1.3), cf * CFrame.new(0, 1.65, 0.1), G, {Material = Enum.Material.Metal})
 	m.PrimaryPart = body
@@ -2396,7 +2570,7 @@ furniture(decor, "ATM", "ATM", Vector3.new(1.8, 4.0, 1.5), facing(Vector3.new(18
 	piece(m, "Rim", Vector3.new(1.0, 0.05, 0.08), cf * CFrame.new(0, 1.08, -0.68), Color3.fromRGB(150, 152, 156), {Material = Enum.Material.Metal})
 end)
 do
-	local g = deco(lights, "ATMGlow", Vector3.new(0.2, 0.2, 0.2), Vector3.new(18.8, 3.2, 18.4), Color3.new(1, 1, 1), {Transparency = 1, CastShadow = false})
+	local g = deco(lights, "ATMGlow", Vector3.new(0.2, 0.2, 0.2), Vector3.new(18.8, 3.2, if newATM then 17.7 else 18.4), Color3.new(1, 1, 1), {Transparency = 1, CastShadow = false})
 	pointLight(g, 7, 0.35, Color3.fromRGB(120, 210, 190), false)
 end
 
@@ -2411,7 +2585,9 @@ furniture(decor, "IceMachine", "IceMachine", Vector3.new(2.3, 3.8, 1.5), facing(
 end)
 
 -- Congelador horizontal de helados, pegado a la pared izquierda (mira hacia +X)
-furniture(decor, "Freezer", "Freezer", Vector3.new(4.2, 3.1, 2.6), facing(Vector3.new(-18.45, 0, 17.9), Vector3.new(1, 0, 0)), true, function(m, cf)
+-- Con el modelo de la ronda 12 es una nevera vertical de hielo (conserva el nombre Freezer: la usa ChoreService)
+local _ = shop12.place(decor, "Freezer", "IceFreezer", facing(Vector3.new(-18.5, 0, 18.7), Vector3.new(1, 0, 0)), true)
+	or furniture(decor, "Freezer", "Freezer", Vector3.new(4.2, 3.1, 2.6), facing(Vector3.new(-18.45, 0, 17.9), Vector3.new(1, 0, 0)), true, function(m, cf)
 	local WHITE = Color3.fromRGB(232, 236, 240)
 	local body = piece(m, "Body", Vector3.new(4.2, 2.4, 2.6), cf * CFrame.new(0, 1.2, 0), WHITE, {Material = Enum.Material.Metal})
 	m.PrimaryPart = body
@@ -2552,7 +2728,7 @@ wallSign("NoLoitering", Vector3.new(-19.93, 9.9, -4.8), Vector3.new(1, 0, 0), Ve
 wallSign("CashOnly", Vector3.new(-3.2, 9.3, -7.46), INSIDE, Vector3.new(2.2, 0.9, 0.04), Color3.fromRGB(28, 60, 48), Color3.fromRGB(235, 220, 170), "CASH ONLY", SIGN_FONT)
 wallSign("Holidays", Vector3.new(-14.2, 10.3, -7.46), INSIDE, Vector3.new(4.6, 0.9, 0.04), Color3.fromRGB(110, 28, 28), Color3.fromRGB(215, 190, 110), "HAPPY HOLIDAYS", CHALK_FONT)
 wallSign("Deliveries", Vector3.new(14.5, 6.6, 20.43), Vector3.new(0, 0, -1), Vector3.new(2.6, 0.7, 0.04), Color3.fromRGB(235, 235, 228), Color3.fromRGB(30, 30, 34), "DELIVERIES AT THE BACK", TAG_FONT)
-wallSign("AtmFee", Vector3.new(18.8, 6.0, 20.43), Vector3.new(0, 0, -1), Vector3.new(1.6, 0.6, 0.04), Color3.fromRGB(28, 80, 150), Color3.fromRGB(240, 245, 250), "ATM  FEE $2.50", TAG_FONT)
+wallSign("AtmFee", Vector3.new(18.55, if shop12.find("ATM") then 6.75 else 6.0, 20.43), Vector3.new(0, 0, -1), Vector3.new(1.6, 0.6, 0.04), Color3.fromRGB(28, 80, 150), Color3.fromRGB(240, 245, 250), "ATM  FEE $2.50", TAG_FONT)
 wallSign("IceCreamAd", Vector3.new(-19.93, 8.2, 17.9), Vector3.new(1, 0, 0), Vector3.new(3.4, 1.4, 0.04), Color3.fromRGB(220, 60, 100), Color3.fromRGB(255, 245, 240), "ICE CREAM\nALL FLAVORS", SIGN_FONT)
 end
 
