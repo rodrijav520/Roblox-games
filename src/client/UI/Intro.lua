@@ -119,19 +119,19 @@ local SHOTS = {
 		end},
 	-- 7. La bodega: Tomas de espaldas; se da la vuelta
 	{Anchor = {"Rooms.Bodega.DoorPoint", Vector3.new(-25.5, 0.5, 11.75)}, Time = 3.8, Cut = true, Cues = {{1.3, "TomasBreath", {Volume = 0.7}}}, End = "black",
-		CamA = Vector3.new(-5.4, 4.0, 12.6), CamB = Vector3.new(-7.8, 4.2, 12.4), LookA = Vector3.new(-18, 5.0, 11.75), LookB = Vector3.new(-16, 5.6, 11.75), FovA = 48, FovB = 40,
+		CamA = Vector3.new(-6.4, 4.2, 14.2), CamB = Vector3.new(-9.2, 4.4, 14.0), LookA = Vector3.new(-18, 5.2, 12.4), LookB = Vector3.new(-17.6, 7.1, 12.6), FovA = 52, FovB = 38,
 		Lines = {{At = 0.3, Id = "NAR_7", Text = "Or in the storeroom. Close the door behind you."}},
 		Act = function(stage, at)
 			local tomas = stage:Monster("MrBag")
 			return function(t)
 				local turn = Ramp(t, 1.5, 3.2)
-				local cf = CFrame.lookAt(at(-15.6, 0, 11.9), at(-25, 0, 11.75)) * CFrame.Angles(0, math.rad(-172) * turn, 0)
-				tomas:Pose(cf, {Crouch = 0.25, Tilt = 0.5 * turn, LookAt = if turn > 0.4 then at(-7.8, 4.2, 12.4) else nil})
+				local cf = CFrame.lookAt(at(-17.6, 0, 12.6), at(-27, 0, 12)) * CFrame.Angles(0, math.rad(-176) * turn, 0)
+				tomas:Pose(cf, {Crouch = 0.25, Tilt = 0.5 * turn, LookAt = if turn > 0.4 then at(-9.2, 4.4, 14.0) else nil})
 			end
 		end},
-	-- 8. La calle por la ventanilla: los tres, mas cerca con cada relampago, cuentan por que vienen
+	-- 8. La calle, pegados a la ventanilla: los tres, mas cerca con cada relampago, cuentan por que vienen
 	{Anchor = SIGN, Time = 10, Rain = true, Flash = {0.9, 4.1, 7.6}, Move = "line", Roll = 2, End = "black",
-		CamA = Vector3.new(0.2, 4.9, -4.0), CamB = Vector3.new(0.1, 4.8, -6.6), LookA = Vector3.new(0, 4.6, -20), LookB = Vector3.new(0, 4.9, -20), FovA = 44, FovB = 36,
+		CamA = Vector3.new(0.6, 4.6, -8.6), CamB = Vector3.new(0.2, 4.4, -9.4), LookA = Vector3.new(0, 4.6, -30), LookB = Vector3.new(0, 5.2, -20), FovA = 46, FovB = 52,
 		Lines = {
 			{At = 1.5, Id = "W_1", Text = "We used to live on this street."},
 			{At = 4.7, Id = "W_2", Text = "One cold night, we knocked. Nobody answered."},
@@ -146,6 +146,16 @@ local SHOTS = {
 			for _, one in ipairs(cast) do
 				one.Actor:Fade(1)
 			end
+			-- La luz de la tienda sale por la ventanilla y los alcanza
+			local glow = Instance.new("Part")
+			glow.Anchored, glow.CanCollide, glow.CanQuery, glow.CanTouch, glow.Transparency = true, false, false, false, 1
+			glow.Size = Vector3.one * 0.4
+			glow.CFrame = CFrame.lookAt(at(0, 6.2, -8.4), at(0, 3, -26))
+			local spill = Instance.new("SpotLight")
+			spill.Face, spill.Angle, spill.Range, spill.Brightness = Enum.NormalId.Front, 95, 46, 1.5
+			spill.Color = Color3.fromRGB(255, 226, 184)
+			spill.Parent = glow
+			stage:Prop(glow)
 			return function(t)
 				local step = 0
 				for i, ft in ipairs(shot.Flash) do
@@ -156,7 +166,7 @@ local SHOTS = {
 				for _, one in ipairs(cast) do
 					local spot = one.Spots[math.max(step, 1)]
 					local pos = at(spot.X, 0.05, spot.Z)
-					one.Actor:Pose(CFrame.lookAt(pos, at(0, 0.05, -4)), {Tilt = one.Tilt, Reach = if step == 3 then 0.35 else 0, LookAt = at(0, 4.8, -5)})
+					one.Actor:Pose(CFrame.lookAt(pos, at(0, 0.05, -4)), {Tilt = one.Tilt, Reach = if step == 3 then 0.35 else 0, LookAt = at(0.3, 4.5, -9)})
 					one.Actor:Fade(if step > 0 then 0 else 1)
 				end
 			end
@@ -736,7 +746,7 @@ function Intro:Play(onDone)
 
 	task.spawn(function()
 		-- Un respiro en negro: el mapa y las luces terminan de cargar cuando se viene de la sala
-		local ok = self:_wait(token, 0.9)
+		local ok = self:_wait(token, 1.8)
 		if not ok then
 			return
 		end
