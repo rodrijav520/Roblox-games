@@ -155,16 +155,56 @@ end
 local cutUntil = 0
 local cutFrom = nil
 
--- Toma desde afuera: el monstruo llega a la puerta. Dura poco y vuelve a los ojos del jugador.
-local function cutaway(door, kind)
+-- Cabeza del monstruo que esta en esa puerta (el que haya mas cerca, a la vista)
+local function headAt(door)
+	local best, bestDist = nil, 16
+	for _, model in ipairs(CollectionService:GetTagged("Monster")) do
+		local head = model:IsDescendantOf(workspace) and model:FindFirstChild("Head", true)
+		if head and head:IsA("BasePart") then
+			local d = (head.Position - door.Position).Magnitude
+			if d < bestDist then
+				best, bestDist = head, d
+			end
+		end
+	end
+	return best
+end
+
+local CUT_TIME = 1.35
+
+-- Toma desde afuera: de lado, con el monstruo y la puerta en cuadro. Dura poco y vuelve a los ojos del jugador.
+local function cutaway(door)
 	local zone = door.Parent:FindFirstChild("Zone")
+	local head = headAt(door)
+	if not zone or not head then
+		return
+	end
 	local out = Vector3.new(math.sign(door.Position.X - zone.Position.X), 0, 0)
-	local side = Vector3.new(0, 0, if math.random() < 0.5 then 1 else -1)
-	cutFrom = {
-		Pos = door.Position + out * 1.1 + side * 2.3 + Vector3.new(0, if kind == "Listener" then -2.4 else -0.6, 0),
-		Look = door.Position + out * 4.6 + Vector3.new(0, if kind == "Listener" then -1.2 else 2.6, 0),
-	}
-	cutUntil = os.clock() + 1.25
+	-- El primer lugar desde donde se le ve la cabeza sin nada en medio
+	local params = RaycastParams.new()
+	params.FilterType = Enum.RaycastFilterType.Exclude
+	local skip = CollectionService:GetTagged("Monster")
+	table.insert(skip, player.Character)
+	local blocks = workspace.Store:FindFirstChild("HeadBlocks")
+	if blocks then
+		table.insert(skip, blocks)
+	end
+	params.FilterDescendantsInstances = skip
+	local best, bestRoom = nil, 0
+	for _, o in ipairs({{2.4, 6.2, 4.6}, {2.4, -6.2, 4.6}, {4.5, 5.2, 5}, {4.5, -5.2, 5}, {7.5, 3, 5.6}, {7.5, -3, 5.6}, {9, 0.8, 6}}) do
+		local spot = Vector3.new(door.Position.X, 0, door.Position.Z) + out * o[1] + Vector3.new(0, o[3], o[2])
+		local ray = spot - head.Position
+		local hit = workspace:Raycast(head.Position, ray, params)
+		local clear = if hit then hit.Distance - 0.6 else ray.Magnitude
+		if clear > bestRoom + 0.8 then
+			best, bestRoom = head.Position + ray.Unit * clear, clear
+		end
+	end
+	if not best or bestRoom < 2.6 then
+		return -- no hay de donde verlo: mejor sin toma que una toma del techo
+	end
+	cutFrom = {Pos = best, Head = head, Door = door.Position, Look = head.Position:Lerp(door.Position, 0.25)}
+	cutUntil = os.clock() + CUT_TIME
 end
 
 local function begin(room, door)
@@ -175,7 +215,7 @@ local function begin(room, door)
 		Kick = 0, KickV = 0, Hold = door:GetAttribute("SiegeHold") or 1, Push = 0, Started = os.clock(),
 	}
 	pressing, breath = false, 1
-	cutaway(door, kind)
+	cutaway(door)
 	gui.Enabled = true
 	player:SetAttribute("InSiege", true) -- el resto de la interfaz se aparta
 	button.BackgroundColor3 = Color3.fromRGB(24, 17, 15)
@@ -345,14 +385,25 @@ RunService:BindToRenderStep("DreadCamera", Enum.RenderPriority.Camera.Value + 3,
 			cutState = cam.CameraType
 			cam.CameraType = Enum.CameraType.Scriptable
 		end
-		local k = 1 - (cutUntil - os.clock()) / 1.25
-		cam.CFrame = CFrame.lookAt(cutFrom.Pos:Lerp(cutFrom.Pos + (cutFrom.Look - cutFrom.Pos) * 0.12, k), cutFrom.Look)
+		local k = 1 - (cutUntil - os.clock()) / CUT_TIME
+		if cutFrom.Head.Parent then
+			cutFrom.Look = cutFrom.Look:Lerp(cutFrom.Head.Position:Lerp(cutFrom.Door, 0.25), 1 - math.exp(-dt * 8))
+		end
+		cam.CFrame = CFrame.lookAt(cutFrom.Pos:Lerp(cutFrom.Look, 0.14 * k), cutFrom.Look)
 			* CFrame.Angles(math.noise(os.clock() * 7, 0.2) * 0.02, math.noise(0.4, os.clock() * 7) * 0.02, math.rad(4))
-		fov = 62
+		fov = 66
 	elseif cutState then
 		cam.CameraType = cutState
 		cutState = nil
 		shake = 0.8
+		-- La camara de Roblox sigue desde donde quedo mirando: se le deja de frente a la puerta, no al techo
+		if siege and root then
+			local head = root.Position + Vector3.new(0, 2, 0)
+			local at = siege.Door.Position
+			local flatWay = Vector3.new(head.X - at.X, 0, head.Z - at.Z)
+			local back = if flatWay.Magnitude > 0.5 then flatWay.Unit else Vector3.new(1, 0, 0)
+			cam.CFrame = CFrame.lookAt(head + back * 6 + Vector3.new(0, 1.2, 0), Vector3.new(at.X, head.Y, at.Z))
+		end
 	end
 
 	fov += (goalFov - fov) * (1 - math.exp(-dt * 7))
