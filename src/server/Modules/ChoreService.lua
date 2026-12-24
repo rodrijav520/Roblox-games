@@ -313,6 +313,18 @@ end
 -- o = {Main, Extras = {{Part, Offset}}, Home, Grip, Sound, HiddenAtHome,
 --      TakeAt, TakeText, DropAt, DropText, Object, TakeOutside, DropOutside, OnDrop(player) (si no, Finish)}
 -- Devuelve una funcion que dice quien lo lleva.
+local paused = false -- con un monstruo adentro (SetPaused)
+
+-- Prende o apaga un boton. En pausa queda apagado y se apunta como debe quedar al volver el turno.
+local function setEnabled(p, on)
+	if paused then
+		p:SetAttribute("WasEnabled", on)
+		p.Enabled = false
+	else
+		p.Enabled = on
+	end
+end
+
 local function carry(job, o)
 	local main = o.Main
 	local extras = o.Extras or {}
@@ -358,7 +370,8 @@ local function carry(job, o)
 		end
 		place(o.Home)
 		show(not o.HiddenAtHome)
-		takePrompt.Enabled, dropPrompt.Enabled = true, false
+		setEnabled(takePrompt, true)
+		setEnabled(dropPrompt, false)
 	end
 
 	local takeSpot = hidden(job.Folder, o.TakeAt)
@@ -370,7 +383,8 @@ local function carry(job, o)
 			return
 		end
 		carrier = player
-		takePrompt.Enabled, dropPrompt.Enabled = false, true
+		setEnabled(takePrompt, false)
+		setEnabled(dropPrompt, true)
 		place(hand.CFrame * o.Grip)
 		show(true)
 		for _, e in ipairs(extras) do
@@ -408,7 +422,7 @@ local function carry(job, o)
 			return
 		end
 		carrier = nil
-		dropPrompt.Enabled = false
+		setEnabled(dropPrompt, false)
 		unweld()
 		for _, e in ipairs(parts) do
 			e.Part.Anchored = true
@@ -423,7 +437,7 @@ local function carry(job, o)
 		end
 	end, o.DropOutside)
 	dropPrompt.HoldDuration = 0.5
-	dropPrompt.Enabled = false
+	setEnabled(dropPrompt, false)
 	place(o.Home)
 	show(not o.HiddenAtHome)
 	return function()
@@ -962,7 +976,6 @@ function ChoreService.StartNight(count, onDone, opts)
 end
 
 -- Con un monstruo adentro las tareas se congelan: siguen ahi, pero sus botones desaparecen hasta que pase
-local paused = false
 function ChoreService.SetPaused(on)
 	on = on == true
 	if on == paused then

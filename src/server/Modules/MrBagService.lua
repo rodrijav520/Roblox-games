@@ -275,9 +275,9 @@ local function chase(opts, rig, model, actor, startPos, startFace, stopped)
 				outcome, pos, heading = DoorSiege.Run(room, {
 					Kind = "MrBag", Actor = actor, Pos = pos, Heading = heading, Speed = opts.Speed * 1.15, Night = opts.Night,
 					Stopped = stopped,
-					Rescue = function()
-						-- Un companero afuera puede espantarlo con la linterna
-						local n, from = lightsOn(pos, model)
+					Rescue = function(where)
+						-- Un companero afuera puede espantarlo con la linterna (donde esta ahora, no donde empezo a caminar)
+						local n, from = lightsOn(where or pos, model)
 						lastFrom = from or lastFrom
 						return n > 0
 					end,

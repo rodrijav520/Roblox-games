@@ -37,6 +37,7 @@ if not holdEvent then
 end
 
 local MIN_TAP = 0.075    -- segundos minimos entre dos toques que cuentan (unos 13 por segundo)
+local AIR = 4.8          -- segundos de aire (el cliente corta a los 4.2: el margen es para el retraso de la red)
 local active = {}        -- [cuarto] = asedio en curso
 
 local function flat(v)
@@ -53,10 +54,11 @@ holdEvent.OnServerEvent:Connect(function(player, down)
 		return
 	end
 	local now = os.clock()
-	local mine = siege.Players[player] or {LastTap = 0, Held = false}
+	local mine = siege.Players[player] or {LastTap = 0, Held = false, Air = AIR}
 	siege.Players[player] = mine
+	local fresh = down and not mine.Held -- un toque es apretar despues de haber soltado
 	mine.Held = down
-	if down and now - mine.LastTap >= MIN_TAP then
+	if fresh and now - mine.LastTap >= MIN_TAP then
 		mine.LastTap = now
 		siege.Taps += 1
 	end
@@ -109,7 +111,7 @@ local function finish(room, door)
 	end
 end
 
--- o: {Kind, Actor, Pos, Heading, Speed, Night, Stopped() -> bool, Rescue() -> bool (alguien de afuera lo espanta o lo distrae),
+-- o: {Kind, Actor, Pos, Heading, Speed, Night, Stopped() -> bool, Rescue(pos) -> bool (alguien de afuera lo espanta o lo distrae),
 --     Paused() -> bool (Pete mientras lo miran)}
 -- Bloquea. Devuelve (resultado, pos, direccion): "held" (se rinde), "broke" (entro), "left" (ya no hay a quien esperar), "rescued"
 function DoorSiege.Run(room, o)
@@ -130,12 +132,18 @@ function DoorSiege.Run(room, o)
 		return o.Stopped() or StoreService.IsDoorOpen(room) or #inside(room) == 0 or DoorSiege.Find(pos) == nil and not active[room]
 	end
 
+	-- Donde esta el cuerpo en este momento (Walk no avisa por donde va)
+	local function bodyAt()
+		local rootPart = actor.Model and actor.Model.PrimaryPart
+		return if rootPart then flat(rootPart.Position) else pos
+	end
+
 	-- 1. Llega a la puerta
 	local arrived
 	pos, heading, arrived = MonsterNav.Walk(actor, pos, heading, spot, o.Speed, {
 		Time = 9, Pose = o.Pose, Reach = 0.7,
 		Abort = function()
-			return o.Stopped() or StoreService.IsDoorOpen(room) or #inside(room) == 0 or DoorSiege.Find(pos) == nil or (o.Rescue ~= nil and o.Rescue())
+			return o.Stopped() or StoreService.IsDoorOpen(room) or #inside(room) == 0 or DoorSiege.Find(pos) == nil or (o.Rescue ~= nil and o.Rescue(bodyAt()))
 		end,
 	})
 	if not arrived or over() then
@@ -145,7 +153,10 @@ function DoorSiege.Run(room, o)
 	MonsterNav.Move(actor, MonsterNav.Face(pos, heading), at, 0.35, {From = o.Pose, To = o.Pose})
 	pos, heading = spot, -toShop
 
-	-- 2. Asedio
+	-- 2. Asedio (si otro monstruo llego primero a esta puerta, se la deja)
+	if active[room] then
+		return "left", pos, heading
+	end
 	local siege = {Players = {}, Taps = 0}
 	active[room] = siege
 	local mode = if o.Kind == "Listener" then "Breath" else "Push"
@@ -171,8 +182,8 @@ function DoorSiege.Run(room, o)
 	local result = nil
 	local push, lunge = 1, 0            -- postura
 	local nextSlam = started + 1.6
-	local cue, cueEnds = "rest", started + 2.2
-	local warned = {}
+	local cue, cueStart, cueEnds = "rest", started, started + 2.2
+	local breathing = {}                -- [jugador] = desde cuando no aguanta en esta ronda; "heard" si ya lo oyo
 	local nextGiggle = started + 2
 	hit(0.04, 0.8)
 
@@ -193,7 +204,7 @@ function DoorSiege.Run(room, o)
 			elseif #people == 0 then
 				result = "left"
 				break
-			elseif o.Rescue and o.Rescue() then
+			elseif o.Rescue and o.Rescue(spot) then
 				result = "rescued"
 				break
 			end
@@ -201,6 +212,7 @@ function DoorSiege.Run(room, o)
 			if paused then
 				started += dt
 				nextSlam += dt
+				cueStart += dt
 				cueEnds += dt
 			end
 
@@ -226,29 +238,39 @@ function DoorSiege.Run(room, o)
 				end
 			else
 				siege.Taps = 0
+				for _, mine in pairs(siege.Players) do
+					mine.Air = math.clamp(mine.Air + (if mine.Held then -dt else dt * AIR / 1.1), 0, AIR)
+					if mine.Air <= 0 then
+						mine.Held = false
+					end
+				end
 				if now >= cueEnds then
 					if cue == "rest" then
 						cue, cueEnds = "listen", now + cfg.Carla.Listen[1] + math.random() * (cfg.Carla.Listen[2] - cfg.Carla.Listen[1])
-						table.clear(warned)
+						table.clear(breathing)
 						Sounds.Play("BagBreath", door, {Volume = 0.9, PlaybackSpeed = 0.6, Duration = 1.4})
 					else
 						cue, cueEnds = "rest", now + cfg.Carla.Rest[1] + math.random() * (cfg.Carla.Rest[2] - cfg.Carla.Rest[1])
 						hold = math.min(1, hold + cfg.Carla.Recover)
 						Sounds.Play("DoorOpen", door, {Volume = 0.35, PlaybackSpeed = 1.7, Duration = 0.7})
 					end
+					cueStart = now
 					door:SetAttribute("SiegeCue", cue)
 				end
-				if cue == "listen" and now - (cueEnds - cfg.Carla.Listen[2]) > cfg.Carla.Grace then
+				if cue == "listen" and now - cueStart > cfg.Carla.Grace then
 					for _, entry in ipairs(people) do
 						local mine = siege.Players[entry.Player]
-						if not warned[entry.Player] and not (mine and mine.Held) then
-							-- Lo oyo respirar: golpe, y a los demas les sigue contando la misma ronda
-							if warned.Since == nil then
-								warned.Since = now
-							elseif now - warned.Since > cfg.Carla.Grace then
-								warned[entry.Player] = true
-								hit(cfg.Carla.Slam / math.max(1, (#people) ^ 0.5))
-							end
+						local since = breathing[entry.Player]
+						if since == "heard" then
+							continue
+						elseif mine and mine.Held then
+							breathing[entry.Player] = nil
+						elseif since == nil then
+							breathing[entry.Player] = now
+						elseif now - since > cfg.Carla.Grace * 0.5 then
+							-- Lo oyo respirar: un golpe por persona en cada ronda
+							breathing[entry.Player] = "heard"
+							hit(cfg.Carla.Slam / math.max(1, (#people) ^ 0.5))
 						end
 					end
 				end

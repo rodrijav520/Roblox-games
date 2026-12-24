@@ -675,7 +675,7 @@ local function refreshMobile()
 	end
 end
 
-local hud = {Book = false, Match = false}  -- lo que toca mostrar segun el estado del juego
+local hud = {Book = false, Match = false, Report = false}  -- lo que toca mostrar segun el estado del juego
 
 local function applyHud()
 	if not mobile then
@@ -683,7 +683,7 @@ local function applyHud()
 	end
 	-- La columna se esconde con el cuaderno abierto (el cuaderno ocupa casi toda la pantalla)
 	local bookOpen = book ~= nil and book:IsOpen()
-	mobile:SetVisible((hud.Book or hud.Match) and not bookOpen, {Book = hud.Book, Report = hud.Match, Light = hud.Match, Rules = hud.Book})
+	mobile:SetVisible((hud.Book or hud.Match) and not bookOpen, {Book = hud.Book, Report = hud.Report, Light = hud.Match, Rules = hud.Book})
 end
 
 local bookClosedAt = -10 -- para que el estado viejo del servidor no lo vuelva a abrir al cerrarlo
@@ -945,7 +945,7 @@ nameTag.Activated:Connect(function()
 end)
 local function canReport()
 	local st = lastState
-	return st ~= nil and st.Phase == "Night" and not (st.Caught and st.Caught[myId])
+	return st ~= nil and st.Phase == "Night" and not st.Paused and not st.Chase and not (st.Caught and st.Caught[myId])
 end
 local function toggleReport()
 	if cinematicPlaying() or recap:IsOpen() then
@@ -1672,7 +1672,8 @@ Remotes.State.OnClientEvent:Connect(function(state)
 	local canBook = (state.Phase == "Night" or briefing) and not caught
 	hud.Book = canBook
 	hud.Match = inNight
-	if not inNight then
+	hud.Report = inNight and not state.Paused and not state.Chase -- con un monstruo adentro no se reporta
+	if not hud.Report then
 		report:Stop()
 	end
 

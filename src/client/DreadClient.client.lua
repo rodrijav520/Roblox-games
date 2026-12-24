@@ -144,7 +144,10 @@ local function roomOf(pos)
 		if zone and door then
 			local p = zone.CFrame:PointToObjectSpace(pos)
 			local h = zone.Size / 2
-			if (math.abs(p.X) <= h.X and math.abs(p.Z) <= h.Z) or (door:GetAttribute("Siege") and (pos - door.Position).Magnitude < 4.5) then
+			-- Misma cuenta que StoreService.RegionOf: la zona, o la franja pegada a la puerta por el lado de adentro
+			local point = room:FindFirstChild("DoorPoint")
+			local deep = if point then (pos.X - point.Position.X) * (if zone.Position.X < point.Position.X then -1 else 1) else -1
+			if (math.abs(p.X) <= h.X and math.abs(p.Z) <= h.Z) or (deep > 0.2 and deep < 2 and math.abs(pos.Z - point.Position.Z) < 3.6) then
 				return room, door
 			end
 		end

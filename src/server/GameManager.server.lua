@@ -1231,9 +1231,7 @@ local function runNight(n)
 	ChoreService.StartNight(R.Int(params.Chores[1], params.Chores[2]), onChoreDone, {
 		Night = n,
 		Length = nightLength,
-		Paused = function()
-			return chaseActive
-		end,
+		Paused = shiftPaused,
 	})
 	-- En infinito las reglas de la noche las anuncia la interfaz (state.Rules)
 	setMessage("Night " .. n .. "." .. (if state.GameMode ~= "Endless" and NIGHT_INTROS[n] then " " .. NIGHT_INTROS[n] else ""))
