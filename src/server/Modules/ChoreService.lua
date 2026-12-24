@@ -696,7 +696,22 @@ builders.Freezer = {
 				lid.CFrame = closed
 			end)
 		end
-		local mist = piece(job.Folder, Vector3.new(2, 0.1, 2), CFrame.new(top), Color3.new(), {Transparency = 1})
+		local at, vent = top + Vector3.new(0, 0.6, 0), top
+		-- La nevera vertical de hielo (Shop12) tiene puerta: queda entreabierta y el aviso va a la altura del pecho
+		local door = freezer and freezer:FindFirstChild("Door")
+		local root = freezer and freezer:IsA("Model") and freezer.PrimaryPart
+		if door and door:IsA("BasePart") and root then
+			local closed = door.CFrame
+			local hinge = root.CFrame:PointToWorldSpace(Vector3.new(1.5, 0, -root.Size.Z / 2)) -- bisagras en +X
+			door.CFrame = CFrame.new(hinge) * CFrame.Angles(0, math.rad(-25), 0) * CFrame.new(-hinge) * closed
+			table.insert(job.Cleanup, function()
+				door.CFrame = closed
+			end)
+			local front = root.Position + root.CFrame.LookVector * (root.Size.Z / 2 + 0.4)
+			at = Vector3.new(front.X, 3.8, front.Z)
+			vent = Vector3.new(front.X, 4.6, front.Z)
+		end
+		local mist = piece(job.Folder, Vector3.new(2, 0.1, 2), CFrame.new(vent), Color3.new(), {Transparency = 1})
 		local vapor = Instance.new("ParticleEmitter")
 		vapor.Color = ColorSequence.new(Color3.fromRGB(215, 232, 245))
 		vapor.Size = NumberSequence.new(0.7, 2)
@@ -706,7 +721,7 @@ builders.Freezer = {
 		vapor.SpreadAngle = Vector2.new(30, 30)
 		vapor.Rate = 8
 		vapor.Parent = mist
-		prompt(job, hidden(job.Folder, top + Vector3.new(0, 0.6, 0)), "Close", "Freezer", job.Finish)
+		prompt(job, hidden(job.Folder, at), "Close", "Freezer", job.Finish)
 	end,
 }
 

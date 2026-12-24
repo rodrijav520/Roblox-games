@@ -1,5 +1,19 @@
 # Modelos de la Creator Store y generados
 
+## Ronda 12 (muebles modelados por código, pendientes de importar)
+
+Salen de `tools/props/props.py` (Blender sin ventana: `blender -b -P tools/props/props.py -- Phone|ATM|IceFreezer|FuseBox|DrinksFridge [preview]`). Cada uno deja en `docs/modelos/props/` el GLB, su lámina y un JSON con las medidas en ejes de Roblox.
+
+Para usarlos: importar cada GLB con el 3D Importer de Studio, meter el `Model` en `ReplicatedStorage.Assets.Shop12.<Nombre>` sin cambiar los nombres de las piezas y volver a correr `BuildMap.lua`. El frente debe mirar a -Z; si llega girado, poner el atributo `Turn` (grados) en el modelo. El mapa los escala solo. Si falta un modelo queda el mueble anterior.
+
+| Nombre | Piezas | Triángulos | Lámina | Reemplaza a |
+|---|---|---|---|---|
+| `Phone` | `Body`, `Receiver`, `Cord` | 3,468 | 1024 | `Store.Phone` |
+| `ATM` | `Body` | 1,610 | 1024 | `Decor.ATM` |
+| `IceFreezer` | `Body`, `Door` | 2,430 | 1024 | `Decor.Freezer` (pasa a ser nevera vertical de hielo) |
+| `FuseBox` | `Body`, `Door`, `Lever`, `Lamp` | 3,216 | 1024 | `Store.FuseBox` |
+| `DrinksFridge` | `Bottle`, `Can`, `Water`, `Juice` | 182 a 716 cada una | 512 | Las bebidas de cilindros del refri |
+
 ## Ronda 11
 
 | Nombre | Origen | Uso |
