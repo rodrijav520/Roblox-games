@@ -222,6 +222,20 @@ ProximityPromptService.PromptTriggered:Connect(function()
 	promptAt = os.clock()
 end)
 
+-- Visible de verdad: el y todo lo que lo contiene
+local function onScreen(obj)
+	local node = obj
+	while node and node ~= playerGui do
+		if node:IsA("GuiObject") and not node.Visible then
+			return false
+		elseif node:IsA("ScreenGui") and not node.Enabled then
+			return false
+		end
+		node = node.Parent
+	end
+	return true
+end
+
 -- Algo de la interfaz tomo el toque, o hay una pantalla encima
 local function blocked(pos)
 	if player:GetAttribute("ReportMode") == true or player:GetAttribute("InCinematic") == true
@@ -233,7 +247,7 @@ local function blocked(pos)
 		return true
 	end
 	for _, obj in ipairs(playerGui:GetGuiObjectsAtPosition(pos.X, pos.Y)) do
-		if obj:IsA("GuiButton") or obj.BackgroundTransparency < 0.95 then
+		if (obj:IsA("GuiButton") or obj.BackgroundTransparency < 0.95) and onScreen(obj) then
 			return true
 		end
 	end
