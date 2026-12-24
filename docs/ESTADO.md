@@ -28,9 +28,15 @@
 
 **Patio** (`YardScares`). Vigila a quien sale, sea por una tarea o por curiosidad, y sube con el tiempo: a los 6 s, cosas que se mueven solas (el carrito trae una nota, la basura regresa, el neón dice ICE); a los 24 s, alguien (un brazo de más en el árbol, tres carros que lo muestran más cerca, la lámpara que barre, cierran desde adentro, suena el teléfono de la tienda); a los 65 s, el portón. Ningún monstruo aparece ni se borra: entran y salen trepando la cerca, por el portón o por la tienda. Nada de eso atrapa. Números en `Config.YardWatch`. El portón tiene hoja con bisagra (`GateLeaf`): se abre solo hacia lo oscuro, sale Tomas, y se cierra cuando se va.
 
-**Voces, cómo se revisaron.** Cada frase se transcribe y se compara con su texto (`tools/voice/elegir.py`). Las siete dudosas en español se repitieron cuatro veces y quedó la que mejor se entiende. Falta que una persona las oiga.
+**Voces, cómo se revisaron.** Cada frase se transcribe y se compara con su texto (`tools/voice/elegir.py`). También se mide cuánto sube y baja el tono: las primeras quedaron planas (2.8 semitonos contra 4.4 de las anteriores) y se rehicieron con más emoción. Van en tres audios por idioma, para que un rechazo no calle todo. Falta que una persona las oiga.
 
-**Memoria de la PC (7.4 GB).** Studio, Blender y el modelo de voz van de uno en uno. Al juntarlos se trabó la tarjeta de video y hubo que reiniciar. Mientras estuvo mal, Tomas se veía blanco en Studio; con la PC reiniciada las mismas texturas se ven bien.
+**Piezas blancas: causa y cura.** Los monstruos, el piso, la cerca y los muros del patio salían blancos a ratos. Con tres mapas por textura (color, relieve y brillo) Roblox tiene que armar un paquete, y a veces no llega. Ahora llevan uno solo, con el relieve pintado dentro del color (`tools/monsters/unmapa.py`), y `achicar.py` deja en 2048 solo las caras y el piso. No volver a subir modelos con mapa de normales sin pasarlos por ahí.
+
+**Movimiento de los monstruos** (`CreatureRig`). Nada llega junto: la cabeza voltea primero, el pecho la sigue tarde y los brazos son péndulos que se pasan al frenar. Tomas cojea, se hunde en cada pisada y al correr galopa a cuatro patas. Pete avanza a tirones de cabeza, como paloma, y lanza las manos al perseguir. Carla se columpia entre sus patas y arranca de golpe. De vez en cuando hacen gestos (tabla `GESTURES`): olfatear, tronarse el cuello, tropezar, girar la cabeza de más, doblarse hasta tu cara, tantear el piso. Todo se calcula en cada pantalla y cuesta 0.06 ms por cuadro. Codos, rodillas y manos ya no dan saltos.
+
+**Favores de los Copycats.** Se cambiaron los que se podían leer mal en una plataforma con niños (pedir que salgan, preguntar si están solos, el baño, la hora de dormir). Roblox rechazó el audio con esas frases. Los nuevos son raros pero inofensivos. No volver a escribir algo así.
+
+**Memoria de la PC (7.4 GB).** Studio, Blender y el modelo de voz van de uno en uno. Al juntarlos se trabó la tarjeta de video y hubo que reiniciar.
 
 **Otros arreglos.** Un monstruo encerrado en el patio se desvanecía; ahora se va por la cerca. Desde el patio ya no se puede vender ni bajar la cortina. Menos sombras escondidas y la mitad de gotas de lluvia en celular.
 
