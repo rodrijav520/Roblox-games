@@ -521,8 +521,29 @@ function ChoreService.StartNight(count, onDone, opts)
 	end)
 end
 
+-- Con un monstruo adentro las tareas se congelan: siguen ahi, pero sus botones desaparecen hasta que pase
+local paused = false
+function ChoreService.SetPaused(on)
+	on = on == true
+	if on == paused then
+		return
+	end
+	paused = on
+	for _, d in ipairs(if folder then folder:GetDescendants() else {}) do
+		if d:IsA("ProximityPrompt") then
+			if on then
+				d:SetAttribute("WasEnabled", d.Enabled)
+				d.Enabled = false
+			elseif d:GetAttribute("WasEnabled") ~= nil then
+				d.Enabled = d:GetAttribute("WasEnabled")
+				d:SetAttribute("WasEnabled", nil)
+			end
+		end
+	end
+end
+
 function ChoreService.CanNudge()
-	return night ~= nil and night.Left > 0 and activeCount() < maxActive()
+	return night ~= nil and not paused and night.Left > 0 and activeCount() < maxActive()
 end
 
 -- Adelanta la siguiente tarea (la usa el director cuando no pasa nada). Con id, fuerza esa (pruebas).

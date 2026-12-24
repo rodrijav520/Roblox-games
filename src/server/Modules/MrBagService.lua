@@ -21,6 +21,7 @@ local StoreService = require(Modules:WaitForChild("StoreService"))
 local PlayerService = require(Modules:WaitForChild("PlayerService"))
 local GameRandom = require(Modules:WaitForChild("GameRandom"))
 local MonsterNav = require(Modules:WaitForChild("MonsterNav"))
+local DoorSiege = require(Modules:WaitForChild("DoorSiege"))
 -- Todo el azar sale del Random de la partida (semilla nueva en cada partida), no del math.random global
 local math = GameRandom.Math
 
@@ -31,7 +32,7 @@ local EXITS = {"SideWindow", "BackDoor", "Vent", "FrontShutter"}
 local TURN_RATE = 4.2     -- radianes por segundo al perseguir
 local TURN_RATE_FAST = 7  -- al abalanzarse o girarse hacia la luz
 local ACCEL = 6           -- que tan rapido alcanza la velocidad que quiere (mayor = mas brusco)
-local STRIDE = 4.4        -- studs entre pisadas
+local STRIDE = 3.8        -- studs entre pisadas
 local LIGHT_CHECK = 1 / 12
 local LIGHT_NEED = 3.5    -- segundos de luz para que huya en la noche 1
 local LIGHT_PER_NIGHT = 0.2
@@ -121,8 +122,8 @@ local function lightsOn(pos, model)
 	return count, if count > 0 then from / count else nil
 end
 
--- Devuelve (resultado, pos, direccion, desde donde lo alumbraron): "fled", "timeout" o "stopped"
-local function chase(opts, rig, model, startPos, startFace, stopped)
+-- Devuelve (resultado, pos, direccion, desde donde lo alumbraron): "fled", "gaveup" (no pudo con la puerta), "timeout" o "stopped"
+local function chase(opts, rig, model, actor, startPos, startFace, stopped)
 	local pos = flat(startPos)
 	local facing = if startFace and flat(startFace).Magnitude > 0.05 then flat(startFace).Unit else Vector3.new(0, 0, 1)
 	local heading = facing           -- hacia donde mira el cuerpo (gira suave hacia lo que quiere)
@@ -148,6 +149,7 @@ local function chase(opts, rig, model, startPos, startFace, stopped)
 	local started = os.clock()
 	local canCatchAt = started + 2 -- recien entra: un momento para reaccionar
 	local result = "timeout"
+	local nextSiege = started + 1.5
 	while os.clock() - started < opts.Duration do
 		local dt = RunService.Heartbeat:Wait()
 		local now = os.clock()
@@ -240,6 +242,7 @@ local function chase(opts, rig, model, startPos, startFace, stopped)
 					via = flat(doorPos)
 				end
 			end
+			via = MonsterNav.YardWay(pos, targetPos) or via
 			local lunge = bestDist < 6 and not cowering
 			local walking = now >= stareUntil and (moving or lunge or cowering)
 			local dir = nav:Steer(pos, targetPos, dt, {Moving = walking and not cowering, Via = via, Repath = if lunge then 0.5 else 1})
@@ -265,6 +268,35 @@ local function chase(opts, rig, model, startPos, startFace, stopped)
 		else
 			lookAt = nearestHead(pos)
 			nav:Idle(pos)
+			-- Todos encerrados: va por la puerta (minijuego de aguantarla)
+			local room = if #alive > 0 and now >= nextSiege then DoorSiege.Find(pos) else nil
+			if room then
+				local outcome
+				outcome, pos, heading = DoorSiege.Run(room, {
+					Kind = "MrBag", Actor = actor, Pos = pos, Heading = heading, Speed = opts.Speed * 1.15, Night = opts.Night,
+					Stopped = stopped,
+					Rescue = function()
+						-- Un companero afuera puede espantarlo con la linterna
+						local n, from = lightsOn(pos, model)
+						lastFrom = from or lastFrom
+						return n > 0
+					end,
+				})
+				facing, vel = heading, Vector3.zero
+				nav:Reset()
+				if outcome == "held" then
+					result = "gaveup"
+					break
+				end
+				now = os.clock()
+				nextSiege = now + 3
+				if outcome == "broke" then
+					-- Entro: queda tiempo de sobra para salir corriendo o alumbrarlo
+					canCatchAt = now + Config.Siege.BreakGrace
+					started = math.max(started, now - opts.Duration + 9)
+				end
+				continue
+			end
 		end
 
 		-- La velocidad sube y baja de a poco (arranca y frena sin saltos)
@@ -343,7 +375,7 @@ function MrBagService.Run(opts)
 		local from = nil
 		if not stopped() then
 			Sounds.Play("BagRustle", soundAnchor(rig))
-			result, pos, heading, from = chase(opts, rig, model, pos, heading, stopped)
+			result, pos, heading, from = chase(opts, rig, model, actor, pos, heading, stopped)
 		end
 
 		if result == "fled" then
@@ -542,7 +574,9 @@ local function glimpseSideWindow(keep)
 	end
 	local inward = flat(e.Inside - e.Outside)
 	inward = if inward.Magnitude > 0.05 then inward.Unit else Vector3.new(1, 0, 0)
-	local side = Vector3.new(-inward.Z, 0, inward.X) * (if math.random() < 0.5 then 1 else -1)
+	-- Siempre del lado de la calle: el otro queda adentro de la bodega
+	local side = Vector3.new(-inward.Z, 0, inward.X)
+	side = if side.Z > 0 then -side else side
 	local feet = flat(e.Outside) + inward * 1.4
 	local glass = e.Model:FindFirstChild("Glass", true)
 	peek(keep, feet + side * 9, feet, inward, 3 + math.random() * 3, {

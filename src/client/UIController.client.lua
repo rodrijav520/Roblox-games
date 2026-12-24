@@ -940,47 +940,43 @@ local scareView = make("ViewportFrame", {
 local scareCam = make("Camera", {FieldOfView = 46}, scareView)
 scareView.CurrentCamera = scareCam
 
-local scareRig = nil
-local function getScareBag()
-	if not scareRig then
-		local model, rig = MrBagModel.Build(13)
-		model.Parent = scareView
-		scareRig = rig
-	end
-	return scareRig
-end
-
-local EYE = MrBagModel.EyeLocal or Vector3.new(0.08, 8.0, -1.7)  -- si Tall Tomas es un avatar, se usa rig.Eye
-
--- Peekaboo Pete: su propia cara (el modelo se arma sin deformar articulaciones: aqui no hay fisica)
-local smilerScareRig = nil
-local function getScareSmiler()
-	if not smilerScareRig then
-		local ok, model, rig = pcall(SmilerModel.Build, true)
-		if ok and model then
-			model.Parent = nil
-			smilerScareRig = rig
+-- La cara de cada monstruo para el susto. Se arma la primera vez y se guarda.
+local ListenerModel = require(Shared:WaitForChild("ListenerModel"))
+local SCARE_MODELS = {MrBag = MrBagModel, Smiler = SmilerModel, Listener = ListenerModel}
+local scareRigs = {}
+local function getScareRig(who)
+	local lib = SCARE_MODELS[who] or MrBagModel
+	local entry = scareRigs[who]
+	if not entry then
+		local ok, model, rig = pcall(lib.Build, if who == "Smiler" then true else 13)
+		if not ok then
+			warn("Susto sin modelo: " .. tostring(model))
+			return nil
 		end
+		entry = {Lib = lib, Model = model, Rig = rig}
+		scareRigs[who] = entry
 	end
-	return smilerScareRig
+	return entry
 end
-
--- Creaky Carla: su avatar, si el orquestador ya lo puso en Assets (si no, solo el parpadeo oscuro)
-local listenerModel = nil
-local function getScareListener()
-	if not listenerModel then
-		local assets = ReplicatedStorage:FindFirstChild("Assets")
-		local asset = assets and assets:FindFirstChild("Listener")
-		if asset and asset:IsA("Model") then
-			listenerModel = asset:Clone()
-		end
-	end
-	return listenerModel
-end
+-- Como se lanza cada uno: Tomas abre los brazos, Pete se destapa la cara, Carla sube desde el piso
+local SCARE_POSE = {
+	MrBag = function(e)
+		return {Agitation = 1, Reach = math.clamp(1 - e * 5, 0, 1) * 0.4, Tilt = math.sin(e * 46) * 0.12}
+	end,
+	Smiler = function(e)
+		return {Cower = math.clamp(1 - e * 5, 0, 1), Tilt = 0.25 + math.sin(e * 50) * 0.14, Agitation = 1}
+	end,
+	Listener = function(e)
+		return {Push = math.clamp(e * 4, 0, 0.75), Tilt = math.sin(e * 44) * 0.2, Agitation = 1}
+	end,
+}
 
 local caughtBy = nil -- quien te atrapo ("MrBag" | "Smiler" | "Listener"), para el mensaje del espectador
 local scareToken = 0
 Remotes.Scare.OnClientEvent:Connect(function(kind, who)
+	if kind ~= "caught" and kind ~= "enter" then
+		return -- "glance" lo atiende DreadClient
+	end
 	scareToken = scareToken + 1
 	local myToken = scareToken
 	scare.Visible = true
@@ -989,7 +985,7 @@ Remotes.Scare.OnClientEvent:Connect(function(kind, who)
 		scareView.Visible = false
 		scare.BackgroundColor3 = Color3.fromRGB(4, 4, 6)
 		scare.BackgroundTransparency = 0
-		Sounds.Play("Stinger", nil, {Volume = 0.3, Duration = 1.5})
+		Sounds.Play("Stinger", nil, {Volume = 0.75, Duration = 2})
 		task.wait(0.1) -- parpadeo oscuro
 		if scareToken ~= myToken then
 			return
@@ -999,51 +995,36 @@ Remotes.Scare.OnClientEvent:Connect(function(kind, who)
 				child.Parent = nil
 			end
 		end
-		local smilerRig = if who == "Smiler" then getScareSmiler() else nil
-		local rig, focus, dist0, dist1, hs, still
-		if who == "Listener" then
-			still = getScareListener()
-			local head = still and still:FindFirstChild("Head", true)
-			if head and head:IsA("BasePart") then
-				still.Parent = scareView
-				focus = head.Position
-				dist0, dist1 = 7, 5.5
-			else
-				still = nil
-			end
-		elseif smilerRig then
-			smilerRig.Model.Parent = scareView
-			local head = smilerRig.HeadPart
-			hs = if head then math.max(head.Size.Y, 1) else 1.4
-			focus = (smilerRig.Mouth or ((smilerRig.Eye or Vector3.new(0, 8.4, -0.6)) - Vector3.new(0, 0.5, 0))) + Vector3.new(0, hs * 0.1, 0)
-			dist0, dist1 = hs * 5.5, hs * 4.2
-			rig = smilerRig
-		else
-			rig = getScareBag()
-			rig.Model.Parent = scareView
-			EYE = rig.Eye or EYE
-			focus = EYE + Vector3.new(0, -0.1, 0)
-			dist0, dist1 = 8, 6.4
-		end
-		scare.BackgroundTransparency = 0.2
-		if focus then
-			scareView.ImageTransparency = 0.2
+		local kindNow = if SCARE_MODELS[who] then who else "MrBag"
+		local entry = getScareRig(kindNow)
+		if entry then
+			entry.Model.Parent = scareView
+			scareView.ImageTransparency = 0
 			scareView.Visible = true
+			scare.BackgroundTransparency = 0
+			Sounds.Play("MetalScreech", nil, {Volume = 0.55, PlaybackSpeed = if kindNow == "Listener" then 1.7 else 1.25, Duration = 0.9})
 			local started = os.clock()
+			local head = entry.Rig.HeadPart
 			local conn
 			conn = RunService.RenderStepped:Connect(function()
 				local e = os.clock() - started
-				local a = math.clamp(e / 0.45, 0, 1)
-				local camPos = focus + Vector3.new(0, 0, -(dist0 + (dist1 - dist0) * a))
-				scareCam.CFrame = CFrame.lookAt(camPos, focus)
-				if smilerRig then
-					SmilerModel.Pose(smilerRig, CFrame.new(), {Time = e * 2, Frozen = true, Stare = true, LookAt = camPos + Vector3.new(0, 0, -2), Tilt = 0, Shake = 0})
-				elseif rig then
-					MrBagModel.Pose(rig, CFrame.new(), {Time = e * 2, Agitation = 0.3, Tilt = 0, LookAt = camPos, Lit = false})
-				end
+				local pose = SCARE_POSE[kindNow](e)
+				pose.Time = e * 2
+				entry.Lib.Pose(entry.Rig, CFrame.new(), pose)
+				-- La camara no se acerca: es el quien se viene encima, a tirones, hasta llenar la pantalla
+				local focus = if head and head.Parent then head.Position else (entry.Rig.Eye or Vector3.new(0, 8, -1))
+				local a = math.clamp(e / 0.34, 0, 1)
+				local dist = 9 - 6.2 * (1 - (1 - a) ^ 3) - math.max(0, e - 0.34) * 0.9
+				local jolt = math.max(0, 1 - e) * 0.11
+				local from = focus + Vector3.new(math.sin(e * 61) * jolt, 0.1 + math.cos(e * 53) * jolt, -dist)
+				scareCam.CFrame = CFrame.lookAt(from, focus) * CFrame.Angles(0, 0, math.sin(e * 37) * 0.05)
+				scareView.LightColor = if math.floor(e * 24) % 3 == 0 then Color3.fromRGB(70, 66, 74) else Color3.fromRGB(240, 225, 210)
 			end)
-			task.wait(0.42) -- vistazo breve: en total menos de 0.6 s
+			task.wait(0.8)
 			conn:Disconnect()
+			scare.BackgroundTransparency = 0
+			scareView.Visible = false -- corte a negro
+			task.wait(0.18)
 		else
 			task.wait(0.3)
 		end

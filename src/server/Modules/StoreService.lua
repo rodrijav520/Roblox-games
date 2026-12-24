@@ -208,6 +208,7 @@ local function setOn(e, on)
 	end
 end
 
+local nightLevel = 1 -- la tienda ya no esta siempre a plena luz: baja con la hora y con la noche (Config.Light)
 local lightsOut = false
 local dimmed = false -- penumbra porque hay un monstruo adentro (SetDim)
 local softDim = false
@@ -277,7 +278,7 @@ function StoreService.Blackout(seconds)
 	if (dimmed and not softDim) or lightsOut then
 		return false
 	end
-	local duration = math.clamp(tonumber(seconds) or 3, 2, 4)
+	local duration = math.clamp(tonumber(seconds) or 3.5, 2, 6)
 	lightsOut = true
 	-- Si despues llega otro apagon (LightsOut), ese manda y este se olvida
 	lightsOutToken += 1
@@ -362,12 +363,98 @@ end
 
 -- Mientras hay un monstruo adentro la tienda queda en penumbra (asi se nota la linterna)
 -- soft = penumbra de una regla de la noche: no cuenta como "hay un monstruo" para Blackout
+local function applyBrightness()
+	local k = nightLevel * (if dimmed then Config.Light.Chase else 1)
+	for _, e in ipairs(storeLights()) do
+		e.Light.Brightness = e.Brightness * k
+	end
+end
+
+-- Nivel general de luz de la tienda (1 = como se diseno). Lo mueve GameManager con la hora.
+function StoreService.SetNightLevel(level)
+	level = math.clamp(tonumber(level) or 1, 0.2, 1)
+	if math.abs(level - nightLevel) > 0.004 then
+		nightLevel = level
+		applyBrightness()
+	end
+end
+
+-- Bajon de corriente: la luz se hunde despacio, tiembla y vuelve. Devuelve false si no era momento.
+local browning = false
+function StoreService.Brownout(seconds)
+	if lightsOut or dimmed or browning then
+		return false
+	end
+	browning = true
+	Sounds.Play("LightZap", lamp, {PlaybackSpeed = 0.45, Volume = 0.6})
+	task.spawn(function()
+		local list = storeLights()
+		local function level(k)
+			for _, e in ipairs(list) do
+				e.Light.Brightness = e.Brightness * nightLevel * k
+			end
+		end
+		for i = 1, 10 do
+			level(1 - i / 10 * 0.82)
+			task.wait(0.06)
+			if lightsOut or dimmed then
+				break
+			end
+		end
+		local untilTime = os.clock() + (seconds or 2.5)
+		while os.clock() < untilTime and not lightsOut and not dimmed do
+			level(0.12 + math.random() * 0.12)
+			task.wait(0.05 + math.random() * 0.12)
+		end
+		browning = false
+		applyBrightness()
+	end)
+	return true
+end
+
+-- Las luces se van apagando una por una hacia un punto (algo camina por la tienda) y vuelven de golpe
+function StoreService.LightsWalk(target, seconds)
+	if lightsOut or dimmed then
+		return false
+	end
+	local list = {}
+	for _, e in ipairs(storeLights()) do
+		if e.Part and e.On and e.Part.Transparency < 0.9 then
+			table.insert(list, {E = e, D = (Vector3.new(e.Part.Position.X, 0, e.Part.Position.Z) - Vector3.new(target.X, 0, target.Z)).Magnitude})
+		end
+	end
+	if #list == 0 then
+		return false
+	end
+	table.sort(list, function(a, b)
+		return a.D > b.D
+	end)
+	task.spawn(function()
+		local step = (seconds or 3) / #list
+		for _, item in ipairs(list) do
+			if lightsOut or dimmed then
+				break
+			end
+			setOn(item.E, false)
+			Sounds.Play("LightZap", item.E.Part, {Volume = 0.35, PlaybackSpeed = 0.7})
+			task.wait(step)
+		end
+		task.wait(0.9)
+		if not lightsOut then
+			for _, item in ipairs(list) do
+				if not haunted[item.E] then
+					setOn(item.E, true)
+				end
+			end
+		end
+	end)
+	return true
+end
+
 function StoreService.SetDim(on, soft)
 	dimmed = on == true
 	softDim = on == true and soft == true
-	for _, e in ipairs(storeLights()) do
-		e.Light.Brightness = if on then e.Brightness * 0.5 else e.Brightness
-	end
+	applyBrightness()
 	lamp.Color = if on then Color3.fromRGB(120, 115, 100) else lampBaseColor
 end
 
@@ -431,6 +518,7 @@ local function setDoor(name, open)
 	if info.Door:GetAttribute("Open") ~= open and info.Ready then
 		Sounds.Play(if open then "DoorOpen" else "DoorClose", info.Door)
 	end
+	info.Door:SetAttribute("ClosedCF", info.Closed) -- el cliente la sacude desde aqui durante un asedio
 	info.Door:SetAttribute("Open", open)
 	-- Abierta no choca con nadie; cerrada cierra el paso
 	info.Door.CanCollide = not open
@@ -456,7 +544,13 @@ function StoreService.SetupDoors()
 			prompt.RequiresLineOfSight = false
 			prompt.Parent = d
 			doorInfo[room.Name] = {Door = d, Closed = closed, Opened = opened, Prompt = prompt}
-			prompt.Triggered:Connect(function()
+			prompt.Triggered:Connect(function(player)
+				-- Sitiada: solo se aguanta. Recien reventada: no cierra. Un espectador no toca puertas.
+				local char = player.Character
+				local root = char and char:FindFirstChild("HumanoidRootPart")
+				if d:GetAttribute("Siege") or d:GetAttribute("Broken") or not root or root.Anchored then
+					return
+				end
 				setDoor(room.Name, not d:GetAttribute("Open"))
 			end)
 			setDoor(room.Name, true)
@@ -474,6 +568,31 @@ end
 -- Abre o cierra la puerta de un cuarto ("Bodega" | "Cooler") como si la hubiera movido alguien
 function StoreService.SetDoor(roomName, open)
 	setDoor(roomName, open == true)
+end
+
+-- La revientan desde afuera: se abre de golpe y por unos segundos no se puede volver a cerrar
+function StoreService.BreakDoor(roomName, seconds)
+	local info = doorInfo[roomName]
+	if not info then
+		return
+	end
+	Sounds.Play("DoorBurst", info.Door, {Volume = 1})
+	info.Door:SetAttribute("Broken", true)
+	setDoor(roomName, true)
+	info.Prompt.ActionText = "Jammed"
+	task.delay(seconds or 6, function()
+		info.Door:SetAttribute("Broken", nil)
+		info.Prompt.ActionText = if info.Door:GetAttribute("Open") then "Close" else "Open"
+	end)
+end
+
+function StoreService.DoorPart(roomName)
+	local info = doorInfo[roomName]
+	return info and info.Door
+end
+
+function StoreService.ShopCenter()
+	return shopZone.Position
 end
 
 function StoreService.IsDoorOpen(roomName)
@@ -496,6 +615,15 @@ function StoreService.RegionOf(pos, margin)
 	for _, room in ipairs(rooms:GetChildren()) do
 		if inside(room.Zone, pos, margin) then
 			return room.Name
+		end
+		-- La franja entre la puerta y la zona tambien es adentro: pegado a la puerta del cuarto frio lo atrapaban a traves de ella
+		local door = room:FindFirstChild("DoorPoint")
+		if door then
+			local inward = if room.Zone.Position.X < door.Position.X then -1 else 1
+			local deep = (pos.X - door.Position.X) * inward
+			if deep > 0.2 and deep < 2 and math.abs(pos.Z - door.Position.Z) < 3.6 then
+				return room.Name
+			end
 		end
 	end
 	return nil

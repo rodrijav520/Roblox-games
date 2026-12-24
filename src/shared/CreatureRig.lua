@@ -1,0 +1,702 @@
+-- CreatureRig (ModuleScript)
+-- Lugar en Studio: ReplicatedStorage > Shared > CreatureRig
+-- Las criaturas propias (monstruos y mascotas modelados en Blender, ver tools/monsters). Viven en
+-- ReplicatedStorage.Assets.Creatures.<Nombre>: una pieza por hueso con el atributo At (donde esta su articulacion respecto de la
+-- del padre) y un Motor6D con el mismo nombre. No usan Humanoid ni animaciones grabadas: todo se calcula aqui.
+--
+-- Como se mueven:
+--   * Cada pata planta su punta en un punto del piso y se queda ahi. Cuando el cuerpo se aleja da un paso (sube, avanza y cae),
+--     y nunca al mismo tiempo que la del otro grupo. Por eso no patinan, vayan a la velocidad que vayan.
+--   * Codos y rodillas salen de cinematica inversa de dos huesos.
+--   * Los brazos que cuelgan siguen al cuerpo con retraso.
+--
+-- El servidor solo dice DONDE esta y en que postura (CreatureRig.Pose: raiz suave con AlignPosition y unos pocos atributos).
+-- Cada cliente lo anima a los cuadros de su pantalla (CreatureClient llama a CreatureRig.Animate). En un ViewportFrame o en el
+-- modo edicion no hay motores: Animate coloca las piezas directamente.
+--
+-- Posturas (0 a 1): Crouch, Crawl, Prone, Cower (se tapa la cara), Reach (brazos hacia arriba), Air, StepL, StepR,
+--   Push (empuja una puerta), Peek (-1 a 1: se asoma de lado). Ademas Agitation, Frozen, Look (punto del mundo), Nod, Tilt.
+
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
+
+local CreatureRig = {}
+
+local ZERO = Vector3.zero
+local ID = CFrame.identity
+local rad, sin, cos, clamp, exp = math.rad, math.sin, math.cos, math.clamp, math.exp
+
+local function V(x, y, z)
+	return Vector3.new(x, y, z)
+end
+
+local function A(x, y, z)
+	return CFrame.Angles(x or 0, y or 0, z or 0)
+end
+
+local function flat(v)
+	return Vector3.new(v.X, 0, v.Z)
+end
+
+---------------------------------------------------------------------
+-- Extremidades. Home = donde descansa la punta (muneca o tobillo) respecto de los pies; Pole = hacia donde se dobla.
+-- Free = no pisa: cuelga y sigue al cuerpo con retraso. Group = las del mismo grupo dan el paso juntas.
+---------------------------------------------------------------------
+local function pair(list, upper, lower, tip, o)
+	for _, side in ipairs({"Left", "Right"}) do
+		local s = if side == "Left" then -1 else 1
+		local h, p = o.Home, o.Pole
+		table.insert(list, {
+			Upper = side .. upper, Lower = side .. lower, End = tip and (side .. tip), Side = s,
+			Home = V(h.X * s, h.Y, h.Z), Pole = V(p.X * s, p.Y, p.Z), Sign = o.Sign or 1,
+			Group = if s < 0 then o.Group else 1 - o.Group, Stride = o.Stride or 1.6, Lift = o.Lift or 0.6,
+			StepTime = o.StepTime or 0.24, Free = o.Free, Swing = o.Swing or 0, Kind = o.Kind, Hand = o.Hand,
+		})
+	end
+	return list
+end
+
+local SPECS = {}
+
+-- Tall Tomas: camina erguido arrastrando los dedos; cuando corre baja a cuatro patas; al abalanzarse abre los brazos
+SPECS.Tomas = {
+	Height = 8.6, Hip = 3.92, Eye = V(0, 6.75, -2.2),
+	Limbs = pair(pair({}, "UpperArm", "LowerArm", "Hand", {
+		Home = V(2.35, 1.95, -1.9), Pole = V(1, 0.35, 0.75), Sign = -1, Group = 0, Free = 6, Swing = 1.3, Kind = "arm", Hand = 0.35,
+		Stride = 2.6, Lift = 1.1,
+	}), "UpperLeg", "LowerLeg", "Foot", {
+		Home = V(0.72, 0.15, 0), Pole = V(0.25, 0, -1), Group = 1, Stride = 1.9, Lift = 0.75, StepTime = 0.27, Kind = "leg",
+	}),
+	Body = function(rig, c)
+		local T, w, t = c.T, c.W, c.Time
+		local rush = clamp((c.Speed - 10) / 4, 0, 1) * (1 - w.Reach) * (1 - w.Cower)
+		c.Quad = math.max(rush, w.Crawl)
+		local low = w.Crouch * 0.95 + c.Quad * 1.05 + w.Cower * 0.9 + w.Prone * 3
+		local breathe = sin(t * 1.7) * 0.04
+		local sway = sin(c.Phase) * 0.07 * c.Moving
+		T.LowerTorso = CFrame.new(sway * 1.6, -low + breathe + math.abs(cos(c.Phase)) * 0.12 * c.Moving, 0) * A(-0.12 - c.Quad * 0.35 - w.Prone * 1.1, sway, sway)
+		local lean = 0.34 + c.Moving * 0.12 + c.Agit * 0.08 + w.Crouch * 0.35 + c.Quad * 0.45 + w.Cower * 0.3 - w.Reach * 0.4 + w.Push * 0.1
+		T.UpperTorso = A(-lean + breathe * 0.8, -sway * 1.4 + c.Peek * -0.25, -sway + c.Peek * 0.4)
+		-- La cabeza cuelga y se ladea a tirones
+		local tic = c.Tic
+		T.Head = A(lean * 0.55 + c.Quad * 0.35 + c.LookP * 0.8 + c.Nod + tic.X, c.LookY * 0.75 + tic.Y, c.Tilt * 0.9 + tic.Z + sin(t * 0.9) * 0.05)
+	end,
+}
+
+-- Peekaboo Pete: cuello de cuatro vertebras. Se mueve a saltos de imagen, como muneco animado cuadro por cuadro
+SPECS.Pete = {
+	Height = 8.9, Hip = 3.4, Eye = V(0, 7.6, -1), Stutter = 1 / 12, Neck = {"Neck1", "Neck2", "Neck3", "Neck4"},
+	Limbs = pair(pair({}, "UpperArm", "LowerArm", "Hand", {
+		Home = V(1.15, 1.75, -0.35), Pole = V(0.5, 0, 1), Sign = -1, Group = 0, Free = 7, Swing = 0.8, Kind = "arm", Hand = 0.15,
+	}), "UpperLeg", "LowerLeg", "Foot", {
+		Home = V(0.42, 0.145, 0), Pole = V(0.12, 0, -1), Group = 1, Stride = 1.35, Lift = 0.5, StepTime = 0.2, Kind = "leg",
+	}),
+	Body = function(rig, c)
+		local T, w, t = c.T, c.W, c.Time
+		local held = c.Held -- postura con la que se quedo congelado: 1 se tapa la cara, 2 extiende las manos, 3 cabeza de lado, 4 agachado
+		local crouch = math.max(w.Crouch, held[4] * 0.85)
+		c.Quad = w.Crawl
+		local low = crouch * 1.25 + w.Crawl * 1.5 + w.Cower * 0.8 + w.Prone * 2.6
+		local sway = sin(c.Phase) * 0.06 * c.Moving
+		local peek = c.Peek
+		T.LowerTorso = CFrame.new(sway + peek * 0.25, -low - 0.1 + sin(t * 1.3) * 0.02, 0) * A(-0.05 - w.Crawl * 0.7 - w.Prone * 1.2, 0, sway)
+		local lean = 0.16 + c.Moving * 0.16 + crouch * 0.5 + w.Crawl * 0.5 + held[2] * 0.22 - w.Reach * 0.3
+		T.UpperTorso = A(-lean, sway * -1.5, -sway - peek * 0.42)
+		-- Cuello en S; al asomarse o ladearse se dobla como una rama
+		local side = c.Tilt * 0.8 + held[3] * 1.25 * rig.HeldSign + c.Tic.Z
+		local fwd = {0.42, 0.22, -0.16, -0.3}
+		for i, name in ipairs(rig.Spec.Neck) do
+			local roll = side * 0.2 - peek * 0.4
+			T[name] = A(-fwd[i] * (1 + crouch * 0.5) - held[4] * 0.12 + lean * (if i > 2 then 0.45 else 0) + sin(t * 0.8 + i) * 0.02, c.LookY * 0.16, roll)
+		end
+		T.Head = A(c.LookP * 0.9 + c.Nod + c.Tic.X + w.Crawl * 0.5 - 0.05, c.LookY * 0.4 + c.Tic.Y, side * 0.45 + peek * 0.55)
+	end,
+}
+
+-- Creaky Carla: seis patas; el cuerpo va colgado entre ellas y la mascara roza el piso
+SPECS.Carla = {
+	Height = 5.2, Hip = 2.75, Eye = V(0, 2.6, -2.4), NoCrawl = true,
+	Limbs = pair(pair(pair({}, "UpperArm", "LowerArm", "HandArm", {
+		Home = V(2.0, 0.42, -3.1), Pole = V(0.75, 1, 0.1), Sign = -1, Group = 0, Stride = 1.9, Lift = 0.85, StepTime = 0.17, Kind = "arm", Hand = 1.15,
+	}), "UpperMid", "LowerMid", nil, {
+		Home = V(2.9, 0, -0.7), Pole = V(0.8, 1, 0), Sign = -1, Group = 1, Stride = 1.9, Lift = 0.8, StepTime = 0.17, Kind = "leg",
+	}), "UpperLeg", "LowerLeg", nil, {
+		Home = V(2.35, 0, 2.3), Pole = V(0.75, 1, 0.3), Sign = -1, Group = 0, Stride = 1.9, Lift = 0.8, StepTime = 0.17, Kind = "leg",
+	}),
+	Body = function(rig, c)
+		local T, w, t = c.T, c.W, c.Time
+		local listen = (1 - c.Moving) * (1 - w.Push) * (1 - w.Prone)
+		local up = listen * 0.55 * c.Alert + w.Push * 1.1
+		local low = w.Prone * 1.8 + w.Crouch * 0.5 + w.Cower * 0.9
+		local bob = sin(c.Phase * 2) * 0.09 * c.Moving + sin(t * 1.4) * 0.05
+		T.LowerTorso = CFrame.new(sin(c.Phase) * 0.1 * c.Moving, up - low + bob, 0) * A(w.Push * 0.95 + listen * 0.12 * c.Alert, sin(c.Phase) * 0.07 * c.Moving, sin(c.Phase) * 0.06 * c.Moving + c.Peek * -0.3)
+		T.UpperTorso = A(sin(t * 1.1) * 0.03, c.LookY * 0.2, 0)
+		T.Neck1 = A(0.1 - w.Push * 0.35 + listen * 0.1, c.LookY * 0.35 + c.Tic.Y, c.Tilt * 0.35)
+		T.Head = A(-w.Push * 0.35 + c.Nod + c.Tic.X + sin(c.Phase * 2) * 0.05 * c.Moving, c.LookY * 0.3 + c.Tic.Y, c.Tilt * 1.1 + c.Tic.Z)
+	end,
+}
+
+-- Mascotas: cuatro patas en diagonal, cola, cabeza que mira al dueno y se sientan al rato de estar quietas (W.Sit)
+local function petSpec(o)
+	local k = o.K
+	return {
+		Height = 2.2 * k, Hip = o.Hip, Pet = true, Eye = V(0, o.Hip, -1.2 * k),
+		Limbs = pair(pair({}, "UpperFore", "LowerFore", "PawFore", {
+			Home = V(o.X, o.Ankle, -o.Front), Pole = V(0, 0, 1), Sign = -1, Group = 0, Stride = o.Stride, Lift = o.Lift, StepTime = o.StepTime, Kind = "leg",
+		}), "UpperHind", "LowerHind", "PawHind", {
+			Home = V(o.X, o.Ankle, o.Back), Pole = V(0, 0, -1), Group = 1, Stride = o.Stride, Lift = o.Lift, StepTime = o.StepTime, Kind = "leg", Hind = true,
+		}),
+		Body = function(rig, c)
+			local T, t = c.T, c.Time
+			local sit, m = c.Sit, c.Moving
+			local bob = math.abs(sin(c.Phase)) * o.Bob * m
+			T.LowerTorso = CFrame.new(0, bob - sit * o.SitDrop, sit * o.SitBack) * A(sit * o.SitPitch + sin(c.Phase * 2) * 0.03 * m, sin(c.Phase) * 0.05 * m, 0)
+			T.UpperTorso = A(-sit * 0.12 + sin(t * 2.2) * 0.012, -sin(c.Phase) * 0.06 * m, 0)
+			local pant = sin(t * (if m > 0.3 then 9 else 5)) * o.Pant
+			T.Neck1 = A(-sit * o.SitPitch * 0.45 + c.LookP * 0.4 - m * 0.12 + sin(c.Phase * 2) * 0.05 * m, c.LookY * 0.45, 0)
+			T.Head = A(-sit * o.SitPitch * 0.4 + c.LookP * 0.5 + pant + c.Nod, c.LookY * 0.5, c.Tilt)
+			local wag = sin(t * o.WagSpeed) * (o.Wag * (1 - m * 0.5) * (0.35 + 0.65 * c.Happy))
+			for i = 1, o.Tail do
+				T["Tail" .. i] = A(o.TailUp[i] - sit * (if i == 1 then o.SitTail else 0), wag * (0.6 + i * 0.25) + sin(t * 1.3 + i) * 0.06, 0)
+			end
+		end,
+	}
+end
+SPECS.Dog = petSpec({K = 1, Hip = 1.62, X = 0.3, Front = 0.72, Back = 0.78, Ankle = 0.2, Stride = 0.62, Lift = 0.28, StepTime = 0.13, Bob = 0.07,
+	SitDrop = 0.62, SitBack = 0.1, SitPitch = 0.62, Pant = 0.03, WagSpeed = 13, Wag = 0.55, Tail = 2, TailUp = {0.35, 0.3}, SitTail = 0.75})
+SPECS.Cat = petSpec({K = 0.7, Hip = 1.08, X = 0.17, Front = 0.52, Back = 0.52, Ankle = 0.13, Stride = 0.42, Lift = 0.17, StepTime = 0.12, Bob = 0.03,
+	SitDrop = 0.42, SitBack = 0.05, SitPitch = 0.72, Pant = 0.006, WagSpeed = 2.1, Wag = 0.4, Tail = 3, TailUp = {0.75, 0.3, -0.35}, SitTail = 0.9})
+CreatureRig.Specs = SPECS
+
+function CreatureRig.Asset(name)
+	local assets = ReplicatedStorage:FindFirstChild("Assets")
+	local folder = assets and assets:FindFirstChild("Creatures")
+	local model = folder and folder:FindFirstChild(name)
+	return if model and model:IsA("Model") and model:FindFirstChild("HumanoidRootPart") then model else nil
+end
+
+---------------------------------------------------------------------
+-- Armado: lee las articulaciones de un modelo (recien clonado o llegado del servidor)
+---------------------------------------------------------------------
+local function readRig(model, name)
+	local rig = {
+		Model = model, Mode = "creature", Name = name, Spec = SPECS[name], Root = model:FindFirstChild("HumanoidRootPart"),
+		Joints = {}, Order = {}, Parts = {}, Loose = {}, Scale = 1,
+		Now = {}, State = {}, Plants = {}, Phase = 0, Vel = ZERO, TicV = ZERO, HeldSign = 1, Held = {0, 0, 0, 0}, HeldGoal = 0,
+		Look = {0, 0}, Clock = 0, Acc = 0, T = {}, World = {},
+	}
+	local ok, scale = pcall(model.GetScale, model)
+	rig.Scale = if ok then scale else 1
+	for _, d in ipairs(model:GetDescendants()) do
+		if d:IsA("BasePart") and d ~= rig.Root then
+			table.insert(rig.Parts, {Part = d, BaseTransparency = d.Transparency})
+			local at = d:GetAttribute("At")
+			if at then
+				rig.Joints[d.Name] = {
+					Name = d.Name, Part = d, Parent = d:GetAttribute("Parent"), At = at * rig.Scale,
+					Offset = (d:GetAttribute("Offset") or ID), Motor = d:FindFirstChildOfClass("Motor6D"),
+				}
+			end
+		end
+	end
+	-- El desplazamiento de cada pieza respecto de su articulacion se guardo sin escalar
+	for _, j in pairs(rig.Joints) do
+		if rig.Scale ~= 1 then
+			j.Offset = j.Offset.Rotation + j.Offset.Position * rig.Scale
+		end
+	end
+	local done = {}
+	local function visit(name_)
+		local j = rig.Joints[name_]
+		if not j or done[name_] then
+			return
+		end
+		if j.Parent and rig.Joints[j.Parent] then
+			visit(j.Parent)
+		end
+		done[name_] = true
+		table.insert(rig.Order, j)
+	end
+	for name_ in pairs(rig.Joints) do
+		visit(name_)
+	end
+	local isLimb = {}
+	rig.Limbs = {}
+	for _, l in ipairs(rig.Spec.Limbs) do
+		if rig.Joints[l.Upper] and rig.Joints[l.Lower] then
+			local tip = l.End and rig.Joints[l.End]
+			local lower = rig.Joints[l.Lower]
+			local limb = {
+				Def = l, L1 = lower.At.Magnitude,
+				L2 = if tip then tip.At.Magnitude else (lower.Part:GetAttribute("Reach") or 3.5) * rig.Scale,
+			}
+			table.insert(rig.Limbs, limb)
+			isLimb[l.Upper], isLimb[l.Lower] = true, true
+			if l.End then
+				isLimb[l.End] = true
+			end
+		end
+	end
+	rig.BodyOrder = {}
+	for _, j in ipairs(rig.Order) do
+		if not isLimb[j.Name] then
+			table.insert(rig.BodyOrder, j)
+		end
+	end
+	rig.HeadPart = model:FindFirstChild("Head")
+	rig.Height = rig.Spec.Height * rig.Scale
+	rig.Eye = rig.Spec.Eye * rig.Scale
+	rig.Mouth = rig.Eye
+	rig.HeadY = rig.Eye.Y
+	return rig
+end
+CreatureRig.Read = readRig
+
+-- Clona la criatura. Devuelve (model, rig) o nil si el place no la trae.
+function CreatureRig.Build(name, opts)
+	local asset = CreatureRig.Asset(name)
+	if not asset then
+		return nil
+	end
+	opts = opts or {}
+	local model = asset:Clone()
+	model.Name = opts.Name or name
+	if opts.Scale and opts.Scale ~= 1 then
+		model:ScaleTo(model:GetScale() * opts.Scale)
+	end
+	model:SetAttribute("Creature", name)
+	model.PrimaryPart = model:FindFirstChild("HumanoidRootPart")
+	local rig = readRig(model, name)
+	return model, rig
+end
+
+---------------------------------------------------------------------
+-- Servidor: donde esta y en que postura
+---------------------------------------------------------------------
+local ROOT_UP = 3 -- la raiz va 3 studs (sin escalar) sobre los pies
+
+local function setupPhysics(rig)
+	local root = rig.Root
+	root.Anchored = false
+	local att = Instance.new("Attachment")
+	att.Name = "GoalAttachment"
+	att.Parent = root
+	local ap = Instance.new("AlignPosition")
+	ap.Mode = Enum.PositionAlignmentMode.OneAttachment
+	ap.Attachment0 = att
+	ap.ApplyAtCenterOfMass = true
+	ap.RigidityEnabled = false
+	ap.MaxForce = math.huge
+	ap.MaxVelocity = math.huge
+	ap.Responsiveness = 60
+	ap.Position = root.Position
+	ap.Parent = root
+	local ao = Instance.new("AlignOrientation")
+	ao.Mode = Enum.OrientationAlignmentMode.OneAttachment
+	ao.Attachment0 = att
+	ao.RigidityEnabled = false
+	ao.MaxTorque = math.huge
+	ao.MaxAngularVelocity = math.huge
+	ao.Responsiveness = 45
+	ao.CFrame = root.CFrame
+	ao.Parent = root
+	rig.AlignPos, rig.AlignOri = ap, ao
+	root:SetNetworkOwner(nil)
+end
+
+local function placeRoot(rig, goal)
+	local root = rig.Root
+	if not rig.AlignPos then
+		root.CFrame = goal
+		setupPhysics(rig)
+		return
+	end
+	if (goal.Position - root.Position).Magnitude > 6 then
+		root.CFrame = goal
+		root.AssemblyLinearVelocity = ZERO
+		root.AssemblyAngularVelocity = ZERO
+	end
+	rig.AlignPos.Position = goal.Position
+	rig.AlignOri.CFrame = goal.Rotation
+end
+
+local function r2(v)
+	return math.floor((v or 0) * 20 + 0.5) / 20
+end
+
+local function publish(rig, name, value)
+	local sent = rig.Sent
+	if sent[name] ~= value then
+		sent[name] = value
+		rig.Model:SetAttribute(name, value)
+	end
+end
+
+-- root = CFrame de los pies. En el workspace mueve la raiz y publica la postura; en otro lado lo dibuja aqui mismo.
+function CreatureRig.Pose(rig, root, state)
+	local st = state or {}
+	if not rig.Model:IsDescendantOf(workspace) then
+		rig.State = st
+		CreatureRig.Animate(rig, 1 / 30, root, st, true)
+		return
+	end
+	if RunService:IsClient() and not RunService:IsServer() then
+		-- Escena local (cinematica): se dibuja aqui, sin red
+		rig.Root.Anchored = true
+		rig.Root.CFrame = root * CFrame.new(0, ROOT_UP * rig.Scale, 0)
+		rig.Model:SetAttribute("Local", true)
+		local now = os.clock()
+		CreatureRig.Animate(rig, clamp(now - (rig.LastPose or now), 0, 0.1), root, st, true)
+		rig.LastPose = now
+		return
+	end
+	rig.Sent = rig.Sent or {}
+	placeRoot(rig, root * CFrame.new(0, ROOT_UP * rig.Scale, 0))
+	local now = os.clock()
+	if now < (rig.NextSend or 0) then
+		return
+	end
+	rig.NextSend = now + 1 / 15
+	publish(rig, "PoseA", V(r2(st.Crouch), r2(st.Crawl), r2(st.Prone)))
+	publish(rig, "PoseB", V(r2(st.Cower), r2(st.Reach), r2(st.Air)))
+	publish(rig, "PoseC", V(r2(st.StepL), r2(st.StepR), r2(st.Peek)))
+	publish(rig, "PoseD", V(r2(st.Push), r2(st.Agitation), if st.Frozen then 1 else 0))
+	publish(rig, "PoseE", V(r2(st.Nod), r2(st.Tilt), if st.Lit then 1 else 0))
+	local look = st.LookAt
+	publish(rig, "LookAt", if look then V(math.floor(look.X * 4) / 4, math.floor(look.Y * 4) / 4, math.floor(look.Z * 4) / 4) else nil)
+end
+
+-- Lo contrario: los atributos que llegaron, en una tabla de estado
+function CreatureRig.ReadState(model, out)
+	local a, b, c, d, e = model:GetAttribute("PoseA") or ZERO, model:GetAttribute("PoseB") or ZERO, model:GetAttribute("PoseC") or ZERO,
+		model:GetAttribute("PoseD") or ZERO, model:GetAttribute("PoseE") or ZERO
+	out.Crouch, out.Crawl, out.Prone = a.X, a.Y, a.Z
+	out.Cower, out.Reach, out.Air = b.X, b.Y, b.Z
+	out.StepL, out.StepR, out.Peek = c.X, c.Y, c.Z
+	out.Push, out.Agitation, out.Frozen = d.X, d.Y, d.Z > 0.5
+	out.Nod, out.Tilt, out.Lit = e.X, e.Y, e.Z > 0.5
+	out.LookAt = model:GetAttribute("LookAt")
+	return out
+end
+
+---------------------------------------------------------------------
+-- Cinematica inversa de dos huesos. Devuelve los giros en el mundo: el hueso apunta a -Y y se dobla alrededor de X.
+---------------------------------------------------------------------
+local function solve(shoulder, target, l1, l2, pole, sign)
+	local d = target - shoulder
+	local dist = clamp(d.Magnitude, math.abs(l1 - l2) + 0.05, l1 + l2 - 0.02)
+	local dir = if d.Magnitude > 0.01 then d.Unit else V(0, -1, 0)
+	local n = dir:Cross(pole)
+	if n.Magnitude < 0.02 then
+		n = dir:Cross(V(0.3, 0.2, 1))
+	end
+	n = n.Unit
+	local toPole = n:Cross(dir)
+	local ca = clamp((l1 * l1 + dist * dist - l2 * l2) / (2 * l1 * dist), -1, 1)
+	local up = dir * ca + toPole * math.sqrt(1 - ca * ca)
+	local low = (shoulder + dir * dist - (shoulder + up * l1)).Unit
+	local x = n * sign
+	return CFrame.fromMatrix(ZERO, x, -up), CFrame.fromMatrix(ZERO, x, -low), low
+end
+
+local POSE_KEYS = {"Crouch", "Crawl", "Prone", "Cower", "Reach", "Air", "StepL", "StepR", "Push"}
+
+-- Un tiron corto de la cabeza cada tanto
+local function twitch(rig, dt, amount)
+	rig.NextTic = (rig.NextTic or 1) - dt
+	if rig.NextTic <= 0 then
+		rig.NextTic = 0.5 + math.random() * 2.4
+		rig.TicLeft = 0.07 + math.random() * 0.12
+		rig.TicGoal = V((math.random() - 0.5) * 0.5, (math.random() - 0.5) * 0.9, (math.random() - 0.5) * 1.1) * amount
+	end
+	rig.TicLeft = (rig.TicLeft or 0) - dt
+	local goal = if rig.TicLeft > 0 then rig.TicGoal else ZERO
+	rig.TicV = rig.TicV:Lerp(goal, 1 - exp(-dt * 40))
+	return rig.TicV
+end
+
+local function footholds(rig, dt, root, c, still)
+	local spec, k = rig.Spec, rig.Scale
+	local vel = rig.Vel
+	local busy = {[0] = false, [1] = false}
+	for _, limb in ipairs(rig.Limbs) do
+		local p = rig.Plants[limb]
+		if p and p.Step then
+			busy[limb.Def.Group] = true
+		end
+	end
+	for _, limb in ipairs(rig.Limbs) do
+		local def = limb.Def
+		local home = def.Home
+		local free = def.Free ~= nil and c.Quad < 0.5
+		if def.Kind == "arm" and def.Free and not free then
+			home = V(home.X * 0.85, 0.75, -3.6) -- a cuatro patas las manos caen adelante
+		end
+		local p = rig.Plants[limb]
+		if free then
+			-- Cuelga: sigue al cuerpo con retraso y se mece al reves de la pierna de su lado
+			local swing = sin(c.Phase + (if def.Group == 0 then 0 else math.pi)) * def.Swing * c.Moving
+			local goal = root:PointToWorldSpace((home + V(0, math.abs(swing) * 0.18, swing)) * k)
+			if not p or p.Step or still or (p.At - goal).Magnitude > 5 * k then
+				p = {At = goal, Free = true}
+			else
+				p.At = p.At:Lerp(goal, 1 - exp(-dt * def.Free))
+				p.Free = true
+			end
+			rig.Plants[limb] = p
+		else
+			local ideal = root:PointToWorldSpace(home * k)
+			local lead = flat(vel) * (def.StepTime * 0.9)
+			lead = if lead.Magnitude > def.Stride * k then lead.Unit * def.Stride * k else lead
+			if not p or p.Free or still or (p.At - ideal).Magnitude > 7 * k then
+				p = {At = ideal}
+				rig.Plants[limb] = p
+			end
+			if p.Step then
+				p.Step += dt / math.max(0.07, def.StepTime * clamp(1.25 - c.Speed * 0.03, 0.55, 1.1))
+				local goal = ideal + lead
+				local a = math.min(1, p.Step)
+				local e = a * a * (3 - 2 * a)
+				p.At = p.From:Lerp(goal, e) + V(0, sin(a * math.pi) * def.Lift * k, 0)
+				if a >= 1 then
+					p.At = goal
+					p.Step = nil
+					rig.Landed = (rig.Landed or 0) + 1
+				end
+			else
+				local off = (flat(p.At) - flat(ideal)).Magnitude
+				local other = busy[1 - def.Group]
+				local limit = def.Stride * k * (if c.Moving > 0.2 then 0.62 else 0.3)
+				if off > limit and (not other or off > limit * 2.4) then
+					p.Step, p.From = 0, p.At
+					busy[def.Group] = true
+				end
+			end
+		end
+	end
+end
+
+---------------------------------------------------------------------
+-- Un cuadro de animacion. root = CFrame de los pies; direct = coloca las piezas (sin motores)
+---------------------------------------------------------------------
+function CreatureRig.Animate(rig, dt, root, state, direct)
+	local spec = rig.Spec
+	-- Cuadro por cuadro (Pete): entre imagen e imagen todo el cuerpo se queda clavado donde estaba
+	local real = root
+	if spec.Stutter and not direct then
+		rig.Acc += dt
+		if rig.HeldRoot and rig.Acc < spec.Stutter and (rig.HeldRoot.Position - root.Position).Magnitude < 4 then
+			if state.Frozen ~= true or rig.HeldGoal ~= 0 then
+				local fix = root:Inverse() * rig.HeldRoot
+				local j = rig.Joints.LowerTorso
+				if j.Motor then
+					j.Motor.Transform = CFrame.new(-j.At) * fix * CFrame.new(j.At) * rig.T.LowerTorso
+				end
+				return
+			end
+		end
+		dt = math.max(dt, rig.Acc)
+		rig.Acc = 0
+		rig.HeldRoot = root
+	end
+	rig.Clock += dt
+	local frozen = state.Frozen == true
+	local k = rig.Scale
+
+	-- Posturas suavizadas
+	local W = rig.Now
+	local soft = 1 - exp(-dt * (if direct then 200 else 11))
+	for _, key in ipairs(POSE_KEYS) do
+		local goal = clamp(state[key] or 0, 0, 1)
+		if spec.NoCrawl and key == "Crawl" then
+			goal = 0
+		end
+		W[key] = (W[key] or goal) + (goal - (W[key] or goal)) * soft
+	end
+	rig.PeekNow = (rig.PeekNow or 0) + ((state.Peek or 0) - (rig.PeekNow or 0)) * soft
+	rig.TiltNow = (rig.TiltNow or 0) + ((state.Tilt or 0) - (rig.TiltNow or 0)) * soft
+	rig.NodNow = (rig.NodNow or 0) + ((state.Nod or 0) - (rig.NodNow or 0)) * soft
+	rig.SitNow = (rig.SitNow or 0) + ((state.Sit or 0) - (rig.SitNow or 0)) * (1 - exp(-dt * 5))
+	rig.AgitNow = (rig.AgitNow or 0) + ((state.Agitation or 0) - (rig.AgitNow or 0)) * (1 - exp(-dt * 6))
+
+	-- Velocidad real de la raiz
+	local last = rig.LastRoot or root
+	local moved = root.Position - last.Position
+	rig.LastRoot = root
+	if moved.Magnitude < 4 * k then
+		rig.Vel = rig.Vel:Lerp(moved / math.max(dt, 1 / 240), 1 - exp(-dt * 10))
+	end
+	local speed = if direct and state.Speed then state.Speed else flat(rig.Vel).Magnitude
+	local moving = clamp(speed / (2.2 * k), 0, 1)
+	rig.Phase = (rig.Phase + speed * dt / (spec.Limbs[#spec.Limbs].Stride * 2 * k) * math.pi * 2) % (math.pi * 2)
+
+	-- Congelado (Pete): elige una postura quieta y no respira
+	if spec.Neck then
+		if frozen and rig.HeldGoal == 0 then
+			local near = state.LookAt and (state.LookAt - root.Position).Magnitude < 9
+			rig.HeldGoal = if near then 2 else math.random(1, 4)
+			rig.HeldSign = if math.random() < 0.5 then -1 else 1
+		elseif not frozen then
+			rig.HeldGoal = 0
+		end
+		for i = 1, 4 do
+			rig.Held[i] += ((if rig.HeldGoal == i then 1 else 0) - rig.Held[i]) * (1 - exp(-dt * 16))
+		end
+	end
+
+	-- Hacia donde mira
+	local yaw, pitch = 0, 0
+	if state.LookAt then
+		local rel = root:PointToObjectSpace(state.LookAt) - V(0, rig.HeadY, 0)
+		local f = math.sqrt(rel.X * rel.X + rel.Z * rel.Z)
+		if f > 0.1 then
+			yaw = clamp(math.atan2(-rel.X, -rel.Z), -1.7, 1.7)
+			pitch = clamp(math.atan2(rel.Y, f), -0.8, 0.7)
+		end
+	end
+	local lk = 1 - exp(-dt * (if frozen then 14 else 6))
+	rig.Look[1] += (yaw - rig.Look[1]) * lk
+	rig.Look[2] += (pitch - rig.Look[2]) * lk
+
+	local T, World = rig.T, rig.World
+	table.clear(T)
+	local c = {
+		T = T, W = W, Time = if frozen then 0 else rig.Clock, Speed = speed / k, Moving = moving, Phase = rig.Phase, Quad = 0,
+		Agit = rig.AgitNow, Peek = rig.PeekNow, Tilt = rig.TiltNow, Nod = rig.NodNow, Sit = rig.SitNow, LookY = rig.Look[1], LookP = rig.Look[2],
+		Tic = if frozen or spec.Pet then ZERO else twitch(rig, dt, 0.35 + rig.AgitNow * 0.65), Held = rig.Held,
+		Alert = 1, Happy = state.Happy or 0.5,
+	}
+	spec.Body(rig, c)
+
+	-- Cuerpo: articulaciones en orden (los padres primero)
+	for _, j in ipairs(rig.BodyOrder) do
+		local base = if j.Parent then World[j.Parent] else root
+		local t = T[j.Name]
+		if t then
+			if k ~= 1 then
+				t = t.Rotation + t.Position * k
+			end
+		else
+			t = ID
+		end
+		T[j.Name] = t
+		World[j.Name] = base * CFrame.new(j.At) * t
+	end
+
+	-- Patas y brazos
+	local upright = root.UpVector.Y > 0.6
+	local lifted = root.Position.Y - (rig.FloorY or 0)
+	local grounded = upright and (spec.Pet or math.abs(lifted) < 0.7) and W.Air < 0.5
+	footholds(rig, dt, root, c, not grounded or direct)
+	local head = World.Head
+	for _, limb in ipairs(rig.Limbs) do
+		local def = limb.Def
+		local s = def.Side
+		local target = rig.Plants[limb].At
+		local pole = root:VectorToWorldSpace(def.Pole)
+		local curl = def.Hand or 0 -- cuanto se dobla la mano hacia adelante
+		local function toward(point, w, bend)
+			if w > 0.005 then
+				target = target:Lerp(point, w)
+				if bend then
+					curl += (bend - curl) * w
+				end
+			end
+		end
+		local function at(x, y, z)
+			return root:PointToWorldSpace(V(x * s, y, z) * k)
+		end
+		if def.Kind == "arm" then
+			local t = rig.Clock
+			if rig.Name == "Carla" then
+				toward(at(1.1, 6.2 + sin(t * 9 + s) * 0.5, -2.7), W.Push, 0.2)
+				toward(at(0.9, 5.6, -2.2), W.Reach, 0)
+				toward(at(0.7, 1.6, -3.2), W.Cower, 0.4)
+			else
+				local tall = rig.Spec.Height
+				-- Abalanzarse: brazos abiertos hacia el jugador
+				local lunge = clamp((rig.AgitNow - 0.8) / 0.2, 0, 1) * (1 - W.Cower) * (1 - c.Quad) * (if rig.Name == "Tomas" then 1 else 0)
+				toward(at(2.7 + sin(t * 3 + s) * 0.25, 5.3 + cos(t * 2.3 + s) * 0.3, -3.6), lunge, 1.0)
+				toward(at(0.95, tall * 0.62 + sin(t * 7 + s * 1.4) * 0.35, -2.35), W.Push, 1.35)
+				toward(at(0.85, tall + 1.1, -0.9), W.Reach, 0)
+				if head then
+					toward(head * (V(0.42 * s, if rig.Name == "Pete" then 0.62 else 0.0, -1.15) * k), W.Cower, 1.5)
+					toward(head * (V(0.36 * s, 0.75, -1.2) * k), rig.Held[1], 1.45)
+				end
+				toward(at(0.75, 5.5, -3.4), rig.Held[2], 0.9)
+				toward(at(1.0, 0.9, -1.9), rig.Held[4] * 0.9, 0.9)
+				-- Asomado: la mano de ese lado se agarra del borde
+				local peek = math.abs(rig.PeekNow)
+				if peek > 0.01 and (if rig.PeekNow > 0 then s > 0 else s < 0) then
+					toward(at(1.5, tall * 0.6, -0.75), peek, 0.5)
+				end
+			end
+		else
+			local step = if s < 0 then W.StepL else W.StepR
+			if not spec.Pet then
+				toward(at(0.55, 2.7, -1.7), step * (if def.Upper:find("Leg") then 1 else 0))
+				toward(at(def.Home.X * s * 1.05, if rig.Name == "Carla" then 0.9 else 1.1, def.Home.Z + 0.6), W.Air)
+				toward(at(math.abs(def.Home.X), 0.35, 2.4), W.Prone * 0.9)
+			elseif def.Hind then
+				toward(at(math.abs(def.Home.X) * 1.45, def.Home.Y, def.Home.Z - 0.42), rig.SitNow)
+			end
+		end
+		local up = rig.Joints[def.Upper]
+		local low = rig.Joints[def.Lower]
+		local base = World[up.Parent] * CFrame.new(up.At)
+		local ru, rl, lowDir = solve(base.Position, target, limb.L1, limb.L2, pole, def.Sign)
+		T[def.Upper] = base.Rotation:Inverse() * ru
+		World[def.Upper] = ru + base.Position
+		local elbow = World[def.Upper] * CFrame.new(low.At)
+		T[def.Lower] = ru:Inverse() * rl
+		World[def.Lower] = rl + elbow.Position
+		if def.End then
+			local tip = rig.Joints[def.End]
+			local wrist = World[def.Lower] * CFrame.new(tip.At)
+			local rot
+			if def.Kind == "leg" then
+				rot = root.Rotation -- el pie siempre plano
+				local p = rig.Plants[limb]
+				if p.Step then
+					rot = rot * A(-sin(math.min(1, p.Step) * math.pi) * 0.6, 0, 0)
+				end
+			else
+				-- La mano sigue al antebrazo y se dobla hacia adelante: dedos en el piso, en la puerta o en la cara
+				local fwd = root.LookVector
+				local down = lowDir:Lerp(if curl > 0.6 then (fwd * 0.75 + (if c.W.Push > 0.4 or c.W.Cower > 0.4 or rig.Held[1] > 0.4 then root.UpVector * 0.9 else -root.UpVector * 0.25)) else fwd, clamp(curl, 0, 1))
+				down = if down.Magnitude > 0.05 then down.Unit else lowDir
+				local right = root.RightVector
+				local x = (right - down * right:Dot(down))
+				x = if x.Magnitude > 0.05 then x.Unit else World[def.Lower].RightVector
+				rot = CFrame.fromMatrix(ZERO, x, -down)
+			end
+			T[def.End] = rl:Inverse() * rot
+			World[def.End] = rot + wrist.Position
+		end
+	end
+
+	if direct then
+		for name, j in pairs(rig.Joints) do
+			if World[name] then
+				j.Part.CFrame = World[name] * j.Offset
+			end
+		end
+		rig.Model.WorldPivot = real
+	else
+		for name, j in pairs(rig.Joints) do
+			if j.Motor and T[name] then
+				j.Motor.Transform = T[name]
+			end
+		end
+	end
+end
+
+-- 0 = normal, 1 = invisible
+function CreatureRig.SetFade(rig, alpha)
+	for _, e in ipairs(rig.Parts) do
+		e.Part.Transparency = e.BaseTransparency + (1 - e.BaseTransparency) * alpha
+	end
+end
+
+CreatureRig.RootUp = ROOT_UP
+return CreatureRig

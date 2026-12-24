@@ -10,6 +10,7 @@
 -- El pivote queda en los pies (y = 0) y mira hacia -Z.
 
 local AvatarRig = require(script.Parent:WaitForChild("AvatarRig"))
+local CreatureRig = require(script.Parent:WaitForChild("CreatureRig"))
 
 local MrBagModel = {}
 
@@ -358,6 +359,19 @@ end
 
 -- seed: cada Tomas de piezas sale un poco distinto
 function MrBagModel.Build(seed)
+	-- La criatura de Blender (Assets.Creatures.Tomas) manda; el avatar y las piezas quedan de respaldo
+	local creature, creatureRig = CreatureRig.Build("Tomas", {Name = "MrBag"})
+	if creature then
+		local face = creature:FindFirstChild("Glow", true)
+		if face then
+			local light = Instance.new("PointLight")
+			light.Color = Color3.fromRGB(235, 235, 225)
+			light.Range, light.Brightness, light.Shadows = 7, 0.6, false
+			light.Parent = face
+			creatureRig.Glow, creatureRig.Face = light, face
+		end
+		return creature, creatureRig
+	end
 	local asset = findAsset()
 	if asset then
 		local isAvatar = asset:FindFirstChildOfClass("Humanoid") ~= nil and asset:FindFirstChild("HumanoidRootPart") ~= nil
@@ -379,6 +393,10 @@ end
 --        y las posturas de AvatarRig: Cower, Crouch, Crawl, Prone, Reach, StepL, StepR (0 a 1)
 function MrBagModel.Pose(rig, root, state)
 	state = state or {}
+	if rig.Mode == "creature" then
+		CreatureRig.Pose(rig, root, state)
+		return
+	end
 	if rig.Mode == "avatar" then
 		AvatarRig.Pose(rig, root, state)
 		return
@@ -486,6 +504,9 @@ function MrBagModel.SetFade(rig, alpha)
 end
 
 function MrBagModel.SetEyeGlow(rig, on)
+	if rig.Face then
+		rig.Face.Transparency = if on then 0 else 1
+	end
 	if rig.Glow then
 		rig.Glow.Enabled = on
 	end

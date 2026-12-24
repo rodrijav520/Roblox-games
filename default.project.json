@@ -55,6 +55,9 @@
         },
         "MonsterLook": {
           "$className": "RemoteEvent"
+        },
+        "DoorHold": {
+          "$className": "RemoteEvent"
         }
       }
     },

@@ -19,6 +19,7 @@
 -- porque ahi no hay fisica y las piezas se quedarian donde estaban.
 
 local AvatarRig = require(script.Parent:WaitForChild("AvatarRig"))
+local CreatureRig = require(script.Parent:WaitForChild("CreatureRig"))
 
 local SmilerModel = {}
 
@@ -506,6 +507,14 @@ end
 -- API
 ---------------------------------------------------------------------
 function SmilerModel.Build(preview)
+	local creature, creatureRig = CreatureRig.Build("Pete", {Name = "TheSmiler"})
+	if creature then
+		for _, e in ipairs(creatureRig.Parts) do
+			e.Eye = e.Part.Name == "Glow"
+		end
+		creatureRig.Preview = preview == true
+		return creature, creatureRig
+	end
 	local asset = findAsset()
 	if asset then
 		local ok, model, rig = pcall(buildAvatar, asset, preview)
@@ -524,6 +533,10 @@ end
 
 -- Donde esta la cabeza ahora (para ver si alguien lo mira)
 function SmilerModel.HeadPosition(rig)
+	if rig.Mode == "creature" then
+		-- En el servidor la criatura no se anima: su cabeza se calcula desde los pies
+		return (rig.Root.CFrame * CFrame.new(0, rig.Eye.Y - CreatureRig.RootUp, rig.Eye.Z)).Position
+	end
 	if rig.HeadPart and rig.HeadPart.Parent then
 		return rig.HeadPart.Position
 	end
@@ -538,6 +551,10 @@ local PASS_KEYS = {"Time", "Walk", "Speed", "Frozen", "Air", "LookAt", "Nod", "L
 
 function SmilerModel.Pose(rig, root, state)
 	state = state or {}
+	if rig.Mode == "creature" then
+		CreatureRig.Pose(rig, root, state)
+		return
+	end
 	if rig.Mode == "avatar" then
 		local st = rig.PoseState
 		if not st then

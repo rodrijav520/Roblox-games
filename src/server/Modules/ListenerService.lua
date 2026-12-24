@@ -1,6 +1,6 @@
 -- ListenerService (ModuleScript)
 -- Lugar en Studio: ServerScriptService > Modules > ListenerService
--- Creaky Carla: ciega. Baja por el ducto del techo o sale de debajo de una gondola y caza por el ruido.
+-- Creaky Carla: ciega. Entra por el ducto del techo, la ventana o la puerta de atras y caza por el ruido.
 --   * Cada 0.15 s oye a los jugadores (PlayerService.NoiseOf), mas debil con la distancia y con paredes de por medio,
 --     y va hacia el ultimo ruido. Si fue fuerte y cerca, corre.
 --   * Sin ruidos se detiene, ladea la cabeza y olfatea hacia sitios cercanos.
@@ -23,6 +23,8 @@ local StoreService = require(Modules:WaitForChild("StoreService"))
 local PlayerService = require(Modules:WaitForChild("PlayerService"))
 local GameRandom = require(Modules:WaitForChild("GameRandom"))
 local MonsterNav = require(Modules:WaitForChild("MonsterNav"))
+local DoorSiege = require(Modules:WaitForChild("DoorSiege"))
+local Config = require(Shared:WaitForChild("Config"))
 local math = GameRandom.Math
 
 local ListenerService = {}
@@ -37,7 +39,7 @@ local SNIFF_DISTANCE = 2.5
 local SNIFF_TIME = 1.2
 local SILENCE_LIMIT = 10       -- segundos sin oir nada para que se vaya (la interfaz muestra la cuenta)
 local ACCEL = 5                -- que tan rapido alcanza la velocidad que quiere
-local ENTRY_KINDS = {"Vent", "Shelf"}
+local ENTRY_KINDS = {"Vent", "SideWindow", "BackDoor"}
 
 local function flat(v)
 	return Vector3.new(v.X, 0, v.Z)
@@ -109,7 +111,7 @@ local function loudnessAt(ear, pos, amount, ignore)
 end
 
 -- Bloquea hasta que se va. opts: {Duration, Speed, Night, Mode, OnCatch(player), ShouldStop()}
--- Devuelve "quiet" (no oyo nada), "timeout" o "stopped".
+-- Devuelve "quiet" (no oyo nada), "gaveup" (no pudo con la puerta), "timeout" o "stopped".
 function ListenerService.Run(opts)
 	local model, rig = ListenerModel.Build()
 	model:SetAttribute("MonsterRun", true)
@@ -161,6 +163,7 @@ function ListenerService.Run(opts)
 		local vel = Vector3.zero       -- arranca y frena de a poco
 		local crawl, crawlGoal = 1, 1
 		local shownQuiet = nil
+		local nextSiege = started + 3
 		local noPlayersFor = 0
 		breath = Sounds.Loop("BagBreath", anchor(), {Volume = 0.2, PlaybackSpeed = 1.3})
 
@@ -223,6 +226,28 @@ function ListenerService.Run(opts)
 					giveUpAt = now + 6
 				end
 			end
+			-- Todos encerrados: sabe por donde se fueron y pega la oreja a la puerta
+			local room = if #alive > 0 and now >= nextSiege and not sniffing then DoorSiege.Find(pos) else nil
+			if room then
+				local outcome
+				outcome, pos, heading = DoorSiege.Run(room, {
+					Kind = "Listener", Actor = actor, Pos = pos, Heading = heading, Speed = speed * 1.25, Night = opts.Night,
+					Stopped = stopped,
+				})
+				vel, target = Vector3.zero, nil
+				nav:Reset()
+				if outcome == "held" then
+					result = "gaveup"
+					break
+				end
+				now = os.clock()
+				nextSiege, lastHeard, idleUntil = now + 3, now, now + 0.6
+				if outcome == "broke" then
+					canCatchAt = now + Config.Siege.BreakGrace
+					started = math.max(started, now - opts.Duration + 12)
+				end
+				continue
+			end
 			if now - lastHeard > SILENCE_LIMIT then
 				result = "quiet"
 				break
@@ -262,7 +287,7 @@ function ListenerService.Run(opts)
 					idleUntil = now + 1.2 + math.random() * 1.4
 				else
 					local v = if rushing then math.min(15, speed * 1.7) else speed
-					local dir = nav:Steer(pos, target, dt, {Moving = true, Repath = 0.8})
+					local dir = nav:Steer(pos, target, dt, {Moving = true, Repath = 0.8, Via = MonsterNav.YardWay(pos, target)})
 					step = dir * math.min(v * dt, to.Magnitude)
 					if dir.Magnitude > 0.05 then
 						look = dir

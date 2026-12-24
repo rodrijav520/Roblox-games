@@ -7,7 +7,7 @@
 --
 -- Cada visita empieza con una escena al azar (nunca la misma dos veces seguidas): el ducto del techo, la puerta de la
 -- bodega o del cuarto frio, detras del vecino de la ventanilla, la ventana o la puerta trasera con las luces fallando,
--- o debajo de una gondola. Entradas y salidas: ver MonsterNav (nunca aparece ni se desvanece a la vista).
+-- Entradas y salidas: ver MonsterNav (nunca aparece ni se desvanece a la vista).
 --
 -- "Mirarlo": MonsterClient manda cada 0.2 s si la camara lo ve (RemoteEvent Remotes.MonsterLook). El servidor
 -- no se fia: comprueba la distancia, que lo que dice la camara coincida con donde esta y tira un rayo desde la
@@ -33,6 +33,7 @@ local StoreService = require(Modules:WaitForChild("StoreService"))
 local PlayerService = require(Modules:WaitForChild("PlayerService"))
 local GameRandom = require(Modules:WaitForChild("GameRandom"))
 local MonsterNav = require(Modules:WaitForChild("MonsterNav"))
+local DoorSiege = require(Modules:WaitForChild("DoorSiege"))
 local math = GameRandom.Math
 
 local SmilerService = {}
@@ -46,7 +47,7 @@ local WATCH_EVERY = 1 / 12       -- cada cuanto se comprueba quien lo mira
 local HOLD_TIME = 3
 local GRACE = 2.5                -- tras entrar se queda quieto un momento
 local DEFAULT_DURATION = 60
-local EXITS = {"SideWindow", "BackDoor", "Vent", "FrontShutter", "Shelf"}
+local EXITS = {"SideWindow", "BackDoor", "Vent", "FrontShutter"}
 
 local function flat(v)
 	return Vector3.new(v.X, 0, v.Z)
@@ -588,18 +589,6 @@ local function sceneLights(ctx)
 	return pos, face
 end
 
--- Primero una mano, luego la cabeza: sale arrastrandose de debajo de una gondola
-local function sceneShelf(ctx)
-	introLoop(ctx, 0.15)
-	StoreService.Flicker(6)
-	local pos, face = enterBy(ctx, {"Shelf"})
-	if pos then
-		laugh(soundAnchor(ctx.Rig), 0.45, 0.75)
-		MonsterNav.Hold(ctx.Actor, MonsterNav.Face(pos, face), 0.8)
-	end
-	return pos, face
-end
-
 local SCENES = {
 	{Name = "vent", Fn = sceneVent, Can = function()
 		return findEntry("Vent") ~= nil
@@ -612,9 +601,6 @@ local SCENES = {
 	end},
 	{Name = "lights", Fn = sceneLights, Can = function()
 		return findEntry("SideWindow") ~= nil or findEntry("BackDoor") ~= nil
-	end},
-	{Name = "corridor", Fn = sceneShelf, Can = function()
-		return findEntry("Shelf") ~= nil
 	end},
 }
 
@@ -669,8 +655,8 @@ end
 -- Visita: se queda hasta que le restauran la luz o se le acaba el tiempo
 ---------------------------------------------------------------------
 -- opts: {Speed, Duration, Night, Mode, OnCatch = function(player), ShouldStop = function() -> bool, Scene (opcional)}
--- Devuelve "restored", "timeout" o "stopped". Bloquea hasta que se va.
--- Para probar una escena: workspace:SetAttribute("SmilerScene", "lights" | "vent" | "door" | "window" | "corridor") y luego DebugGame "smiler".
+-- Devuelve "restored", "gaveup", "timeout" o "stopped". Bloquea hasta que se va.
+-- Para probar una escena: workspace:SetAttribute("SmilerScene", "lights" | "vent" | "door" | "window") y luego DebugGame "smiler".
 function SmilerService.Run(opts)
 	local model, rig = build()
 	model:SetAttribute("MonsterRun", true) -- MonsterDirector.Sweep lo borra si algo falla y queda perdido
@@ -716,6 +702,8 @@ function SmilerService.Run(opts)
 		local watched = true
 		local lastHaunt = false
 		local noPlayersFor = 0
+		local graceUntil = started + GRACE
+		local nextSiege = started + GRACE + 1
 		-- Guia: Pathfinding + esquivar paredes + detector de atasco
 		local nav = MonsterNav.new(MonsterNav.CanStand, {Ignore = {model}})
 
@@ -742,7 +730,7 @@ function SmilerService.Run(opts)
 				nextWatch = now + WATCH_EVERY
 				watched = watchers(model, rig) > 0
 			end
-			local canMove = not watched and now - started >= GRACE
+			local canMove = not watched and now >= graceUntil
 
 			-- Jugador visible mas cercano (los que estan tras una puerta cerrada se salvan)
 			local best, bestDist = nil, math.huge
@@ -770,6 +758,7 @@ function SmilerService.Run(opts)
 						via = flat(doorPos)
 					end
 				end
+				via = MonsterNav.YardWay(pos, targetPos) or via
 				dir = nav:Steer(pos, targetPos, dt, {Moving = true, Via = via})
 				if dir.Magnitude > 0.05 then
 					-- Va mas despacio mientras gira (curvas abiertas, nunca un giro en seco)
@@ -778,6 +767,36 @@ function SmilerService.Run(opts)
 				end
 			else
 				nav:Idle(pos)
+				local room = if canMove and #alive > 0 and now >= nextSiege then DoorSiege.Find(pos) else nil
+				if room then
+					if staticSound then
+						staticSound:Resume()
+						staticOn = true
+					end
+					local outcome
+					outcome, pos, heading = DoorSiege.Run(room, {
+						Kind = "Smiler", Actor = ctx.Actor, Pos = pos, Heading = heading, Speed = speed, Night = opts.Night,
+						Stopped = stopped,
+						Rescue = function()
+							return run.Restored
+						end,
+						Paused = function()
+							return watchers(model, rig) > 0
+						end,
+					})
+					vel = Vector3.zero
+					nav:Reset()
+					if outcome == "held" then
+						result = "gaveup"
+						break
+					end
+					nextSiege = os.clock() + 3
+					if outcome == "broke" then
+						started = math.max(started, os.clock() - duration + 15)
+						graceUntil = os.clock() + Config.Siege.BreakGrace
+					end
+					continue
+				end
 			end
 
 			-- Luz roja: si lo miran se queda clavado donde esta. Luz verde: arranca rapido pero no de golpe.
@@ -835,7 +854,7 @@ function SmilerService.Run(opts)
 			end
 
 			-- Lo atrapa solo si llega a tocar a alguien (y solo llega si nadie lo miraba)
-			if moving and best and bestDist < CATCH_DISTANCE and now - started >= GRACE then
+			if moving and best and bestDist < CATCH_DISTANCE and now >= graceUntil then
 				opts.OnCatch(best.Player)
 			end
 

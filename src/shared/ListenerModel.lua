@@ -9,6 +9,7 @@
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local AvatarRig = require(script.Parent:WaitForChild("AvatarRig"))
+local CreatureRig = require(script.Parent:WaitForChild("CreatureRig"))
 local MrBagModel = require(script.Parent:WaitForChild("MrBagModel"))
 
 local ListenerModel = {}
@@ -69,6 +70,10 @@ local function buildAvatar(asset, height, dim)
 end
 
 function ListenerModel.Build()
+	local creature, creatureRig = CreatureRig.Build("Carla", {Name = "Listener"})
+	if creature then
+		return creature, creatureRig
+	end
 	local own = avatarAsset("Listener")
 	local asset = own or avatarAsset("MrBag")
 	if asset then
@@ -89,6 +94,10 @@ end
 local PASS_KEYS = {"Time", "Walk", "Speed", "Air", "Agitation", "Nod", "Cower", "Crouch", "Crawl", "Prone", "Reach", "StepL", "StepR"}
 
 function ListenerModel.Pose(rig, root, state)
+	if rig.Mode == "creature" then
+		CreatureRig.Pose(rig, root, state)
+		return
+	end
 	local st = rig.PoseState
 	if not st then
 		st = {}

@@ -122,7 +122,7 @@ Config.Chores = {
 -- Nombres que ve el jugador. Por dentro los ids no cambian (MrBag, Smiler, Listener).
 Config.Monsters = {
 	-- Does y Leave son la ficha de la pestana de monstruos del cuaderno; si cambia la regla en su servicio, cambiarla aqui
-	MrBag = {Name = "Tall Tomas", Hint = "Hold your light on him until he runs. No battery? Hide and shut the door.",
+	MrBag = {Name = "Tall Tomas", Hint = "Hold your light on him until he runs. No battery? Shut a door and hold it.",
 		Does = "He walks straight at whoever is closest. Light makes him cover his face and slow down.",
 		Leave = "Hold your flashlight on him for about 4 seconds, until he runs."},
 	Smiler = {Name = "Peekaboo Pete", Hint = "He only moves when nobody looks. Fix the fuse box and he leaves.",
@@ -133,7 +133,7 @@ Config.Monsters = {
 		Leave = "Stand still. After 10 seconds without a sound, she leaves."},
 }
 Config.MonsterOrder = {"MrBag", "Smiler", "Listener"}
-Config.MonsterSafe = "The storeroom and the cooler are safe from all three, if the door is shut."
+Config.MonsterSafe = "Shut yourself in the storeroom or the cooler, then hold the door until they give up."
 Config.MonsterWhy = "They get in when you sell to a Copycat or let changes pile up. Some nights they just show up."
 function Config.MonsterName(kind)
 	local m = Config.Monsters[kind]
@@ -148,6 +148,25 @@ Config.MrBag = {
 	FinaleChaseTime = 35,
 	FinaleSpeed = 14,
 }
+
+-- Luz de la tienda (1 = a plena luz). Baja de Start a End durante la noche, y PerNight mas en cada noche.
+Config.Light = {Start = 0.78, End = 0.62, PerNight = 0.035, Min = 0.5, Chase = 0.62}
+
+-- Aguantar la puerta de la bodega o del cuarto frio (DoorSiege). Barra de 0 a 1: a cero, entra.
+Config.Siege = {
+	Start = 0.8, Time = 11, TimePerNight = 0.8, MaxTime = 15, -- segundos que hay que aguantar
+	Tap = 0.036,                 -- lo que sube cada toque
+	DrainPerNight = 0.012,
+	Tomas = {Drain = 0.085, Slam = 0.17, Every = {2.1, 3.2}},
+	Pete = {Drain = 0.135, Slam = 0.07, Every = {2.6, 4}},
+	Carla = {Listen = {1.9, 2.9}, Rest = {1.6, 2.4}, Grace = 0.55, Slam = 0.34, Recover = 0.06},
+	BrokenTime = 6,              -- segundos sin poder volver a cerrar
+	BreakGrace = 1.8,            -- segundos sin que lo atrapen cuando la revienta
+}
+
+-- Sustos sueltos de la noche (Dread): segundos entre uno y otro, y probabilidad de susto al salir al patio
+Config.Dread = {Gap = {34, 62}, FasterPerNight = 3, Outdoor = 0.62, Silhouette = 0.45}
+Config.ResumeTime = 3.5          -- respiro despues de una persecucion antes de que todo siga
 
 -- Linterna
 Config.Flashlight = {

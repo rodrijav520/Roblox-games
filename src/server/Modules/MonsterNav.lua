@@ -13,7 +13,7 @@
 --   * Los rayos se tiran a 12 veces por segundo, no en cada cuadro (celulares).
 --
 -- Entradas y salidas (nunca aparecen ni se desvanecen a la vista): ventana lateral, puerta de atras, ducto del techo,
--- ventanilla y debajo de una gondola. Cada monstruo pasa un "actor" y este modulo hace la coreografia:
+-- y ventanilla. Cada monstruo pasa un "actor" y este modulo hace la coreografia:
 --   actor = {Model, Pose = fn(cf de los pies, estado), Show = fn(), Anchor = fn() -> pieza para sonidos,
 --            Stop = fn() -> bool (la noche termino: todo se hace mas rapido, pero se hace)}
 -- Nada va en coordenadas fijas: todo sale de lo que hay en el workspace.
@@ -102,12 +102,43 @@ function MonsterNav.CanStand(p, from)
 	if region == "Shop" then
 		return true
 	end
+	if region == "Yard" then
+		return StoreService.IsYardDoorOpen() or (from ~= nil and StoreService.RegionOf(from, 1) == region)
+	end
 	if region ~= nil then
 		return StoreService.IsDoorOpen(region) or (from ~= nil and StoreService.RegionOf(from, 1) == region)
 	end
 	for _, room in ipairs({"Bodega", "Cooler"}) do
 		local doorPos = StoreService.DoorPoint(room)
 		if doorPos and StoreService.IsDoorOpen(room) and (flat(doorPos) - p).Magnitude < 2.2 then
+			return true
+		end
+	end
+	local back = StoreService.YardDoorPoint()
+	return back ~= nil and StoreService.IsYardDoorOpen() and (flat(back) - p).Magnitude < 2.6
+end
+
+-- Si la presa salio al patio: por donde ir y, al llegar a la puerta de atras cerrada, la abre de un golpe.
+-- Devuelve el punto de paso (o nil si no hace falta)
+function MonsterNav.YardWay(pos, targetPos)
+	local a, b = StoreService.RegionOf(pos), StoreService.RegionOf(targetPos)
+	if a == b or (a ~= "Yard" and b ~= "Yard") then
+		return nil
+	end
+	local door = StoreService.YardDoorPoint()
+	if not door then
+		return nil
+	end
+	if not StoreService.IsYardDoorOpen() and (flat(door) - flat(pos)).Magnitude < 5 then
+		Sounds.Play("DoorBurst", StoreService.YardDoorPart(), {Volume = 0.8})
+		StoreService.SetYardDoor(true)
+	end
+	return flat(door)
+end
+
+local function someoneInYard()
+	for _, entry in ipairs(PlayerService.Alive()) do
+		if StoreService.RegionOf(entry.Root.Position) == "Yard" then
 			return true
 		end
 	end
@@ -868,8 +899,8 @@ local function markerPos(model, name)
 	return m and m:IsA("BasePart") and m.Position or nil
 end
 
--- {Key, Kind, Model, Outside, Inside}. Las de "Shelf" salen de las puntas de las gondolas: Outside es un punto metido
--- debajo del estante e Inside el piso libre justo afuera de la punta.
+-- {Key, Kind, Model, Outside, Inside}. Debajo de las gondolas ya no hay entrada ni salida: no tienen hueco y el monstruo
+-- se acostaba y atravesaba el piso.
 function MonsterNav.Entries()
 	local list = {}
 	local folder = storeFolder("Entries")
@@ -880,25 +911,6 @@ function MonsterNav.Entries()
 			table.insert(list, {Key = kind, Kind = kind, Model = model, Outside = outside, Inside = inside})
 		end
 	end
-	local gondolas = storeFolder("Gondolas")
-	for _, g in ipairs(if gondolas then gondolas:GetChildren() else {}) do
-		local col = g:FindFirstChild("Collision")
-		if col and col:IsA("BasePart") then
-			local along = if col.Size.Z >= col.Size.X then col.CFrame.LookVector else col.CFrame.RightVector
-			local len = math.max(col.Size.X, col.Size.Z)
-			for i, sign in ipairs({1, -1}) do
-				local dir = flat(along * sign).Unit
-				local tip = flat(col.Position) + dir * (len / 2)
-				local out = tip + dir * 3.5
-				if MonsterNav.CanStand(out) and MonsterNav.IsFree(out, 1.2) then
-					table.insert(list, {
-						Key = g.Name .. i, Kind = "Shelf", Model = g,
-						Outside = tip - dir * math.min(HEIGHT - 0.5, len - 0.3), Inside = out,
-					})
-				end
-			end
-		end
-	end
 	return list
 end
 
@@ -907,6 +919,10 @@ local history = {}   -- ultimas entradas usadas (la mas nueva primero)
 local historySeed = nil
 
 local function allowed(entry, kinds)
+	-- Con alguien en el patio nadie aparece ni desaparece delante de el
+	if entry.Kind == "BackDoor" and someoneInYard() then
+		return false
+	end
 	return not claimed[entry.Key] and (not kinds or table.find(kinds, entry.Kind) ~= nil)
 end
 
@@ -990,30 +1006,20 @@ local function breakGlass(entry, dir, fix, actor)
 	if #panes == 0 then
 		Sounds.Play("GlassBreak", actor.Anchor())
 	end
-end
-
--- La puerta gira desde su orilla -Z hacia adentro de la tienda (se azota)
-local function openDoor(door, insidePos, fix)
-	local closed = MonsterNav.Touch(fix, door).CFrame
-	local half = door.Size.Z / 2
-	local best, bestDist = closed, math.huge
-	for _, sign in ipairs({1, -1}) do
-		local cf = closed * CFrame.new(0, 0, -half) * CFrame.Angles(0, math.rad(105) * sign, 0) * CFrame.new(0, 0, half)
-		local d = (cf.Position - insidePos).Magnitude
-		if d < bestDist then
-			best, bestDist = cf, d
+	-- El parteluz y las persianas estan justo por donde pasa el cuerpo: se van con el vidrio
+	for _, name in ipairs({"Mullion", "Blind", "Crack", "Grime"}) do
+		for _, d in ipairs(namedParts(entry.Model, name)) do
+			MonsterNav.Touch(fix, d)
+			d.Transparency = 1
+			d.CanCollide = false
 		end
 	end
-	Sounds.Play("DoorBurst", door)
-	door.CanCollide = false
-	TweenService:Create(door, TweenInfo.new(0.18, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {CFrame = best}):Play()
 end
 
-local function slamShut(door, fix)
-	local o = MonsterNav.Touch(fix, door)
-	TweenService:Create(door, TweenInfo.new(0.14, Enum.EasingStyle.Quad, Enum.EasingDirection.In), {CFrame = o.CFrame}):Play()
-	Sounds.Play("DoorClose", door, {PlaybackSpeed = 0.7, Volume = 1})
-	task.wait(0.3)
+-- Hacia que lado de la ventana se va por fuera: siempre lejos de la bodega (al otro lado queda adentro del cuarto)
+local function windowSide(inward)
+	local side = Vector3.new(-inward.Z, 0, inward.X)
+	return if side.Z > 0 then -side else side
 end
 
 local function dropCover(cover, fix, actor)
@@ -1131,7 +1137,7 @@ local ENTER = {}
 
 function ENTER.SideWindow(actor, entry, fix)
 	local inward = inwardOf(entry)
-	local side = Vector3.new(-inward.Z, 0, inward.X) * (if math.random() < 0.5 then 1 else -1)
+	local side = windowSide(inward)
 	local outside = flat(entry.Outside)
 	local from = outside + side * 9 -- detras de la pared: llega caminando
 	appearAt(actor, face(from, -side))
@@ -1153,17 +1159,23 @@ function ENTER.BackDoor(actor, entry, fix)
 	local inward = inwardOf(entry)
 	local outside = flat(entry.Outside)
 	appearAt(actor, face(outside, inward)) -- detras de la puerta cerrada
-	local door = entry.Model:FindFirstChild("Door", true)
-	if door then
-		MonsterNav.Touch(fix, door)
-		for _ = 1, 2 do
-			Sounds.Play("Knock", door, {PlaybackSpeed = 0.7, Volume = 1})
-			shake(door, 0.3, 0.25)
-			MonsterNav.Hold(actor, face(outside, inward), 0.3)
+	local door = StoreService.YardDoorPart()
+	if door and not StoreService.IsYardDoorOpen() then
+		-- Golpea, cede un poco, y la abre de par en par
+		for i = 1, 3 do
+			Sounds.Play("Knock", door, {PlaybackSpeed = 0.8 - i * 0.08, Volume = 0.7 + i * 0.12})
+			task.spawn(shake, door, 0.22, 0.1 + i * 0.07)
+			MonsterNav.Hold(actor, face(outside, inward), if i == 3 then 0.55 else 0.4, {Push = 1})
 		end
-		openDoor(door, entry.Inside, fix)
+		Sounds.Play("DoorBurst", door)
+		StoreService.SetYardDoor(true)
+		task.delay(4, function()
+			if not someoneInYard() then
+				StoreService.SetYardDoor(false)
+			end
+		end)
 	else
-		Sounds.Play("DoorBurst", actor.Anchor())
+		Sounds.Play("DoorBurst", actor.Anchor(), {Volume = 0.6})
 	end
 	StoreService.Flicker(6)
 	local landing = MonsterNav.Landing(entry)
@@ -1232,54 +1244,95 @@ function ENTER.FrontShutter(actor, entry, fix)
 	return landing, inward
 end
 
-local SUNK = Vector3.new(0, -3.4, 0) -- acostado y del todo bajo el piso, dentro de la gondola: no se ve nada
-
-function ENTER.Shelf(actor, entry)
-	local under, out = flat(entry.Outside), flat(entry.Inside)
-	local dir = flat(out - under).Unit
-	local hidden, hand = face(under + SUNK, dir), face(under + dir * 1.4, dir)
-	appearAt(actor, hidden, {Prone = 1}) -- metido debajo del estante
-	Sounds.Play("BagRustle", actor.Anchor(), {Volume = 0.5, PlaybackSpeed = 0.7})
-	-- Primero sale una mano, luego la cabeza, y se arrastra afuera a brazadas; al final se incorpora sin detenerse
-	MonsterNav.Move(actor, hidden, hand, 1.0, {From = {Prone = 1}, To = {Prone = 1}})
-	MonsterNav.Hold(actor, hand, 0.45, {Prone = 1})
-	Sounds.Play("DoorOpen", actor.Anchor(), {Volume = 0.4, PlaybackSpeed = 1.7, Duration = 0.8})
-	local start, drag = hand.Position, out - dir * 3
-	MonsterNav.Path(actor, hand, {Prone = 1}, {
-		{At = face(start:Lerp(drag, 0.36), dir), T = 0.42, Pose = {Prone = 1}},
-		{At = face(start:Lerp(drag, 0.44), dir), T = 0.22, Pose = {Prone = 1}},
-		{At = face(start:Lerp(drag, 0.8), dir), T = 0.42, Pose = {Prone = 1}},
-		{At = face(start:Lerp(drag, 0.88), dir), T = 0.2, Pose = {Prone = 0.95}},
-		{At = face(out - dir * 0.4, dir), T = 0.6, Pose = {Crawl = 1}},
-		{At = face(out, dir), T = 0.55, Pose = actor.Stance or {}},
-	})
-	return out, dir
-end
-
 ---------------------------------------------------------------------
 -- Las salidas: el actor llega parado en el punto de adentro. Al terminar ya no se le ve.
 ---------------------------------------------------------------------
 local EXIT = {}
 
-function EXIT.SideWindow(actor, entry, fix, pos)
-	local inward = inwardOf(entry)
-	local side = Vector3.new(-inward.Z, 0, inward.X) * (if math.random() < 0.5 then 1 else -1)
-	local outside = flat(entry.Outside)
-	breakGlass(entry, -inward, fix, actor)
-	climbThrough(actor, pos, outside, holeOf(entry, outside + inward * 3.5), sillOf(entry))
-	MonsterNav.Move(actor, face(outside, side), face(outside + side * 11, side), 1.2, {Ease = "linear"})
+-- Se acomoda en el punto exacto de salida sin dejar de caminar
+local function approach(actor, pos, spot)
+	local way = flat(spot - pos)
+	if way.Magnitude < 0.35 then
+		return
+	end
+	MonsterNav.Move(actor, face(pos, if actor.Heading then actor.Heading else way), face(spot, way), math.clamp(way.Magnitude / 7, 0.2, 0.8), {
+		From = actor.Stance, To = actor.Stance,
+	})
+	actor.Heading = way.Unit
 end
 
+-- Giro corto y con peso antes de salir: primero voltea, luego se agacha para tomar impulso
+local function brace(actor, pos, dir, pose, seconds)
+	local stance = actor.Stance or {}
+	local from = if actor.Heading then face(pos, actor.Heading) else face(pos, dir)
+	MonsterNav.Move(actor, from, face(pos, dir), 0.28, {From = stance, To = stance})
+	MonsterNav.Move(actor, face(pos, dir), face(pos, dir), seconds or 0.25, {From = stance, To = pose, Still = true})
+end
+
+function EXIT.SideWindow(actor, entry, fix, pos)
+	local inward = inwardOf(entry)
+	local side = windowSide(inward)
+	local outside = flat(entry.Outside)
+	local hole = holeOf(entry, outside + inward * 3.5)
+	local sill = sillOf(entry)
+	-- Se cuadra frente a la ventana (nunca la cruza en diagonal) y toma impulso
+	local front = Vector3.new(hole.X, 0, hole.Z) + inward * 3
+	front = Vector3.new(front.X, 0, flat(entry.Outside).Z)
+	approach(actor, pos, front)
+	brace(actor, front, -inward, {Crouch = 0.8, Reach = 0.3}, 0.22)
+	local out = -inward
+	task.delay(0.2, function()
+		breakGlass(entry, out, fix, actor)
+	end)
+	-- Un solo envion: manos al marco, el cuerpo pasa encogido, cae afuera y sigue corriendo sin frenar
+	local low = Vector3.new(0, sill, 0)
+	local far = outside + side * 13
+	MonsterNav.Path(actor, face(front, out), {Crouch = 0.8, Reach = 0.3}, {
+		{At = face(hole + inward * 1.2 + low * 0.55, out), T = 0.26, Pose = {Crouch = 0.6, Reach = 0.7, StepL = 0.8}},
+		{At = face(hole + low, out), T = 0.2, Pose = {Crawl = 0.8, Reach = 0.4}},
+		{At = face(hole + out * 1.8 + low * 0.7, out), T = 0.2, Pose = {Crouch = 0.7, Air = 0.6}},
+		{At = face(outside + out * 0.4, (out + side * 0.7).Unit), T = 0.28, Pose = {Crouch = 0.9}, Fall = true},
+		{At = face(outside + side * 3.5 + out * 0.6, side), T = 0.35, Pose = {Crouch = 0.35}},
+		{At = face(far, side), T = 0.75, Pose = {}},
+	})
+end
+
+-- Sale al patio y se pierde en la esquina oscura del fondo
 function EXIT.BackDoor(actor, entry, fix, pos)
 	local out = -inwardOf(entry)
 	local outside = flat(entry.Outside)
-	local door = entry.Model:FindFirstChild("Door", true)
-	if door then
-		openDoor(door, entry.Inside, fix)
+	local door = StoreService.YardDoorPart()
+	local before = outside - out * 5.6
+	approach(actor, pos, before)
+	brace(actor, before, out, {Push = 0.9, Crouch = 0.2}, 0.3)
+	local wasOpen = StoreService.IsYardDoorOpen()
+	if door and not wasOpen then
+		Sounds.Play("DoorBurst", door, {Volume = 0.8})
+		StoreService.SetYardDoor(true)
 	end
-	MonsterNav.Move(actor, face(pos, out), face(outside, out), 1.0, {From = {}, To = {Crouch = 0.3}})
-	if door then
-		slamShut(door, fix) -- el portazo lo tapa
+	local exit, hide = StoreService.Marker("YardExit"), StoreService.Marker("YardExitHide")
+	local keys = {
+		{At = face(outside - out * 2.4, out), T = 0.4, Pose = {Push = 0.5, Crouch = 0.3}},
+		{At = face(outside + out * 0.5, out), T = 0.35, Pose = {Crouch = 0.15}},
+	}
+	local last = outside + out * 0.5
+	for _, m in ipairs({exit, hide}) do
+		if m then
+			local at = flat(m.Position)
+			local way = at - last
+			if way.Magnitude > 0.5 then
+				table.insert(keys, {At = face(at, way), T = math.clamp(way.Magnitude / 15, 0.25, 1.6), Pose = {}})
+				last = at
+			end
+		end
+	end
+	if #keys == 2 then
+		local side = Vector3.new(-out.Z, 0, out.X)
+		table.insert(keys, {At = face(last + side * 14, side), T = 1, Pose = {}})
+	end
+	MonsterNav.Path(actor, face(before, out), {Push = 0.9, Crouch = 0.2}, keys)
+	if door and not wasOpen then
+		StoreService.SetYardDoor(false) -- la puerta se cierra sola con el viento
 	end
 end
 
@@ -1307,22 +1360,16 @@ function EXIT.FrontShutter(actor, entry, fix, pos)
 	local inward = inwardOf(entry)
 	local side = Vector3.new(-inward.Z, 0, inward.X) * (if math.random() < 0.5 then 1 else -1)
 	local outside = flat(entry.Outside)
+	local front = Vector3.new(outside.X, 0, pos.Z)
+	approach(actor, pos, front)
+	brace(actor, front, -inward, {Push = 0.9}, 0.35)
 	openFront(fix, actor)
-	climbThrough(actor, pos, outside, holeOf(entry, outside + inward * 3), 3.2)
-	MonsterNav.Move(actor, face(outside, side), face(outside + side * 12, side), 1.3, {Ease = "linear"})
-end
-
-function EXIT.Shelf(actor, entry, _, pos)
-	local under, out = flat(entry.Outside), flat(entry.Inside)
-	local dir = flat(under - out).Unit
-	pos = flat(pos)
-	MonsterNav.Move(actor, face(pos, dir), face(out, dir), 0.3, {From = actor.Stance or {}, To = {Crawl = 1}})
-	MonsterNav.Move(actor, face(out, dir), face(out, dir), 0.4, {From = {Crawl = 1}, To = {Prone = 1}, Still = true})
-	-- Se arrastra de cabeza hasta que no queda nada afuera (los pies pasan la punta de la gondola)
-	local tip = out + dir * 3.5
-	Sounds.Play("BagRustle", actor.Anchor(), {Volume = 0.5, PlaybackSpeed = 0.7})
-	MonsterNav.Move(actor, face(out, dir), face(tip + dir * 0.3, dir), 1.6, {From = {Prone = 1}, To = {Prone = 1}})
-	MonsterNav.Move(actor, face(tip + dir * 0.3, dir), face(tip + dir * 0.3 + SUNK, dir), 0.6, {From = {Prone = 1}, To = {Prone = 1}, Still = true})
+	MonsterNav.Hold(actor, face(front, -inward), 0.55, {Push = 1}) -- que la cortina alcance a subir
+	climbThrough(actor, front, outside, holeOf(entry, outside + inward * 3), 3.2)
+	MonsterNav.Path(actor, face(outside, -inward), {}, {
+		{At = face(outside + side * 2.5 - inward * 0.6, side), T = 0.4, Pose = {}},
+		{At = face(outside + side * 15, side), T = 1.05, Pose = {}},
+	})
 end
 
 -- Entra por esa entrada. Devuelve (pos plana, direccion) donde quedo parado. Sin entrada, aparece a oscuras.
@@ -1357,7 +1404,10 @@ function MonsterNav.Walk(actor, from, facing, goal, speed, o)
 	while os.clock() < untilTime do
 		local dt = RunService.Heartbeat:Wait()
 		local to = goalFlat - pos
-		if to.Magnitude < 1.8 then
+		if o.Abort and o.Abort() then
+			break
+		end
+		if to.Magnitude < (o.Reach or 1.8) then
 			arrived = true
 			break
 		end
@@ -1389,7 +1439,7 @@ end
 function MonsterNav.Leave(actor, pos, facing, fix, o)
 	-- Si le cerraron la puerta del cuarto, la revienta para salir
 	local region = StoreService.RegionOf(pos)
-	if region and region ~= "Shop" and not StoreService.IsDoorOpen(region) then
+	if region and region ~= "Shop" and region ~= "Yard" and not StoreService.IsDoorOpen(region) then
 		Sounds.Play("DoorBurst", actor.Anchor(), {Volume = 0.7})
 		StoreService.OpenAllDoors()
 		task.wait(0.35)
@@ -1401,9 +1451,10 @@ function MonsterNav.Leave(actor, pos, facing, fix, o)
 	end
 	claimed[entry.Key] = true
 	local ok, err = pcall(function()
-		local goal = if entry.Kind == "Shelf" then flat(entry.Inside) else MonsterNav.Landing(entry)
-		local at, _, arrived = MonsterNav.Walk(actor, pos, facing, goal, o.Speed, {Pose = o.Pose})
+		local goal = MonsterNav.Landing(entry)
+		local at, heading, arrived = MonsterNav.Walk(actor, pos, facing, goal, o.Speed, {Pose = o.Pose})
 		if arrived or (at - goal).Magnitude < 3 then
+			actor.Heading = heading -- la salida empieza girando desde donde venia mirando
 			EXIT[entry.Kind](actor, entry, fix, at)
 		else
 			-- Se atoro lejos de la salida: se va en un apagon

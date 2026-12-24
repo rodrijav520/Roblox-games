@@ -23,6 +23,7 @@ local GameRandom = require(Modules:WaitForChild("GameRandom"))
 local RunPlan = require(Modules:WaitForChild("RunPlan"))
 local FirstScare = require(Modules:WaitForChild("FirstScare"))
 local ChoreService = require(Modules:WaitForChild("ChoreService"))
+local Dread = require(Modules:WaitForChild("Dread"))
 -- Todo el azar de la partida (clientes, anomalias, sustos, finales) sale de GameRandom: semilla nueva en cada partida
 local math = GameRandom.Math
 local R = GameRandom
@@ -77,6 +78,7 @@ local state = {
 	Order = nil,       -- pedido del cliente: {Items, Names, Delivered, Locations, Double, Fake, Time} (ver CustomerService.OrderPayload)
 	Chores = {},       -- tareas de la noche: {Id, Name, Done}
 	Chase = false,
+	Paused = false,    -- con un monstruo adentro (y unos segundos despues) el turno se detiene: reloj, clientes, tareas y reportes
 	Weather = nil,     -- "Drizzle" | "Heavy" | "Fog" (clima de la noche; el cliente lo usa para la lluvia y la niebla)
 	GuidePath = false, -- GuideController dibuja el camino en el piso hasta el producto y la ventanilla
 	Recap = nil,       -- resumen de la noche (entre noches y al terminar)
@@ -121,6 +123,13 @@ local debugMode = nil
 local debugGameMode = nil
 local debugSeed = nil
 
+local resumeAt = 0              -- cuando sigue el turno despues de una persecucion
+
+-- El turno esta en pausa mientras hay un monstruo adentro y un respiro despues
+local function shiftPaused()
+	return chaseActive or os.clock() < resumeAt
+end
+
 local function stillRunning(id)
 	return nightRunning and id == nightId
 end
@@ -136,6 +145,7 @@ local function broadcast()
 	state.Best = PlayerService.BestNights()
 	state.Discovered = PlayerService.DiscoveredState()
 	state.Chores = ChoreService.List()
+	state.Paused = nightRunning and shiftPaused()
 	-- Que monstruo hay adentro (o nil) y que hacer contra el
 	local monster = MonsterDirector.Current()
 	state.Monster = monster
@@ -364,6 +374,7 @@ local function startChase(reason, duration, speed, forced)
 		state.Chase = chaseActive
 		if not chaseActive then
 			chaseEndedAt = os.clock()
+			resumeAt = os.clock() + Config.ResumeTime
 			-- En una noche de "Lights out" la tienda se queda a media luz
 			StoreService.SetDim(nightRunning and params.Dim == true, true)
 		end
@@ -372,6 +383,8 @@ local function startChase(reason, duration, speed, forced)
 			local name = Config.MonsterName(doneKind)
 			if result == "restored" then
 				setMessage("The power is back. " .. name .. " is gone.")
+			elseif result == "gaveup" then
+				setMessage("The door held. " .. name .. " gave up.")
 			else
 				setMessage(name .. " left... for now.")
 			end
@@ -382,6 +395,7 @@ local function startChase(reason, duration, speed, forced)
 	end
 	chaseActive = true
 	state.Chase = true
+	ChoreService.SetPaused(true)
 	markEvent()
 	local name = Config.MonsterName(kind)
 	if kind == "Smiler" then
@@ -421,7 +435,8 @@ StoreService.SetupProducts(function(player, product, dropped)
 	requestBroadcast()
 end, function(player)
 	-- Solo agarra quien juega la partida y no es espectador
-	return (state.Phase == "Night" or state.Phase == "Briefing") and PlayerService.InMatch(player) and not PlayerService.IsCaught(player)
+	-- Con el turno en pausa nadie anda surtiendo pedidos
+	return (state.Phase == "Night" or state.Phase == "Briefing") and not (nightRunning and shiftPaused()) and PlayerService.InMatch(player) and not PlayerService.IsCaught(player)
 end, MonetizationService.HeldLimit)
 StoreService.SetupDoors()
 StoreService.SetupNote(function(player, index)
@@ -453,6 +468,13 @@ DecisionEvent.OnServerEvent:Connect(function(player, action)
 		return
 	end
 
+	-- Todo se detiene con un monstruo adentro: ni se vende ni se cierra la cortina (los botones estan ocultos)
+	if shiftPaused() and (action == "Sell" or action == "Shutter") then
+		if chaseActive then
+			notify(player, "Not now! " .. Config.MonsterName((MonsterDirector.Current())) .. " is inside the store.")
+		end
+		return
+	end
 	if visit.IsLicha and action == "Sell" and chaseActive then
 		notify(player, "Not now! " .. Config.MonsterName((MonsterDirector.Current())) .. " is inside the store.")
 		return
@@ -554,7 +576,7 @@ end
 
 -- Reporte: el cliente hace clic en algo de la tienda (instancia y/o punto) o, por compatibilidad, manda el id
 ReportEvent.OnServerEvent:Connect(function(player, target, position)
-	if state.Phase ~= "Night" or not PlayerService.InMatch(player) or PlayerService.IsCaught(player) then
+	if state.Phase ~= "Night" or shiftPaused() or not PlayerService.InMatch(player) or PlayerService.IsCaught(player) then
 		return
 	end
 	if not PlayerService.Allow(player, "Report", Config.ReportCooldown) then
@@ -657,7 +679,7 @@ end
 
 -- Nada nuevo durante una persecucion ni justo despues (para que no se amontone todo)
 local function busy()
-	return chaseActive or os.clock() - chaseEndedAt < 6
+	return chaseActive or os.clock() - chaseEndedAt < 9
 end
 
 local function waitWhileBusy(id)
@@ -730,6 +752,7 @@ local function customerLoop(id)
 		local clued = false
 		local arrivedAt = os.clock()
 		local last = arrivedAt
+		local wasPaused, pausedSince = false, 0
 		-- A veces el vecino comenta algo raro que ve en la tienda (una pista, una sola vez). AnomalyRemark ya deja
 		-- pasar solo a 6 de cada 10 vecinos: con esta mitad queda en ~30% de las visitas
 		local remarkAt = if not visit.IsLicha and not visit.Request and R.Chance(0.5) then R.Number(8, 16) else nil
@@ -737,8 +760,19 @@ local function customerLoop(id)
 		while stillRunning(id) and not visit.Decided and remaining > 0 do
 			task.wait(0.2)
 			local now = os.clock()
-			if not chaseActive then
+			if not shiftPaused() then
 				remaining = remaining - (now - last)
+				if wasPaused then
+					-- Vuelve todo a la normalidad: el vecino da un poco de aire a quien viene de correr
+					wasPaused = false
+					remaining = math.max(remaining, totalTime * 0.4)
+					arrivedAt += math.max(0, now - pausedSince)
+					if requestAt then
+						requestAt += math.max(0, now - pausedSince)
+					end
+				end
+			elseif not wasPaused then
+				wasPaused, pausedSince = true, now
 			end
 			last = now
 			local customer = state.Customer
@@ -1045,6 +1079,12 @@ local function directorLoop(id, plan)
 	end
 end
 
+if ChoreService.OnOutdoor then
+	ChoreService.OnOutdoor(function(player, choreId, pos)
+		Dread.Outdoor(player, choreId, pos)
+	end)
+end
+
 local function onChoreDone(player, chore)
 	addCoins(chore.Coins or 0)
 	PlayerService.AddNoise(player, 0.5, 1)
@@ -1148,12 +1188,38 @@ local function runNight(n)
 		return currentVisit ~= nil and not currentVisit.Decided
 	end, state.GameMode)
 
+	ChoreService.SetPaused(chaseActive)
+	Dread.SetContext({
+		Night = n,
+		Keep = function()
+			return stillRunning(thisNight)
+		end,
+		Calm = function()
+			-- Nada de sustos sueltos encima de una persecucion, de la falsa Ms. Alice ni recien salidos de una
+			return not busy() and not (currentVisit and currentVisit.IsLicha)
+		end,
+		OnEvent = markEvent,
+	})
+	task.spawn(Dread.Night, Dread.Context())
+
 	local result = nil
 	local last = os.clock()
 	local outSince = nil
+	local wasPaused = false
 	while true do
 		local now = os.clock()
+		-- El reloj de la noche no corre mientras el turno esta en pausa
+		if shiftPaused() then
+			nightStart += now - last
+			wasPaused = true
+		elseif wasPaused then
+			wasPaused = false
+			ChoreService.SetPaused(false)
+			setMessage("Back to work.")
+		end
 		local elapsed = now - nightStart
+		StoreService.SetNightLevel(math.max(Config.Light.Min, Config.Light.Start
+			+ (Config.Light.End - Config.Light.Start) * math.clamp(elapsed / nightLength, 0, 1) - Config.Light.PerNight * (math.min(n, 6) - 1)))
 		PlayerService.DrainFlashlights(now - last)
 		last = now
 		state.Clock = formatClock(math.min(elapsed, nightLength))
@@ -1185,6 +1251,9 @@ local function runNight(n)
 	end
 
 	nightRunning = false
+	resumeAt = 0
+	Dread.SetContext(nil)
+	StoreService.SetNightLevel(1)
 	ChoreService.Stop()
 	if currentVisit then
 		CustomerService.Remove(currentVisit)
@@ -1266,6 +1335,9 @@ if RunService:IsStudio() then
 		elseif cmd == "blackout" then
 			blackout(tonumber(arg))
 			return "blackout"
+		elseif cmd == "dread" then
+			-- DebugGame:Invoke("dread", "Blackout" | "Brownout" | "Walk" | "Peek" | "Steps" | "Door" | "Yard:Fence" | "Yard:Lamp" | "Yard:Crawl" ...)
+			return Dread.Play(arg)
 		elseif cmd == "skip" then
 			nightStart = os.clock() - nightLength * (arg or 0.95)
 			return "skip"
@@ -1384,6 +1456,7 @@ local function runMatch(mode, gameMode)
 	CustomerService.Prepare()
 	CustomerService.ResetRun()
 	FirstScare.Reset()
+	Dread.Reset()
 	PlayerService.CloseBooks()
 	print(string.format("[GameManager] partida nueva (%s), semilla %d, final %s", state.GameMode, matchPlan.Seed,
 		matchPlan.Ending and matchPlan.Ending.Id or "?"))
