@@ -73,6 +73,9 @@ while #left > 0 do
 				if e.Loose then
 					local sa = p:FindFirstChildOfClass("SurfaceAppearance")
 					if sa then
+						sa.MetalnessMap = "" -- viene vacio y ocupa memoria de video
+					end
+					if sa then
 						sa:Destroy()
 					end
 					p.TextureID = ""

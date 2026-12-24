@@ -45,6 +45,8 @@ for n, i in info do
 	p.Name = n
 	p.Anchored, p.CanCollide, p.CanQuery, p.CanTouch = true, false, false, false
 	pcall(function() p.CollisionFidelity = Enum.CollisionFidelity.Box end)
+	local skin = p:FindFirstChildOfClass("SurfaceAppearance")
+	if skin then skin.MetalnessMap = "" end -- viene vacio y ocupa memoria de video
 	if COLORS[n] then p.Color = Color3.fromRGB(table.unpack(COLORS[n])) end -- lo que se ve mientras carga la textura
 	local old = yard:FindFirstChild(n)
 	if old then old:Destroy() end
