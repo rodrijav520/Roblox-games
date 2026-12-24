@@ -488,6 +488,9 @@ end, MonetizationService.HeldLimit, {
 -- Toque o clic directo sobre el producto (ProductPicker): mismas comprobaciones que el aviso
 PlayerService.Remote("GrabProduct").OnServerEvent:Connect(StoreService.Grab)
 StoreService.SetupDoors()
+StoreService.SetupYardDoor(function(player)
+	return not PlayerService.IsCaught(player)
+end)
 StoreService.SetupNote(function(player, index)
 	local note = Config.Notes[index]
 	if note then
@@ -1198,6 +1201,16 @@ local function runNight(n)
 	AnomalyService.ClearAll()
 	StoreService.ShutterUp()
 	StoreService.OpenAllDoors()
+	-- La puerta de atras empieza cerrada; a quien siga en el patio se le mete a la tienda
+	StoreService.SetYardDoor(false)
+	local backIn = workspace.Store.Entries.BackDoor:FindFirstChild("Inside")
+	for _, player in ipairs(PlayerService.MatchPlayers()) do
+		local char = player.Character
+		local root = char and char:FindFirstChild("HumanoidRootPart")
+		if backIn and root and StoreService.RegionOf(root.Position) == "Yard" then
+			char:PivotTo(CFrame.new(backIn.Position.X, 3.5, backIn.Position.Z))
+		end
+	end
 	StoreService.SetDim(params.Dim == true, true) -- penumbra de la regla: los rayos todavia pueden apagarla
 	MonetizationService.OnNightStart(n)
 	PlayerService.SetBatteryScale(params.Battery)
@@ -1216,6 +1229,7 @@ local function runNight(n)
 	markEvent()
 	local thisNight = nightId
 	ChoreService.StartNight(R.Int(params.Chores[1], params.Chores[2]), onChoreDone, {
+		Night = n,
 		Length = nightLength,
 		Paused = function()
 			return chaseActive
@@ -1306,6 +1320,8 @@ local function runNight(n)
 	Dread.SetContext(nil)
 	StoreService.SetNightLevel(1)
 	ChoreService.Stop()
+	-- Nadie queda encerrado afuera al terminar la noche
+	StoreService.SetYardDoor(true)
 	if currentVisit then
 		CustomerService.Remove(currentVisit)
 		currentVisit = nil
@@ -1397,7 +1413,7 @@ if RunService:IsStudio() then
 			local first = PlayerService.MatchPlayers()[1]
 			return if first and AnomalyService.RevealNearest(first) then "revealed" else "nothing to reveal"
 		elseif cmd == "chore" then
-			-- DebugGame:Invoke("chore", "Mop"|"Restock"|"Trash"|"Coffee"|"Lamp"|"Phone"|"Window"|"Freezer" o nada)
+			-- DebugGame:Invoke("chore", "Mop"|"Restock"|"Trash"|"Coffee"|"Lamp"|"Phone"|"Window"|"Freezer"|"Ice"|"Delivery"|"Meter" o nada)
 			return if ChoreService.Nudge(arg) then "chore spawned" else "no chore (no night, limit reached or already active)"
 		elseif cmd == "blackout" then
 			blackout(tonumber(arg))

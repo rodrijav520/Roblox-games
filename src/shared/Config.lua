@@ -133,12 +133,26 @@ Config.Endless = {
 Config.Chores = {
 	{Id = "Mop", Name = "Mop the spill", Time = 2.5, Coins = 2},
 	{Id = "Restock", Name = "Restock the shelf", Time = 2, Coins = 1},
-	{Id = "Trash", Name = "Take the trash to the back", Time = 1.5, Coins = 2},
+	{Id = "Trash", Name = "Take the trash to the back", Time = 1.5, Coins = 2, Outdoor = true},
 	{Id = "Coffee", Name = "Start the coffee", Time = 1.5, Coins = 1},
 	{Id = "Lamp", Name = "Tap the loose lamp", Time = 1.5, Coins = 1},
 	{Id = "Phone", Name = "Answer the phone", Time = 1, Coins = 1},
 	{Id = "Window", Name = "Wipe the window", Time = 2.5, Coins = 1},
 	{Id = "Freezer", Name = "Close the freezer", Time = 1, Coins = 1},
+	{Id = "Ice", Name = "Restock the ice", Time = 1.5, Coins = 2, Outdoor = true},
+	{Id = "Delivery", Name = "Bring in the delivery", Time = 1.5, Coins = 2, Outdoor = true},
+	{Id = "Meter", Name = "Reset the power meter", Time = 2, Coins = 1, Outdoor = true},
+}
+
+-- Tareas del patio por noche (nunca dos seguidas): la primera noche FirstNight, despues entre Min y Max
+Config.OutdoorChores = {FirstNight = 1, Min = 1, Max = 2}
+
+-- Imagenes propias de manchas (docs/modelos/tex, hechas con gen.py). Con "" se arman con piezas; al subirlas a Roblox
+-- se pone aqui su rbxassetid://.
+Config.Textures = {
+	Spill = "",     -- derrame de soda
+	Puddle = "",    -- agua oscura que gotea del techo
+	Footprint = "", -- pisada de lodo (punta hacia arriba de la imagen)
 }
 
 -- Nombres que ve el jugador. Por dentro los ids no cambian (MrBag, Smiler, Listener).

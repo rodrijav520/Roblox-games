@@ -638,13 +638,89 @@ function StoreService.IsDoorOpen(roomName)
 	return info ~= nil and info.Door:GetAttribute("Open") == true
 end
 
+---------------------------------------------------------------------
+-- Puerta de atras (da al patio, Store.Yard). Va aparte de los cuartos a proposito: OpenAllDoors (que tambien usan los
+-- monstruos al salir) no la toca. MonsterNav.openDoor/slamShut giran esta misma pieza: se coordinan con
+-- StoreService.YardDoorPart() y su atributo "Open". Sin Store.Yard (mapa viejo) la puerta se queda como estaba.
+---------------------------------------------------------------------
+local yardDoor = nil -- {Door, Closed, Opened, Prompt}
+
+function StoreService.YardDoorPart()
+	local entries = store:FindFirstChild("Entries")
+	local back = entries and entries:FindFirstChild("BackDoor")
+	return back and back:FindFirstChild("Door")
+end
+
+function StoreService.IsYardDoorOpen()
+	return yardDoor ~= nil and yardDoor.Door:GetAttribute("Open") == true
+end
+
+function StoreService.SetYardDoor(open)
+	local info = yardDoor
+	if not info then
+		return
+	end
+	open = open == true
+	local was = info.Door:GetAttribute("Open")
+	if was ~= nil and was ~= open then
+		Sounds.Play(if open then "DoorOpen" else "DoorClose", info.Door)
+	end
+	info.Door:SetAttribute("Open", open)
+	info.Door.CanCollide = not open
+	TweenService:Create(info.Door, TweenInfo.new(0.45, Enum.EasingStyle.Quad), {CFrame = if open then info.Opened else info.Closed}):Play()
+	info.Prompt.ActionText = if open then "Close" else "Open"
+end
+
+-- canUse(player): opcional, igual que canGrab en SetupProducts
+function StoreService.SetupYardDoor(canUse)
+	local d = StoreService.YardDoorPart()
+	if yardDoor then
+		return
+	end
+	if not d or not store:FindFirstChild("Yard") then
+		warn("StoreService: no hay patio (Store.Yard) o puerta de atras; volver a correr map/BuildMap.lua")
+		return
+	end
+	-- La barrera invisible del mapa viejo no dejaria pasar
+	local barrier = d.Parent:FindFirstChild("Barrier")
+	if barrier then
+		barrier.CanCollide = false
+	end
+	-- 100 grados sobre la orilla -Z local, hacia el lado que queda afuera (z mayor)
+	local closed = d.CFrame
+	local half = d.Size.Z / 2
+	local opened = closed
+	for _, sign in ipairs({1, -1}) do
+		local cf = closed * CFrame.new(0, 0, -half) * CFrame.Angles(0, math.rad(100) * sign, 0) * CFrame.new(0, 0, half)
+		if cf.Position.Z > opened.Position.Z then
+			opened = cf
+		end
+	end
+	local prompt = Instance.new("ProximityPrompt")
+	prompt.Name = "YardDoorPrompt"
+	prompt.ObjectText = "Back door"
+	prompt.ActionText = "Open"
+	prompt.HoldDuration = 0
+	prompt.MaxActivationDistance = 7
+	prompt.RequiresLineOfSight = false
+	prompt.Parent = d
+	yardDoor = {Door = d, Closed = closed, Opened = opened, Prompt = prompt}
+	prompt.Triggered:Connect(function(player)
+		if canUse and not canUse(player) then
+			return
+		end
+		StoreService.SetYardDoor(not StoreService.IsYardDoorOpen())
+	end)
+	StoreService.SetYardDoor(false)
+end
+
 local function inside(zonePart, pos, margin)
 	local p = zonePart.CFrame:PointToObjectSpace(pos)
 	local s = zonePart.Size / 2 - Vector3.new(margin, 0, margin)
 	return math.abs(p.X) <= s.X and math.abs(p.Z) <= s.Z
 end
 
--- "Shop", "Bodega", "Cooler" o nil (pared, afuera)
+-- "Shop", "Bodega", "Cooler", "Yard" (patio) o nil (pared, afuera)
 function StoreService.RegionOf(pos, margin)
 	margin = margin or 0
 	if inside(shopZone, pos, margin) then
@@ -664,6 +740,11 @@ function StoreService.RegionOf(pos, margin)
 			end
 		end
 	end
+	local yard = store:FindFirstChild("Yard")
+	local yardZone = yard and yard:FindFirstChild("Zone")
+	if yardZone and inside(yardZone, pos, margin) then
+		return "Yard"
+	end
 	return nil
 end
 
@@ -675,7 +756,8 @@ end
 -- Un jugador esta a salvo si esta en un cuarto con la puerta cerrada (y The Hollow Man no esta adentro)
 function StoreService.IsHidden(pos, bagPos)
 	local region = StoreService.RegionOf(pos)
-	if region == nil or region == "Shop" then
+	-- El patio nunca esconde a nadie
+	if region == nil or region == "Shop" or region == "Yard" then
 		return false
 	end
 	if StoreService.IsDoorOpen(region) then

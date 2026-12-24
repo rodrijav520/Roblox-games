@@ -21,6 +21,7 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared:WaitForChild("Config"))
 local Sounds = require(Shared:WaitForChild("Sounds"))
 local StoreService = require(script.Parent:WaitForChild("StoreService"))
+local SpillArt = require(script.Parent:WaitForChild("SpillArt"))
 -- Todo el azar de las anomalias (y de sus variantes) sale del Random de la partida, no del math.random global
 local math = require(script.Parent:WaitForChild("GameRandom")).Math
 
@@ -1073,7 +1074,8 @@ d.Footprints = function()
 		local door = doorPos or Vector3.new(20.5, 0, 14.75)
 		path = {Vector3.new(6, 0, -4), Vector3.new(6.5, 0, 8), Vector3.new(14, 0, 8), Vector3.new(14, 0, door.Z), Vector3.new(door.X, 0, door.Z), Vector3.new(door.X + 4, 0, door.Z)}
 	end
-	local prints = {}
+	local prints = {}    -- la suela de cada pisada (de ahi salen los sonidos)
+	local allParts = {}
 	local trail = group("Footprints")
 	local stepCount = 0
 	for i = 1, #path - 1 do
@@ -1084,8 +1086,14 @@ d.Footprints = function()
 		for k = 0, n - 1 do
 			stepCount = stepCount + 1
 			local pos = a + dir * (k * 1.6) + side * (if stepCount % 2 == 0 then 0.4 else -0.4)
-			table.insert(prints, spawnPart("Footprint", Vector3.new(0.85, 0.04, 1.7), CFrame.lookAt(pos + Vector3.new(0, 0.04, 0), pos + dir + Vector3.new(0, 0.04, 0)),
-				Color3.fromRGB(160, 118, 76), {Material = Enum.Material.Mud}, trail))
+			local sole, parts = SpillArt.Footprint(function(name, size, cf, color, props, parent)
+				return spawnPart(name, size, cf, color, props, parent)
+			end, trail, CFrame.lookAt(pos + Vector3.new(0, 0.04, 0), pos + dir + Vector3.new(0, 0.04, 0)), Color3.fromRGB(128, 92, 58))
+			for _, p in ipairs(parts) do
+				p.Material = Enum.Material.Mud
+				table.insert(allParts, p)
+			end
+			table.insert(prints, sole)
 		end
 		spot((a + b) / 2, 3)
 	end
@@ -1108,7 +1116,7 @@ d.Footprints = function()
 	hint("Footstep", 0.35, 0.8)
 	return function()
 		alive = false
-		destroyAll(prints)
+		destroyAll(allParts)
 	end
 end
 
@@ -1116,9 +1124,11 @@ end
 d.Puddle = function()
 	zone("Floor") -- se marca el charco, que es lo que esta a la vista
 	local where = pick(freeFloorSpots())
-	local water = Color3.fromRGB(20, 22, 26)
-	local puddle = spawnPart("Puddle", Vector3.new(0.05, 6, 6), CFrame.new(where.X, 0.03, where.Z) * CFrame.Angles(0, 0, math.rad(90)), water,
-		{Shape = Enum.PartType.Cylinder, Material = Enum.Material.Glass, Transparency = 0.1, Reflectance = 0.2})
+	local pool = group("Puddle")
+	local puddle = SpillArt.Puddle(spawnPart, pool, Vector3.new(where.X, 0, where.Z), function(x, y)
+		return cosmetic:NextNumber(x, y)
+	end)
+	mark(pool, puddle.Position)
 	local stain = spawnPart("CeilingStain", Vector3.new(3.6, 0.03, 3.6), CFrame.new(where.X, 11.97, where.Z), Color3.fromRGB(28, 26, 22), {Transparency = 0.1})
 	local drip = Instance.new("ParticleEmitter")
 	drip.Rate = 12
@@ -1134,7 +1144,7 @@ d.Puddle = function()
 	cue(puddle, "VentRattle", 0.6)
 	hint("FlashClick", 0.2, 2.4)
 	return function()
-		destroyAll({puddle, stain})
+		destroyAll({pool, stain})
 	end
 end
 

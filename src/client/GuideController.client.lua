@@ -32,6 +32,7 @@ local SOFT = Color3.fromRGB(226, 222, 208) -- marca discreta de tarea
 local NEAR_TEXT = 9         -- a menos de estos studs la marca pierde el texto
 local NEAR_CHORE = 7        -- a menos de estos studs la marca de tarea se esconde
 
+local BACK_Z = 21     -- la pared del fondo: z mayor es el patio
 local lastState = nil
 StateEvent.OnClientEvent:Connect(function(st)
 	lastState = st
@@ -195,6 +196,16 @@ end
 ---------------------------------------------------------------------
 -- Camino por el piso
 ---------------------------------------------------------------------
+-- La puerta de atras (si hay patio). Cerrada, Pathfinding no la cruza: se arma el camino en dos tramos
+local function backDoor()
+	local store = workspace:FindFirstChild("Store")
+	local entries = store and store:FindFirstChild("Entries")
+	local back = entries and entries:FindFirstChild("BackDoor")
+	if not back or not store:FindFirstChild("Yard") then
+		return nil
+	end
+	return back:FindFirstChild("Door"), back:FindFirstChild("Inside"), back:FindFirstChild("Outside")
+end
 local placements = {}       -- {Pos, Dir} de cada flecha
 local pathKey = nil         -- a donde va el camino actual
 local pathOrigin = nil      -- desde donde se calculo
@@ -236,25 +247,41 @@ local function computePath(origin, goals, key)
 	pathKey, pathOrigin, pathAt = key, origin, os.clock()
 	task.spawn(function()
 		local points = {flat(origin)}
-		local ok = false
 		local path = PathfindingService:CreatePath({AgentRadius = 1.6, AgentHeight = 5.5, AgentCanJump = false, WaypointSpacing = 4})
-		for _, goal in ipairs(goals) do
-			local success, err = pcall(function()
-				path:ComputeAsync(Vector3.new(origin.X, origin.Y, origin.Z), Vector3.new(goal.X, 1, goal.Z))
-			end)
-			if not success and not pathWarned then
-				pathWarned = true
-				warn("GuideController, camino: " .. tostring(err))
-			end
-			if success and path.Status == Enum.PathStatus.Success then
-				ok = true
-				for _, wp in ipairs(path:GetWaypoints()) do
-					table.insert(points, flat(wp.Position))
+		-- Agrega a points el camino de from a la primera meta alcanzable; false si a ninguna
+		local function walk(from, list)
+			for _, goal in ipairs(list) do
+				local success, err = pcall(function()
+					path:ComputeAsync(Vector3.new(from.X, from.Y, from.Z), Vector3.new(goal.X, 1, goal.Z))
+				end)
+				if not success and not pathWarned then
+					pathWarned = true
+					warn("GuideController, camino: " .. tostring(err))
 				end
-				break
+				if success and path.Status == Enum.PathStatus.Success then
+					for _, wp in ipairs(path:GetWaypoints()) do
+						table.insert(points, flat(wp.Position))
+					end
+					return true
+				end
 			end
+			return false
 		end
-		if not ok then
+		local door, inside, outside = backDoor()
+		if door and inside and outside and door:GetAttribute("Open") ~= true and (origin.Z > BACK_Z) ~= (goals[1].Z > BACK_Z) then
+			-- Hay que cruzar la puerta cerrada: hasta ella, del otro lado, y de ahi a la meta
+			local near, far = inside.Position, outside.Position
+			if origin.Z > BACK_Z then
+				near, far = far, near
+			end
+			if not walk(origin, {near}) then
+				table.insert(points, flat(near))
+			end
+			table.insert(points, flat(far))
+			if not walk(Vector3.new(far.X, origin.Y, far.Z), goals) then
+				table.insert(points, flat(goals[1]))
+			end
+		elseif not walk(origin, goals) then
 			-- Sin ruta (por ejemplo una puerta cerrada): linea recta
 			table.insert(points, flat(goals[1]))
 		end
@@ -371,13 +398,16 @@ local function nearestChore(from)
 end
 
 -- Marca discreta de la tarea mas cercana: solo sin cliente, sin pedido y sin persecucion
+local chorePart = nil -- el aviso de tarea mas cercano (para las flechas al patio)
 local function refreshChore(st, root)
 	local part, dist = nil, 0
 	if not st.Customer and not st.Order and not st.Chase then
 		part, dist = nearestChore(root.Position)
 	end
+	chorePart = part
 	local m = markers.Chore
-	if not part or dist < NEAR_CHORE then
+	-- De cerca se esconde, salvo que este del otro lado de la pared del fondo
+	if not part or (dist < NEAR_CHORE and (part.Position.Z > BACK_Z) == (root.Position.Z > BACK_Z)) then
 		dropMarker("Chore")
 	elseif not m or m.Adornee ~= part then
 		dropMarker("Chore")
@@ -397,7 +427,10 @@ end
 -- A donde caminar para ver algo que puede estar en la pared, tras el mostrador o encima de una gondola: el punto metido
 -- en el piso de venta y, si ahi no se puede llegar, los lados (primero el mas cercano al jugador)
 local function goalsAround(point, from)
-	local base = flat(Vector3.new(math.clamp(point.X, -17.4, 15.4), 0, math.clamp(point.Z, -4.2, 17.2)))
+	-- El patio tiene sus propios limites
+	local yard = point.Z > BACK_Z and backDoor() ~= nil
+	local base = flat(if yard then Vector3.new(math.clamp(point.X, -2, 31), 0, math.clamp(point.Z, 23.2, 35.5))
+		else Vector3.new(math.clamp(point.X, -17.4, 15.4), 0, math.clamp(point.Z, -4.2, 17.2)))
 	local sides = {}
 	for _, offset in ipairs({Vector3.new(3, 0, 0), Vector3.new(-3, 0, 0), Vector3.new(0, 0, 3), Vector3.new(0, 0, -3)}) do
 		table.insert(sides, base + offset)
@@ -413,10 +446,34 @@ local function onAnomalyPath()
 	return pathKey ~= nil and string.sub(pathKey, 1, 8) == "Anomaly:"
 end
 
+-- Flechas de las noches de aprendizaje cuando la tarea esta en el patio (o hay que volver de el)
+local function refreshChorePath(root)
+	local st, part = lastState, chorePart
+	local door = backDoor()
+	local crosses = part and part.Parent and (part:FindFirstChildOfClass("ProximityPrompt") ~= nil)
+		and (part.Position.Z > BACK_Z or root.Position.Z > BACK_Z)
+	if not (st and st.GuidePath and door and crosses) or (part.Position - root.Position).Magnitude < NEAR_CHORE
+		and (part.Position.Z > BACK_Z) == (root.Position.Z > BACK_Z) or not ensureArrows() then
+		clearPath()
+		return
+	end
+	paintArrows(GOLD)
+	local key = string.format("Chore:%d:%d", math.round(part.Position.X), math.round(part.Position.Z))
+	local moved = pathOrigin == nil or (root.Position - pathOrigin).Magnitude > 3
+	if key ~= pathKey or moved or os.clock() - pathAt > 3 then
+		local base = flat(part.Position)
+		computePath(root.Position, {base, base + Vector3.new(-2, 0, 0), base + Vector3.new(2, 0, 0), base + Vector3.new(0, 0, -2), base + Vector3.new(0, 0, 2)}, key)
+	end
+end
+
 -- Camino hacia lo que cambio (solo cuando AnomalyHints lo pide). Se llama cuando el pedido no necesita el piso.
 local function refreshAnomalyPath(root)
 	local goal = player:GetAttribute("AnomalyGoal")
-	if typeof(goal) ~= "Vector3" or not ensureArrows() then
+	if typeof(goal) ~= "Vector3" then
+		refreshChorePath(root)
+		return
+	end
+	if not ensureArrows() then
 		clearPath()
 		return
 	end
