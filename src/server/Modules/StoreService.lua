@@ -645,6 +645,14 @@ end
 ---------------------------------------------------------------------
 local yardDoor = nil -- {Door, Closed, Opened, Prompt}
 
+-- Punto del umbral (centro del hueco, no de la hoja, que se mueve al abrir)
+function StoreService.YardDoorPoint()
+	local entries = store:FindFirstChild("Entries")
+	local back = entries and entries:FindFirstChild("BackDoor")
+	local sill = back and back:FindFirstChild("Threshold", true)
+	return sill and sill.Position
+end
+
 function StoreService.YardDoorPart()
 	local entries = store:FindFirstChild("Entries")
 	local back = entries and entries:FindFirstChild("BackDoor")
