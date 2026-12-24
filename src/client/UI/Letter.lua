@@ -298,9 +298,11 @@ end
 function Letter:Layout(Z)
 	local c = Z.Compact
 	local w = if c then math.min(Z.W - 20, 860) else math.min(Z.W * 0.84, 1000)
-	local h = if c then math.min(Z.H - 14, 372) else math.min(Z.H * 0.8, 540)
+	local h = if c then math.min(Z.H - 14, 372) else math.min(Z.H * 0.82, 540)
 	local pad = if c then 12 else 28
-	local deckW = if c then math.floor(math.clamp(w * 0.235, 150, 196)) else 268
+	-- En ventanas medianas (tableta, ventana chica) la grabadora va arriba, al lado del titulo, y las reglas usan todo el ancho
+	local stacked = not c and w < 950
+	local deckW = if c then math.floor(math.clamp(w * 0.235, 150, 196)) elseif stacked then 156 else 268
 	local gap = if c then 14 else 32
 	self.Card.Size = UDim2.fromOffset(w, h)
 
@@ -312,6 +314,13 @@ function Letter:Layout(Z)
 	self.Tape.Size = UDim2.fromOffset(deckW, tapeH)
 	self.Controls.Position = UDim2.new(0, 0, 1, -ctrlH)
 	self.Controls.Size = UDim2.new(1, 0, 0, ctrlH)
+	if stacked then
+		gap = 24
+		self.Deck.Position = UDim2.fromOffset(pad, pad)
+		self.Deck.Size = UDim2.new(1, -pad * 2, 0, tapeH)
+		self.Controls.Position = UDim2.new(0, deckW + gap, 1, -54)
+		self.Controls.Size = UDim2.new(1, -(deckW + gap), 0, 54)
+	end
 	local play = if c then 48 else 54
 	self.PlayButton.AnchorPoint = Vector2.new(0, 0.5)
 	self.PlayButton.Position = UDim2.fromScale(0, 0.5)
@@ -323,14 +332,16 @@ function Letter:Layout(Z)
 	self.Time.TextSize = if c then 13 else 15
 
 	local x = pad + deckW + gap
-	self.Right.Position = UDim2.fromOffset(x, pad)
-	self.Right.Size = UDim2.new(1, -(x + pad), 1, -pad * 2)
+	local headH = if stacked then tapeH + 16 else 0
+	self.Right.Position = UDim2.fromOffset(if stacked then pad else x, pad + headH)
+	self.Right.Size = UDim2.new(1, -((if stacked then pad else x) + pad), 1, -pad * 2 - headH)
 	local titleH = if c then 28 else 40
-	self.Title.Size = UDim2.new(1, 0, 0, titleH)
+	self.Title.Position = if stacked then UDim2.fromOffset(deckW + gap, -headH) else UDim2.new()
+	self.Title.Size = UDim2.new(1, if stacked then -(deckW + gap) else 0, 0, titleH)
 	self.Title.TextSize = if c then 21 else 30
 	local footH = if c then 44 else 50
-	local top = titleH + (if c then 6 else 16)
-	local bodyH = h - pad * 2 - top - footH - (if c then 8 else 18)
+	local top = if stacked then 0 else titleH + (if c then 6 else 16)
+	local bodyH = h - pad * 2 - headH - top - footH - (if c then 8 else 18)
 	for _, area in ipairs({self.Grid, self.Sheet}) do
 		area.Position = UDim2.fromOffset(0, top)
 		area.Size = UDim2.new(1, 0, 0, bodyH)
@@ -344,10 +355,10 @@ function Letter:Layout(Z)
 		card.Icon.Position = UDim2.new(0, if c then 6 else 12, 0.5, 0)
 		local left = icon + (if c then 14 else 26)
 		card.Head.Position = UDim2.fromOffset(left, 0)
-		card.Head.Size = UDim2.new(1, -left - 4, 0.5, 0)
+		card.Head.Size = UDim2.new(1, -left - 4, 0.42, 0)
 		card.Head:FindFirstChildOfClass("UITextSizeConstraint").MaxTextSize = if c then 14 else 17
-		card.Text.Position = UDim2.new(0, left, 0.5, 1)
-		card.Text.Size = UDim2.new(1, -left - 4, 0.5, -1)
+		card.Text.Position = UDim2.new(0, left, 0.42, 1)
+		card.Text.Size = UDim2.new(1, -left - 4, 0.58, -1)
 		card.Text:FindFirstChildOfClass("UITextSizeConstraint").MaxTextSize = if c then 13 else 15
 	end
 	local inset = UDim.new(0, if c then 14 else 28)
