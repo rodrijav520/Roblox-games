@@ -4,6 +4,37 @@
 
 ## En qué quedamos
 
+- **Ronda 12 en marcha, sin publicar** (23 de diciembre, noche). Lo publicado sigue siendo la versión 64 (ronda 11). El código y el mapa nuevos ya están en Studio y en el repo.
+- **Lo que detiene la ronda:** faltan por importar los modelos de Blender. El dueño comparte la carpeta `docs/modelos` en Studio (Asistente > Permisos de MCP > Acceso a archivos locales), se suben los GLB, se arman con `tools/monsters/armar.luau` en `Assets.Creatures` y los muebles van en `Assets.Shop12`. Mientras falten, el juego usa los avatares y muebles de la ronda 11.
+- **Falta generar** el perro (`Dog.glb` puede estar a medias), el gato y el pelo fino de Carla: `blender -b -P tools/monsters/monsters.py -- Dog|Cat|Carla preview`, de uno en uno (3 minutos y 1.5 GB cada uno).
+- **Antes de publicar:** revisar con agentes, probar entradas y salidas con los modelos nuevos, y volver a contestar el cuestionario de clasificación: ahora hay más sustos y bocas deformes.
+
+## Ronda 12: qué se hizo
+
+**Monstruos nuevos.** Ninguno es humano. Tomas: masa negra, hombros más altos que la cabeza, garras y cara garabateada que brilla. Pete: cabeza de huevo partida por la sonrisa, cuello largo que se dobla para asomarse. Carla: araña de seis patas con máscara larga. Se modelan por código en `tools/monsters/monsters.py`. `CreatureRig` los anima sin animaciones grabadas: cada pata se planta en el piso y da el paso cuando el cuerpo se aleja.
+
+**Salidas.** Se quitó la de debajo de la góndola, que los acostaba y los hundía en el piso. Ventana, puerta y ventanilla se rehicieron. La ventana ya no los mete a la bodega.
+
+**Aguantar la puerta** (`DoorSiege`, `DreadClient`). Si todos se encierran, el monstruo va a esa puerta. Con Tomas y Pete se toca rápido; con Carla se mantiene presionado mientras escucha y se suelta para respirar. Si aguantan, se rinde. Si no, revienta la puerta y sigue. Números en `Config.Siege`.
+
+**Turno en pausa.** Con un monstruo adentro se detienen el reloj, la paciencia, las ventas, las tareas, los reportes y los productos, y se esconden de la pantalla. Al irse hay 3.5 s de respiro.
+
+**Miedo** (`Dread`). La tienda ya no está a plena luz y se oscurece con la hora (`Config.Light`). Apagones de 3 a 5 s, bajones de corriente, luces que se apagan en fila, pasos detrás, alguien que se asoma. A veces el relámpago enseña una silueta que en el siguiente ya no está. El susto de captura es nuevo.
+
+**Patio trasero.** Puerta de atrás usable, contenedor, congelador de hielo, medidor. Tareas: basura, hielo, pedido y medidor. Cerca de 6 de cada 10 salidas traen un susto; la primera siempre.
+
+**Celular.** Barra delgada, botones solo con icono, cinta del cliente que se abre junto a la ventanilla, tareas en un contador. Los productos apilados salen con dos botones (E y G en PC) y también se pueden tocar en el estante.
+
+**Economía.** Una partida normal deja unas 160 monedas. Multas por noche en `Config.Fines`, paga mínima de 15 y la cuenta en el resumen. Vida extra: 460 monedas. Simulador: `python tools/economy_sim.py`.
+
+**Muebles.** Teléfono, cajero, nevera de hielo, tablero eléctrico y bebidas, en `tools/props/props.py`.
+
+**Probado en Studio con 1 jugador, con los avatares viejos:** los tres asedios (ganar con 5 toques por segundo deja la barra en 0.22; sin tocar, la puerta cae en unos 4 s), el reloj en pausa, apagón, asomos y tres sustos del patio, y la interfaz en un Galaxy A16 simulado.
+
+**Falta probar:** modelos nuevos, salidas a la vista, mascotas, tareas del patio completas, resumen con multas en celular, 2 a 4 jugadores.
+
+## Antes: ronda 11
+
 - **Ronda 11 publicada y juego abierto al público** (23 de diciembre, versión 64). Respaldo: versión 42 (ronda 10).
 - **Quién puede entrar:** jugadores de 16 años o más con edad comprobada. Para bajar a menores, ver "Clasificación".
 - **Servidor:** máximo 20 jugadores (antes 50).
@@ -169,10 +200,17 @@ Place `96932212060485`, experiencia `10791468333`, dueño `baitman0218`, Team Cr
 | 23 dic | Los vecinos solo piden lo de su página (dos productos). Anula lo decidido el 22: pedir otro producto confundía |
 | 23 dic | La tienda física no se agranda |
 | 23 dic | Una partida rápida deja unas 240 monedas; sin paquete de 5,000 |
+| 23 dic | Con un monstruo adentro se detiene todo el turno, incluido el reloj |
+| 23 dic | Una partida normal deja unas 160 monedas (anula las 240) |
+| 23 dic | Los monstruos no pueden parecer personas |
 
 ## Qué gusta y qué no
 
 **Gusta:** el lobby y las mecánicas del parkour, la entrada de Tomas, que en celular se lea todo, las flechas hacia el producto, el tiempo que da cada cliente, el tamaño de la tienda, el nivel de miedo actual, la idea del cuaderno.
+
+**No gusta (ronda 12):** monstruos que parecen humanos sucios, que se los trague el piso, tienda muy iluminada, mascotas que se arrastran, muebles a escala chica, manchas que son círculos.
+
+**Gusta (ronda 12):** entradas de los monstruos, salida por el ducto, flecha azul de las anomalías, el libro, el ritmo, el HUD de PC, los tres monstruos nuevos.
 
 **No gusta:** iconos hechos con círculos y rectángulos, letra pequeña, ropa que es un cubo, no poder quitarse algo comprado, no saber cómo se va un monstruo, el nombre "Tiendita", pantalla llena de letras, pantalla muy oscura en celular, objetos que parecen bloques, texturas planas, carteles de texto negro sobre blanco, el reloj, el brillo de las anomalías, los nombres de los monstruos, que un monstruo aparezca de la nada, que todo se sienta predecible.
 
@@ -210,6 +248,9 @@ Place `96932212060485`, experiencia `10791468333`, dueño `baitman0218`, Team Cr
 - Blender sin ventana (`blender -b -P script.py`) hace 20 iconos 3D en un minuto y se suben como una sola lámina.
 - Studio puede cerrarse por el controlador de video ("Device removed"). Con Team Create no se pierde lo guardado.
 
+- En Luau `#lista ^ 0.5` se lee como `#(lista ^ 0.5)`: usar paréntesis.
+- Modelar con campos de distancia (SDF) en Blender y hornear color, relieve y brillo da criaturas detalladas sin pagar nada.
+- Con Studio minimizado las capturas salen grises: restaurar la ventana.
 - Para publicar: con Studio al frente, Alt+P. El menú Archivo se cierra si se captura la pantalla.
 
 ## Historial

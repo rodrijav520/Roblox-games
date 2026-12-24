@@ -558,9 +558,10 @@ function updatePerks()
 	if not any then
 		tray.Open = false
 	end
-	local y = Z.ColTop + (Z.BtnH + Z.BtnGap) * 3 -- debajo de Libro, Reportar y Linterna
+	local y = Z.ColTop + (Z.BtnH + Z.BtnGap) * 2 -- a la izquierda de la linterna: debajo chocaba con el boton de saltar
 	tray.Button.Visible = any
-	tray.Button.Position = UDim2.new(1, -Z.Margin, 0, y)
+	tray.Button.Position = UDim2.new(1, -side, 0, y)
+	side += Z.BtnH + Z.BtnGap
 	tray.Count.Text = tostring((if tray.Camera then cameraUses else 0) + (if tray.Lens then uses else 0))
 	cameraButton.Visible = tray.Open and tray.Camera
 	lensButton.Visible = tray.Open and tray.Lens

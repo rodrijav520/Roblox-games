@@ -3,3 +3,4 @@
 /build/
 sourcemap.json
 /.claude/
+/tools/studio-bridge/out/

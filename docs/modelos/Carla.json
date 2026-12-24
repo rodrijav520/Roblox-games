@@ -1,0 +1,426 @@
+{
+ "Parts": [
+  {
+   "Name": "LowerTorso",
+   "Parent": null,
+   "At": [
+    -0.0,
+    2.75,
+    0.25
+   ],
+   "Center": [
+    0.0037,
+    0.2441,
+    1.0135
+   ],
+   "Size": [
+    1.2918,
+    1.3599,
+    2.5351
+   ],
+   "Color": null,
+   "Neon": false,
+   "Loose": false
+  },
+  {
+   "Name": "UpperTorso",
+   "Parent": "LowerTorso",
+   "At": [
+    -0.0,
+    0.0,
+    0.0
+   ],
+   "Center": [
+    -0.0022,
+    0.0318,
+    -0.5324
+   ],
+   "Size": [
+    1.3546,
+    0.9375,
+    1.7644
+   ],
+   "Color": null,
+   "Neon": false,
+   "Loose": false
+  },
+  {
+   "Name": "Neck1",
+   "Parent": "UpperTorso",
+   "At": [
+    -0.0,
+    0.1,
+    -1.2
+   ],
+   "Center": [
+    0.0009,
+    0.072,
+    -0.2048
+   ],
+   "Size": [
+    0.3287,
+    0.4556,
+    0.7353
+   ],
+   "Color": null,
+   "Neon": false,
+   "Loose": false
+  },
+  {
+   "Name": "Head",
+   "Parent": "Neck1",
+   "At": [
+    -0.0,
+    0.1,
+    -0.42
+   ],
+   "Center": [
+    0.0008,
+    -0.2954,
+    -0.3711
+   ],
+   "Size": [
+    1.1394,
+    2.5819,
+    1.1058
+   ],
+   "Color": null,
+   "Neon": false,
+   "Loose": false
+  },
+  {
+   "Name": "LeftUpperArm",
+   "Parent": "UpperTorso",
+   "At": [
+    -0.5,
+    0.12,
+    -0.95
+   ],
+   "Center": [
+    0.0038,
+    -0.999,
+    0.0015
+   ],
+   "Size": [
+    0.4069,
+    2.4154,
+    0.418
+   ],
+   "Color": null,
+   "Neon": false,
+   "Loose": false
+  },
+  {
+   "Name": "LeftLowerArm",
+   "Parent": "LeftUpperArm",
+   "At": [
+    -0.0,
+    -2.05,
+    0.0
+   ],
+   "Center": [
+    0.0043,
+    -1.3364,
+    0.0694
+   ],
+   "Size": [
+    0.2761,
+    2.9725,
+    0.4174
+   ],
+   "Color": null,
+   "Neon": false,
+   "Loose": false
+  },
+  {
+   "Name": "LeftUpperMid",
+   "Parent": "UpperTorso",
+   "At": [
+    -0.5,
+    0.12,
+    -0.4
+   ],
+   "Center": [
+    0.0001,
+    -1.0712,
+    0.0058
+   ],
+   "Size": [
+    0.4192,
+    2.5633,
+    0.4019
+   ],
+   "Color": null,
+   "Neon": false,
+   "Loose": false
+  },
+  {
+   "Name": "LeftLowerMid",
+   "Parent": "LeftUpperMid",
+   "At": [
+    -0.0,
+    -2.2,
+    0.0
+   ],
+   "Center": [
+    0.0039,
+    -1.7075,
+    0.0536
+   ],
+   "Size": [
+    0.2934,
+    3.7004,
+    0.4029
+   ],
+   "Color": null,
+   "Neon": false,
+   "Loose": false
+  },
+  {
+   "Name": "LeftUpperLeg",
+   "Parent": "UpperTorso",
+   "At": [
+    -0.5,
+    0.12,
+    0.1
+   ],
+   "Center": [
+    0.0047,
+    -1.1544,
+    0.0001
+   ],
+   "Size": [
+    0.3942,
+    2.6956,
+    0.3957
+   ],
+   "Color": null,
+   "Neon": false,
+   "Loose": false
+  },
+  {
+   "Name": "LeftLowerLeg",
+   "Parent": "LeftUpperLeg",
+   "At": [
+    -0.0,
+    -2.35,
+    0.0
+   ],
+   "Center": [
+    -0.0036,
+    -1.7464,
+    0.0679
+   ],
+   "Size": [
+    0.2888,
+    3.7682,
+    0.4297
+   ],
+   "Color": null,
+   "Neon": false,
+   "Loose": false
+  },
+  {
+   "Name": "LeftHandArm",
+   "Parent": "LeftLowerArm",
+   "At": [
+    -0.0,
+    -2.75,
+    0.0
+   ],
+   "Center": [
+    -0.002,
+    -0.5858,
+    -0.1846
+   ],
+   "Size": [
+    0.9146,
+    1.3475,
+    0.6013
+   ],
+   "Color": null,
+   "Neon": false,
+   "Loose": false
+  },
+  {
+   "Name": "RightUpperArm",
+   "Parent": "UpperTorso",
+   "At": [
+    0.5,
+    0.12,
+    -0.95
+   ],
+   "Center": [
+    -0.0012,
+    -0.9975,
+    -0.0034
+   ],
+   "Size": [
+    0.381,
+    2.3978,
+    0.4219
+   ],
+   "Color": null,
+   "Neon": false,
+   "Loose": false
+  },
+  {
+   "Name": "RightLowerArm",
+   "Parent": "RightUpperArm",
+   "At": [
+    -0.0,
+    -2.05,
+    0.0
+   ],
+   "Center": [
+    0.0001,
+    -1.3314,
+    0.0729
+   ],
+   "Size": [
+    0.2901,
+    2.9579,
+    0.4529
+   ],
+   "Color": null,
+   "Neon": false,
+   "Loose": false
+  },
+  {
+   "Name": "RightUpperMid",
+   "Parent": "UpperTorso",
+   "At": [
+    0.5,
+    0.12,
+    -0.4
+   ],
+   "Center": [
+    0.0046,
+    -1.0742,
+    0.0027
+   ],
+   "Size": [
+    0.4064,
+    2.5661,
+    0.4159
+   ],
+   "Color": null,
+   "Neon": false,
+   "Loose": false
+  },
+  {
+   "Name": "RightLowerMid",
+   "Parent": "RightUpperMid",
+   "At": [
+    -0.0,
+    -2.2,
+    0.0
+   ],
+   "Center": [
+    0.005,
+    -1.7091,
+    0.0812
+   ],
+   "Size": [
+    0.2697,
+    3.7151,
+    0.4409
+   ],
+   "Color": null,
+   "Neon": false,
+   "Loose": false
+  },
+  {
+   "Name": "RightUpperLeg",
+   "Parent": "UpperTorso",
+   "At": [
+    0.5,
+    0.12,
+    0.1
+   ],
+   "Center": [
+    0.0003,
+    -1.1475,
+    0.0075
+   ],
+   "Size": [
+    0.422,
+    2.7169,
+    0.3976
+   ],
+   "Color": null,
+   "Neon": false,
+   "Loose": false
+  },
+  {
+   "Name": "RightLowerLeg",
+   "Parent": "RightUpperLeg",
+   "At": [
+    -0.0,
+    -2.35,
+    0.0
+   ],
+   "Center": [
+    0.0025,
+    -1.8088,
+    0.0506
+   ],
+   "Size": [
+    0.2887,
+    3.896,
+    0.3983
+   ],
+   "Color": null,
+   "Neon": false,
+   "Loose": false
+  },
+  {
+   "Name": "RightHandArm",
+   "Parent": "RightLowerArm",
+   "At": [
+    -0.0,
+    -2.75,
+    0.0
+   ],
+   "Center": [
+    -0.002,
+    -0.5858,
+    -0.1846
+   ],
+   "Size": [
+    0.9146,
+    1.3475,
+    0.6013
+   ],
+   "Color": null,
+   "Neon": false,
+   "Loose": false
+  },
+  {
+   "Name": "Hair",
+   "Parent": "Head",
+   "At": [
+    -0.0,
+    0.0,
+    0.0
+   ],
+   "Center": [
+    0.0185,
+    -0.5545,
+    -0.2064
+   ],
+   "Size": [
+    1.4984,
+    2.7075,
+    1.1239
+   ],
+   "Color": [
+    12,
+    10,
+    11
+   ],
+   "Neon": false,
+   "Loose": true
+  }
+ ]
+}
