@@ -206,7 +206,7 @@ function DoorSiege.Run(room, o)
 
 			if mode == "Push" then
 				-- Entre mas gente empuja, cada toque vale un poco menos (pero juntos siguen aguantando mas)
-				hold = math.min(1, hold + siege.Taps * cfg.Tap / (#people ^ 0.55))
+				hold = math.min(1, hold + siege.Taps * cfg.Tap / ((#people) ^ 0.55))
 				siege.Taps = 0
 				if not paused then
 					local kind = if o.Kind == "Smiler" then cfg.Pete else cfg.Tomas
@@ -247,7 +247,7 @@ function DoorSiege.Run(room, o)
 								warned.Since = now
 							elseif now - warned.Since > cfg.Carla.Grace then
 								warned[entry.Player] = true
-								hit(cfg.Carla.Slam / math.max(1, #people ^ 0.5))
+								hit(cfg.Carla.Slam / math.max(1, (#people) ^ 0.5))
 							end
 						end
 					end

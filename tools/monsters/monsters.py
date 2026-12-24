@@ -516,9 +516,9 @@ def carla():
     part('Head', head, headcol, (-.75, -1.05, -1.75), (.75, .4, 1.15), .020, 6200, 'Neck1', (0, -.42, .1))
     # Pelo: mechones largos que caen por los lados y atras, algunos cruzan la cara
     hair = []
-    for i in range(78):
+    for i in range(150):
         a = R.uniform(-.30, 1.30) * math.pi              # alrededor de la coronilla (deja libre el frente)
-        front = i % 13 == 0
+        front = i % 15 == 0
         x0, y0 = math.cos(a) * R.uniform(.2, .5), CY + .05 + math.sin(a) * R.uniform(.12, .36)
         if front: x0, y0 = R.uniform(-.4, .4), CY - .28
         z0 = CZ + 1.12 - (x0 / .56) ** 2 * .45 - ((y0 - CY) / .5) ** 2 * .3
@@ -529,7 +529,7 @@ def carla():
         for t in np.linspace(.15, 1, 6):
             k = min(1, t * 2.6)
             pts.append((x0 + out[0] * .24 * k + R.uniform(-.03, .03), y0 + out[1] * .22 * k + R.uniform(-.03, .03), z0 - L * t))
-        r = R.uniform(.03, .055)
+        r = R.uniform(.014, .030)
         hair.append((pts, [r * .8, r, r, r * .9, r * .75, r * .5, .003]))
     loose('Hair', 'Head', tubes(hair, 3), (12, 10, 11), False)
     # Seis patas: hacia arriba y afuera, luego una caida larga. Las de adelante terminan en mano.
@@ -804,7 +804,7 @@ def build():
         md = h.data; bpy.data.objects.remove(h); bpy.data.meshes.remove(md)
     extra = []
     for g in GLOW:
-        me = bpy.data.meshes.new(g['name']); me.from_pydata([tuple(map(float, v)) for v in g['verts']], [], g['faces']); me.validate(); me.update()
+        me = bpy.data.meshes.new(g['name']); me.from_pydata([tuple(map(float, v)) for v in g['verts']], [], g['faces']); me.validate(); me.update(); me.shade_smooth()
         c = tuple(float(x) for x in lin(g['color']))
         ob = bpy.data.objects.new(g['name'], me); sc.collection.objects.link(ob)
         me.materials.append(lit_mat(g['name'], color=c, emit=4 if g['neon'] else 0)); extra.append(ob)
