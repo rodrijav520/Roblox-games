@@ -16,7 +16,7 @@
 
 - **Ícono y miniaturas:** los de `docs/miniaturas/`, aprobados por Roblox. Se suben desde Studio: Archivo > Administrar audiencia > Editar detalles. Cada miniatura nueva se agrega al principio de la lista.
 - **Descripción** nueva en inglés; Roblox la traduce sola.
-- **Iconos de pases y productos:** listos en `docs/tienda/` (8 imágenes, generadas con `tools/icons/tarjetas.py`). **Falta subirlos:** hay que compartir esa carpeta en Studio (Configuración del Asistente > Permisos de MCP > Acceso a archivos locales) o subirlos a mano en el panel de Roblox.
+- **Iconos de pases y productos:** subidos los 8 de `docs/tienda/` (se generan con `tools/icons/tarjetas.py`). Para cambiarlos por API, el dueño comparte la carpeta en Studio: Asistente > Permisos de MCP > Acceso a archivos locales.
 - **Compras probadas en Studio** con la ventana real de Roblox en modo prueba: 500 y 1,500 monedas, 2x, Vida extra (guardada y comprada estando atrapado) y el crédito de Revivir a un amigo. Todo se entrega exacto y queda guardado. VIP da etiqueta y x2; el perro sale y gruñe.
 - **Fallo corregido:** al revivir pagando, el monstruo seguía adentro y volvía a atrapar al jugador con la ventana de compra en pantalla. Ahora el monstruo se va y hay protección mientras sale (`PlayerService.OnRevived`, `ReviveShield` 8 s).
 - **Falta:** usar Revivir a un amigo con 2 jugadores reales. Esta PC no tiene memoria para abrir servidor y 2 clientes a la vez.
@@ -112,7 +112,7 @@ El cuestionario se contesta con lo más fuerte que un jugador puede ver, y menti
 - [ ] Segunda parte del aspecto: forma del cuerpo de los vecinos, cajas de las góndolas, fachada, pisos y paredes con materiales propios.
 - [ ] Avatar propio para Creaky Carla (hoy usa el de Tomas oscurecido, que se ve bien). Faltan referencias.
 - [ ] Voz para los favores de los Copycats (hoy solo texto).
-- [ ] Iconos de los 9 pases y productos (hoy usan el de Roblox).
+- [x] Iconos de los pases y productos a la venta.
 - [ ] Voces para las líneas nuevas: 2 de la cinemática inicial, 6 de la final y los 4 vecinos nuevos.
 - [ ] La voz de la cinemática inicial en español todavía dice "tiendita de la esquina". Cambiarla al grabar las voces que faltan.
 - [ ] Parkour: la segunda mitad (la vuelta a la plaza) solo está comprobada por cálculo.
