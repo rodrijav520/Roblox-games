@@ -349,12 +349,13 @@ function CreatureRig.Pose(rig, root, state)
 		return
 	end
 	if RunService:IsClient() and not RunService:IsServer() then
-		-- Escena local (cinematica): se dibuja aqui, sin red
+		-- Escena local (cinematica): se anima aqui, sin red, con los motores. Colocar las piezas a mano no sirve en el mundo:
+		-- estan unidas, y mover una mueve a todas (salian tiesas y torcidas)
 		rig.Root.Anchored = true
 		rig.Root.CFrame = root * CFrame.new(0, ROOT_UP * rig.Scale, 0)
 		rig.Model:SetAttribute("Local", true)
 		local now = os.clock()
-		CreatureRig.Animate(rig, clamp(now - (rig.LastPose or now), 0, 0.1), root, st, true)
+		CreatureRig.Animate(rig, clamp(now - (rig.LastPose or now), 0, 0.1), root, st, false)
 		rig.LastPose = now
 		return
 	end
