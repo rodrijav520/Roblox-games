@@ -4,11 +4,13 @@
 -- sonando, el congelador abierto) con un ProximityPrompt encima; al terminarla el cambio desaparece.
 -- Salen repartidas en la noche, pocas a la vez. No muestran textos: el cliente lee state.Chores.
 --
---   ChoreService.StartNight(count, onDone(player, chore), {Length, Paused()})   ChoreService.Stop()
+--   ChoreService.StartNight(count, onDone(player, chore), {Night, Length, Paused()})   ChoreService.Stop()
+--   ChoreService.OnOutdoor(fn(player, choreId, position))   (tareas del patio, Def.Outdoor en Config.Chores)
 --   ChoreService.List() -> {{Id, Name, Done}}   ChoreService.OnChanged(fn)
 --   ChoreService.Nudge(id?) -> bool (saca una ya)   ChoreService.CanNudge()   ChoreService.IsActive(id)
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local TweenService = game:GetService("TweenService")
 local ServerScriptService = game:GetService("ServerScriptService")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
@@ -18,6 +20,8 @@ local Modules = ServerScriptService:WaitForChild("Modules")
 local GameRandom = require(Modules:WaitForChild("GameRandom"))
 local PlayerService = require(Modules:WaitForChild("PlayerService"))
 local AnomalyService = require(Modules:WaitForChild("AnomalyService"))
+local StoreService = require(Modules:WaitForChild("StoreService"))
+local SpillArt = require(Modules:WaitForChild("SpillArt"))
 
 local ChoreService = {}
 local R = GameRandom
@@ -105,14 +109,18 @@ local function sound(part, name, opts)
 	Sounds.Play(name, part, opts)
 end
 
-local function prompt(job, part, actionText, objectText, fn)
+local function prompt(job, part, actionText, objectText, fn, outside)
 	local p = Instance.new("ProximityPrompt")
 	p.Name = "ChorePrompt"
 	p.ActionText = actionText
 	p.ObjectText = objectText
 	p.HoldDuration = job.Def.Time or 1
 	p.MaxActivationDistance = 8
-	p.RequiresLineOfSight = false
+	-- Afuera se pide linea de vista: que no se active desde adentro a traves de la pared
+	p.RequiresLineOfSight = outside == true
+	if outside then
+		p:SetAttribute("Outdoor", true)
+	end
 	p.Parent = part
 	p.Triggered:Connect(function(player)
 		if job.Gone or not PlayerService.InMatch(player) or PlayerService.IsCaught(player) then
@@ -128,6 +136,32 @@ end
 ---------------------------------------------------------------------
 local builders = {}
 
+-- Burbujas de espuma donde paso el trapeador (se van solas)
+local function foam(position)
+	for _ = 1, 3 do
+		local size = R.Number(0.14, 0.34)
+		local bubble = piece(choreFolder(), Vector3.new(size, size, size), CFrame.new(position + Vector3.new(R.Number(-0.35, 0.35), 0.08, R.Number(-0.35, 0.35))),
+			Color3.fromRGB(236, 242, 248), {Transparency = 0.3, Reflectance = 0.15})
+		bubble.Shape = Enum.PartType.Ball
+		TweenService:Create(bubble, TweenInfo.new(R.Number(0.7, 1.2), Enum.EasingStyle.Quad, Enum.EasingDirection.In),
+			{CFrame = bubble.CFrame + Vector3.new(0, 0.25, 0), Transparency = 1}):Play()
+		task.delay(1.3, function()
+			bubble:Destroy()
+		end)
+	end
+end
+
+local function wipe(stain)
+	local decal = stain:FindFirstChildOfClass("Decal")
+	local goal = if decal then decal else stain
+	TweenService:Create(goal, TweenInfo.new(0.35), {Transparency = 1}):Play()
+	foam(stain.Position)
+end
+
+local function make(_, size, cf, color, props, parent)
+	return piece(parent, size, cf, color, props)
+end
+
 builders.Mop = {
 	Done = "PaperRustle",
 	Build = function(job)
@@ -140,15 +174,76 @@ builders.Mop = {
 		end
 		local base = R.Pick(spots) or Vector3.new(4.4, 0, 7)
 		local pos = Vector3.new(base.X + R.Number(-1, 1), 0, base.Z + R.Number(-1, 1))
-		local soda = Color3.fromRGB(150, 82, 34)
-		local wet = {Transparency = 0.25, Reflectance = 0.12}
-		disc(job.Folder, 2.8, 0.05, pos + Vector3.new(0, 0.05, 0), soda, wet)
-		for _ = 1, 4 do
-			disc(job.Folder, R.Number(0.6, 1.4), 0.04, pos + Vector3.new(R.Number(-1.7, 1.7), 0.06, R.Number(-1.7, 1.7)), soda, wet)
+		local function num(a, b)
+			return R.Number(a, b)
 		end
-		local cup = piece(job.Folder, Vector3.new(0.85, 0.5, 0.5), CFrame.new(pos + Vector3.new(1.2, 0.3, -0.6)) * CFrame.Angles(0, R.Number(0, 6), 0), Color3.fromRGB(240, 236, 224))
+		local stains = SpillArt.Spill(make, job.Folder, pos, num)
+
+		-- El vaso volcado, su popote y los hielos regados
+		local turn = R.Number(0, 6)
+		local cupCF = CFrame.new(pos + Vector3.new(1.3, 0.3, -0.7)) * CFrame.Angles(0, turn, 0)
+		local cup = piece(job.Folder, Vector3.new(0.9, 0.55, 0.55), cupCF, Color3.fromRGB(236, 232, 220))
 		cup.Shape = Enum.PartType.Cylinder
-		prompt(job, hidden(job.Folder, pos + Vector3.new(0, 1.4, 0)), "Mop", "Spill", job.Finish)
+		local band = piece(job.Folder, Vector3.new(0.3, 0.57, 0.57), cupCF, Color3.fromRGB(178, 40, 36))
+		band.Shape = Enum.PartType.Cylinder
+		local mouth = piece(job.Folder, Vector3.new(0.02, 0.45, 0.45), cupCF * CFrame.new(-0.46, 0, 0), Color3.fromRGB(70, 34, 16))
+		mouth.Shape = Enum.PartType.Cylinder
+		piece(job.Folder, Vector3.new(0.9, 0.06, 0.06), cupCF * CFrame.new(-0.75, -0.2, 0.3) * CFrame.Angles(0, 0.7, 0), Color3.fromRGB(200, 60, 56))
+		for i = 1, 6 do
+			local size = R.Number(0.14, 0.27)
+			local offset = cupCF:PointToWorldSpace(Vector3.new(-0.5 - R.Number(0.1, 1.1), 0, R.Number(-0.6, 0.6)))
+			piece(job.Folder, Vector3.new(size, size * 0.7, size), CFrame.new(offset.X, size * 0.35 + 0.03, offset.Z) * CFrame.Angles(0, i, R.Number(-0.2, 0.2)),
+				Color3.fromRGB(210, 232, 244), {Material = Enum.Material.Glass, Transparency = 0.35, Reflectance = 0.15})
+		end
+
+		-- Mientras se mantiene el boton se va borrando por partes (hasta 2/3; el resto al terminar)
+		local nextStain, wiping = 1, 0
+		local mop = prompt(job, hidden(job.Folder, pos + Vector3.new(0, 1.4, 0)), "Mop", "Spill", function(player)
+			local left = choreFolder()
+			local rest = {}
+			for i = nextStain, #stains do
+				table.insert(rest, stains[i])
+			end
+			local fading = Instance.new("Folder")
+			fading.Name = "MopFading"
+			fading.Parent = left
+			for _, p in ipairs(stains) do
+				p.Parent = fading
+			end
+			wiping += 1
+			job.Finish(player)
+			task.spawn(function()
+				for _, p in ipairs(rest) do
+					if not p.Parent then
+						return
+					end
+					wipe(p)
+					task.wait(0.9 / math.max(1, #rest))
+				end
+				task.wait(0.5)
+				fading:Destroy()
+			end)
+		end)
+		mop.PromptButtonHoldBegan:Connect(function(player)
+			if job.Gone or not PlayerService.InMatch(player) or PlayerService.IsCaught(player) then
+				return
+			end
+			wiping += 1
+			local mine = wiping
+			local limit = math.floor(#stains * 2 / 3)
+			task.spawn(function()
+				while wiping == mine and not job.Gone and nextStain <= limit do
+					task.wait(math.max(0.03, mop.HoldDuration * 0.7 / math.max(1, limit)))
+					if wiping == mine and not job.Gone and nextStain <= limit then
+						wipe(stains[nextStain])
+						nextStain += 1
+					end
+				end
+			end)
+		end)
+		mop.PromptButtonHoldEnded:Connect(function()
+			wiping += 1
+		end)
 	end,
 }
 
@@ -174,79 +269,329 @@ builders.Restock = {
 	end,
 }
 
--- Dos pasos: se toma la bolsa junto al bote y se deja junto a la puerta de atras
+---------------------------------------------------------------------
+-- Patio
+---------------------------------------------------------------------
+local outdoorListeners = {}
+-- fn(player, choreId, worldPosition) en el momento en que alguien interactua afuera (tomar o dejar)
+function ChoreService.OnOutdoor(fn)
+	table.insert(outdoorListeners, fn)
+end
+
+local function fireOutdoor(player, id, position)
+	for _, fn in ipairs(outdoorListeners) do
+		task.spawn(fn, player, id, position)
+	end
+end
+
+local function yardReady()
+	return find("Yard") ~= nil and find("Markers", "YardDumpster") ~= nil
+end
+
+local function yardPoint(name, fallback)
+	local m = find("Markers", name)
+	return if m then m.Position else fallback
+end
+
+-- Tomar y dejar: Take en un punto, el objeto va en la mano, Drop en otro. Si quien lo lleva cae, sale o se
+-- reinicia, vuelve a su lugar.
+-- o = {Main, Extras = {{Part, Offset}}, Home, Grip, Sound, HiddenAtHome,
+--      TakeAt, TakeText, DropAt, DropText, Object, TakeOutside, DropOutside, OnDrop(player) (si no, Finish)}
+-- Devuelve una funcion que dice quien lo lleva.
+local function carry(job, o)
+	local main = o.Main
+	local extras = o.Extras or {}
+	local parts = {{Part = main}}
+	for _, e in ipairs(extras) do
+		table.insert(parts, e)
+	end
+	for _, e in ipairs(parts) do
+		e.Part.Massless = true
+		e.Shown = e.Part.Transparency
+	end
+	local carrier, welds = nil, {}
+	local takePrompt, dropPrompt
+
+	local function place(cf)
+		main.CFrame = cf
+		for _, e in ipairs(extras) do
+			e.Part.CFrame = cf * e.Offset
+		end
+	end
+	local function show(visible)
+		for _, e in ipairs(parts) do
+			e.Part.Transparency = if visible then e.Shown else 1
+		end
+	end
+	local function unweld()
+		for _, w in ipairs(welds) do
+			w:Destroy()
+		end
+		welds = {}
+	end
+	local function weld(a, b)
+		local w = Instance.new("WeldConstraint")
+		w.Part0, w.Part1 = a, b
+		w.Parent = b
+		table.insert(welds, w)
+	end
+	local function putBack()
+		carrier = nil
+		unweld()
+		for _, e in ipairs(parts) do
+			e.Part.Anchored = true
+		end
+		place(o.Home)
+		show(not o.HiddenAtHome)
+		takePrompt.Enabled, dropPrompt.Enabled = true, false
+	end
+
+	local takeSpot = hidden(job.Folder, o.TakeAt)
+	local dropSpot = hidden(job.Folder, o.DropAt)
+	takePrompt = prompt(job, takeSpot, o.TakeText, o.Object, function(player)
+		local char = player.Character
+		local hand = char and (char:FindFirstChild("LeftHand") or char:FindFirstChild("HumanoidRootPart"))
+		if carrier or not hand then
+			return
+		end
+		carrier = player
+		takePrompt.Enabled, dropPrompt.Enabled = false, true
+		place(hand.CFrame * o.Grip)
+		show(true)
+		for _, e in ipairs(extras) do
+			weld(main, e.Part)
+		end
+		weld(hand, main)
+		for _, e in ipairs(parts) do
+			e.Part.Anchored = false
+		end
+		sound(main, o.Sound, {Volume = 0.4, Duration = 1})
+		PlayerService.AddNoise(player, 0.5, 1)
+		if o.TakeOutside then
+			fireOutdoor(player, job.Def.Id, o.TakeAt)
+		end
+		task.spawn(function()
+			while not job.Gone and carrier == player do
+				if not player.Parent or player.Character ~= char or PlayerService.IsCaught(player) or not main.Parent then
+					local whole = not job.Gone
+					for _, e in ipairs(parts) do
+						whole = whole and e.Part.Parent ~= nil
+					end
+					if whole then
+						putBack()
+					else
+						job.Abort()
+					end
+					return
+				end
+				task.wait(0.3)
+			end
+		end)
+	end, o.TakeOutside)
+	dropPrompt = prompt(job, dropSpot, o.DropText, o.Object, function(player)
+		if player ~= carrier then
+			return
+		end
+		carrier = nil
+		dropPrompt.Enabled = false
+		unweld()
+		for _, e in ipairs(parts) do
+			e.Part.Anchored = true
+		end
+		if o.DropOutside then
+			fireOutdoor(player, job.Def.Id, o.DropAt)
+		end
+		if o.OnDrop then
+			o.OnDrop(player)
+		else
+			job.Finish(player)
+		end
+	end, o.DropOutside)
+	dropPrompt.HoldDuration = 0.5
+	dropPrompt.Enabled = false
+	place(o.Home)
+	show(not o.HiddenAtHome)
+	return function()
+		return carrier
+	end
+end
+
+-- Tapa del contenedor: la bisagra esta en la orilla de atras (+Z)
+local function setLid(open)
+	local lid = find("Yard", "Dumpster", "Lid")
+	if not lid then
+		return
+	end
+	local closed = lid:GetAttribute("ClosedCFrame")
+	if not closed then
+		closed = lid.CFrame
+		lid:SetAttribute("ClosedCFrame", closed)
+	end
+	local half = lid.Size.Z / 2
+	local goal = if open then closed * CFrame.new(0, 0, half) * CFrame.Angles(math.rad(100), 0, 0) * CFrame.new(0, 0, -half) else closed
+	sound(lid, if open then "DoorOpen" else "DoorClose", {Volume = 0.45, PlaybackSpeed = 0.75})
+	TweenService:Create(lid, TweenInfo.new(0.4, Enum.EasingStyle.Quad), {CFrame = goal}):Play()
+end
+
+-- La bolsa va del bote al contenedor de afuera (sin patio, al tapete de la puerta de atras)
 builders.Trash = {
 	Done = "BagRustle",
 	Build = function(job)
 		local canPos = boxOf(find("Clutter", "TrashCan"), Vector3.new(-10.4, 0.8, -6.95))
 		local home = CFrame.new(canPos.X, 0.6, canPos.Z + 1.25)
-		local mat = find("BackDoorMat") or find("Decor", "BackDoorMat") or store:FindFirstChild("BackDoorMat", true)
-		local matPos = boxOf(mat, Vector3.new(14.5, 0, 18.6))
+		local outside = yardReady()
+		local dropAt
+		if outside then
+			dropAt = yardPoint("YardDumpster")
+		else
+			local mat = find("BackDoorMat") or find("Decor", "BackDoorMat") or store:FindFirstChild("BackDoorMat", true)
+			local matPos = boxOf(mat, Vector3.new(14.5, 0, 18.6))
+			dropAt = Vector3.new(matPos.X, 1.6, matPos.Z)
+		end
 		local black = Color3.fromRGB(26, 30, 28)
 		local bag = piece(job.Folder, Vector3.new(1.15, 1.15, 1.15), home, black, {Material = Enum.Material.Fabric})
 		bag.Shape = Enum.PartType.Ball
-		bag.Massless = true
-		local knot = piece(job.Folder, Vector3.new(0.3, 0.35, 0.3), home * CFrame.new(0, 0.65, 0), black, {Material = Enum.Material.Fabric})
-		knot.Massless = true
-		local carrier, weld = nil, nil
-		local takeSpot = hidden(job.Folder, home.Position + Vector3.new(0, 1, 0))
-		local dropSpot = hidden(job.Folder, Vector3.new(matPos.X, 1.6, matPos.Z))
-		local take, drop
+		local knot = piece(job.Folder, Vector3.new(0.3, 0.35, 0.3), home, black, {Material = Enum.Material.Fabric})
 
-		local function putBack()
-			carrier = nil
-			if weld then
-				weld:Destroy()
-				weld = nil
+		local lidOpen = false
+		local function lid(open)
+			if open ~= lidOpen then
+				lidOpen = open
+				setLid(open)
 			end
-			bag.Anchored, knot.Anchored = true, true
-			bag.CFrame = home
-			knot.CFrame = home * CFrame.new(0, 0.65, 0)
-			take.Enabled, drop.Enabled = true, false
 		end
-
-		take = prompt(job, takeSpot, "Take bag", "Trash", function(player)
-			local char = player.Character
-			local hand = char and (char:FindFirstChild("LeftHand") or char:FindFirstChild("HumanoidRootPart"))
-			if carrier or not hand then
-				return
+		local dropped = false
+		table.insert(job.Cleanup, function()
+			if not dropped then
+				lid(false)
 			end
-			carrier = player
-			take.Enabled, drop.Enabled = false, true
-			bag.CFrame = hand.CFrame * CFrame.new(0, -0.7, 0)
-			knot.CFrame = bag.CFrame * CFrame.new(0, 0.65, 0)
-			local knotWeld = Instance.new("WeldConstraint")
-			knotWeld.Part0, knotWeld.Part1 = bag, knot
-			knotWeld.Parent = knot
-			weld = Instance.new("WeldConstraint")
-			weld.Part0, weld.Part1 = hand, bag
-			weld.Parent = bag
-			bag.Anchored, knot.Anchored = false, false
-			sound(bag, "BagRustle", {Volume = 0.4, Duration = 1})
-			PlayerService.AddNoise(player, 0.5, 1)
-			-- Si quien la lleva cae, sale o se reinicia, la bolsa vuelve a su lugar
+		end)
+
+		local who = carry(job, {
+			Main = bag, Extras = {{Part = knot, Offset = CFrame.new(0, 0.65, 0)}},
+			Home = home, Grip = CFrame.new(0, -0.7, 0), Sound = "BagRustle", Object = "Trash",
+			TakeAt = home.Position + Vector3.new(0, 1, 0), TakeText = "Take bag",
+			DropAt = dropAt, DropText = "Drop bag", DropOutside = outside,
+			OnDrop = if outside then function(player)
+				dropped = true
+				lid(true)
+				-- La bolsa cae dentro y despues se cierra la tapa
+				local inside = CFrame.new(dropAt.X, 1.4, dropAt.Z + 2.6)
+				local props = choreFolder()
+				for _, e in ipairs({{bag, inside}, {knot, inside * CFrame.new(0, 0.65, 0)}}) do
+					e[1].Parent = props
+					TweenService:Create(e[1], TweenInfo.new(0.45, Enum.EasingStyle.Quad, Enum.EasingDirection.In), {CFrame = e[2]}):Play()
+					task.delay(1.1, function()
+						e[1]:Destroy()
+					end)
+				end
+				task.delay(0.9, function()
+					setLid(false)
+				end)
+				job.Finish(player)
+			end else nil,
+		})
+		if outside then
+			-- La tapa se abre cuando llega quien trae la bolsa
 			task.spawn(function()
-				while not job.Gone and carrier == player do
-					if not player.Parent or player.Character ~= char or PlayerService.IsCaught(player) or not bag.Parent then
-						if not job.Gone and bag.Parent and knot.Parent then
-							knotWeld:Destroy()
-							putBack()
-						else
-							job.Abort()
-						end
-						return
+				while not job.Gone and not dropped do
+					local player = who()
+					local char = player and player.Character
+					local root = char and char:FindFirstChild("HumanoidRootPart")
+					if not dropped then
+						lid(root ~= nil and (root.Position - dropAt).Magnitude < 9)
 					end
 					task.wait(0.3)
 				end
 			end)
-		end)
-		drop = prompt(job, dropSpot, "Drop bag", "Trash", function(player)
-			if player == carrier then
-				job.Finish(player)
+		end
+	end,
+}
+
+local function noYard()
+	return not yardReady()
+end
+
+builders.Ice = {
+	Done = "DoorClose",
+	Blocked = function()
+		return noYard() or ChoreService.IsActive("Freezer")
+	end,
+	Build = function(job)
+		local takeAt = yardPoint("YardIce", Vector3.new(29.4, 2.6, 26))
+		local freezerPos, freezerSize = boxOf(find("Decor", "Freezer"), Vector3.new(-18.45, 1.55, 17.9), Vector3.new(2.6, 3.1, 4.2))
+		local home = CFrame.new(takeAt + Vector3.new(0.5, -0.8, 0))
+		local bag = piece(job.Folder, Vector3.new(0.8, 1.2, 1.1), home, Color3.fromRGB(196, 224, 244), {Material = Enum.Material.Glass, Transparency = 0.25, Reflectance = 0.15})
+		local label = piece(job.Folder, Vector3.new(0.84, 0.4, 1.14), home, Color3.fromRGB(34, 82, 160))
+		local top = piece(job.Folder, Vector3.new(0.35, 0.3, 0.5), home, Color3.fromRGB(220, 236, 248), {Transparency = 0.2})
+		carry(job, {
+			Main = bag, Extras = {{Part = label, Offset = CFrame.new()}, {Part = top, Offset = CFrame.new(0, 0.72, 0)}},
+			Home = home, HiddenAtHome = true, Grip = CFrame.new(0, -0.7, 0), Sound = "BagRustle", Object = "Ice bag",
+			TakeAt = takeAt, TakeText = "Take ice", TakeOutside = true,
+			DropAt = freezerPos + Vector3.new(freezerSize.X / 2 + 0.4, freezerSize.Y / 2, 0), DropText = "Put ice",
+		})
+	end,
+}
+
+builders.Delivery = {
+	Done = "PaperRustle",
+	Blocked = noYard,
+	Build = function(job)
+		local spot = yardPoint("YardCrate", Vector3.new(4, 0.5, 27))
+		local home = CFrame.new(spot.X, 0.6, spot.Z) * CFrame.Angles(0, R.Number(-0.4, 0.4), 0)
+		local box = piece(job.Folder, Vector3.new(1.6, 1.15, 1.3), home, Color3.fromRGB(156, 116, 72), {Material = Enum.Material.Cardboard})
+		local tape = piece(job.Folder, Vector3.new(1.62, 0.04, 0.24), home, Color3.fromRGB(186, 160, 110))
+		local slip = piece(job.Folder, Vector3.new(0.5, 0.35, 0.02), home, Color3.fromRGB(226, 220, 204))
+		-- Donde se deja: una marca de cinta en el piso de la bodega
+		local down = Vector3.new(-26, 1.2, 16)
+		for _, s in ipairs({-1, 1}) do
+			piece(job.Folder, Vector3.new(2, 0.02, 0.14), CFrame.new(down.X, 0.03, down.Z + s * 0.85), Color3.fromRGB(216, 180, 50))
+			piece(job.Folder, Vector3.new(0.14, 0.02, 1.84), CFrame.new(down.X + s * 1.07, 0.03, down.Z), Color3.fromRGB(216, 180, 50))
+		end
+		carry(job, {
+			Main = box, Extras = {{Part = tape, Offset = CFrame.new(0, 0.59, 0)}, {Part = slip, Offset = CFrame.new(0.3, 0.1, -0.66)}},
+			Home = home, Grip = CFrame.new(0.5, -0.4, -0.8), Sound = "PaperRustle", Object = "Delivery",
+			TakeAt = spot + Vector3.new(0, 1.3, 0), TakeText = "Pick up box", TakeOutside = true,
+			DropAt = down, DropText = "Put down box",
+		})
+	end,
+}
+
+-- El medidor se boto: la lampara del patio titila hasta que alguien baja la palanca
+builders.Meter = {
+	Done = "LightZap",
+	Blocked = noYard,
+	Build = function(job)
+		local at = yardPoint("YardMeter", Vector3.new(21.2, 4, 23.1))
+		local led = piece(job.Folder, Vector3.new(0.16, 0.16, 0.08), CFrame.new(at.X - 0.5, 5.3, 22.06), Color3.fromRGB(255, 60, 50), {Material = Enum.Material.Neon})
+		local bulb = find("Lights", "YardLampBulb")
+		task.spawn(function()
+			while not job.Gone do
+				if bulb then
+					StoreService.LampTap(bulb.Position)
+				end
+				led.Transparency = if led.Transparency > 0.5 then 0 else 0.85
+				task.wait(R.Number(1.2, 2.8))
 			end
 		end)
-		drop.HoldDuration = 0.5
-		drop.Enabled = false
+		prompt(job, hidden(job.Folder, at), "Pull lever", "Power meter", function(player)
+			local lever = find("Yard", "Meter", "Lever")
+			if lever then
+				local rest = lever:GetAttribute("RestCFrame")
+				if not rest then
+					rest = lever.CFrame
+					lever:SetAttribute("RestCFrame", rest)
+				end
+				local half = lever.Size.Y / 2
+				local down = rest * CFrame.new(0, -half, 0) * CFrame.Angles(math.rad(125), 0, 0) * CFrame.new(0, half, 0)
+				TweenService:Create(lever, TweenInfo.new(0.18, Enum.EasingStyle.Back), {CFrame = down}):Play()
+				task.delay(4, function()
+					TweenService:Create(lever, TweenInfo.new(0.6), {CFrame = rest}):Play()
+				end)
+			end
+			fireOutdoor(player, "Meter", at)
+			job.Finish(player)
+		end, true)
 	end,
 }
 
@@ -335,6 +680,9 @@ builders.Window = {
 
 builders.Freezer = {
 	Done = "DoorClose",
+	Blocked = function()
+		return ChoreService.IsActive("Ice")
+	end,
 	Build = function(job)
 		local freezer = find("Decor", "Freezer") or store:FindFirstChild("Freezer", true)
 		local pos, size = boxOf(freezer, Vector3.new(-18.45, 1.55, 17.9), Vector3.new(2.6, 3.1, 4.2))
@@ -386,12 +734,41 @@ local function clearJob(job)
 	job.Folder:Destroy()
 end
 
+local function isOutdoor(def)
+	return def.Outdoor == true and yardReady()
+end
+
+-- En que turnos de la noche sale algo del patio: {[n] = true}, nunca dos seguidos y el primero temprano
+local function planOutdoor(count, nightNumber)
+	local plan = {}
+	if count <= 0 or not yardReady() then
+		return plan
+	end
+	local cfg = Config.OutdoorChores
+	local want = if nightNumber == 1 then cfg.FirstNight else R.Int(cfg.Min, cfg.Max)
+	local early = if nightNumber == 1 then math.min(2, count) else math.ceil(count / 2)
+	local first = R.Int(1, early)
+	plan[first] = true
+	for _ = 2, want do
+		local free = {}
+		for i = 1, count do
+			if not (plan[i] or plan[i - 1] or plan[i + 1]) then
+				table.insert(free, i)
+			end
+		end
+		if #free > 0 then
+			plan[R.Pick(free)] = true
+		end
+	end
+	return plan
+end
+
 -- Que tarea sale ahora: que no este activa ni estorbada; de preferencia una que no haya salido esta noche
-local function choose()
+local function choose(outdoor)
 	local fresh, any = {}, {}
 	for _, def in ipairs(Config.Chores) do
 		local b = builders[def.Id]
-		if b and not night.Active[def.Id] and not (b.Blocked and b.Blocked()) then
+		if b and isOutdoor(def) == outdoor and not night.Active[def.Id] and not (b.Blocked and b.Blocked()) then
 			if def.Id ~= night.Last then
 				table.insert(any, def)
 				if not night.Seen[def.Id] then
@@ -416,7 +793,16 @@ local function spawnChore(id)
 			end
 		end
 	else
-		def = choose()
+		local turn = current.Spawned + 1
+		local outdoor = current.Plan[turn] == true and not current.LastOutdoor
+		def = choose(outdoor)
+		if not def and outdoor then
+			def = choose(false)
+			-- No se pudo sacar afuera: se intenta dos turnos despues
+			if def then
+				current.Plan[turn + 2] = true
+			end
+		end
 	end
 	if not def or not builders[def.Id] then
 		return false
@@ -472,6 +858,8 @@ local function spawnChore(id)
 	current.Active[def.Id] = job
 	current.Seen[def.Id] = true
 	current.Last = def.Id
+	current.Spawned += 1
+	current.LastOutdoor = isOutdoor(def)
 	current.Left = math.max(0, current.Left - 1)
 	table.insert(current.List, entry)
 	notifyChanged()
@@ -503,6 +891,8 @@ function ChoreService.StartNight(count, onDone, opts)
 		List = {},
 		Active = {},
 		Seen = {},
+		Spawned = 0,
+		Plan = planOutdoor(math.max(0, math.floor(count or 0)), opts.Night or 1),
 		Left = math.max(0, math.floor(count or 0)),
 		NextAt = os.clock() + first,
 		-- Repartidas en el 85% de la noche
