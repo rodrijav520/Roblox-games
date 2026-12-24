@@ -6,14 +6,11 @@ local Http = game:GetService("HttpService")
 local RS = game:GetService("ReplicatedStorage")
 local src = assert(workspace:FindFirstChild("Import_" .. NAME), "falta Import_" .. NAME)
 local data = Http:JSONDecode(JSON)
-local assets = RS:FindFirstChild("Assets")
+local assets = RS:FindFirstChild("Assets") or Instance.new("Folder")
+assets.Name, assets.Parent = "Assets", RS
 local folder = assets:FindFirstChild("Creatures") or Instance.new("Folder")
 folder.Name = "Creatures"
 folder.Parent = assets
-local old = folder:FindFirstChild(NAME)
-if old then
-	old:Destroy()
-end
 local BASE = {
 	Tomas = Color3.fromRGB(30, 28, 33), Pete = Color3.fromRGB(44, 41, 37), PeteHead = Color3.fromRGB(129, 122, 106),
 	Carla = Color3.fromRGB(26, 22, 25), CarlaHead = Color3.fromRGB(140, 130, 122),
@@ -51,7 +48,7 @@ while #left > 0 do
 			table.remove(left, i)
 			moved = true
 			local mesh = meshes[e.Name] or meshes[e.Name .. "_mesh"]
-			if not mesh then
+			if not mesh or missing[e.Parent] then
 				missing[e.Name] = true
 			else
 				local p = mesh:Clone()
@@ -116,9 +113,18 @@ end
 model:SetAttribute("JointCount", joints)
 model.PrimaryPart = root
 model.WorldPivot = CFrame.identity
-model.Parent = folder
 local lost = {}
 for n in missing do
 	table.insert(lost, n)
 end
+if #lost > 0 or joints == 0 then
+	-- La que ya estaba en el juego no se toca hasta tener la nueva completa
+	model:Destroy()
+	error(string.format("%s: faltan piezas [%s]. No se cambio nada", NAME, table.concat(lost, ", ")), 0)
+end
+local old = folder:FindFirstChild(NAME)
+if old then
+	old:Destroy()
+end
+model.Parent = folder
 return string.format("%s: %d articulaciones, faltan [%s]", NAME, joints, table.concat(lost, ", "))

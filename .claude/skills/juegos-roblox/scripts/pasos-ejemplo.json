@@ -1,0 +1,6 @@
+[
+  {"wait": 6},
+  {"luau": "Client", "code": "local n,t=0,os.clock() repeat game:GetService('RunService').RenderStepped:Wait() n+=1 until os.clock()-t>3 return 'fps '..math.floor(n/(os.clock()-t))..' | texturas '..math.floor(game:GetService('Stats'):GetMemoryUsageMbForTag(Enum.DeveloperMemoryTag.GraphicsTexture))..' MB | entrada '..game:GetService('UserInputService').PreferredInput.Name"},
+  {"capture": 1},
+  {"output": 1}
+]

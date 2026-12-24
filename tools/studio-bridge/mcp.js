@@ -61,9 +61,11 @@ function textOf(result) {
   return (result.content || []).filter((c) => c.type === "text").map((c) => c.text).join("\n");
 }
 
-// Con ROBLOX_PLACE=<placeId> elige ese juego. Sin el, solo acepta que haya un Studio abierto: asi no se escribe en otro juego.
+// Con ROBLOX_PLACE=<placeId> elige ese juego. Sin el, usa el unico Studio abierto; si hay varios, se detiene.
 async function firstStudioId(session) {
-  const want = Number(process.env.ROBLOX_PLACE || 0);
+  const env = process.env.ROBLOX_PLACE || "";
+  if (env && !/^\d+$/.test(env)) throw new Error("ROBLOX_PLACE tiene que ser solo el numero del place: " + env);
+  const want = Number(env || 0);
   let list = [];
   for (let i = 0; i < 5; i++) {
     const r = await session.call("list_roblox_studios", {});

@@ -9,12 +9,13 @@ Modelar por código en Blender sin ventana (`blender -b -P script.py`): criatura
 3. Hornear, revisar, dejar un solo mapa, subir y armar. Desde la raíz del repo:
 
 ```bash
+PATH="$PATH:/c/Program Files/Blender Foundation/Blender 5.3"   # no viene en el PATH
 blender -b -P tools/monsters/monsters.py -- Pete          # con Studio cerrado; deja docs/modelos/Pete.glb y .json
-python tools/monsters/volumen.py docs/modelos/Pete.glb    # caras hacia adentro
+python tools/monsters/volumen.py docs/modelos/Pete.glb    # caras hacia adentro; lo que diga "abiertas" se mira a ojo
 python tools/monsters/unmapa.py Pete                      # mete el relieve dentro del color y quita los otros mapas
 python tools/monsters/achicar.py Pete                     # 2048 solo la cara, 1024 lo demás
 node tools/studio-bridge/subir.js Pete=docs/modelos/Pete.glb   # con Studio abierto; espera la moderación
-node tools/monsters/armar.js Pete                         # a ReplicatedStorage.Assets.Creatures, y borra el Import_
+node tools/monsters/armar.js Pete                         # a Assets.Creatures; si falta una pieza, no toca la anterior
 ```
 
 4. Anotar el id en `docs/ASSETS.md`, guardar el place y verlo en el juego, con su luz, en PC y en celular simulado. Un GLB de un solo mapa llega como `TextureID`; si trae `SurfaceAppearance`, faltó `unmapa.py`.

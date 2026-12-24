@@ -9,6 +9,7 @@
 // KEEP=1 usa el Play que ya esta corriendo. LEAVE=1 lo deja corriendo al terminar.
 const fs = require('fs'), os = require('os'), path = require('path'); const { execFileSync } = require('child_process');
 const { openSession, textOf, firstStudioId } = require('./mcp.js');
+if (!process.argv[3]) { console.log('Uso: node jugar.js pasos.json hoja.jpg [columnas]'); process.exit(1); }
 const steps = JSON.parse(fs.readFileSync(process.argv[2], 'utf8')); const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'jugar-')); const files = [];
 (async () => {

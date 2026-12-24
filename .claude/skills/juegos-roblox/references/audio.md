@@ -10,15 +10,18 @@ Chatterbox Multilingual en la PC (licencia MIT, 4 GB de video) con voces de refe
 - Se corrige en `nuevas.py`: `ex` (emoción) de 0.75 a 1.05 y `cfg` cerca de 0.3. Luego varias tomas y que `elegir.py` se quede con la más viva entre las que se entienden (mide el tono y transcribe con faster-whisper):
 
 ```bash
-# con Studio cerrado, con el Python del entorno de voces
-TOMAS=3 python tools/voice/generar.py es <pesos> <referencias> [ids...]
-python tools/voice/elegir.py        # imprime comprensión y variación en semitonos
-python tools/voice/juntar.py        # tools/sound/out/VozN_<idioma>.ogg
+# con Studio cerrado. Dos entornos: el de generar tiene chatterbox; el de elegir, faster-whisper
+V=~/claude-setup/voces
+# al repetir una frase, borrar antes sus tomas: tools/voice/voice/tomas/<idioma>_<id>@*.wav (si existen, no las rehace)
+TOMAS=3 $V/.venv/Scripts/python.exe tools/voice/generar.py es $V/pesos $V/ref [ids...]
+~/claude-setup/video-venv/Scripts/python.exe tools/voice/elegir.py   # imprime comprensión y variación en semitonos
+python tools/voice/juntar.py        # tools/sound/out/VozN_<idioma>.ogg; se detiene si falta alguna grabación
 # con Studio abierto
 node tools/studio-bridge/subir.js Voz5_es=tools/sound/out/Voz5_es.ogg
 python tools/sound/ids.py Voz5_es=<id>      # escribe ids y tiempos; después commit y sync
 ```
 
+- Las grabaciones (`tools/voice/voice/`) no están en el repo: solo existen en la PC que las hizo. Respaldarlas; sin ellas no se puede volver a juntar.
 - Correr `ids.py` siempre que se vuelva a juntar: los tiempos cambian aunque el id sea el mismo. Las frases de dos palabras son las que más fallan.
 - Escribir como se habla: frases cortas, pausas, puntuación que dirija.
 - No clonar voces ajenas ni las de otro servicio. No regrabar ni ponerle otra voz a un personaje que ya tiene una.

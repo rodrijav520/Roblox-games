@@ -27,9 +27,9 @@ Repo en GitHub antes de escribir el primer script.
 
 | De `BASE/tools` | Qué cambiar |
 |---|---|
-| `studio-bridge/` | `PLACE_ID` en `sync.js`; `CREATOR` en `subir.js`. O dejar fijas las variables `ROBLOX_PLACE` y `ROBLOX_CREATOR` |
-| `monsters/` | En `monsters.py`, la criatura; en `unmapa.py`, su fila en `FUERZA`; en `armar.luau`, su color en `BASE` |
-| `voice/` | `CAST` y `LINES` en `nuevas.py` |
+| `studio-bridge/` | `PLACE_ID` en `sync.js`; `CREATOR` en `subir.js`. `sync.js` no acepta otro place a propósito: con `all` borra scripts |
+| `monsters/` | En `monsters.py`, la criatura; en `unmapa.py`, su fila en `FUERZA`; en `armar.luau`, su color en `BASE` (obligatorio: sin él se ve blanca mientras carga) |
+| `voice/` | Vaciar y reescribir `nuevas.py` (`CAST`, `LINES` y los bucles del final, que usan personajes de aquel juego). En `juntar.py`, quitar `A_R0..8`, la carta de reglas. `ids.py` escribe entre `-- BEGIN NUEVAS` y `-- END NUEVAS` de `src/shared/VoiceLines.lua`: llevar ese archivo vacío, con las marcas |
 | `sound/` | `fuentes.json` y las recetas de `armar.py`; vaciar `ids.json` |
 | `props/`, `yard/` | Sirven de ejemplo; son objetos de aquel juego |
 

@@ -35,7 +35,7 @@ Sale de *Don't Trust the Neighbors* (13 rondas). Regla central: **nada está hec
 | Pieza blanca a ratos | `SurfaceAppearance` con tres mapas: Roblox arma un paquete y a veces no llega | Un solo mapa en `TextureID`, con el relieve pintado en el color |
 | La cara flota o se ve hueca | Malla con las caras hacia adentro | Pasar el GLB por `tools/monsters/volumen.py` antes de subirlo |
 | Primeros segundos sin cara | Bajar la textura no es dibujarla: tarda la primera vez que sale en pantalla | Dejarla en un `ImageLabel` de 1 px con transparencia 0.97. Solo en PC, porque cuesta memoria; en celular, que la cinemática inicial los muestre primero |
-| El cambio "no hace nada" | El código nuevo no llegó a Studio, o el commit no corrió | Leer la línea `Sincronizado <sha>: <archivos>`: mismo sha que `git rev-parse HEAD` y tu archivo en la lista. Después, salir de Play y volver a entrar |
+| El cambio "no hace nada" | El código nuevo no llegó a Studio, o el commit no corrió | Leer la línea `Sincronizado <sha>: <archivos>`: mismo sha que `git rev-parse HEAD` y tu archivo en la lista, sin el aviso de "cambios sin commit". Después, salir de Play y volver a entrar |
 | Voz muda sin error | Se busca por texto exacto y alguien cambió una palabra | Buscar por id |
 | Audio rechazado | Una frase que se malinterpreta en una plataforma con niños | Cambiarla; repartir las voces en varios audios |
 | Animación tiesa | Todo se mueve a la vez y con la misma curva | Retraso entre cabeza, pecho y brazos; peso al pisar |
@@ -46,14 +46,16 @@ Sale de *Don't Trust the Neighbors* (13 rondas). Regla central: **nada está hec
 
 ## Herramientas
 
-Están en la carpeta de esta skill (`~/.claude/skills/juegos-roblox/scripts/`); usar la ruta completa. Necesitan Node, Studio abierto y su MCP activo. Con más de un Studio abierto piden `ROBLOX_PLACE=<placeId>`.
+Los comandos de esta guía son de Git Bash y se corren desde la raíz del repo del juego. Necesitan Studio abierto con su MCP activo. Con más de un Studio abierto, `export ROBLOX_PLACE=<placeId>`.
 
-| Comando | Para qué |
-|---|---|
-| `node scripts/luau.js x.luau` | Correr Luau en Studio (agregar `Server` o `Client` si está en Play) |
-| `node scripts/compilar.js a.lua` | Compilar sin ejecutar |
-| `node scripts/jugar.js pasos.json hoja.jpg 5` | Jugar solo y sacar una hoja de fotos |
-| `node scripts/luau.js scripts/antes-de-publicar.luau` | Restos, scripts sueltos y texturas riesgosas |
+```bash
+K=~/.claude/skills/juegos-roblox/scripts
+node $K/luau.js x.luau [Server|Client]         # correr Luau en Studio
+node $K/compilar.js src/a.lua src/b.lua        # compilar sin ejecutar
+node $K/jugar.js $K/pasos-ejemplo.json hoja.jpg 5   # jugar solo: fps, memoria, consola y hoja de fotos
+node $K/luau.js $K/celular.luau                # simular celular; celular-fin.luau para volver
+node $K/luau.js $K/antes-de-publicar.luau      # restos, scripts sueltos, texturas riesgosas
+```
 
 Cada juego tiene además su carpeta `tools/` (nació en `the-hollow-man`): `studio-bridge/sync.js` (del commit a Studio), `studio-bridge/subir.js` (glb y ogg a Roblox), `monsters/`, `yard/` y `props/` (modelos en Blender por código), `voice/` y `sound/`.
 

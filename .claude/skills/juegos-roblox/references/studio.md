@@ -22,7 +22,7 @@
 
 ## Celular
 
-- `StudioDeviceSimulatorService:SetDeviceAsync("samsung_galaxy_a16")` y `StopSimulationAsync()` al terminar. Meta: 60 fps y menos de 550 MB en `GraphicsTexture`.
+- `celular.luau`, jugar con `pasos-ejemplo.json` y `celular-fin.luau` al terminar. Meta: 60 fps y menos de 550 MB en `GraphicsTexture`.
 - Interfaz a 800x360 y en ventana mediana: cuando PC y celular están bien, la que se rompe es la de en medio.
 - No sustituye a un celular real ni a 2 jugadores. Decirlo así en el informe.
 
@@ -30,8 +30,8 @@
 
 1. Sincronizar `all` y correr `antes-de-publicar.luau`. Quitar los `Import_*` ya armados: se publicarían y cada celular pagaría esa memoria.
 2. Prueba corta y consola sin errores nuestros.
-3. `save_place`. Anotar la versión: es el respaldo.
-4. Con Studio al frente, Alt+P (`powershell -ExecutionPolicy Bypass -File tools/studio-bridge/ui.ps1 keys -Keys "%p"`; deja la captura en `out/screen.png`). Sale "Publicado". Si sale "recurso tiene problemas", abrir "Ver problemas" antes de 3 s, buscar ese id en el place, quitarlo y publicar otra vez.
+3. `save_place` (herramienta del MCP). Anotar la versión: es el respaldo.
+4. Con Studio al frente, Alt+P (`powershell -ExecutionPolicy Bypass -File tools/studio-bridge/ui.ps1 keys -Keys "%p"`; deja la captura en `tools/studio-bridge/out/screen.png`). **Con un solo Studio abierto:** el atajo le llega a la primera ventana que encuentre). Sale "Publicado". Si sale "recurso tiene problemas", abrir "Ver problemas" antes de 3 s, buscar ese id en el place, quitarlo y publicar otra vez.
 5. Confirmar con `open_cloud_invoke` (GET, `/assets/v1/assets/<PLACE>/versions?maxPageSize=5`, permiso `asset:read`): la última con `"published": true` y `Approved`.
 6. Los servidores que ya estaban abiertos siguen en la versión vieja hasta vaciarse.
 

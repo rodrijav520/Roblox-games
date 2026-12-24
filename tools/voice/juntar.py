@@ -26,11 +26,14 @@ def clean(src, st=0, sp=1.0, fx=None):
 if __name__ == '__main__':
     man, faltan = {}, []
     for lang in ('en', 'es'):
-        clips = [('A_R%d' % i, os.path.join(V, 'nuevas', '%s_A_R%d.wav' % (lang, i)), {}) for i in range(9)]
+        clips = [('A_R%d' % i, p, {}) for i in range(9) for p in [os.path.join(V, 'nuevas', '%s_A_R%d.wav' % (lang, i))] if os.path.exists(p)]
+        if len(clips) < 9: faltan.append(lang + ' carta de reglas')
         for l in LINES:
             c = CAST[l[1]]; p = os.path.join(V, 'bruto', '%s_%s.wav' % (lang, l[0]))
             if os.path.exists(p): clips.append((l[0], p, dict(st=c['st'][0 if lang == 'en' else 1], sp=c['sp'], fx=c.get('fx'))))
             else: faltan.append(lang + ' ' + l[0])
+        # Las grabaciones no estan en el repo: en otra PC faltarian, y ids.py las borraria del juego sin avisar
+        if faltan and '--sin' not in sys.argv: sys.exit('Faltan grabaciones (para seguir sin ellas: --sin): ' + ', '.join(faltan))
         n, t, buf = 4, 0.0, []
         def flush():
             x = np.concatenate(buf); f = os.path.join(OUT, 'Voz%d_%s.ogg' % (n, lang))

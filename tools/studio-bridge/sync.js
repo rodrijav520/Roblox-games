@@ -8,7 +8,8 @@ const { execFileSync } = require("child_process");
 const path = require("path");
 const { openSession, textOf } = require("./mcp");
 
-const PLACE_ID = Number(process.env.ROBLOX_PLACE || 96932212060485); // Don't Trust the Neighbors. En otro juego, cambiarlo aqui
+// Fijo por repo a proposito (no obedece ROBLOX_PLACE): con `all` borra scripts, y no puede caer en otro juego
+const PLACE_ID = 96932212060485; // Don't Trust the Neighbors. En un juego nuevo, cambiarlo aqui
 const ROOT = path.resolve(__dirname, "..", "..");
 // La raiz del repo; si no, ../roblox-games (junto al repo o junto a la carpeta de estos scripts)
 const CANDIDATES = [ROOT, path.resolve(ROOT, "..", "roblox-games"), path.resolve(__dirname, "..", "roblox-games")];
@@ -94,6 +95,10 @@ if (lost.length || !wanted.length) {
   console.error(wanted.length ? `No son scripts de ese commit: ${lost.join(", ")}. No se escribio nada.` : "Falta decir all o las rutas. No se escribio nada.");
   process.exit(1);
 }
+
+// Lee del commit: lo editado sin commit no viaja, y parece que "el cambio no hace nada"
+const dirty = git("status", "--porcelain", "--", "src", "map").split("\n").filter(Boolean);
+if (dirty.length) console.error("OJO: hay cambios sin commit que NO van en esta sincronizacion:\n" + dirty.join("\n"));
 
 let code = `
 if game.PlaceId ~= ${PLACE_ID} then error("Este Studio no es el place ${PLACE_ID}: no se escribe nada") end
