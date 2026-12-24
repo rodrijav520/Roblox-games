@@ -94,7 +94,7 @@ function Ending.new(deps)
 			end},
 		-- 6. La tienda se queda chica en la calle dorada
 		{Anchor = SIGN, Time = 5, Move = "out",
-			CamA = Vector3.new(7, 4.4, -22), CamB = Vector3.new(17, 12, -43), LookA = Vector3.new(0, 7.5, -9), LookB = Vector3.new(0, 6.5, -9), FovA = 46, FovB = 54,
+			CamA = Vector3.new(12, 4.4, -20), CamB = Vector3.new(24, 12, -34), LookA = Vector3.new(0, 7.5, -9), LookB = Vector3.new(0, 6.5, -9), FovA = 46, FovB = 54,
 			Lines = {{At = 0.6, Id = "END_6", Text = "And tonight, that was you. Go home, kid. Get some sleep."}}},
 	}
 

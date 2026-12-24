@@ -1035,7 +1035,10 @@ function YardScares.Play(name, ctx)
 	if not entry or not SCARES[name] then
 		return "nobody or unknown"
 	end
-	return name .. " " .. tostring(run(name, entry, ctx))
+	busy = true -- para que no se le encime el que tocaba
+	local did = run(name, entry, ctx)
+	busy, nextAt = false, os.clock() + W.Gap[2]
+	return name .. " " .. tostring(did)
 end
 
 function YardScares.Reset()
