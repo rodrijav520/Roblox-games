@@ -176,9 +176,23 @@ task.spawn(function()
 	beam.Parent = beamPart
 	beamPart.Parent = workspace
 
+	-- Los faros y su halo: esferas brillantes una dentro de otra. Se ven por las rendijas y encima de la cerca aunque el
+	-- telefono no dibuje sombras
+	local halo = {}
+	for _, h in ipairs({{1.1, 0, -1.9}, {1.1, 0, 1.9}, {6, 0.72, 0}, {13, 0.86, 0}, {24, 0.93, 0}}) do
+		local ball = Instance.new("Part")
+		ball.Name = "HeadlightGlow"
+		ball.Shape = Enum.PartType.Ball
+		ball.Material = Enum.Material.Neon
+		ball.Color = Color3.fromRGB(255, 238, 206)
+		ball.Size = Vector3.one * h[1]
+		ball.Anchored, ball.CanCollide, ball.CanQuery, ball.CanTouch, ball.CastShadow = true, false, false, false, false
+		table.insert(halo, {Part = ball, Clear = h[2], Side = h[3]})
+	end
+
 	local creatures = ReplicatedStorage:FindFirstChild("Assets") and ReplicatedStorage.Assets:FindFirstChild("Creatures")
 	local function standIn(x)
-		local source = creatures and creatures:FindFirstChild("Tomas")
+		local source = creatures and creatures:FindFirstChild("Pete")
 		if not source then
 			return nil
 		end
@@ -187,39 +201,53 @@ task.spawn(function()
 			if d:IsA("BasePart") then
 				d.Anchored, d.CanCollide, d.CanQuery, d.CanTouch = true, false, false, false
 				d.Color = Color3.new(0, 0, 0)
+				d.Material = Enum.Material.SmoothPlastic
+				d.Transparency = if d.Transparency > 0.9 then 1 else 0
 			elseif d:IsA("SurfaceAppearance") then
-				d:Destroy() -- solo importa la sombra
+				d:Destroy() -- solo importa la silueta
 			end
 		end
 		local box, size = figure:GetBoundingBox()
-		figure:PivotTo(CFrame.new(x, size.Y / 2 + 0.6, 40.4) * (box:Inverse() * figure:GetPivot()))
+		figure:PivotTo(CFrame.new(x, size.Y / 2 + 0.5, 39.6) * (box:Inverse() * figure:GetPivot()))
 		figure.Parent = workspace
 		return figure
 	end
 
 	local passing = false
-	local function pass(withGuest)
+	local function pass(withGuest, guestX)
 		if passing then
 			return
 		end
 		passing = true
 		local dir = if math.random() < 0.5 then 1 else -1
-		local guest = if withGuest then standIn(6 + math.random() * 14) else nil
+		local guest = if withGuest then standIn(guestX or 9 + math.random() * 12) else nil
 		local hum = Sounds.Play("Wind", beamPart, {Volume = 0.8, PlaybackSpeed = 1.7, Duration = 5})
 		beam.Enabled = true
-		local seconds, t0 = 3.6, os.clock()
+		for _, h in ipairs(halo) do
+			h.Part.Parent = workspace
+		end
+		local seconds, t0 = 3.8, os.clock()
 		while true do
 			local k = (os.clock() - t0) / seconds
 			if k >= 1 then
 				break
 			end
 			local x = 14.5 + dir * (-46 + 92 * k)
-			-- Va subiendo la cuesta de la calle: por eso pasa por encima de la cerca y dibuja su borde en la pared
-			beamPart.CFrame = CFrame.lookAt(Vector3.new(x, 10.5 + math.sin(k * math.pi) * 2.5, 62), Vector3.new(14.5 + (x - 14.5) * 0.28, 5, 24))
-			beam.Brightness = 7 * math.sin(k * math.pi)
+			local glare = math.sin(k * math.pi)
+			-- Va subiendo la cuesta de la calle: por eso asoma encima de la cerca
+			local at = Vector3.new(x, 7.5 + glare * 2.5, 58)
+			beamPart.CFrame = CFrame.lookAt(at, Vector3.new(14.5 + (x - 14.5) * 0.28, 5, 24))
+			beam.Brightness = 2.2 * glare
+			for _, h in ipairs(halo) do
+				h.Part.Position = at + Vector3.new(h.Side, 0, 0)
+				h.Part.Transparency = 1 - (1 - h.Clear) * math.min(1, glare * 1.6)
+			end
 			RunService.PreRender:Wait()
 		end
 		beam.Enabled = false
+		for _, h in ipairs(halo) do
+			h.Part.Parent = nil
+		end
 		if hum then
 			hum:Destroy()
 		end
@@ -232,7 +260,7 @@ task.spawn(function()
 	-- Dread lo pide como susto (atributo CarPass de Store.Yard): ese siempre trae a alguien parado
 	yard:GetAttributeChangedSignal("CarPass"):Connect(function()
 		if near(60) then
-			pass(true)
+			pass(true, yard:GetAttribute("CarGuest"))
 		end
 	end)
 

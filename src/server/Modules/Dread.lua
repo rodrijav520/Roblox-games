@@ -521,15 +521,18 @@ function YARD.Door(entry)
 	return true
 end
 
--- Pasa un carro por la calle de atras y sus faros proyectan en la pared a alguien parado detras de la cerca
+-- Pasa un carro por la calle de atras y sus faros recortan a alguien parado detras de la cerca
 function YARD.Car(entry)
 	local yard = workspace.Store:FindFirstChild("Yard")
 	if not yard then
 		return false
 	end
+	-- Frente al jugador, sin quedar tapado por el arbol ni el poste
+	local x = math.clamp(entry.Root.Position.X, 10.5, 14)
+	yard:SetAttribute("CarGuest", x)
 	yard:SetAttribute("CarPass", (yard:GetAttribute("CarPass") or 0) + 1)
 	task.wait(1.1)
-	glance({entry.Player}, Vector3.new(14.5, 6.5, 21.5), 1.8, 0.7)
+	glance({entry.Player}, Vector3.new(x, 9, 38), 1.8, 0.7)
 	task.wait(2.6)
 	return true
 end
