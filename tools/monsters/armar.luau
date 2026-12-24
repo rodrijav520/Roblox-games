@@ -73,9 +73,6 @@ while #left > 0 do
 				if e.Loose then
 					local sa = p:FindFirstChildOfClass("SurfaceAppearance")
 					if sa then
-						sa.MetalnessMap = "" -- viene vacio y ocupa memoria de video
-					end
-					if sa then
 						sa:Destroy()
 					end
 					p.TextureID = ""
@@ -90,6 +87,10 @@ while #left > 0 do
 					-- Mientras la textura carga se ve este color: nunca blanco
 					p.Color = BASE[NAME .. "Head"] and e.Name == "Head" and BASE[NAME .. "Head"] or BASE[NAME] or Color3.new(1, 1, 1)
 					p.Material = Enum.Material.SmoothPlastic
+					local skin = p:FindFirstChildOfClass("SurfaceAppearance")
+					if skin then
+						skin.MetalnessMap = "" -- viene vacio y ocupa memoria de video
+					end
 					local m = Instance.new("Motor6D")
 					m.Name = e.Name
 					m.Part0 = if e.Parent then made[e.Parent] else root
