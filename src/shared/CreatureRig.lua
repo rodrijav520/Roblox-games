@@ -510,9 +510,8 @@ local function solve(shoulder, target, l1, l2, pole, sign, keep, blend, last, tu
 		local was = keep - dir * keep:Dot(dir)
 		if was.Magnitude > 0.05 then
 			was = was.Unit
-			local mix = was:Lerp(n, blend)
-			mix -= dir * mix:Dot(dir)
-			n = if mix.Magnitude > 0.05 then mix.Unit else was
+			local off = math.atan2(dir:Dot(was:Cross(n)), was:Dot(n))
+			n = CFrame.fromAxisAngle(dir, clamp(off * blend, -0.35, 0.35)) * was
 		end
 	end
 	local toPole = n:Cross(dir)
