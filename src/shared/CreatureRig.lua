@@ -453,10 +453,22 @@ end
 -- Cinematica inversa de dos huesos. Devuelve los giros en el mundo: el hueso apunta a -Y y se dobla alrededor de X.
 ---------------------------------------------------------------------
 -- keep = lado hacia donde se doblo el cuadro anterior: codos y rodillas giran seguido, nunca se voltean de golpe
-local function solve(shoulder, target, l1, l2, pole, sign, keep, blend)
+local function solve(shoulder, target, l1, l2, pole, sign, keep, blend, last, turn)
 	local d = target - shoulder
 	local dist = clamp(d.Magnitude, math.abs(l1 - l2) + 0.05, l1 + l2 - 0.02)
 	local dir = if d.Magnitude > 0.01 then d.Unit else V(0, -1, 0)
+	-- La extremidad gira alrededor del hombro con un tope de velocidad (turn): del techo al piso pasa por fuera, no por en medio
+	if last then
+		local dot = clamp(last:Dot(dir), -1, 1)
+		local ang = math.acos(dot)
+		if ang > 0.001 then
+			local axis = last:Cross(dir)
+			axis = if axis.Magnitude > 0.02 then axis.Unit else keep.Unit
+			local spin = CFrame.fromAxisAngle(axis, math.min(ang, turn))
+			dir = (spin * last).Unit
+			keep = spin * keep
+		end
+	end
 	local n = dir:Cross(pole)
 	if n.Magnitude < 0.02 then
 		n = dir:Cross(V(0.3, 0.2, 1))
@@ -476,7 +488,7 @@ local function solve(shoulder, target, l1, l2, pole, sign, keep, blend)
 	local up = dir * ca + toPole * math.sqrt(1 - ca * ca)
 	local low = (shoulder + dir * dist - (shoulder + up * l1)).Unit
 	local x = n * sign
-	return CFrame.fromMatrix(ZERO, x, -up), CFrame.fromMatrix(ZERO, x, -low), low, n
+	return CFrame.fromMatrix(ZERO, x, -up), CFrame.fromMatrix(ZERO, x, -low), low, n, dir
 end
 
 -- Resorte: persigue la meta, se pasa un poco y se acomoda. hz = que tan rapido; damp = 1 sin rebote, 0.4 con rebote
@@ -880,7 +892,7 @@ function CreatureRig.Animate(rig, dt, root, state, direct)
 		local low = rig.Joints[def.Lower]
 		local base = World[up.Parent] * CFrame.new(up.At)
 		if direct then
-			limb.Raw, limb.Bend = nil, nil
+			limb.Raw, limb.Bend, limb.Aim, limb.Grip = nil, nil, nil, nil
 		else
 			-- Si la meta brinca (baja a cuatro patas, suelta la puerta, se congela), la punta viaja hasta alla en vez de aparecer
 			local rel = root:PointToObjectSpace(target)
@@ -896,9 +908,10 @@ function CreatureRig.Animate(rig, dt, root, state, direct)
 			target = root:PointToWorldSpace(limb.Shown)
 		end
 		local keep = limb.Bend and root:VectorToWorldSpace(limb.Bend)
-		local ru, rl, lowDir, bend = solve(base.Position, target, limb.L1, limb.L2, pole, def.Sign, keep, 1 - exp(-dt * 14))
+		local ru, rl, lowDir, bend, aim = solve(base.Position, target, limb.L1, limb.L2, pole, def.Sign, keep, 1 - exp(-dt * 12),
+			limb.Aim and root:VectorToWorldSpace(limb.Aim), 13 * dt)
 		if not direct then
-			limb.Bend = root:VectorToObjectSpace(bend)
+			limb.Bend, limb.Aim = root:VectorToObjectSpace(bend), root:VectorToObjectSpace(aim)
 		end
 		T[def.Upper] = base.Rotation:Inverse() * ru
 		World[def.Upper] = ru + base.Position
@@ -924,6 +937,11 @@ function CreatureRig.Animate(rig, dt, root, state, direct)
 				local x = (right - down * right:Dot(down))
 				x = if x.Magnitude > 0.05 then x.Unit else World[def.Lower].RightVector
 				rot = CFrame.fromMatrix(ZERO, x, -down)
+			end
+			if not direct then
+				local want = root.Rotation:Inverse() * rot
+				limb.Grip = if limb.Grip then limb.Grip:Lerp(want, 1 - exp(-dt * 16)) else want
+				rot = root.Rotation * limb.Grip
 			end
 			T[def.End] = rl:Inverse() * rot
 			World[def.End] = rot + wrist.Position
