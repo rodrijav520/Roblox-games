@@ -597,11 +597,48 @@ function Dread.Reset()
 	lastInside, lastYard, yardQuiet = nil, nil, 0
 end
 
--- Pruebas: "Blackout" | "Brownout" | "Walk" | "Peek" | "Steps" | "Door", o "Yard:Fence" | "Yard:Lamp" | "Yard:Crawl" | ...
+-- Prueba: un monstruo entra y sale por la via pedida, sin perseguir a nadie
+local function visit(kind, way)
+	local entry
+	for _, e in ipairs(MonsterNav.Entries()) do
+		entry = if e.Kind == way then e else entry
+	end
+	if not entry or not MODELS[kind] then
+		return "unknown"
+	end
+	local fig, fix = figure(kind), MonsterNav.NewFix()
+	local actor = {
+		Model = fig.Model,
+		Pose = fig.Pose,
+		Show = function()
+			fig.Model.Parent = workspace
+		end,
+		Anchor = function()
+			return fig.Model.PrimaryPart
+		end,
+		Stop = function()
+			return false
+		end,
+	}
+	local ok, err = pcall(function()
+		local pos, dir = MonsterNav.Enter(actor, entry, fix)
+		task.wait(0.5)
+		MonsterNav.Leave(actor, pos + dir * 2, dir, fix, {Speed = 13, Kinds = {way}})
+	end)
+	fig.Destroy()
+	MonsterNav.Restore(fix)
+	return if ok then "visit " .. way else "visit failed: " .. tostring(err)
+end
+
+-- Pruebas: "Visit:<MrBag|Smiler|Listener>:<SideWindow|BackDoor|Vent|FrontShutter>", "Blackout" | "Brownout" | "Walk" | "Peek" | "Steps" | "Door", o "Yard:Fence" | "Yard:Lamp" | "Yard:Crawl" | ...
 function Dread.Play(name)
 	local ctx = current
 	if not ctx then
 		return "no night running"
+	end
+	local kind, way = string.match(name or "", "^Visit:(%a+):(%a+)$")
+	if kind then
+		return visit(kind, way)
 	end
 	local yard = string.match(name or "", "^Yard:(%a+)$")
 	if yard then
