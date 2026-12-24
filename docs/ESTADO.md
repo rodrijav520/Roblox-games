@@ -161,6 +161,7 @@ El cuestionario se contesta con lo más fuerte que un jugador puede ver, y menti
 | Roblox limita cuántas texturas PBR sube esta cuenta por hora (error 429) | Studio | Generar pocas piezas por sesión y revisar la consola |
 | Con la espalda pegada al mostrador, la cámara puede salirse por la ventanilla | Mapa | Menor |
 | Los letreros de los aros SOLO tapan parte de la pantalla del lobby desde ciertos ángulos | `LobbyService` | Menor |
+| Con la espalda pegada al estante del fondo, la cámara se mete entre las repisas y tapa la vista | Mapa | Se nota más al quedar atrapado ahí. Falta que esas repisas empujen la cámara |
 | Imagen `81504106` no existe | Un modelo de la Creator Store | Solo aviso en consola |
 
 ## Falta probar
