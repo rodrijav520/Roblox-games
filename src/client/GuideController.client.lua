@@ -401,7 +401,7 @@ end
 local chorePart = nil -- el aviso de tarea mas cercano (para las flechas al patio)
 local function refreshChore(st, root)
 	local part, dist = nil, 0
-	if not st.Customer and not st.Order and not st.Chase then
+	if not st.Customer and not st.Order and not st.Chase and not st.Paused then
 		part, dist = nearestChore(root.Position)
 	end
 	chorePart = part
@@ -494,7 +494,7 @@ local function refresh()
 	local root = char and char:FindFirstChild("HumanoidRootPart")
 	local myKey = tostring(player.UserId)
 	local caught = st and type(st.Caught) == "table" and st.Caught[myKey]
-	if not st or st.Phase ~= "Night" or not root or caught then
+	if not st or st.Phase ~= "Night" or not root or caught or st.Chase or st.Paused then
 		clearOrder()
 		dropMarker("Chore")
 		return

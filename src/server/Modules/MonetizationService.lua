@@ -15,9 +15,11 @@ local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 local MarketplaceService = game:GetService("MarketplaceService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local CollectionService = game:GetService("CollectionService")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared:WaitForChild("Config"))
+local CreatureRig = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("CreatureRig"))
 local Sounds = require(Shared:WaitForChild("Sounds"))
 local PlayerService = require(script.Parent:WaitForChild("PlayerService"))
 local AnomalyService = require(script.Parent:WaitForChild("AnomalyService"))
@@ -210,6 +212,37 @@ local function anomalyWaiting(minAge)
 end
 
 ---------------------------------------------------------------------
+-- Mascotas con cuerpo propio (Assets.Creatures.Dog y Cat): el servidor solo dice de quien es y de que lado va; cada cliente
+-- la hace caminar, sentarse, mover la cola y mirar (CreatureClient). Si el place no las trae se usan los modelos de antes.
+---------------------------------------------------------------------
+local function buildCreaturePet(player, kind, name, side, scale)
+	local model = CreatureRig.Build(kind, {Name = name, Scale = scale})
+	if not model then
+		return nil
+	end
+	model:SetAttribute("OwnerId", player.UserId)
+	model:SetAttribute("Side", side)
+	model:SetAttribute("Growl", 0)
+	CollectionService:AddTag(model, "Pet")
+	return model
+end
+
+-- Aparece y desaparece con su dueno. La posicion del servidor solo importa para que no quede a cientos de studs.
+local function keepCreaturePet(model, root)
+	if not root then
+		if model.Parent then
+			model.Parent = nil
+		end
+		return
+	end
+	local body = model.PrimaryPart
+	if model.Parent ~= workspace or (body.Position - root.Position).Magnitude > 90 then
+		body.CFrame = CFrame.new(root.Position + Vector3.new(0, 0, 3))
+		model.Parent = workspace
+	end
+end
+
+---------------------------------------------------------------------
 -- Perro guardian (pase Guard Dog)
 ---------------------------------------------------------------------
 local function buildPet()
@@ -269,13 +302,19 @@ local function startPet(player)
 	if pets[player] or not PlayerService.HasPass(player, "GuardDog") then
 		return
 	end
-	local pet = {Alive = true, Model = buildPet()}
+	local creature = buildCreaturePet(player, "Dog", "GuardDog", 1, 1)
+	local pet = {Alive = true, Model = creature or buildPet()}
 	pets[player] = pet
 	task.spawn(function()
 		local placed = false
 		while pet.Alive and nightActive and player.Parent do
 			local char = player.Character
 			local root = char and char:FindFirstChild("HumanoidRootPart")
+			if creature then
+				keepCreaturePet(creature, if PlayerService.IsCaught(player) then nil else root)
+				task.wait(0.3)
+				continue
+			end
 			if root and not PlayerService.IsCaught(player) then
 				local floorY = root.Position.Y - 2.0
 				local pos = (root.CFrame * CFrame.new(2.4, 0, 3.2)).Position
@@ -307,6 +346,10 @@ local function startPet(player)
 				if anomalyWaiting(Mon.Dog.GrowlAfter) then
 					growled[player] = true
 					notify(player, "Your dog is growling...")
+					if creature then
+						creature:SetAttribute("Growl", (creature:GetAttribute("Growl") or 0) + 1)
+						continue
+					end
 					local root = pet.Model.PrimaryPart
 					if root and pet.Model.Parent then
 						Sounds.Play("Bark", root, {Volume = 0.35, PlaybackSpeed = 0.55})
@@ -399,7 +442,8 @@ local function updateCompanion(player)
 		return
 	end
 	if not pet then
-		pet = {Id = item.Id, Model = buildCompanion(item), Char = char, Placed = false}
+		local creature = if item.Perch then nil else buildCreaturePet(player, item.Pet, "Companion", -1, if item.Pet == "Dog" then 0.82 else 1)
+		pet = {Id = item.Id, Model = creature or buildCompanion(item), Creature = creature ~= nil, Char = char, Placed = false}
 		companions[player] = pet
 		if pet.Model and item.Perch then
 			perch(pet.Model, char, root)
@@ -408,6 +452,10 @@ local function updateCompanion(player)
 	end
 	local model = pet.Model
 	if not model or item.Perch then
+		return
+	end
+	if pet.Creature then
+		keepCreaturePet(model, root)
 		return
 	end
 	-- Los pies del jugador, sea cual sea el tamano de su avatar

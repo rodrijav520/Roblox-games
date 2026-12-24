@@ -160,6 +160,10 @@ local function refresh()
 	local pool = if #order > 0 then order else all
 	local pick = if aim and table.find(pool, aim) then aim else nearest(pool, reach)
 
+	-- Turno en pausa (monstruo adentro): los estantes no estorban
+	if lastState and (lastState.Paused or lastState.Chase) then
+		pick = nil
+	end
 	local show = {}
 	if pick then
 		show[pick] = true
@@ -238,6 +242,9 @@ end
 
 -- Algo de la interfaz tomo el toque, o hay una pantalla encima
 local function blocked(pos)
+	if lastState and (lastState.Paused or lastState.Chase) then
+		return true
+	end
 	if player:GetAttribute("ReportMode") == true or player:GetAttribute("InCinematic") == true
 		or player:GetAttribute("OfferOpen") == true then
 		return true

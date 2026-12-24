@@ -828,13 +828,14 @@ end
 -- Comanda completa o cinta, y que se esconde para que nada se cruce
 function orderUi.Refresh()
 	local Z = Common.Z
-	local chase = Z.Compact and lastState ~= nil and lastState.Chase == true
+	-- Con un monstruo adentro el turno esta en pausa: ni pedido ni tareas, tampoco en PC
+	local chase = lastState ~= nil and (lastState.Chase == true or lastState.Paused == true)
 	local near = orderUi.Active and Z.Compact and orderUi.Distance() < (if orderUi.Near then 12.5 else 11)
 	if orderUi.Near and not near then
 		orderUi.TapUntil, orderUi.Closed = 0, false -- al alejarse vuelve a cinta
 	end
 	orderUi.Near = near
-	local full = orderUi.Active
+	local full = orderUi.Active and not chase
 	if Z.Compact then
 		-- Paso 5 del tutorial: senala Vender y Cerrar, tienen que estar a la vista
 		full = orderUi.Active and not chase and ((near and not orderUi.Closed) or os.clock() < orderUi.TapUntil

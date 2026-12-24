@@ -3902,14 +3902,16 @@ do
 	asphalt.Reflectance = 0.05
 	for i, p in ipairs({{3, 24.5, 4.2, 2.6}, {19, 28, 5, 3.4}, {27, 24, 3, 2.2}, {8, 34, 3.6, 2.8}, {25, 30, 2.4, 2}, {-1, 29, 2.6, 4}}) do
 		d(ground, "Patch", Vector3.new(p[3], 0.02, p[4]), at(p[1], 0.01, p[2]) * CFrame.Angles(0, math.rad(i * 23 % 17 - 8), 0),
-			if i % 2 == 0 then Color3.fromRGB(26, 27, 30) else Color3.fromRGB(52, 53, 56), {Material = Enum.Material.Concrete})
+			if i % 2 == 0 then Color3.fromRGB(33, 35, 39) else Color3.fromRGB(43, 45, 49), {Material = Enum.Material.Asphalt, Reflectance = 0.03})
 	end
 	for _, c in ipairs({{6, 27, 20}, {7.4, 27.8, 55}, {8.3, 29.1, 80}, {17, 33, -35}, {18.3, 32.3, -10}, {2, 31, 110}, {26, 35, 15}, {12, 35.5, -60}, {11, 34.6, -30}, {21, 24.5, 40}}) do
 		d(ground, "Crack", Vector3.new(1.7, 0.012, 0.06), at(c[1], 0.022, c[2]) * CFrame.Angles(0, math.rad(c[3]), 0), Color3.fromRGB(10, 10, 12))
 	end
 	for i, p in ipairs({{7, 25.5, 3.6, 2.2}, {15, 30.5, 4.6, 2.6}, {26.5, 27.5, 2.4, 3.2}, {1, 34, 3, 1.8}, {19.5, 23.6, 1.8, 1.3}}) do
-		local puddle = oval(ground, "YardPuddle", p[3], p[4], p[1], 0.022, p[2], math.rad(i * 37), Color3.fromRGB(14, 18, 26), {Material = Enum.Material.Glass, Transparency = 0.25})
-		puddle.Reflectance = 0.18
+		local puddle = oval(ground, "YardPuddle", p[3], p[4], p[1], 0.022, p[2], math.rad(i * 37), Color3.fromRGB(52, 62, 76), {Material = Enum.Material.SmoothPlastic, Transparency = 0.3})
+		puddle.Reflectance = 0.42
+		-- Orilla mojada: el asfalto se oscurece alrededor del agua
+		oval(ground, "WetEdge", p[3] * 1.28, p[4] * 1.32, p[1], 0.016, p[2], math.rad(i * 37 + 6), Color3.fromRGB(20, 21, 25), {Transparency = 0.45})
 	end
 	-- Coladera
 	box(ground, "DrainFrame", Vector3.new(1.8, 0.03, 1.8), 12, 0.02, 31.5, STEELY, {Material = METALM})
@@ -4228,14 +4230,14 @@ do
 	local sodium = Instance.new("SpotLight")
 	sodium.Face = Enum.NormalId.Bottom
 	sodium.Angle = 140
-	sodium.Range = 30
-	sodium.Brightness = 2.2
+	sodium.Range = 38
+	sodium.Brightness = 4.6
 	sodium.Color = Color3.fromRGB(255, 172, 84)
 	sodium.Shadows = true
 	sodium.Parent = bulb
 	cyl(fixtures, "LampPost", 8, 0.3, 16, 4, 36.6, DARK, {Material = METALM})
 	local far = deco(yardLights, "YardFarBulb", Vector3.new(0.45, 0.45, 0.45), Vector3.new(16, 8.2, 36.6), Color3.fromRGB(176, 204, 255), {Material = Enum.Material.Neon, Shape = Enum.PartType.Ball, CastShadow = false})
-	pointLight(far, 22, 0.75, Color3.fromRGB(140, 172, 232), false)
+	pointLight(far, 28, 1.5, Color3.fromRGB(140, 172, 232), false)
 end
 
 ---------------------------------------------------------------------
