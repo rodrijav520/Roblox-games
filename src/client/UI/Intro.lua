@@ -34,6 +34,7 @@ local Intro = {}
 Intro.__index = Intro
 
 local FADE = 0.35
+local TOP_BAR, LOW_BAR = 0.1, 0.17 -- la franja de abajo es mas alta: ahi van los subtitulos, nunca sobre la imagen
 
 -- Cada plano:
 --   Anchor = {ruta dentro de Workspace.Store, posicion que tiene esa pieza en el mapa actual}
@@ -64,11 +65,11 @@ local SHOTS = {
 			local cf = CFrame.lookAt(at(0, 0.2, -10.2), at(0, 0.2, 0))
 			her:Place(cf)
 			return function(t)
-				her:Head(-34 * Ramp(t, 1.4, 2.1) + 34 * Ramp(t, 3.0, 3.5), 0, 0)
+				her:Head(62 * Ramp(t, 1.3, 2.1) - 62 * Ramp(t, 3.1, 3.7), 0, 0)
 			end
 		end},
 	-- 4. Lo mismo desde adentro: la cabeza se ladea de mas, y el relampago ensena quien esta detras
-	{Anchor = SIGN, Time = 4.6, Cut = true, Rain = true, Flash = {2.7}, Move = "line",
+	{Anchor = SIGN, Time = 5, Cut = true, Rain = true, Flash = {2.7}, Move = "line",
 		CamA = Vector3.new(0.5, 4.9, -3.4), CamB = Vector3.new(0.15, 4.85, -5.2), LookA = Vector3.new(0, 4.7, -10), LookB = Vector3.new(0.3, 5.0, -10.4), FovA = 48, FovB = 40,
 		Lines = {{At = 0.3, Id = "NAR_4", Text = "But some of them... aren't who they say they are."}},
 		Act = function(stage, at)
@@ -76,7 +77,7 @@ local SHOTS = {
 			her:Place(CFrame.lookAt(at(0, 0.2, -10.2), at(0, 0.2, 0)))
 			local pete = stage:Monster("Smiler")
 			pete:Fade(1)
-			local spot = CFrame.lookAt(at(2.6, 0.2, -14.2), at(0.4, 0.2, -4))
+			local spot = CFrame.lookAt(at(2.7, 0.2, -12.9), at(0.4, 0.2, -4))
 			return function(t)
 				her:Head(0, -4 * Ramp(t, 1, 3), 38 * Ramp(t, 1.1, 3.2))
 				pete:Pose(spot, {Peek = 0.7, Tilt = 0.6, LookAt = at(0, 5, -4)})
@@ -85,7 +86,7 @@ local SHOTS = {
 		end},
 	-- 5. Un pasillo: una lata que nadie empujo rueda sola y se detiene frente a la camara
 	{Anchor = {"Markers.FloorSpot2", Vector3.new(4.75, 0, 7)}, Time = 4.2, Move = "out", Cues = {{0.3, "CanRoll", {Volume = 0.7}}},
-		CamA = Vector3.new(4.75, 1.3, 1.6), CamB = Vector3.new(4.75, 1.7, 4.6), LookA = Vector3.new(4.6, 1.2, 20), LookB = Vector3.new(4.6, 0.9, 16), FovA = 54, FovB = 46,
+		CamA = Vector3.new(4.75, 1.3, 1.6), CamB = Vector3.new(4.75, 1.9, 3.6), LookA = Vector3.new(4.6, 1.6, 20), LookB = Vector3.new(4.6, 1.5, 16), FovA = 54, FovB = 46,
 		Lines = {{At = 0.4, Id = "NAR_5", Text = "Keep an eye on the store, too. Things change when you're not looking."}},
 		Act = function(stage, at)
 			local assets = ReplicatedStorage:FindFirstChild("Assets")
@@ -100,7 +101,7 @@ local SHOTS = {
 			stage:Prop(can)
 			return function(t)
 				local k = 1 - (1 - math.clamp(t / 3.1, 0, 1)) ^ 2.4
-				local z = 17.5 - 9.6 * k
+				local z = 17.5 - 7.2 * k
 				local sway = math.sin(z * 0.8) * 0.12
 				can.CFrame = CFrame.new(at(4.7 + sway, r, z)) * CFrame.Angles(-(17.5 - z) / r, 0, 0) * CFrame.Angles(0, 0, math.rad(90))
 			end
@@ -298,8 +299,8 @@ function Intro.new(deps)
 	self.Bars = {}
 	for _, top in ipairs({true, false}) do
 		table.insert(self.Bars, make("Frame", {
-			Size = UDim2.new(1, 0, 0.11, 0),
-			Position = if top then UDim2.new(0, 0, 0, 0) else UDim2.new(0, 0, 0.89, 0),
+			Size = UDim2.new(1, 0, if top then TOP_BAR else LOW_BAR, 0),
+			Position = if top then UDim2.new(0, 0, 0, 0) else UDim2.new(0, 0, 1 - LOW_BAR, 0),
 			BackgroundColor3 = Color3.new(0, 0, 0),
 			BorderSizePixel = 0,
 			ZIndex = 3,
@@ -308,14 +309,13 @@ function Intro.new(deps)
 
 	-- Subtitulos: una franja abajo (sobre la barra negra) con ancho maximo; el boton SKIP va arriba a la derecha, fuera de la franja
 	self.Caption = label(sg, {
-		AnchorPoint = Vector2.new(0.5, 1),
-		Size = UDim2.new(0.8, 0, 0, 90),
-		Position = UDim2.new(0.5, 0, 0.89, -18),
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Size = UDim2.new(0.84, 0, LOW_BAR - 0.02, 0),
+		Position = UDim2.new(0.5, 0, 1 - LOW_BAR / 2, 0),
 		Font = Common.TYPE,
 		TextColor3 = Color3.fromRGB(240, 232, 215),
-		TextStrokeTransparency = 0.3,
 		TextXAlignment = Enum.TextXAlignment.Center,
-		TextYAlignment = Enum.TextYAlignment.Bottom,
+		TextYAlignment = Enum.TextYAlignment.Center,
 		TextTransparency = 1,
 		ZIndex = 5,
 	})
@@ -406,11 +406,9 @@ function Intro:Layout(Z)
 	self.SkipHint.Visible = not c
 	self.SkipHint.Position = UDim2.new(1, -(if c then 112 else 158), 0, if c then 28 else 30)
 	-- Franja de subtitulos: mas ancha y baja en celular, con letra mas chica
-	self.Caption.Size = UDim2.new(if c then 0.86 else 0.7, 0, 0, if c then 70 else 96)
-	self.Caption.Position = UDim2.new(0.5, 0, 0.89, if c then -8 else -18)
 	local k = self.Caption:FindFirstChildOfClass("UITextSizeConstraint")
 	if k then
-		k.MaxTextSize = if c then 22 else 32
+		k.MaxTextSize = if c then 19 else 28
 	end
 end
 
@@ -670,9 +668,9 @@ function Intro:Play(onDone)
 	self.Title.TextTransparency = 1
 	self.Sub.TextTransparency = 1
 	self.Gui.Enabled = true
-	for _, bar in ipairs(self.Bars) do
+	for i, bar in ipairs(self.Bars) do
 		bar.Size = UDim2.new(1, 0, 0, 0)
-		self:_tween(bar, {Size = UDim2.new(1, 0, 0.11, 0)}, 1.2)
+		self:_tween(bar, {Size = UDim2.new(1, 0, if i == 1 then TOP_BAR else LOW_BAR, 0)}, 1.2)
 	end
 	self.Bars[2].Position = UDim2.new(0, 0, 1, 0)
 	self.Bars[2].AnchorPoint = Vector2.new(0, 1)
@@ -737,7 +735,11 @@ function Intro:Play(onDone)
 	end
 
 	task.spawn(function()
-		local ok = true
+		-- Un respiro en negro: el mapa y las luces terminan de cargar cuando se viene de la sala
+		local ok = self:_wait(token, 0.9)
+		if not ok then
+			return
+		end
 		-- Planos
 		for i, shot in ipairs(shots) do
 			if not (self.Bound or false) then
