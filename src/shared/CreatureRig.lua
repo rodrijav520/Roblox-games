@@ -602,7 +602,10 @@ local function footholds(rig, dt, root, c, still)
 		if free then
 			-- Cuelga: sigue al cuerpo con retraso y se mece al reves de la pierna de su lado
 			local swing = sin(c.Phase + (if def.Group == 0 then 0 else math.pi)) * def.Swing * c.Moving
-			local goal = root:PointToWorldSpace((home + V(0, math.abs(swing) * 0.18, swing)) * k)
+			-- Quieto tampoco se queda tieso: las manos barren despacio, cada una a su ritmo
+			local idle = (1 - c.Moving)
+			local drift = V(sin(rig.Clock * 0.53 + def.Side * 1.9) * 0.4, math.max(0, sin(rig.Clock * 0.8 + def.Side)) * 0.3, sin(rig.Clock * 0.71 + def.Side * 0.8) * 0.65) * idle
+			local goal = root:PointToWorldSpace((home + drift + V(0, math.abs(swing) * 0.18, swing)) * k)
 			if not p or p.Step or not p.V or still or (p.At - goal).Magnitude > 6 * k then
 				p = {At = goal, V = ZERO, Free = true}
 			else
