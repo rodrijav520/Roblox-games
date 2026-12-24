@@ -16,7 +16,7 @@ FX = {      # retoques: hueca (Copycats), muy grave (Tomas), cerca y con aire (s
 def clean(src, st=0, sp=1.0, fx=None):
     """Voz lista: sin silencio en las puntas, con su tono (el ritmo no cambia al cambiar el tono) y a -16 LUFS."""
     k = 2 ** (st / 12); tempo = sp / k
-    af = ['silenceremove=start_periods=1:start_threshold=-42dB:start_silence=.03,areverse,silenceremove=start_periods=1:start_threshold=-42dB:start_silence=.06,areverse']
+    af = ['silenceremove=start_periods=1:start_threshold=-42dB:start_silence=0.03,areverse,silenceremove=start_periods=1:start_threshold=-42dB:start_silence=0.06,areverse']
     if st: af.append('aresample=%d,asetrate=%d,aresample=%d' % (SR, round(SR * k), SR))
     if abs(tempo - 1) > .005: af.append('atempo=%.4f' % tempo)
     if fx: af.append(FX[fx])
