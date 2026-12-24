@@ -2,3 +2,4 @@
 *.rbxlx.lock
 /build/
 sourcemap.json
+/.claude/

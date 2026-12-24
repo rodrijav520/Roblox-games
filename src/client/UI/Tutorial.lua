@@ -185,14 +185,17 @@ function Tutorial:Render(state)
 		text = "Wait by the window. A neighbor is coming."
 	elseif step == 4 then
 		local loc = customer and customer.Location
+		local part, id = self:NextProduct(state)
 		if loc then
+			-- El de abajo de una pila se agarra con otra tecla
+			local key = if id and config.IsLowerProduct(id) then config.Grab.LowerKey.Name else "E"
 			text = Common.Pick(
-				string.format("Get their order (%s). Press E.", tostring(loc)),
-				string.format("Get their order (%s). Tap the button.", tostring(loc)))
+				string.format("Get their order (%s). Press %s.", tostring(loc), key),
+				string.format("Get their order (%s). Tap it.", tostring(loc)))
 		else
 			text = "We don't sell that. A bad sign."
 		end
-		world = self:NextProduct(state)
+		world = part
 	elseif step == 5 then
 		text = "All matches? Sell. Anything off? Close the shutter."
 		marks = {"Sell", "Shutter"}

@@ -69,7 +69,7 @@ function Notice.new(gui, deps)
 		Visible = false,
 		ZIndex = 8,
 	}, gui)
-	Common.corner(slot, 8)
+	self.Corner = Common.corner(slot, 8)
 	self.Slot = slot
 	self.Stroke = Common.stroke(slot, Common.BRASS, 1.5, 1)
 	self.Icon = Common.icon(slot, "info", ICON)
@@ -158,7 +158,11 @@ function Notice:Push(text, opts)
 		end
 		text, sub, topic = opts.Short or text, nil, nil
 	end
-	local duration = opts.Duration or math.clamp(1.8 + (#text + #(sub or "")) * 0.04, 2.6, 6.5)
+	local chars = #text + #(sub or "")
+	-- En celular los avisos normales duran menos (el peligro no pasa por aqui: se queda mientras dure)
+	local duration = opts.Duration or (if Common.Z.Compact
+		then math.clamp(1.4 + chars * 0.028, 2, 4.5)
+		else math.clamp(1.8 + chars * 0.04, 2.6, 6.5))
 	local head = string.sub(text, 1, 18)
 	local act = self.Active
 	if act and string.sub(act.Text, 1, 18) == head and act.Sub == sub then
@@ -236,19 +240,26 @@ end
 function Notice:Render(view)
 	local Z = Common.Z
 	local size = Z.FontNotice
-	local lineH = size + 4
+	local compact = Z.Compact
+	local lineH = size + (if compact then 3 else 4)
+	local iconSize = if compact then 18 else ICON
 	local actions = view.Actions or {}
 	self.ActionList = actions
 	local actionsW = #actions * (ACTION_W + 4)
 
 	local chip = view.Chip and translate(view.Chip) or nil
 	local chipW = chip and (math.ceil(Common.measure(chip, Common.MIN_TEXT, Common.UI_BOLD, 200).X) + 10) or 0
-	local fixed = 8 + ICON + 8 + chipW + actionsW + 10
-	local maxText = math.max(120, Z.SlotMaxW - fixed)
+	local fixed = 8 + iconSize + 8 + chipW + actionsW + 10
 
 	local first = translate(view.Line1 or "")
 	local second = view.Line2 and translate(view.Line2) or nil
 	local w1 = Common.measure(first, size, Common.UI_BOLD, 4000).X
+	-- Celular: pildora corta, salvo que lleve botones o la frase no quepa en dos lineas
+	local maxW = Z.SlotMaxW
+	if compact and #actions == 0 and view.Style ~= "danger" and w1 <= (Z.PillW - fixed) * 1.7 then
+		maxW = Z.PillW
+	end
+	local maxText = math.max(120, maxW - fixed)
 	local textW, h1, h2 = 0, lineH, 0
 	if second and w1 + 6 > maxText then
 		second = nil -- lo primero no cabe en una linea: usa las dos
@@ -263,10 +274,12 @@ function Notice:Render(view)
 			h1 = lineH * 2 -- una sola frase larga: se parte en dos lineas
 		end
 	end
-	local height = math.max(h1 + h2 + 8, if #actions > 0 then 48 else 30)
+	local height = math.max(h1 + h2 + (if compact then 6 else 8), if #actions > 0 then 48 elseif compact then 28 else 30)
+	self.Corner.CornerRadius = UDim.new(0, if compact then 14 else 8)
+	self.Icon.Size = UDim2.fromOffset(iconSize, iconSize)
 	self.Slot.Size = UDim2.fromOffset(fixed + textW, height)
 
-	local left = 8 + ICON + 8
+	local left = 8 + iconSize + 8
 	local top = math.floor((height - h1 - h2) / 2)
 	self.Line1.TextSize = size
 	self.Line1.TextWrapped = not second

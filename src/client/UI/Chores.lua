@@ -11,12 +11,18 @@ Chores.__index = Chores
 
 local AUTO_OPEN = 4   -- segundos visible cuando cambia
 local TAP_OPEN = 8    -- segundos visible si la abre el jugador
+-- En celular estorba: solo se abre sola con una tarea nueva y dura menos
+local AUTO_OPEN_PHONE = 3
+local TAP_OPEN_PHONE = 6
 
 function Chores.new(gui)
 	local self = setmetatable({}, Chores)
 	self.Rows = {}
 	self.OpenUntil = 0
 	self.Signature = ""
+	self.Known = {}      -- ids de tareas ya vistas (celular)
+	self.Hidden = false  -- persecucion en celular: ni contador ni lista
+	self.Covered = false -- la tarjeta del cliente esta abierta donde iria la lista
 
 	local chip = make("TextButton", {
 		Name = "ChoreChip",
@@ -34,8 +40,10 @@ function Chores.new(gui)
 		ZIndex = 6,
 	}, chip)
 	Common.ticket(slip)
+	self.Slip = slip
 	local icon = Common.icon(slip, "task", 20, Common.INK_SOFT)
 	icon.Position = UDim2.fromOffset(8, 6)
+	self.Icon = icon
 	self.Count = label(slip, {
 		Size = UDim2.new(1, -36, 1, 0),
 		Position = UDim2.fromOffset(32, 0),
@@ -72,9 +80,15 @@ function Chores.new(gui)
 		if os.clock() < self.OpenUntil then
 			self.OpenUntil = 0
 		else
-			self.OpenUntil = os.clock() + TAP_OPEN
+			self.OpenUntil = os.clock() + (if Common.Z.Compact then TAP_OPEN_PHONE else TAP_OPEN)
 		end
 		self:Refresh()
+		task.delay(TAP_OPEN + 0.05, function()
+			self:Refresh()
+		end)
+		task.delay(TAP_OPEN_PHONE + 0.05, function()
+			self:Refresh()
+		end)
 	end)
 	Common.OnLayout(function(Z)
 		self:Layout(Z)
@@ -84,6 +98,17 @@ end
 
 function Chores:Layout(Z)
 	local x = Z.Margin
+	-- Celular: contador chico
+	local small = Z.Compact
+	self.Chip.Size = UDim2.fromOffset(if small then 64 else 84, 44)
+	self.Slip.Size = UDim2.new(1, 0, 0, if small then 28 else 32)
+	self.Slip.Position = UDim2.new(0, 0, 0, if small then 8 else 4)
+	self.Slip.BackgroundTransparency = if small then 0.12 else 0
+	self.Icon.Size = UDim2.fromOffset(if small then 16 else 20, if small then 16 else 20)
+	self.Icon.Position = UDim2.fromOffset(if small then 6 else 8, 6)
+	self.Count.Size = UDim2.new(1, if small then -28 else -36, 1, 0)
+	self.Count.Position = UDim2.fromOffset(if small then 24 else 32, 0)
+	self.Count.TextSize = if small then 14 else 16
 	if Z.Compact then
 		self.Chip.Position = UDim2.fromOffset(x, 0)
 		-- Pegada al contador si el hueco de mensajes no llega hasta aqui; si llega, debajo de el
@@ -99,6 +124,14 @@ function Chores:Layout(Z)
 	for _, row in ipairs(self.Rows) do
 		row.Frame.Size = UDim2.new(1, 0, 0, self.RowH)
 		row.Limit.MaxTextSize = if Z.Compact then 15 else 18
+	end
+end
+
+-- Noche nueva: en celular las tareas vuelven a contar como nuevas
+function Chores:Forget()
+	self.Known = {}
+	if Common.Z.Compact then
+		self.Signature = ""
 	end
 end
 
@@ -133,8 +166,16 @@ function Chores:Row(i)
 end
 
 function Chores:Refresh()
-	self.Chip.Visible = self.Visible == true and self.Total > 0
-	self.List.Visible = self.Chip.Visible and os.clock() < self.OpenUntil
+	self.Chip.Visible = self.Visible == true and (self.Total or 0) > 0 and not self.Hidden
+	self.List.Visible = self.Chip.Visible and os.clock() < self.OpenUntil and not self.Covered
+end
+
+-- hidden: fuera todo; covered: solo la lista (no se cruza con la tarjeta del cliente)
+function Chores:SetBlocked(hidden, covered)
+	if self.Hidden ~= hidden or self.Covered ~= covered then
+		self.Hidden, self.Covered = hidden, covered
+		self:Refresh()
+	end
 end
 
 -- chores = state.Chores ({Id, Name, Done}) o nil
@@ -163,10 +204,20 @@ function Chores:Update(chores, visible)
 	local signature = table.concat(parts, ",")
 	if visible and signature ~= self.Signature then
 		self.Signature = signature
-		if #chores > 0 then
-			self.OpenUntil = os.clock() + AUTO_OPEN
+		local phone = Common.Z.Compact
+		local new, known = false, {}
+		for _, chore in ipairs(chores) do
+			local id = tostring(chore.Id)
+			known[id] = chore.Done == true
+			-- Nueva: no estaba, o ya estaba hecha y volvio a salir
+			new = new or self.Known[id] == nil or (self.Known[id] and not chore.Done)
+		end
+		self.Known = known
+		if #chores > 0 and (new or not phone) then
+			local seconds = if phone then AUTO_OPEN_PHONE else AUTO_OPEN
+			self.OpenUntil = os.clock() + seconds
 			-- Si nadie vuelve a mandar estado, se pliega igual
-			task.delay(AUTO_OPEN + 0.05, function()
+			task.delay(seconds + 0.05, function()
 				self:Refresh()
 			end)
 		end

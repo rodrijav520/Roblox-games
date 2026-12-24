@@ -58,6 +58,9 @@
         },
         "DoorHold": {
           "$className": "RemoteEvent"
+        },
+        "GrabProduct": {
+          "$className": "RemoteEvent"
         }
       }
     },
