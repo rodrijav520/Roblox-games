@@ -20,48 +20,47 @@ Los ids ya están en `Config.Monetization`. Un **pase** se compra una vez y dura
 
 El premio diario "Reveal" ya no existe.
 
-Regla de diseño: Robux solo para comodidad y apariencia. Las ventajas se notan pero no ganan la partida por ti. Todo lo que se compra con Robux también se puede conseguir jugando, salvo el perro guardián, la etiqueta VIP y la linterna dorada.
+Regla de diseño: Robux solo para comodidad y apariencia. Las ventajas se notan pero no ganan la partida por ti. Con monedas del juego se consiguen la vida extra y casi todo lo de apariencia. Solo con Robux: Revive a Friend, 2x Coins, los tres pases (VIP con su etiqueta y linterna dorada, Guard Dog y Pro Flashlight) y los paquetes de monedas. La Pro Flashlight se parece a las mejoras Spare Batteries, pero no es la misma.
 
-## Balance de monedas (ronda 11)
+## Balance de monedas
 
-Meta: una partida rápida completa deja de 220 a 260 monedas a un jugador que juega bien, y una noche suelta de 35 a 55.
+Meta: un jugador solo que juega normal saca unas 150 a 165 monedas en una partida rápida completa. Equivocarse cuesta y cuesta más cada noche. Los montos están en `Config.Rewards`, `Config.Fines` y `Config.Chores`.
 
-| Por | Antes | Ahora |
-|---|---|---|
-| Venta correcta | 10 | 4 |
-| Extra por pedido doble | 5 | 2 |
-| Copycat rechazado | 15 | 4 |
-| Anomalía reportada | 10 | 2 |
-| Tarea | 3 a 5 | 1 o 2 |
-| Noche superada (rápido) | 25 | 6 |
-| Noche superada (infinito) | 25 + 5 por escalón | 6 + 2 por escalón |
-| Falsa Ms. Alice | 50 | 12 |
-| Reporte falso (noches 1 a 5) | 1, 2, 3, 4, 5 | 1, 2, 2, 3, 3 |
-| Cortina a un vecino real | 5 | 3 |
-| Vecino sin atender | 5 | 2 |
+| Se gana por | Monedas |
+|---|---|
+| Venta correcta | 3 (+1 si el pedido es doble) |
+| Copycat rechazado | 3 |
+| Anomalía reportada | 1.5 (se acumulan las fracciones) |
+| Tarea | 1 o 2 |
+| Noche superada (rápido) | 5 |
+| Noche superada (infinito) | 5 + 1 por escalón |
+| Falsa Ms. Alice | 10 |
+| Parkour del lobby | 20, una vez por día (UTC), sin multiplicadores |
 
-**La cuenta, con un jugador.** Un ciclo de cliente es la espera (`CustomerGap`) + 4.3 s de llegada + 20 s de atención + 5.5 s de salida, unos 38 a 42 s: de 5 a 6.5 clientes por noche. Se descuentan los segundos de persecución. Se supone que acierta 97 % de las ventas y 92 % de los Copycats, encuentra 60 % de las anomalías, hace 80 % de las tareas y se equivoca en un reporte cada dos noches.
-
-| Jugador solo | N1 | N2 | N3 | N4 | N5 | Total |
+| Se pierde (noches 1 a 5) | N1 | N2 | N3 | N4 | N5 | Quién paga |
 |---|---|---|---|---|---|---|
-| Flojo | 26 | 28 | 30 | 31 | 41 | 155 |
-| Bueno | 38 | 42 | 45 | 48 | 59 | **232** |
-| Casi perfecto | 46 | 51 | 57 | 61 | 72 | 287 |
+| Reporte falso | 1 | 3 | 3 | 4 | 4 | quien reporta |
+| Cortina a un vecino real | 3 | 5 | 5 | 6 | 6 | quien baja la cortina |
+| Vecino sin atender | 2 | 3 | 3 | 4 | 4 | el equipo |
+| Vender a un Copycat | 0 | 4 | 5 | 6 | 6 | quien vende |
+| Ser atrapado | 0 | 3 | 3 | 4 | 4 | el atrapado, una vez por noche |
 
-La noche 5 pasa de 55 por las 12 monedas de la falsa Ms. Alice. En una partida buena salen unas 18 ventas, 11 Copycats, 26 anomalías y 18 tareas.
+- En infinito las multas siguen la dificultad de la noche y desde el escalón 3 suben 1 por escalón, hasta 2 más.
+- Good Excuse perdona la primera multa personal de la noche, sea cual sea.
+- Si la noche se supera y el equipo vendió, rechazó un Copycat o reportó algo, cada quien cobra al menos 15 (antes del multiplicador).
+- El resumen de cada noche muestra lo que entró por cada cosa, las multas y el total.
 
-**Con más jugadores** pasa más (más clientes, casi el doble de anomalías, más tareas) y todos cobran lo del equipo. `Rewards.TeamScale` baja un poco cada ganancia: 1, 0.9, 0.82 y 0.76.
+**La cuenta.** Sale de `python3 tools/economy_sim.py`, que lee los montos de `Config.lua`. Las frecuencias y los porcentajes de cada tipo de jugador son supuestos y están arriba en el script.
 
-| Jugadores | Sin ajuste | Con ajuste | Contra uno solo |
+| Jugador solo | Ganado | Multas | Cobra por partida |
 |---|---|---|---|
-| 1 | 232 | 232 | 1.00 |
-| 2 | 277 | 249 | 1.07 |
-| 3 | 325 | 265 | 1.14 |
-| 4 | 384 | 290 | 1.25 |
+| Mediocre | 132 | 54 | **80** |
+| Normal | 181 | 20 | **161** |
+| Excelente | 207 | 3 | **204** |
 
-El punto de partida que se había pensado (Copycat 6, reporte 4, noche 8, Ms. Alice 25) daba 328 con la misma cuenta, por eso quedó más bajo.
+El mediocre queda sostenido por el piso de 15. Son números calculados, no medidos, y con 2 a 4 jugadores no se volvieron a calcular (`Rewards.TeamScale` sigue en 1, 0.9, 0.82 y 0.76). Los saldos guardados no se tocan.
 
-Son números calculados, no medidos. El 60 % de anomalías encontradas es de antes de las pistas nuevas de las noches 1 y 2: el total real puede quedar un poco más alto. Si cambia la frecuencia de anomalías o qué tan fáciles son de ver, el total se mueve: cada 10 % más de anomalías encontradas son unas 9 monedas por partida. Los saldos guardados no se tocaron: quien ya tenía monedas las conserva.
+**Vida extra.** Cuesta 460 monedas o 39 R$. Con el paquete de 1,500 monedas, 460 salen en unos 40 R$, así que comprarla directo conviene un poco más. Revive a Friend no tiene precio en monedas.
 
 ## Catálogo
 
@@ -89,7 +88,7 @@ Precios ajustados el 20 dic 2026: VIP 299 y Guard Dog 149 (antes 399 y 249), Pro
 
 ### Tienda con monedas (sin Robux)
 
-Los precios se piensan en partidas de unas 240 monedas.
+Los precios se piensan en partidas de unas 160 monedas.
 
 **Provisiones** (duran una noche, se guardan hasta 9 de cada una). Al empezar la noche se gasta una de cada tipo; en la tarjeta se puede apagar para guardarla. La lupa y la vida extra solo se gastan al usarlas.
 
@@ -100,29 +99,29 @@ Los precios se piensan en partidas de unas 240 monedas.
 | SupplyCoffee | Strong Coffee | Camina 12 % más rápido | 20 |
 | SupplyCandy | Candy Jar | Los vecinos esperan 20 % más, para todo el equipo; no se acumula entre jugadores | 25 |
 | SupplyMagnifier | Magnifying Glass | 3 usos (tecla V o botón): señala la anomalía más cercana. Si no hay ninguna, no gasta | 35 |
-| SupplyLife | Extra Life | La misma vida extra de Robux | 350 |
+| SupplyLife | Extra Life | La misma vida extra de Robux | 460 |
 
-**Mejoras** (para siempre): Door Bell 120, Gate Camera 200, Spare Film 250 (la cámara se usa dos veces), Good Excuse 200 (el primer error de la noche no cuesta), Quick Hands 350 (tareas 30 % más rápidas), Deep Pockets 500 (3 productos en la mano), Tip Jar 900 (+10 % de monedas), Spare Batteries I, II y III 120, 240 y 400.
+**Mejoras** (para siempre): Door Bell 120, Gate Camera 220, Spare Film 280 (la cámara se usa dos veces), Good Excuse 250 (el primer error de la noche no cuesta), Quick Hands 390 (tareas 30 % más rápidas), Deep Pockets 550 (3 productos en la mano), Tip Jar 1,000 (+10 % de monedas), Spare Batteries I, II y III 120, 260 y 440.
 
-**Mascotas:** Shop Cat 400, Parakeet 500 (va en el hombro), Stray Dog 600. Solo apariencia, también se ven en el lobby. Pueden ir junto al Guard Dog.
+**Mascotas:** Shop Cat 440, Parakeet 550 (va en el hombro), Stray Dog 660. Solo apariencia, también se ven en el lobby. Pueden ir junto al Guard Dog.
 
-**Títulos:** New Hire 50, Night Owl 120, Copycat Hunter 250, Employee of the Month 500, Store Manager 1,000.
+**Títulos:** New Hire 50, Night Owl 120, Copycat Hunter 280, Employee of the Month 550, Store Manager 1,100.
 
-**Ropa:** gorras de color 80, blanca 120, Night Guard 200; Employee Vest 180, Night Shift Uniform 220, Hi-Vis Vest 260.
+**Ropa:** gorras de color 80, blanca 120, Night Guard 220; Employee Vest 180, Night Shift Uniform 240, Hi-Vis Vest 290.
 
-**Linternas:** colores 120, Ice 160, Rainbow 1,200 (cambia de color sola). La dorada viene con el VIP.
+**Linternas:** colores 120, Ice 160, Rainbow 1,300 (cambia de color sola). La dorada viene con el VIP.
 
 ### Recompensa diaria (racha de 7 días, día UTC)
 
-1. 40 monedas
-2. 60 monedas
+1. 30 monedas
+2. 40 monedas
 3. +10% de monedas en una noche
-4. 90 monedas
+4. 60 monedas
 5. +25% de batería en una noche
 6. Extra Life
-7. 160 monedas + Extra Life
+7. 100 monedas + Extra Life
 
-Son 350 monedas por semana. Si se salta un día vuelve al día 1. Después del día 7 también vuelve al día 1. La ventana se abre sola al entrar al lobby si hay premio.
+Son 230 monedas por semana. Si se salta un día vuelve al día 1. Después del día 7 también vuelve al día 1. La ventana se abre sola al entrar al lobby si hay premio.
 
 ### Botón "Get 2x Coins"
 

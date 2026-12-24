@@ -1,7 +1,8 @@
 -- Recap (ModuleScript)
 -- Lugar en Studio: StarterPlayer > StarterPlayerScripts > UI > Recap
 -- El resumen de la noche como un recibo de caja: entre noches, al perder (noches logradas y record) y al ganar.
--- Datos: state.Recap = {Sold, CopycatsCaught, CopycatsSold = {{Name, Why}}, AnomaliesFound, AnomaliesMissed = {nombres}},
+-- Datos: state.Recap = {Sold, CopycatsCaught, CopycatsSold = {{Name, Why}}, AnomaliesFound, AnomaliesMissed = {nombres},
+-- TasksDone, Coins = {Sales, Copycats, Reports, Tasks, Night}, Pay = {[userId] = {Fines, Floor, Bonus, Total}}},
 -- state.NightsDone, state.NewRecord, state.Best[userId] y, entre noches, state.Message como pie (la cuenta atras).
 
 local Players = game:GetService("Players")
@@ -143,6 +144,26 @@ function Recap:Line(left, right, color)
 	end
 end
 
+-- Renglon de la cuenta: concepto, cuantas veces (opcional) y monedas
+function Recap:Money(name, count, amount, color, font)
+	local holder = self:Add(18, {Text = ""})
+	for _, side in ipairs({{name, Enum.TextXAlignment.Left, 0, 0.62}, {count, Enum.TextXAlignment.Right, 0.62, 0.14},
+		{amount, Enum.TextXAlignment.Right, 0.76, 0.24}}) do
+		local l = label(holder, {
+			Size = UDim2.new(side[4], 0, 1, 0),
+			Position = UDim2.new(side[3], 0, 0, 0),
+			Font = font or Common.TYPE,
+			TextColor3 = color or INK,
+			TextXAlignment = side[2],
+			TextWrapped = false,
+			Text = side[1] or "",
+			ZIndex = 28,
+		})
+		Common.fit(l, 12, 14)
+		l.TextTruncate = Enum.TextTruncate.AtEnd
+	end
+end
+
 function Recap:Separator()
 	local holder = self:Add(9, {Text = ""})
 	for i = 0, 23 do
@@ -187,9 +208,32 @@ function Recap:Render()
 
 	if recap then
 		self:Separator()
-		self:Line("Sales", tostring(recap.Sold or 0))
-		self:Line("Copycats caught", tostring(recap.CopycatsCaught or 0))
-		self:Line("Changes reported", tostring(recap.AnomaliesFound or 0))
+		local coins = recap.Coins or {}
+		local pay = recap.Pay and recap.Pay[self.Deps.myId]
+		local function plus(amount)
+			return "+" .. (amount or 0)
+		end
+		self:Money("Sales", tostring(recap.Sold or 0), plus(coins.Sales))
+		self:Money("Copycats caught", tostring(recap.CopycatsCaught or 0), plus(coins.Copycats))
+		self:Money("Changes reported", tostring(recap.AnomaliesFound or 0), plus(coins.Reports))
+		if (recap.TasksDone or 0) > 0 then
+			self:Money("Tasks", tostring(recap.TasksDone), plus(coins.Tasks))
+		end
+		if (coins.Night or 0) > 0 then
+			self:Money("Night bonus", "", plus(coins.Night))
+		end
+		if pay then
+			if pay.Fines > 0 then
+				self:Money("Fines", "", "-" .. pay.Fines, Common.RED)
+			end
+			if pay.Floor > 0 then
+				self:Money("Minimum pay", "", plus(pay.Floor))
+			end
+			if pay.Bonus > 0 then
+				self:Money("Coin bonus", "", plus(pay.Bonus))
+			end
+			self:Money("Total tonight", "", plus(pay.Total), INK, Common.UI_BOLD)
+		end
 		local fooled = recap.CopycatsSold or {}
 		if #fooled > 0 then
 			self:Separator()
@@ -224,19 +268,21 @@ function Recap:Render()
 end
 
 -- Lo que define el contenido (el pie cambia cada segundo y no obliga a rehacer todo)
-local function signatureOf(state)
+local function signatureOf(state, myId)
 	local r = state.Recap or {}
+	local pay = r.Pay and r.Pay[myId]
 	return table.concat({
 		tostring(r.Sold), tostring(r.CopycatsCaught), tostring(r.AnomaliesFound),
 		tostring(#(r.CopycatsSold or {})), tostring(#(r.AnomaliesMissed or {})),
 		tostring(state.NightsDone), tostring(state.NewRecord),
+		tostring(r.TasksDone), tostring(pay and pay.Total), tostring(pay and pay.Fines),
 	}, "|")
 end
 
 -- kind: "Night" | "Lost" | "Won"
 function Recap:Show(state, kind)
 	self.State, self.Kind = state, kind
-	self.Signature = signatureOf(state)
+	self.Signature = signatureOf(state, self.Deps.myId)
 	self.Back.Visible = true
 	self.Scroll.CanvasPosition = Vector2.zero
 	self:Render()
@@ -247,7 +293,7 @@ function Recap:Update(state)
 		return
 	end
 	self.State = state
-	local signature = signatureOf(state)
+	local signature = signatureOf(state, self.Deps.myId)
 	if signature ~= self.Signature then
 		self.Signature = signature
 		self:Render()
