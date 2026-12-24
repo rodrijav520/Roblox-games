@@ -373,8 +373,8 @@ local NEIGHBOR_LINES = {
 }
 -- END NEIGHBOR LINES
 
--- Vecinos de la ronda 9: todavia sin voz grabada (falta pasarlos a tools/voice/lines.json para que entren arriba)
-local UNVOICED_LINES = {
+-- Vecinos de la ronda 9. Sus voces son de tools/voice/nuevas.py (ids N_<Id>_1..3, _T, _H y _W1..6 para la impaciencia)
+local NEW_LINES = {
 	MrFrank = {
 		Greet = {"Frank here. I carried mail for thirty years. My feet remember.", "Evening! Frank. No letters tonight, just me.", "It's Frank. I still walk my old route. Habit."},
 		Thanks = "Much obliged. I'll deliver myself home now.",
@@ -462,9 +462,30 @@ local DEBT_LINE = "I owe you $%d."
 local NO_DEBT_LINE = "I don't owe anything."
 
 -- Devuelve las frases del vecino y si tienen voz grabada
+-- Impaciencia. El orden es el de los audios: no moverlas sin regrabar.
+local IMPATIENT_REAL = {
+	"Hello? I don't have all night.",
+	"Could you hurry up a little?",
+	"It's cold out here...",
+	"Is anyone working tonight?",
+	"Everything okay in there?",
+	"I'll catch my death out here.",
+}
+local IMPATIENT_COPY = {
+	"I can wait. I can wait a long time.",
+	"Open up. Open up. Open up.",
+	"Why are you looking at me like that?",
+	"Aren't you going to open?",
+	"Look at me. Look at me.",
+}
+
+-- Vecinas (para saber que voz usa su Copycat)
+local FEMALE = {MrsMartha = true, MrsRose = true, MissJune = true, MrsTheresa = true, Penny = true, MsDiana = true, Lily = true,
+	Sam = false, MrsChen = true, GrannyMae = true, NurseKim = true, MrsDolores = true}
+
 local function linesFor(neighbor)
-	local voiced = NEIGHBOR_LINES[neighbor.Id]
-	return voiced or UNVOICED_LINES[neighbor.Id] or GENERIC_LINES, voiced ~= nil
+	local voiced = NEIGHBOR_LINES[neighbor.Id] or NEW_LINES[neighbor.Id]
+	return voiced or GENERIC_LINES, voiced ~= nil
 end
 
 local function pickGreeting(neighbor)
@@ -593,6 +614,21 @@ function CustomerService.NewVisit(nightParams)
 	end
 	visit.HuhText = set.Huh
 	visit.HuhId = if hasVoice then "N_" .. neighbor.Id .. "_H" else nil
+	-- Al Copycat que pide un favor le cambia la voz (C_M_* o C_F_*): es otra pista
+	if isCopycat then
+		local kind = if FEMALE[neighbor.Id] then "F" else "M"
+		local at = visit.Request and table.find(Config.CopycatRequests, visit.Request)
+		if at then
+			visit.Voices[visit.Request] = string.format("C_%s_F%d", kind, at)
+		end
+		for i, line in ipairs(IMPATIENT_COPY) do
+			visit.Voices[line] = string.format("C_%s_W%d", kind, i)
+		end
+	elseif NEW_LINES[neighbor.Id] then
+		for i, line in ipairs(IMPATIENT_REAL) do
+			visit.Voices[line] = string.format("N_%s_W%d", neighbor.Id, i)
+		end
+	end
 	visit.DebtText = if (look.Owes or 0) > 0 then string.format(DEBT_LINE, look.Owes) else NO_DEBT_LINE
 	visit.DebtLabel.Text = visit.DebtText
 	tagSpeech(visit)
@@ -795,22 +831,6 @@ function CustomerService.Say(visit, text)
 		end)
 	end
 end
-
-local IMPATIENT_REAL = {
-	"Hello? I don't have all night.",
-	"Could you hurry up a little?",
-	"It's cold out here...",
-	"Is anyone working tonight?",
-	"Everything okay in there?",
-	"I'll catch my death out here.",
-}
-local IMPATIENT_COPY = {
-	"I can wait. I can wait a long time.",
-	"Open up. Open up. Open up.",
-	"Why are you looking at me like that?",
-	"Aren't you going to open?",
-	"Look at me. Look at me.",
-}
 
 -- El cliente se queja cuando se le acaba la paciencia. Devuelve la frase.
 function CustomerService.Impatient(visit)

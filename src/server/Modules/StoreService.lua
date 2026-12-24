@@ -530,7 +530,7 @@ end
 
 -- Alguien golpea la reja: la cortina tiembla. volume: volumen del golpe (por defecto el normal; los sustos suaves usan menos)
 function StoreService.Knock(times, volume)
-	Sounds.Play("Knock", shutter, if volume then {Volume = volume} else nil)
+	Sounds.Play("MetalKnock", shutter, if volume then {Volume = volume} else nil)
 	task.spawn(function()
 		local base = if shutterIsDown then shutterDownCF else shutterUpCF
 		local shake = if volume and volume < 0.6 then 0.06 else 0.15
@@ -820,17 +820,18 @@ function StoreService.CaneloBark()
 end
 
 ---------------------------------------------------------------------
--- Nota de Ms. Alice en el mostrador
+-- Recado de Ms. Alice, en la tabla de la pared. Hay que mantener el boton: un toque de paso no lo abre.
 ---------------------------------------------------------------------
 local notePart = store:WaitForChild("Note")
 local notePrompt = Instance.new("ProximityPrompt")
 notePrompt.ActionText = "Read"
 notePrompt.ObjectText = "Note"
-notePrompt.HoldDuration = 0
-notePrompt.MaxActivationDistance = 7
+notePrompt.HoldDuration = 0.45
+notePrompt.MaxActivationDistance = 5
 notePrompt.RequiresLineOfSight = false
 notePrompt.Enabled = false
 notePrompt.Parent = notePart
+local noteFace = notePart:FindFirstChildOfClass("SurfaceGui")
 local noteIndex = nil
 
 function StoreService.SetupNote(onRead)
@@ -844,6 +845,9 @@ end
 function StoreService.ShowNote(index)
 	noteIndex = index
 	notePart.Transparency = if index then 0 else 1
+	if noteFace then
+		noteFace.Enabled = index ~= nil
+	end
 	notePrompt.Enabled = index ~= nil
 end
 

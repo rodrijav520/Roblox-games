@@ -888,7 +888,7 @@ d.HookBag = function()
 	table.insert(made, bag)
 	mark(bag)
 	table.insert(made, spawnPart("BagKnot", Vector3.new(0.5, 0.5, 0.5), top, Color3.fromRGB(235, 235, 228), {Shape = Enum.PartType.Ball}))
-	local breath = Sounds.Loop("BagBreath", bag, {Volume = 0.7})
+	local breath = Sounds.Loop("TomasBreath", bag, {Volume = 0.6, PlaybackSpeed = 1.25})
 	if breath then
 		breath.RollOffMaxDistance = 60
 	end
@@ -1203,7 +1203,7 @@ d.FrostedFridge = function()
 	local stop = animate(function(_, t)
 		if t > nextKnock then
 			nextKnock = t + 8
-			local k = Sounds.Play("Knock", frost, {Volume = 0.35})
+			local k = Sounds.Play("GlassTap", frost, {Volume = 0.5})
 			if k then
 				k.RollOffMaxDistance = 60
 			end

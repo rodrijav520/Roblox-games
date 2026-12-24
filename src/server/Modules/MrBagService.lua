@@ -135,11 +135,10 @@ local function chase(opts, rig, model, actor, startPos, startFace, stopped)
 	local moving = true
 	local phaseEnds = os.clock() + 1.2
 	local tilt, tiltGoal = 0, 0.25
-	local nextRustle = os.clock() + 1.5
 	local seenTarget = false
 	local stareUntil = 0
 	local noPlayersFor = 0
-	local breath = Sounds.Loop("BagBreath", soundAnchor(rig), {Volume = 0.5, PlaybackSpeed = 0.7})
+	local breath = Sounds.Loop("TomasBreath", soundAnchor(rig), {Volume = 0.5, PlaybackSpeed = 0.9})
 
 	local need = LIGHT_NEED + LIGHT_PER_NIGHT * math.clamp((opts.Night or 1) - 1, 0, 6)
 	local exposure, shown = 0, 0
@@ -178,7 +177,7 @@ local function chase(opts, rig, model, actor, startPos, startFace, stopped)
 		end
 		if litCount > 0 then
 			if now - lastLit > 1 then
-				Sounds.Play("BagBreath", soundAnchor(rig), {Volume = 0.8, PlaybackSpeed = 1.5, Duration = 0.7})
+				Sounds.Play("TomasBreath", soundAnchor(rig), {Volume = 0.8, PlaybackSpeed = 1.5, Duration = 1})
 			end
 			lastLit, lastFrom = now, litFrom
 			exposure += dt * LIGHT_RATE[math.min(litCount, #LIGHT_RATE)]
@@ -228,7 +227,7 @@ local function chase(opts, rig, model, actor, startPos, startFace, stopped)
 				stareUntil = now + 0.9
 				tilt = (if math.random() < 0.5 then -1 else 1) * 0.6
 				tiltGoal = tilt
-				Sounds.Play("BagBreath", soundAnchor(rig), {Volume = 0.8, PlaybackSpeed = 0.55})
+				Sounds.Play("TomasBreath", soundAnchor(rig), {Volume = 0.8, PlaybackSpeed = 0.7})
 			end
 			local targetPos = flat(best.Root.Position)
 			local myRegion = StoreService.RegionOf(pos) or "Door"
@@ -308,22 +307,15 @@ local function chase(opts, rig, model, actor, startPos, startFace, stopped)
 		local speedNow = vel.Magnitude
 		local walk = math.clamp(speedNow / math.max(1, opts.Speed * 0.5), 0, 1)
 
-		-- Cada paso cruje el plastico; las pisadas salen segun lo que avanza (no por reloj)
+		-- Las pisadas salen segun lo que avanza (no por reloj)
 		stepDist = stepDist + speedNow * dt
 		if stepDist >= STRIDE then
 			stepDist = stepDist - STRIDE
-			Sounds.Play("Footstep", soundAnchor(rig), {Volume = 0.25, PlaybackSpeed = 0.6 + math.random() * 0.2})
-			if math.random() < 0.35 then
-				Sounds.Play("BagRustle", soundAnchor(rig), {Volume = 0.3, PlaybackSpeed = 1.1 + math.random() * 0.2})
-			end
+			Sounds.Play("HeavyStep", soundAnchor(rig), {Volume = 0.55, PlaybackSpeed = 0.95 + math.random() * 0.15})
 		end
 
 		StoreService.HauntLights(pos, HAUNT_RADIUS)
 
-		if now >= nextRustle then
-			nextRustle = now + 1.4 + math.random() * 1.8
-			Sounds.Play("BagRustle", soundAnchor(rig), {PlaybackSpeed = 0.85 + math.random() * 0.3, Volume = if moving then 0.6 else 0.35})
-		end
 		-- La respiracion suena mas fuerte y rapida cuanto mas cerca esta alguien (sin pasar de un volumen moderado)
 		if breath then
 			local _, d = nearestHead(pos)
@@ -374,7 +366,7 @@ function MrBagService.Run(opts)
 		local pos, heading = MonsterNav.Enter(actor, MonsterNav.PickEntry(EXITS), fix)
 		local from = nil
 		if not stopped() then
-			Sounds.Play("BagRustle", soundAnchor(rig))
+			Sounds.Play("TomasBreath", soundAnchor(rig), {Volume = 0.9, PlaybackSpeed = 0.8})
 			result, pos, heading, from = chase(opts, rig, model, actor, pos, heading, stopped)
 		end
 
@@ -389,7 +381,6 @@ function MrBagService.Run(opts)
 			MonsterNav.Move(actor, MonsterNav.Face(pos, -away), MonsterNav.Face(pos, away), 0.3, {From = {Cower = 0.8}, To = {Crouch = 0.3}, Still = true})
 			MonsterNav.Leave(actor, pos, away, fix, {Speed = opts.Speed * 1.9, Kinds = EXITS, Pose = {Crouch = 0.3}})
 		else
-			Sounds.Play("BagRustle", soundAnchor(rig), {PlaybackSpeed = 0.7})
 			MonsterNav.Leave(actor, pos, heading, fix, {Speed = opts.Speed * 0.9, Kinds = EXITS})
 		end
 	end)
@@ -556,7 +547,7 @@ local function glimpseWindowPass(keep)
 	end, 0.4)
 	actor.Pose(MonsterNav.Face(from, to - from), {Time = os.clock()})
 	actor.Show()
-	Sounds.Play("BagRustle", soundAnchor(rig), {Volume = 0.5})
+	Sounds.Play("HeavyStep", soundAnchor(rig), {Volume = 0.5})
 	MonsterNav.Move(actor, MonsterNav.Face(from, to - from), MonsterNav.Face(to, to - from), 5, {Ease = "linear"})
 	if seen(to) then
 		local far = to + lane * 12 * dirSign
@@ -583,7 +574,7 @@ local function glimpseSideWindow(keep)
 		Further = feet + side * 18,
 		OnArrive = function()
 			if glass then
-				Sounds.Play("Knock", glass, {Volume = 0.35, PlaybackSpeed = 1.6})
+				Sounds.Play("GlassTap", glass, {Volume = 0.5})
 			end
 		end,
 	})
@@ -601,7 +592,7 @@ local function glimpseBackDoor(keep)
 		if not keep() then
 			return
 		end
-		Sounds.Play("Knock", door, {PlaybackSpeed = 0.8 + i * 0.05, Volume = 0.7})
+		Sounds.Play("DoorPound", door, {PlaybackSpeed = 0.85 + i * 0.05, Volume = 0.7})
 		MonsterNav.Shake(door, 0.2, 0.12)
 		task.wait(0.6 + math.random() * 0.4)
 	end

@@ -129,7 +129,7 @@ local function shadowPasses(keep)
 		body.Position = Vector3.new(x, y, z)
 		head.Position = Vector3.new(x, y + 2.6, z)
 		if i % 10 == 0 then
-			Sounds.Play("Footstep", body, {Volume = 0.35, PlaybackSpeed = 0.7})
+			Sounds.Play("HeavyStep", body, {Volume = 0.45})
 		end
 		task.wait(0.08)
 	end
@@ -176,7 +176,7 @@ local function phone(keep)
 		StoreService.Flicker(2)
 		task.wait(0.8)
 		-- Alguien respira del otro lado
-		Sounds.Play("BagBreath", anchor, {Volume = 0.3, PlaybackSpeed = 0.9})
+		Sounds.Play("TomasBreath", anchor, {Volume = 0.45})
 		wait(3, keep)
 	end
 	anchor:Destroy()
@@ -218,7 +218,7 @@ local function roof(keep)
 			break
 		end
 		anchor.Position = Vector3.new(fromX + (toX - fromX) * (i / steps), y, z)
-		Sounds.Play("Footstep", anchor, {Volume = 0.7, PlaybackSpeed = GameRandom.Number(0.5, 0.65)})
+		Sounds.Play("HeavyStep", anchor, {Volume = 0.7, PlaybackSpeed = GameRandom.Number(0.9, 1.05)})
 		task.wait(GameRandom.Number(0.7, 1.0))
 		if i == stopAt then
 			-- Se queda quieto un momento, justo encima
@@ -324,7 +324,7 @@ local function dog(keep)
 			-- Se calla de golpe
 			if wait(2.5, keep) then
 				StoreService.Flicker(2)
-				Sounds.Play("Footstep", anchor, {Volume = 0.6, PlaybackSpeed = 0.6})
+				Sounds.Play("HeavyStep", anchor, {Volume = 0.6})
 			end
 		end
 	end

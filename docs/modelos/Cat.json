@@ -1,0 +1,448 @@
+{
+ "Parts": [
+  {
+   "Name": "LowerTorso",
+   "Parent": null,
+   "At": [
+    -0.0,
+    0.8,
+    0.36
+   ],
+   "Center": [
+    -0.0001,
+    -0.0121,
+    -0.1547
+   ],
+   "Size": [
+    0.4019,
+    0.4368,
+    0.8699
+   ],
+   "Color": null,
+   "Neon": false,
+   "Loose": false
+  },
+  {
+   "Name": "UpperTorso",
+   "Parent": "LowerTorso",
+   "At": [
+    -0.0,
+    0.02,
+    -0.34
+   ],
+   "Center": [
+    -0.0006,
+    0.0424,
+    -0.2541
+   ],
+   "Size": [
+    0.36,
+    0.5214,
+    0.8574
+   ],
+   "Color": null,
+   "Neon": false,
+   "Loose": false
+  },
+  {
+   "Name": "Neck1",
+   "Parent": "UpperTorso",
+   "At": [
+    -0.0,
+    0.13,
+    -0.52
+   ],
+   "Center": [
+    0.0001,
+    0.0186,
+    -0.0085
+   ],
+   "Size": [
+    0.3192,
+    0.4761,
+    0.4537
+   ],
+   "Color": null,
+   "Neon": false,
+   "Loose": false
+  },
+  {
+   "Name": "Head",
+   "Parent": "Neck1",
+   "At": [
+    -0.0,
+    0.105,
+    -0.075
+   ],
+   "Center": [
+    0.0004,
+    0.1184,
+    -0.1042
+   ],
+   "Size": [
+    0.4066,
+    0.4403,
+    0.4015
+   ],
+   "Color": null,
+   "Neon": false,
+   "Loose": false
+  },
+  {
+   "Name": "Tail1",
+   "Parent": "LowerTorso",
+   "At": [
+    -0.0,
+    0.095,
+    0.235
+   ],
+   "Center": [
+    0.0001,
+    -0.0002,
+    0.1614
+   ],
+   "Size": [
+    0.1027,
+    0.1049,
+    0.4324
+   ],
+   "Color": null,
+   "Neon": false,
+   "Loose": false
+  },
+  {
+   "Name": "Tail2",
+   "Parent": "Tail1",
+   "At": [
+    -0.0,
+    0.0,
+    0.325
+   ],
+   "Center": [
+    0.0007,
+    0.0004,
+    0.1628
+   ],
+   "Size": [
+    0.0913,
+    0.0917,
+    0.4219
+   ],
+   "Color": null,
+   "Neon": false,
+   "Loose": false
+  },
+  {
+   "Name": "Tail3",
+   "Parent": "Tail2",
+   "At": [
+    -0.0,
+    0.0,
+    0.325
+   ],
+   "Center": [
+    0.0011,
+    0.0006,
+    0.1541
+   ],
+   "Size": [
+    0.084,
+    0.0843,
+    0.3975
+   ],
+   "Color": null,
+   "Neon": false,
+   "Loose": false
+  },
+  {
+   "Name": "LeftUpperFore",
+   "Parent": "UpperTorso",
+   "At": [
+    -0.118,
+    -0.0858,
+    -0.4
+   ],
+   "Center": [
+    -0.0001,
+    -0.1229,
+    -0.012
+   ],
+   "Size": [
+    0.2055,
+    0.4771,
+    0.2789
+   ],
+   "Color": null,
+   "Neon": false,
+   "Loose": false
+  },
+  {
+   "Name": "LeftLowerFore",
+   "Parent": "LeftUpperFore",
+   "At": [
+    -0.0,
+    -0.305,
+    0.0
+   ],
+   "Center": [
+    -0.0002,
+    -0.1485,
+    0.0067
+   ],
+   "Size": [
+    0.1119,
+    0.4119,
+    0.1255
+   ],
+   "Color": null,
+   "Neon": false,
+   "Loose": false
+  },
+  {
+   "Name": "LeftUpperHind",
+   "Parent": "LowerTorso",
+   "At": [
+    -0.118,
+    -0.066,
+    0.05
+   ],
+   "Center": [
+    -0.0001,
+    -0.1393,
+    0.0204
+   ],
+   "Size": [
+    0.2416,
+    0.5552,
+    0.396
+   ],
+   "Color": null,
+   "Neon": false,
+   "Loose": false
+  },
+  {
+   "Name": "LeftLowerHind",
+   "Parent": "LeftUpperHind",
+   "At": [
+    -0.0,
+    -0.355,
+    0.0
+   ],
+   "Center": [
+    -0.0002,
+    -0.1609,
+    -0.0018
+   ],
+   "Size": [
+    0.119,
+    0.4413,
+    0.1311
+   ],
+   "Color": null,
+   "Neon": false,
+   "Loose": false
+  },
+  {
+   "Name": "LeftPawFore",
+   "Parent": "LeftLowerFore",
+   "At": [
+    -0.0,
+    -0.315,
+    0.0
+   ],
+   "Center": [
+    -0.0003,
+    -0.0367,
+    -0.0621
+   ],
+   "Size": [
+    0.1251,
+    0.1861,
+    0.2124
+   ],
+   "Color": null,
+   "Neon": false,
+   "Loose": false
+  },
+  {
+   "Name": "LeftPawHind",
+   "Parent": "LeftLowerHind",
+   "At": [
+    -0.0,
+    -0.345,
+    0.0
+   ],
+   "Center": [
+    -0.0003,
+    -0.0367,
+    -0.0621
+   ],
+   "Size": [
+    0.1251,
+    0.1861,
+    0.2124
+   ],
+   "Color": null,
+   "Neon": false,
+   "Loose": false
+  },
+  {
+   "Name": "RightUpperFore",
+   "Parent": "UpperTorso",
+   "At": [
+    0.118,
+    -0.0858,
+    -0.4
+   ],
+   "Center": [
+    0.0001,
+    -0.1229,
+    -0.012
+   ],
+   "Size": [
+    0.2055,
+    0.4771,
+    0.2789
+   ],
+   "Color": null,
+   "Neon": false,
+   "Loose": false
+  },
+  {
+   "Name": "RightLowerFore",
+   "Parent": "RightUpperFore",
+   "At": [
+    -0.0,
+    -0.305,
+    0.0
+   ],
+   "Center": [
+    0.0002,
+    -0.1485,
+    0.0067
+   ],
+   "Size": [
+    0.1119,
+    0.4119,
+    0.1255
+   ],
+   "Color": null,
+   "Neon": false,
+   "Loose": false
+  },
+  {
+   "Name": "RightUpperHind",
+   "Parent": "LowerTorso",
+   "At": [
+    0.118,
+    -0.066,
+    0.05
+   ],
+   "Center": [
+    0.0001,
+    -0.1393,
+    0.0204
+   ],
+   "Size": [
+    0.2416,
+    0.5552,
+    0.396
+   ],
+   "Color": null,
+   "Neon": false,
+   "Loose": false
+  },
+  {
+   "Name": "RightLowerHind",
+   "Parent": "RightUpperHind",
+   "At": [
+    -0.0,
+    -0.355,
+    0.0
+   ],
+   "Center": [
+    0.0002,
+    -0.1609,
+    -0.0018
+   ],
+   "Size": [
+    0.119,
+    0.4413,
+    0.1311
+   ],
+   "Color": null,
+   "Neon": false,
+   "Loose": false
+  },
+  {
+   "Name": "RightPawFore",
+   "Parent": "RightLowerFore",
+   "At": [
+    -0.0,
+    -0.315,
+    0.0
+   ],
+   "Center": [
+    0.0003,
+    -0.0367,
+    -0.0621
+   ],
+   "Size": [
+    0.1251,
+    0.1861,
+    0.2124
+   ],
+   "Color": null,
+   "Neon": false,
+   "Loose": false
+  },
+  {
+   "Name": "RightPawHind",
+   "Parent": "RightLowerHind",
+   "At": [
+    -0.0,
+    -0.345,
+    0.0
+   ],
+   "Center": [
+    0.0003,
+    -0.0367,
+    -0.0621
+   ],
+   "Size": [
+    0.1251,
+    0.1861,
+    0.2124
+   ],
+   "Color": null,
+   "Neon": false,
+   "Loose": false
+  },
+  {
+   "Name": "Whiskers",
+   "Parent": "Head",
+   "At": [
+    -0.0,
+    0.0,
+    0.0
+   ],
+   "Center": [
+    0.0,
+    0.0095,
+    -0.232
+   ],
+   "Size": [
+    0.4907,
+    0.1338,
+    0.081
+   ],
+   "Color": [
+    240,
+    238,
+    232
+   ],
+   "Neon": false,
+   "Loose": true
+  }
+ ]
+}

@@ -524,7 +524,6 @@ do
 	deco(store, "TabBookPages", Vector3.new(1.22, 0.09, 1.5), Vector3.new(2.52, 2.4, -6.5), Color3.fromRGB(226, 212, 176), {Material = Enum.Material.Cardboard, CastShadow = false})
 	deco(store, "TabBookRibbon", Vector3.new(0.09, 0.012, 1.9), Vector3.new(2.7, 2.497, -6.42), Color3.fromRGB(150, 32, 28), {Material = Enum.Material.Fabric, CastShadow = false})
 end
-part(store, "Note", Vector3.new(0.9, 0.06, 1.1), Vector3.new(-1.1, 2.35, -6.3), Color3.fromRGB(240, 236, 220), {Transparency = 1})
 end
 -- Ayudantes para letreros, etiquetas y productos
 local function font(name, fallback)
@@ -1319,6 +1318,26 @@ guiFrame(rulesGui, "Underline", UDim2.fromScale(0.08, 0.79), UDim2.fromScale(0.6
 ageSheet(rulesGui, 3)
 tape(store, "RulesTapeL", rulesCF, rulesSize, -1)
 tape(store, "RulesTapeR", rulesCF, rulesSize, 1)
+end
+
+---------------------------------------------------------------------
+-- Recado de Ms. Alice: una tabla con clip en la pared, lejos de la ventanilla (en el mostrador se abria sin querer al atender).
+-- "Note" es la hoja; StoreService la muestra y la quita.
+---------------------------------------------------------------------
+do
+local boardCF = facing(Vector3.new(-9.7, 5.0, -7.44), INSIDE)
+piece(store, "NoteBoard", Vector3.new(1.45, 1.95, 0.08), boardCF, Color3.fromRGB(112, 78, 48), {Material = Enum.Material.Wood})
+piece(store, "NoteClip", Vector3.new(0.62, 0.2, 0.12), boardCF * CFrame.new(0, 0.86, -0.08), Color3.fromRGB(150, 152, 156), {Material = Enum.Material.Metal})
+piece(store, "NoteNail", Vector3.new(0.1, 0.1, 0.12), boardCF * CFrame.new(0, 1.06, -0.05), Color3.fromRGB(90, 90, 94), {Material = Enum.Material.Metal})
+local noteCF = boardCF * CFrame.new(0.02, -0.06, -0.055) * CFrame.Angles(0, 0, math.rad(-1.5))
+local note = piece(store, "Note", Vector3.new(1.2, 1.55, 0.02), noteCF, Color3.fromRGB(236, 233, 224), {Transparency = 1})
+local noteGui = frontGui(note, 90, 0.7)
+noteGui.Enabled = false
+guiLabel(noteGui, "Title", "READ ME", UDim2.fromScale(0.1, 0.13), UDim2.fromScale(0.8, 0.2), Color3.fromRGB(150, 28, 24), font("PermanentMarker", Enum.Font.Cartoon))
+for i = 0, 5 do
+	guiFrame(noteGui, "Line", UDim2.fromScale(0.12, 0.42 + i * 0.075), UDim2.fromScale(if i == 5 then 0.4 else 0.72 + (i * 7 % 3) * 0.02, 0.014), Color3.fromRGB(60, 56, 70), 0.25)
+end
+guiLabel(noteGui, "Sign", "- Alice", UDim2.fromScale(0.45, 0.84), UDim2.fromScale(0.46, 0.12), Color3.fromRGB(38, 30, 24), font("Kalam", Enum.Font.Cartoon))
 end
 
 ---------------------------------------------------------------------

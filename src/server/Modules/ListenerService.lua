@@ -165,7 +165,7 @@ function ListenerService.Run(opts)
 		local shownQuiet = nil
 		local nextSiege = started + 3
 		local noPlayersFor = 0
-		breath = Sounds.Loop("BagBreath", anchor(), {Volume = 0.2, PlaybackSpeed = 1.3})
+		breath = Sounds.Loop("CarlaChatter", anchor(), {Volume = 0.35})
 
 		while os.clock() - started < opts.Duration do
 			local dt = RunService.Heartbeat:Wait()
@@ -208,7 +208,7 @@ function ListenerService.Run(opts)
 						and not StoreService.IsHidden(root, pos) then
 						sniffed[entry.Player] = now + 6
 						sniffing = {Player = entry.Player, Root = entry.Root, Until = now + SNIFF_TIME}
-						Sounds.Play("BagBreath", anchor(), {Volume = 0.9, PlaybackSpeed = 0.8, Duration = SNIFF_TIME})
+						Sounds.Play("TomasBreath", anchor(), {Volume = 0.9, PlaybackSpeed = 1.7, Duration = SNIFF_TIME})
 					end
 				end
 				for _, n in ipairs(worldNoises) do
@@ -277,7 +277,7 @@ function ListenerService.Run(opts)
 					nextTilt = now + 0.6 + math.random() * 0.8
 					tiltGoal = (math.random() - 0.5) * 1.1
 					if math.random() < 0.5 then
-						Sounds.Play("BagBreath", anchor(), {Volume = 0.45, PlaybackSpeed = 1.8, Duration = 0.6})
+						Sounds.Play("CarlaChatter", anchor(), {Volume = 0.6, PlaybackSpeed = 1.2, Duration = 0.9})
 					end
 				end
 			elseif target then
@@ -325,7 +325,7 @@ function ListenerService.Run(opts)
 			stride += speedNow * dt
 			if stride >= 2.6 then
 				stride -= 2.6
-				Sounds.Play("Footstep", anchor(), {Volume = 0.3, PlaybackSpeed = 0.55 + math.random() * 0.15})
+				Sounds.Play("SpiderSteps", anchor(), {Volume = 0.6, PlaybackSpeed = 0.9 + math.random() * 0.2, Duration = 0.75})
 				if now >= nextCreak then
 					nextCreak = now + 0.7 + math.random() * 0.8
 					Sounds.Play("DoorOpen", anchor(), {Volume = 0.35, PlaybackSpeed = 1.6 + math.random() * 0.5, Duration = 0.6})
@@ -350,7 +350,7 @@ function ListenerService.Run(opts)
 			breath:Destroy()
 			breath = nil
 		end
-		Sounds.Play("DoorOpen", anchor(), {Volume = 0.45, PlaybackSpeed = 1.4, Duration = 1})
+		Sounds.Play("CarlaChatter", anchor(), {Volume = 0.8, PlaybackSpeed = 0.9, Duration = 1.6})
 		MonsterNav.Leave(actor, pos, heading, fix, {
 			Speed = speed * 1.2, Kinds = ENTRY_KINDS, Pose = {Crawl = 1},
 		})

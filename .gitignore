@@ -4,3 +4,8 @@
 sourcemap.json
 /.claude/
 /tools/studio-bridge/out/
+
+# Audios de trabajo de las voces (se bajan con tools/voice/voicebuild.js)
+/tools/voice/voice/
+/tools/sound/raw/
+/tools/sound/out/

@@ -6,6 +6,8 @@
 const path = require("path");
 const { openSession, textOf, firstStudioId } = require("./mcp.js");
 const CREATOR = process.env.ROBLOX_CREATOR || "12225881403";
+// .ogg, .mp3 y .wav suben como audio y no se insertan: solo se imprime su id
+const kind = (f) => (/\.(ogg|mp3|wav)$/i.test(f) ? "Audio" : "Model");
 const json = (t) => JSON.parse(t.slice(t.indexOf("{")));
 
 (async () => {
@@ -21,13 +23,13 @@ const json = (t) => JSON.parse(t.slice(t.indexOf("{")));
       if (src.startsWith("op:")) return { name, op: src.slice(3) };
       const r = await call("open_cloud_invoke", {
         method: "POST", endpoint: "/assets/v1/assets", scopes: ["asset:read", "asset:write"],
-        body: JSON.stringify({ request: { assetType: "Model", displayName: name, description: "Store prop", creationContext: { creator: { userId: CREATOR } } } }),
+        body: JSON.stringify({ request: { assetType: kind(src), displayName: name, description: kind(src) === "Audio" ? "Game audio" : "Store prop", creationContext: { creator: { userId: CREATOR } } } }),
         files: [{ name: "fileContent", path: path.resolve(src) }],
       });
       if (!/200 OK/.test(r)) throw new Error(name + ": " + r);
       const op = json(r).operationId;
       console.log(name, "subiendo, op:" + op);
-      return { name, op };
+      return { name, op, audio: kind(src) === "Audio" };
     }));
     const t0 = Date.now();
     while (items.some((x) => !x.id) && Date.now() - t0 < 45000) {
@@ -42,6 +44,7 @@ const json = (t) => JSON.parse(t.slice(t.indexOf("{")));
       if (items.some((x) => !x.id)) await new Promise((r) => setTimeout(r, 2000));
     }
     for (const x of items) {
+      if (x.audio && x.id) continue;
       if (!x.id) console.log(x.name, "sigue pendiente: node subir.js " + x.name + "=op:" + x.op);
       else console.log((await call("insert_asset", { datamodel_type: "Edit", assetId: String(x.id), assetName: "Import_" + x.name, assetType: "Model" })).slice(0, 120));
     }

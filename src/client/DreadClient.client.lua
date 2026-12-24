@@ -17,6 +17,7 @@ local UserInputService = game:GetService("UserInputService")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared:WaitForChild("Config"))
 local Sounds = require(Shared:WaitForChild("Sounds"))
+local Voice = require(Shared:WaitForChild("Voice"))
 local Common = require(script.Parent:WaitForChild("UI"):WaitForChild("Common"))
 local Remotes = ReplicatedStorage:WaitForChild("Remotes")
 local holdEvent = Remotes:WaitForChild("DoorHold", 30)
@@ -35,6 +36,10 @@ local look = nil -- {Pos, Until, Strength}
 Remotes.Scare.OnClientEvent:Connect(function(kind, pos, seconds, strength)
 	if kind == "glance" and typeof(pos) == "Vector3" then
 		look = {Pos = pos, Started = os.clock(), Until = os.clock() + math.clamp(tonumber(seconds) or 1, 0.2, 3), Strength = math.clamp(tonumber(strength) or 0.7, 0, 1)}
+	elseif kind == "voice" and type(pos) == "string" then
+		-- Alguien le habla solo a este jugador (el telefono): voz y texto. pos = id de la voz, seconds = el texto
+		Voice.PlayLine(pos, {Channel = "Narration"})
+		player:SetAttribute("Whispered", tostring(seconds))
 	end
 end)
 
@@ -108,10 +113,10 @@ local function press(down)
 			TweenService:Create(scale, TweenInfo.new(0.16, Enum.EasingStyle.Back, Enum.EasingDirection.Out), {Scale = 1}):Play()
 			Sounds.Play("Footstep", siege.Door, {Volume = 0.35, PlaybackSpeed = 1.3 + math.random() * 0.3})
 		else
-			Sounds.Play("BagBreath", nil, {Volume = 0.25, PlaybackSpeed = 1.9, Duration = 0.5})
+			Sounds.Play("PlayerBreath", nil, {Volume = 0.35, PlaybackSpeed = 1.15, Duration = 0.55})
 		end
 	elseif siege.Mode == "Breath" then
-		Sounds.Play("BagBreath", nil, {Volume = 0.3, PlaybackSpeed = 1.4, Duration = 0.9})
+		Sounds.Play("PlayerBreath", nil, {Volume = 0.4, Duration = 1.1})
 	end
 end
 

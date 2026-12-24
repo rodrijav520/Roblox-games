@@ -169,7 +169,7 @@ end
 
 -- La risa nunca pasa de un volumen moderado (el juego es para todo publico)
 local function laugh(anchor, volume, speed)
-	Sounds.Play("SmilerLaugh", anchor, {Volume = math.min(volume, 0.5), PlaybackSpeed = speed or 0.8})
+	Sounds.Play("SmilerLaugh", anchor, {Volume = math.min(volume, 0.5), PlaybackSpeed = speed or 1})
 end
 
 -- Lo que MonsterNav usa para moverlo. Cuando no camina (Speed nil) clava la cabeza en quien este cerca.
@@ -1102,7 +1102,7 @@ local function glimpseMonitor(keep)
 	Sounds.Play("SmilerStatic", screen, {Volume = 0.35, Duration = 3.5})
 	task.delay(1.2, function()
 		if gui.Parent then
-			Sounds.Play("SmilerLaugh", screen, {Volume = 0.2, PlaybackSpeed = 0.8})
+			Sounds.Play("SmilerLaugh", screen, {Volume = 0.25})
 		end
 	end)
 	-- Parpadea y se corta: la figura aparece y desaparece entre la estatica
@@ -1142,7 +1142,7 @@ local function glimpseReflection(keep)
 			return glimpse({
 				From = image + side * 9, Spot = image, Face = n, Keep = keep, Hold = 5, Tilt = 0.4, Ghost = 0.55,
 				OnArrive = function()
-					Sounds.Play("Knock", glass, {Volume = 0.25, PlaybackSpeed = 1.7})
+					Sounds.Play("GlassTap", glass, {Volume = 0.45})
 				end,
 			})
 		end

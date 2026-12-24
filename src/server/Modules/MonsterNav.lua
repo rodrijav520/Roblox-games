@@ -706,11 +706,11 @@ local face = MonsterNav.Face
 local function blend(a, b, k)
 	local st = {}
 	for key, v in pairs(a) do
-		st[key] = v + ((b[key] or 0) - v) * k
+		st[key] = if type(v) == "number" then v + ((b[key] or 0) - v) * k else (if b[key] ~= nil then b[key] else v)
 	end
 	for key, v in pairs(b) do
 		if a[key] == nil then
-			st[key] = v * k
+			st[key] = if type(v) == "number" then v * k else v
 		end
 	end
 	return st
@@ -1031,7 +1031,7 @@ local function dropCover(cover, fix, actor)
 	Sounds.Play("VentRattle", cover)
 	if cover.Anchored then
 		shake(cover, 0.8, 0.14)
-		Sounds.Play("Knock", cover, {PlaybackSpeed = 1.4, Volume = 0.8})
+		Sounds.Play("MetalKnock", cover, {PlaybackSpeed = 1.25, Volume = 0.8})
 		cover.Anchored = false
 		cover.AssemblyLinearVelocity = Vector3.new(0, -4, 0)
 		cover.AssemblyAngularVelocity = Vector3.new(math.random() * 6, math.random() * 6, math.random() * 6)
@@ -1163,7 +1163,7 @@ function ENTER.BackDoor(actor, entry, fix)
 	if door and not StoreService.IsYardDoorOpen() then
 		-- Golpea, cede un poco, y la abre de par en par
 		for i = 1, 3 do
-			Sounds.Play("Knock", door, {PlaybackSpeed = 0.8 - i * 0.08, Volume = 0.7 + i * 0.12})
+			Sounds.Play("DoorPound", door, {PlaybackSpeed = 0.95 - i * 0.05, Volume = 0.7 + i * 0.12})
 			task.spawn(shake, door, 0.22, 0.1 + i * 0.07)
 			MonsterNav.Hold(actor, face(outside, inward), if i == 3 then 0.55 else 0.4, {Push = 1})
 		end
@@ -1214,7 +1214,7 @@ function ENTER.Vent(actor, entry, fix)
 	MonsterNav.Path(actor, hanging, {Reach = 0.8}, {
 		{At = standing, T = 0.55, Pose = {Crouch = 0.8, Air = 0.4}, Still = true, Fall = true},
 	})
-	Sounds.Play("Footstep", actor.Anchor(), {Volume = 0.7, PlaybackSpeed = 0.45})
+	Sounds.Play("HeavyStep", actor.Anchor(), {Volume = 0.9, PlaybackSpeed = 0.85})
 	MonsterNav.Path(actor, standing, {Crouch = 0.8}, {
 		{At = standing, T = 0.14, Pose = {Crouch = 1, Cower = 0.15}, Still = true},
 		{At = standing, T = 0.25, Pose = {Crouch = 0.95}, Still = true},
@@ -1427,11 +1427,67 @@ function MonsterNav.Walk(actor, from, facing, goal, speed, o)
 		actor.Pose(face(pos, heading), st)
 		if speedNow > 1 and os.clock() >= nextStep then
 			nextStep = os.clock() + math.clamp(3.6 / speedNow, 0.2, 0.6)
-			Sounds.Play("Footstep", actor.Anchor(), {Volume = 0.35, PlaybackSpeed = 0.8 + math.random() * 0.2})
+			Sounds.Play("HeavyStep", actor.Anchor(), {Volume = 0.45, PlaybackSpeed = 1 + math.random() * 0.2})
 		end
 	end
 	nav:Destroy()
 	return pos, heading, arrived
+end
+
+---------------------------------------------------------------------
+-- La cerca del patio: por ahi llegan y se van sin abrir ninguna puerta
+---------------------------------------------------------------------
+local FENCE_Z, FENCE_TOP = 37.3, 9.7
+local CLIMB_X = {11.5, 14.5} -- tramos de cerca sin muebles delante
+
+-- Cae dentro del patio en land mirando hacia dir. Empieza escondido detras de la cerca. Devuelve su CFrame final.
+function MonsterNav.ClimbIn(actor, land, dir, o)
+	o = o or {}
+	local inward = Vector3.new(0, 0, -1)
+	local behind = face(Vector3.new(land.X, -1.5, 41), inward)
+	actor.Pose(behind, {Crouch = 0.9})
+	actor.Show()
+	if not o.Quiet then
+		Sounds.Play("MetalKnock", actor.Anchor(), {Volume = 0.5, PlaybackSpeed = 0.7, Duration = 0.7})
+	end
+	MonsterNav.Path(actor, behind, {Crouch = 0.9}, {
+		{At = face(Vector3.new(land.X, 4.5, 39.4), inward), T = 0.4, Pose = {Reach = 0.9, Air = 0.6}, Still = true},
+		{At = face(Vector3.new(land.X, FENCE_TOP, FENCE_Z), inward), T = 0.5, Pose = {Crouch = 0.8, Air = 0.7}, Still = true},
+		{At = face(flat(land), inward), T = 0.45, Pose = {Crouch = 0.7, Air = 0.5}, Still = true, Fall = true},
+	})
+	Sounds.Play("HeavyStep", actor.Anchor(), {Volume = if o.Quiet then 0.35 else 0.8})
+	local goal = face(flat(land), dir)
+	MonsterNav.Path(actor, face(flat(land), inward), {Crouch = 0.7}, {
+		{At = face(flat(land), inward), T = 0.12, Pose = {Crouch = 1, Cower = 0.1}, Still = true},
+		{At = goal, T = 0.4, Pose = {Crouch = 0.2}},
+	})
+	return goal
+end
+
+-- Se va por encima de la cerca desde donde este. speed 1 = normal
+function MonsterNav.ClimbOut(actor, pos, facing, speed)
+	speed = speed or 1
+	local outward = Vector3.new(0, 0, 1)
+	pos = flat(pos)
+	local x, heading = pos.X, facing
+	if pos.Z < 33.2 then
+		-- Lejos de la cerca: camina al tramo libre mas cercano
+		local best = CLIMB_X[1]
+		for _, c in ipairs(CLIMB_X) do
+			if math.abs(c - pos.X) < math.abs(best - pos.X) then
+				best = c
+			end
+		end
+		pos, heading = MonsterNav.Walk(actor, pos, facing, Vector3.new(best, 0, 34.4), 11 * speed, {Time = 7, Reach = 1.2})
+		x = pos.X
+	end
+	local top = face(Vector3.new(x, FENCE_TOP, FENCE_Z), outward)
+	MonsterNav.Path(actor, face(pos, heading), {Crouch = 0.3}, {
+		{At = face(Vector3.new(x, 0, math.max(pos.Z, 34.6)), outward), T = 0.4 / speed, Pose = {Crouch = 0.9}},
+		{At = top, T = 0.55 / speed, Pose = {Reach = 0.8, Air = 0.8, Crouch = 0.5}, Still = true},
+		{At = face(Vector3.new(x, -3, 41.2), outward), T = 0.5 / speed, Pose = {Crouch = 0.9, Air = 0.4}, Still = true, Fall = true},
+	})
+	Sounds.Play("HeavyStep", actor.Anchor(), {Volume = 0.6})
 end
 
 -- Camina a la salida mas cercana y sale con su animacion. No se interrumpe: cuando devuelve, ya se puede borrar.
@@ -1439,6 +1495,11 @@ end
 function MonsterNav.Leave(actor, pos, facing, fix, o)
 	-- Si le cerraron la puerta del cuarto, la revienta para salir
 	local region = StoreService.RegionOf(pos)
+	if region == "Yard" then
+		-- Se quedo afuera (le cerraron la puerta): se va por la cerca. Antes se desvanecia en un apagon
+		MonsterNav.ClimbOut(actor, pos, facing, math.clamp((o.Speed or 12) / 12, 0.8, 1.6))
+		return
+	end
 	if region and region ~= "Shop" and region ~= "Yard" and not StoreService.IsDoorOpen(region) then
 		Sounds.Play("DoorBurst", actor.Anchor(), {Volume = 0.7})
 		StoreService.OpenAllDoors()

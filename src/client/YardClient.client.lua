@@ -48,14 +48,16 @@ task.spawn(function()
 	end
 	local pivot = CFrame.new(shade.Position + Vector3.new(0, shade.Size.Y / 2 + 0.05, 0))
 	local shadeRest, bulbRest = pivot:ToObjectSpace(shade.CFrame), pivot:ToObjectSpace(bulb.CFrame)
+	local wind = 1 -- YardScares lo sube para que la luz barra el patio
 	RunService.PreRender:Connect(function()
-		if not near(60) then
+		if not near(34) then
 			return
 		end
 		local t = workspace:GetServerTimeNow() % 3600
 		-- La racha sube y baja despacio; el vaiven es el de un pendulo corto
 		local gust = 0.35 + 0.65 * math.max(0, math.noise(t * 0.09, 3.1)) * 2
-		local swing = math.rad(Y.LampSwing) * gust
+		wind += ((yard:GetAttribute("LampGust") or 1) - wind) * 0.03
+		local swing = math.rad(Y.LampSwing) * gust * wind
 		local cf = pivot * CFrame.Angles(math.sin(t * 2.3) * swing, 0, math.sin(t * 1.9 + 0.8) * swing * 0.8)
 		shade.CFrame = cf * shadeRest
 		bulb.CFrame = cf * bulbRest
@@ -73,7 +75,8 @@ task.spawn(function()
 		return
 	end
 	local LETTERS = {"NeonA", "NeonL", "NeonI", "NeonC", "NeonE", "NeonS"}
-	local LIE = {NeonL = true, NeonI = true, NeonE = true}
+	-- Palabras que deja prendidas un susto (atributo NeonMode)
+	local WORDS = {Lie = {NeonL = true, NeonI = true, NeonE = true}, Ice = {NeonI = true, NeonC = true, NeonE = true}}
 	local tubes = {}
 	for _, name in ipairs(LETTERS) do
 		tubes[name] = sign:WaitForChild(name, 5)
@@ -114,19 +117,21 @@ task.spawn(function()
 		return false
 	end
 	local lie = function(name)
-		return LIE[name] == true
+		return WORDS.Lie[name] == true
 	end
 	show(all)
-	Sounds.Loop("LampBuzz", glowPart, {Volume = 0.12, PlaybackSpeed = 0.8})
+	Sounds.Loop("NeonHum", glowPart)
 
 	local mode = nil
 	local nextGlitch = os.clock() + 8
 	while sign.Parent do
 		task.wait(0.08)
-		local want = if not glow.Enabled then "Off" elseif yard:GetAttribute("NeonMode") == "Lie" then "Lie" else "On"
+		local want = if not glow.Enabled then "Off" elseif WORDS[yard:GetAttribute("NeonMode") or ""] then yard:GetAttribute("NeonMode") else "On"
 		if want ~= mode then
 			mode = want
-			show(if want == "Off" then none elseif want == "Lie" then lie else all)
+			show(if want == "Off" then none elseif WORDS[want] then function(name)
+				return WORDS[want][name] == true
+			end else all)
 			nextGlitch = os.clock() + Y.NeonEvery[1]
 		elseif want == "On" and near(45) then
 			-- La S siempre anda mal
@@ -213,7 +218,7 @@ task.spawn(function()
 	local mists = {mist(9, 0.55, 16), mist(24, 0.78, 14)}
 
 	local creatures = ReplicatedStorage:FindFirstChild("Assets") and ReplicatedStorage.Assets:FindFirstChild("Creatures")
-	local function standIn(x)
+	local function standIn(x, z)
 		local source = creatures and creatures:FindFirstChild("Pete")
 		if not source then
 			return nil
@@ -230,20 +235,20 @@ task.spawn(function()
 			end
 		end
 		local box, size = figure:GetBoundingBox()
-		figure:PivotTo(CFrame.new(x, size.Y / 2 + 2.6, 40) * (box:Inverse() * figure:GetPivot()))
+		figure:PivotTo(CFrame.new(x, size.Y / 2 + 2.6, z or 40) * (box:Inverse() * figure:GetPivot()))
 		figure.Parent = workspace
 		return figure
 	end
 
 	local passing = false
-	local function pass(withGuest, guestX)
+	local function pass(withGuest, guestX, guestZ)
 		if passing then
 			return
 		end
 		passing = true
 		local dir = if math.random() < 0.5 then 1 else -1
-		local guest = if withGuest then standIn(guestX or 9 + math.random() * 12) else nil
-		local hum = Sounds.Play("Wind", beamPart, {Volume = 0.8, PlaybackSpeed = 1.7, Duration = 5})
+		local guest = if withGuest then standIn(guestX or 9 + math.random() * 12, guestZ) else nil
+		local hum = Sounds.Play("CarPass", beamPart, {Volume = 0.9})
 		beam.Enabled = true
 		for _, b in ipairs(bulbs) do
 			b.Part.Parent = workspace
@@ -280,6 +285,15 @@ task.spawn(function()
 			hum:Destroy()
 		end
 		if guest then
+			-- Ya sin luz: se desvanece en la oscuridad, no de un cuadro a otro
+			for i = 1, 10 do
+				for _, d in ipairs(guest:GetDescendants()) do
+					if d:IsA("BasePart") and d.Transparency < 1 then
+						d.Transparency = i / 10
+					end
+				end
+				task.wait(0.04)
+			end
 			guest:Destroy()
 		end
 		passing = false
@@ -288,7 +302,8 @@ task.spawn(function()
 	-- Dread lo pide como susto (atributo CarPass de Store.Yard): ese siempre trae a alguien parado
 	yard:GetAttributeChangedSignal("CarPass"):Connect(function()
 		if near(60) then
-			pass(true, yard:GetAttribute("CarGuest"))
+			local guestX = yard:GetAttribute("CarGuest") -- false = esta vez no hay nadie
+			pass(guestX ~= false, guestX or nil, yard:GetAttribute("CarGuestZ"))
 		end
 	end)
 

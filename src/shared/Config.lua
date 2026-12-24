@@ -11,6 +11,7 @@ Config.NightHours = 7
 Config.TotalNights = 5
 Config.LobbyCountdown = 10
 Config.TimeBetweenNights = 20
+Config.IntroMaxTime = 75        -- modo rapido: lo mas que se espera a quien ve la cinematica inicial (dura unos 45 s)
 Config.BriefingTime = 75        -- antes de la noche 1: tiempo para leer la carta y el cuaderno (termina antes si todos dan "Listo")
 Config.MatchCountdown = 5       -- segundos parados en una plataforma del lobby antes de empezar
 Config.MaxPlayers = 4
@@ -202,6 +203,9 @@ Config.Siege = {
 
 -- Sustos sueltos de la noche (Dread): segundos entre uno y otro, y probabilidad de susto al salir al patio
 Config.Dread = {Gap = {34, 62}, FasterPerNight = 3, Outdoor = 0.62, Silhouette = 0.45}
+-- Patio (YardScares): segundos afuera para el primer suceso, para pasar al nivel 2 y al 3 (el porton), espera entre uno y
+-- otro, y cuanto tiene que quedarse adentro alguien para que su cuenta vuelva a cero
+Config.YardWatch = {First = 6, Tiers = {24, 65}, Gap = {13, 26}, Forget = 9}
 -- Luz del patio (YardClient): vaiven de la lampara en grados, segundos entre fallas del neon y entre carros que pasan,
 -- y que tan seguido el neon se queda en "LIE" o los faros encuentran a alguien parado detras de la cerca
 Config.Yard = {LampSwing = 7, NeonEvery = {9, 22}, NeonLieChance = 0.45, CarEvery = {22, 46}, CarGuestChance = 0.4}
@@ -626,6 +630,19 @@ Config.Notes = {
 		Text = "I found plastic bags behind the cooler today. Dozens of them, all tied in knots. They were still warm.\n\nI'm leaving the store to you for a few nights. Don't wait up for me."},
 	{Title = "Last page",
 		Text = "Listen to me. I never come to the store at night. Never.\n\nIf someone at the gate says they're me, don't open it. Not even if they know your name.\n\n- Alice"},
+}
+
+-- Las reglas tal como se ven en la carta: una tarjeta por regla, que se enciende mientras Ms. Alice la dice (Voice = id
+-- en VoiceLines). A_R0 es el saludo. El texto completo de arriba (Notes[1]) sigue siendo el del cuaderno.
+Config.RuleCards = {
+	{Icon = "book", Title = "Check the tab book", Text = "Clothes, glasses, hat, pet and debt.", Voice = "A_R1"},
+	{Icon = "shutter", Title = "Something's off? Shutter down", Text = "Don't argue with it.", Voice = "A_R2"},
+	{Icon = "camera", Title = "Keep the gate shut", Text = "Never open it after midnight.", Voice = "A_R3"},
+	{Icon = "report", Title = "Report what changes", Text = "Press R, then click it.", TouchText = "Tap REPORT, then tap it.", Voice = "A_R4"},
+	{Icon = "door", Title = "Lights out? Hide", Text = "Storeroom or cooler. Shut the door.", Voice = "A_R5"},
+	{Icon = "light", Title = "Your light keeps him back", Text = "The battery doesn't last.", Voice = "A_R6"},
+	{Icon = "bell", Title = "Ms. Alice never comes at night", Text = "If you see her, it isn't her.", Voice = "A_R7"},
+	{Icon = "clock", Title = "Hold on until 5 AM", Text = "Then you can go home.", Voice = "A_R8"},
 }
 
 function Config.GetProduct(id)

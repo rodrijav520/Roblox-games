@@ -282,7 +282,7 @@ function Mobile:ApplyVisible()
 	self.Book.Visible = flags.Book == true
 	self.Report.Visible = flags.Report == true
 	self.Light.Visible = flags.Light == true
-	self.Rules.Visible = flags.Rules == true and not Common.Z.Compact
+	self.Rules.Visible = flags.Rules == true and (flags.Briefing == true or not Common.Z.Compact)
 end
 
 -- show: mostrar la columna; flags: {Book, Report, Light, Rules} cuales botones aparecen

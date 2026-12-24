@@ -173,7 +173,7 @@ function DoorSiege.Run(room, o)
 		hits += 1
 		hold -= damage
 		door:SetAttribute("SiegeHit", hits)
-		Sounds.Play("Knock", door, {PlaybackSpeed = 0.55 + math.random() * 0.12, Volume = volume or 1})
+		Sounds.Play("MetalKnock", door, {PlaybackSpeed = 0.8 + math.random() * 0.15, Volume = (volume or 1) * 0.8})
 		Sounds.Play("DoorBurst", door, {PlaybackSpeed = 0.75, Volume = (volume or 1) * 0.35, Duration = 1})
 		StoreService.Flicker(3)
 	end
@@ -233,7 +233,7 @@ function DoorSiege.Run(room, o)
 					end
 					if o.Kind == "Smiler" and now >= nextGiggle then
 						nextGiggle = now + 2.5 + math.random() * 2
-						Sounds.Play("SmilerLaugh", door, {Volume = 0.4, PlaybackSpeed = 0.75 + math.random() * 0.2})
+						Sounds.Play("SmilerLaugh", door, {Volume = 0.4, PlaybackSpeed = 0.95 + math.random() * 0.1})
 					end
 				end
 			else
@@ -248,11 +248,11 @@ function DoorSiege.Run(room, o)
 					if cue == "rest" then
 						cue, cueEnds = "listen", now + cfg.Carla.Listen[1] + math.random() * (cfg.Carla.Listen[2] - cfg.Carla.Listen[1])
 						table.clear(breathing)
-						Sounds.Play("BagBreath", door, {Volume = 0.9, PlaybackSpeed = 0.6, Duration = 1.4})
+						Sounds.Play("CarlaChatter", door, {Volume = 1, PlaybackSpeed = 0.8, Duration = 1.8})
 					else
 						cue, cueEnds = "rest", now + cfg.Carla.Rest[1] + math.random() * (cfg.Carla.Rest[2] - cfg.Carla.Rest[1])
 						hold = math.min(1, hold + cfg.Carla.Recover)
-						Sounds.Play("DoorOpen", door, {Volume = 0.35, PlaybackSpeed = 1.7, Duration = 0.7})
+						Sounds.Play("SpiderSteps", door, {Volume = 0.7, Duration = 1})
 					end
 					cueStart = now
 					door:SetAttribute("SiegeCue", cue)
@@ -321,7 +321,7 @@ function DoorSiege.Run(room, o)
 		MonsterNav.Hold(actor, at, 0.5, {Push = 0.4, Crouch = 0.3})
 	elseif result == "held" then
 		-- Un ultimo golpe de coraje y se aparta
-		Sounds.Play("Knock", door, {PlaybackSpeed = 0.5, Volume = 0.8})
+		Sounds.Play("MetalPound", door, {PlaybackSpeed = 0.85, Volume = 0.7, Duration = 0.7})
 		MonsterNav.Hold(actor, at, 0.4, {Push = 1})
 		MonsterNav.Move(actor, at, at * CFrame.new(0, 0, 1.6), 0.5, {From = {Push = 0.6}, To = {}})
 		pos = flat((at * CFrame.new(0, 0, 1.6)).Position)

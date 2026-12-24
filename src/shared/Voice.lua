@@ -12,6 +12,7 @@
 --   Voice.Has(id)                        true si esa frase tiene audio en el idioma del jugador
 --   Voice.Preload()                      baja los audios del idioma del jugador (VoiceController lo llama al empezar)
 --   Voice.IdForText(texto)               id de la frase cuyo texto (en ingles o en espanol) es exactamente ese, o nil
+--   Voice.Duration(id)                   segundos que dura esa frase (0 si no hay audio)
 --   Voice.Say(texto, perfil, opts)       compatibilidad: igual que PlayLine pero buscando la frase por su texto
 --   Voice.CanAfford(prioridad)           siempre true (ya no hay limite de pedidos como con el texto a voz)
 --
@@ -22,7 +23,7 @@
 --   Copycat   true: misma voz un poco mas lenta (PlaybackSpeed 0.94), apenas "mal"
 --   Volume    multiplicador (1 por defecto); Range: alcance maximo 3D en studs (45 por defecto)
 --   Speaker   fuerza el hablante (cambia el tono base y el volumen)
--- handle: .Done, .Cancelled, .Skipped (no habia audio), .Length (segundos), :Cancel(), :Wait()
+-- handle: .Done, .Cancelled, .Skipped (no habia audio), .Length (segundos), :Cancel(), :Wait(), :Pause(), :Resume(), .Elapsed
 --
 -- Donde llamarlo desde otros scripts:
 --   Cinematica (Intro.lua):  Voice.PlayLine("NAR_" .. n)   (n = numero de toma, 1 a 9; o Voice.Say(shot.Text, "Narrator", ...))
@@ -90,6 +91,12 @@ function Voice.Has(id: string): boolean
 	return clipFor(id) ~= nil
 end
 
+-- Lo que dura una frase en el idioma del jugador (0 si no tiene audio)
+function Voice.Duration(id: string): number
+	local clip = clipFor(id)
+	return if clip then clip.d else 0
+end
+
 function Voice.Enabled(): boolean
 	local lp = Players.LocalPlayer
 	if lp and lp:GetAttribute("VoicesOff") == true then
@@ -151,6 +158,25 @@ handleMethods.__index = handleMethods
 function handleMethods:Cancel()
 	if not self.Done then
 		self._finish(true)
+	end
+end
+
+-- Pausa y sigue en el mismo punto (la carta de Ms. Alice)
+function handleMethods:Pause()
+	if not self.Done and not self.Paused then
+		self.Paused = true
+		if self._sound then
+			self._sound:Pause()
+		end
+	end
+end
+
+function handleMethods:Resume()
+	if not self.Done and self.Paused then
+		self.Paused = false
+		if self._sound and self._started then
+			self._sound:Resume()
+		end
 	end
 end
 
@@ -234,6 +260,8 @@ function Voice.PlayLine(id: string, opts: any?)
 
 	local handle = newHandle(channel)
 	handle.Length = clip.d / speed
+	handle._sound = sound
+	handle.Elapsed = 0
 	active[channel] = handle
 
 	local conns = {}
@@ -283,10 +311,18 @@ function Voice.PlayLine(id: string, opts: any?)
 		end
 		sound.TimePosition = clip.t
 		sound:Play()
-		-- Por si el motor no corta en el final de la region
-		task.delay(handle.Length + 0.25, function()
-			finish(false)
-		end)
+		handle._started = true
+		if handle.Paused then
+			sound:Pause()
+		end
+		-- Lleva la cuenta (sin las pausas) y corta si el motor no corta en el final de la region
+		while not handle.Done and handle.Elapsed < handle.Length + 0.25 do
+			local dt = task.wait()
+			if not handle.Paused then
+				handle.Elapsed += dt
+			end
+		end
+		finish(false)
 	end)
 	return handle
 end

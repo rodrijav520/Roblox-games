@@ -17,6 +17,7 @@ end
 local BASE = {
 	Tomas = Color3.fromRGB(30, 28, 33), Pete = Color3.fromRGB(44, 41, 37), PeteHead = Color3.fromRGB(129, 122, 106),
 	Carla = Color3.fromRGB(26, 22, 25), CarlaHead = Color3.fromRGB(140, 130, 122),
+	Dog = Color3.fromRGB(134, 78, 36), Cat = Color3.fromRGB(120, 112, 106),
 }
 local REACH = {Carla = {LowerMid = 3.55, LowerLeg = 3.75}}
 local meshes = {}

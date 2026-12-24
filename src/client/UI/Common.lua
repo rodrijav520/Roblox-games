@@ -39,7 +39,7 @@ Common.SERIF = Font.new("rbxasset://fonts/families/Merriweather.json", Enum.Font
 -- Iconos con imagen: nombre en BookArt.Set (a color, fondo transparente). Los demas usan el dibujo de paintIcon.
 Common.ICONS = {
 	book = "Book", report = "Report", light = "Light", coin = "Coin", clock = "Clock", task = "Task",
-	shutter = "Shutter", sell = "Sell", camera = "GateCamera",
+	shutter = "Shutter", sell = "Sell", camera = "GateCamera", bell = "Bell",
 }
 -- Textura de papel del pedido y de las tareas. "" = solo degradado.
 Common.TICKET_IMAGE = ""
@@ -639,6 +639,17 @@ function Common.paintIcon(holder, kind, color)
 		local turn = if kind == "next" then 45 else -45
 		P(0.29, 0.29, 0.42, 0.14, ink, 0.5, turn)
 		P(0.29, 0.57, 0.42, 0.14, ink, 0.5, -turn)
+	elseif kind == "door" then
+		P(0.2, 0.06, 0.6, 0.88, ink, 0.06)
+		P(0.28, 0.14, 0.44, 0.72, ICON_DARK, 0.04)
+		P(0.58, 0.46, 0.09, 0.09, ink, 0.5)
+	elseif kind == "play" then
+		for i = 0, 5 do -- triangulo hecho de franjas
+			P(0.24 + i * 0.1, 0.14 + i * 0.06, 0.105, 0.72 - i * 0.12, ink)
+		end
+	elseif kind == "pause" then
+		P(0.24, 0.16, 0.17, 0.68, ink, 0.15)
+		P(0.59, 0.16, 0.17, 0.68, ink, 0.15)
 	elseif kind == "coin" then
 		P(0, 0, 1, 1, Color3.fromRGB(236, 188, 60), 0.5)
 		ring(0.24, 0.24, 0.52, 0.52, 1.5, Color3.fromRGB(120, 86, 20))

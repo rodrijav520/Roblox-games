@@ -250,7 +250,7 @@ local function sink(p)
 	local color = p.Color
 	task.spawn(function()
 		-- Aviso: cruje, parpadea en naranja y tiembla
-		Sounds.Play("Knock", p, {Volume = 0.45, PlaybackSpeed = 1.8, Duration = 0.8})
+		Sounds.Play("Footstep", p, {Volume = 0.5})
 		local start = os.clock()
 		while os.clock() - start < SINK_WARN and p.Parent do
 			local t = os.clock() - start

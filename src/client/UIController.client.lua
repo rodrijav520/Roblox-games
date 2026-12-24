@@ -683,7 +683,8 @@ local function applyHud()
 	end
 	-- La columna se esconde con el cuaderno abierto (el cuaderno ocupa casi toda la pantalla)
 	local bookOpen = book ~= nil and book:IsOpen()
-	mobile:SetVisible((hud.Book or hud.Match) and not bookOpen, {Book = hud.Book, Report = hud.Report, Light = hud.Match, Rules = hud.Book})
+	mobile:SetVisible((hud.Book or hud.Match) and not bookOpen, {Book = hud.Book, Report = hud.Report, Light = hud.Match, Rules = hud.Book,
+		Briefing = lastState ~= nil and lastState.Phase == "Briefing"})
 end
 
 local bookClosedAt = -10 -- para que el estado viejo del servidor no lo vuelva a abrir al cerrarlo
@@ -754,8 +755,6 @@ end)
 ---------------------------------------------------------------------
 letter = Letter.new(gui, {
 	Config = Config,
-	CharacterBuilder = CharacterBuilder,
-	MrBagModel = MrBagModel,
 	Sounds = Sounds,
 	Remotes = Remotes,
 	myId = myId,
@@ -763,7 +762,8 @@ letter = Letter.new(gui, {
 
 local briefingLetter = false
 local function openBriefingLetter()
-	letter:Open(RULES.Title, RULES.Text, {Briefing = true, Extra = flashlightHelp()})
+	report:Stop()
+	letter:Open(RULES.Title, RULES.Text, {Briefing = true})
 	briefingLetter = true
 	if lastState then
 		letter:Update(lastState)
@@ -772,7 +772,8 @@ end
 
 local function openRules()
 	local briefing = lastState ~= nil and lastState.Phase == "Briefing"
-	letter:Open(RULES.Title, RULES.Text, {Briefing = briefing, Extra = flashlightHelp()})
+	report:Stop()
+	letter:Open(RULES.Title, RULES.Text, {Briefing = briefing})
 	if lastState then
 		letter:Update(lastState)
 	end
@@ -781,7 +782,8 @@ end
 local function openNote(title, text)
 	local isRules = title == RULES.Title
 	local briefing = lastState ~= nil and lastState.Phase == "Briefing" and isRules
-	letter:Open(title, text, {Briefing = briefing, Extra = if isRules then flashlightHelp() else nil})
+	report:Stop()
+	letter:Open(title, text, {Briefing = briefing})
 	if briefing and lastState then
 		letter:Update(lastState)
 	end
@@ -798,6 +800,9 @@ local function openPendingNote()
 end
 
 Remotes.Note.OnClientEvent:Connect(function(title, text)
+	if lastState and lastState.Chase == true then
+		return -- con un monstruo adentro no se lee nada
+	end
 	if cinematicPlaying() or (recap and recap:IsOpen()) then
 		pendingNote = {Title = title, Text = text}
 	else
@@ -806,6 +811,14 @@ Remotes.Note.OnClientEvent:Connect(function(title, text)
 end)
 
 recap = Recap.new(gui, {myId = myId, OnClose = openPendingNote})
+-- Lo que solo oye este jugador (el telefono, ver DreadClient)
+player:GetAttributeChangedSignal("Whispered"):Connect(function()
+	local text = player:GetAttribute("Whispered")
+	if type(text) == "string" and text ~= "" then
+		notice:Push(text)
+		player:SetAttribute("Whispered", nil)
+	end
+end)
 local chores = Chores.new(gui)
 
 -- Studs en el piso hasta la ventanilla (marcador CustomerSpot, del lado de adentro)
@@ -861,14 +874,16 @@ local briefingTimeText = "Shift starts in 0:00"
 ---------------------------------------------------------------------
 -- Cinematicas (introduccion y final) y tutorial
 ---------------------------------------------------------------------
-intro = Intro.new({Sounds = Sounds})
-ending = Ending.new({Sounds = Sounds, CharacterBuilder = CharacterBuilder, Config = Config})
+intro = Intro.new({Sounds = Sounds, CharacterBuilder = CharacterBuilder, PortraitSource = PortraitSource, Config = Config,
+	Music = "IntroMusic", TitleCues = {{0.5, "WoodKnock"}}})
+ending = Ending.new({Sounds = Sounds, CharacterBuilder = CharacterBuilder, PortraitSource = PortraitSource, Config = Config})
 
 local function startIntro()
 	screen.Enabled = false -- sin reloj ni botones encima de la cinematica
 	intro:Play(function()
 		setPref("SeenIntro", true)
 		screen.Enabled = true
+		Remotes.Ready:FireServer("Intro") -- la cuenta de la lectura empieza cuando todos terminan de verla
 		if lastState and lastState.Phase == "Briefing" then
 			openBriefingLetter()
 		end
@@ -1090,7 +1105,7 @@ Remotes.Scare.OnClientEvent:Connect(function(kind, who)
 		scareView.Visible = false
 		scare.BackgroundColor3 = Color3.fromRGB(4, 4, 6)
 		scare.BackgroundTransparency = 0
-		Sounds.Play("Stinger", nil, {Volume = 0.75, Duration = 2})
+		Sounds.Play("ScareHit")
 		task.wait(0.1) -- parpadeo oscuro
 		if scareToken ~= myToken then
 			return
@@ -1643,7 +1658,8 @@ Remotes.State.OnClientEvent:Connect(function(state)
 	-- Lectura de reglas: primero la cinematica (solo la primera vez), luego la carta; se cierra cuando empieza la noche
 	local briefing = state.Phase == "Briefing"
 	if briefing and lastPhase ~= "Briefing" then
-		if not flag("SeenIntro") and not intro:IsPlaying() then
+		-- La historia va siempre al empezar el modo rapido, solo o en grupo. En el infinito no.
+		if state.GameMode ~= "Endless" and not intro:IsPlaying() then
 			startIntro()
 		else
 			openBriefingLetter()
@@ -1660,6 +1676,10 @@ Remotes.State.OnClientEvent:Connect(function(state)
 	end
 	lastPhase = state.Phase
 	letter:Update(state)
+	-- Entro un monstruo o ya no hay partida: el recado se quita solo, no puede tapar la pantalla
+	if letter:IsOpen() and (state.Chase == true or state.Phase == "Lobby" or state.Phase == "Lost") then
+		letter:Close()
+	end
 	if briefing then
 		local left = math.max(0, math.floor(tonumber(state.BriefingLeft) or 0))
 		briefingTimeText = string.format("Shift starts in %d:%02d", left // 60, left % 60)

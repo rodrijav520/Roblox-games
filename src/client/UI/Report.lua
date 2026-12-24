@@ -10,6 +10,7 @@ local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 local UserInputService = game:GetService("UserInputService")
 local GuiService = game:GetService("GuiService")
+local ProximityPromptService = game:GetService("ProximityPromptService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Common = require(script.Parent:WaitForChild("Common"))
@@ -231,6 +232,8 @@ function Report:Start()
 	end
 	self.Active = true
 	self.Beat = 0
+	-- Reportando, ningun aviso de "agarrar", "leer" o "abrir" estorba: el toque es para senalar lo raro
+	ProximityPromptService.Enabled = false
 	self:ShowNotice(nil)
 	if self.Deps.OnStart then
 		self.Deps.OnStart()
@@ -242,6 +245,7 @@ function Report:Stop()
 		return
 	end
 	self.Active = false
+	ProximityPromptService.Enabled = true
 	self.TouchInput, self.TouchStart, self.TouchPoint = nil, nil, nil
 	self.Deps.Notice:Set("Report", nil)
 	self.Cross.Visible = false

@@ -162,10 +162,10 @@ local function petSpec(o)
 		end,
 	}
 end
-SPECS.Dog = petSpec({K = 1, Hip = 1.62, X = 0.3, Front = 0.72, Back = 0.78, Ankle = 0.2, Stride = 0.62, Lift = 0.28, StepTime = 0.13, Bob = 0.07,
+SPECS.Dog = petSpec({K = 1, Hip = 1.62, X = 0.235, Front = 0.62, Back = 0.66, Ankle = 0.2, Stride = 0.62, Lift = 0.28, StepTime = 0.13, Bob = 0.07,
 	SitDrop = 0.62, SitBack = 0.1, SitPitch = 0.62, Pant = 0.03, WagSpeed = 13, Wag = 0.55, Tail = 2, TailUp = {0.35, 0.3}, SitTail = 0.75})
-SPECS.Cat = petSpec({K = 0.7, Hip = 1.08, X = 0.17, Front = 0.52, Back = 0.52, Ankle = 0.13, Stride = 0.42, Lift = 0.17, StepTime = 0.12, Bob = 0.03,
-	SitDrop = 0.42, SitBack = 0.05, SitPitch = 0.72, Pant = 0.006, WagSpeed = 2.1, Wag = 0.4, Tail = 3, TailUp = {0.75, 0.3, -0.35}, SitTail = 0.9})
+SPECS.Cat = petSpec({K = 0.7, Hip = 0.8, X = 0.125, Front = 0.39, Back = 0.44, Ankle = 0.13, Stride = 0.42, Lift = 0.17, StepTime = 0.12, Bob = 0.03,
+	SitDrop = 0.3, SitBack = 0.05, SitPitch = 0.72, Pant = 0.006, WagSpeed = 2.1, Wag = 0.4, Tail = 3, TailUp = {0.75, 0.3, -0.35}, SitTail = 0.9})
 CreatureRig.Specs = SPECS
 
 function CreatureRig.Asset(name)
@@ -197,6 +197,14 @@ local function readRig(model, name)
 					Offset = (d:GetAttribute("Offset") or ID), Motor = d:FindFirstChildOfClass("Motor6D"),
 				}
 			end
+		end
+	end
+	-- Piezas sueltas (cara brillante, pelo, bigotes): van soldadas a su hueso. En un ViewportFrame las soldaduras no actuan y
+	-- la cara se quedaba atras, fuera de la cabeza: ahi se colocan a mano (Animate, direct)
+	for _, e in ipairs(rig.Parts) do
+		local weld = not rig.Joints[e.Part.Name] and e.Part:FindFirstChildOfClass("Weld")
+		if weld and weld.Part0 then
+			table.insert(rig.Loose, {Part = e.Part, Parent = weld.Part0, Offset = weld.C0 * weld.C1:Inverse()})
 		end
 	end
 	-- El desplazamiento de cada pieza respecto de su articulacion se guardo sin escalar
@@ -680,6 +688,9 @@ function CreatureRig.Animate(rig, dt, root, state, direct)
 			if World[name] then
 				j.Part.CFrame = World[name] * j.Offset
 			end
+		end
+		for _, l in ipairs(rig.Loose) do
+			l.Part.CFrame = l.Parent.CFrame * l.Offset
 		end
 		rig.Model.WorldPivot = real
 	else

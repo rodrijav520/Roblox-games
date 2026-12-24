@@ -1,18 +1,26 @@
 -- Letter (ModuleScript)
 -- Lugar en Studio: StarterPlayer > StarterPlayerScripts > UI > Letter
--- La carta de Ms. Alice: papel viejo y manchado, letra de maquina de escribir y dos "fotos" pegadas.
--- En la sesion de lectura (Briefing) trae el boton "I'm ready".
+-- Los recados de Ms. Alice: los deja grabados en un casete. A la izquierda la grabadora (carretes que giran, avance y
+-- pausa); a la derecha, las reglas en ocho tarjetas que se encienden mientras las dice, o la hoja escrita si es una nota.
+--   * Empieza a sonar sola la primera vez que se abre cada recado; se puede pausar o tocar una regla para oirla.
+--   * Se calla al tocar "I'M READY", al cerrar y al empezar la noche.
+-- Todo cabe sin deslizar en un celular (800x360) y nada se encima.
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local TweenService = game:GetService("TweenService")
+local RunService = game:GetService("RunService")
+local GuiService = game:GetService("GuiService")
 
--- Voz de Ms. Alice (opcional: si falla, la carta funciona igual sin boton de escuchar)
-local Voice = nil
-pcall(function()
-	Voice = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Voice"))
+-- Voz de Ms. Alice (si falla, el recado se lee igual, sin grabadora)
+local okVoice, Voice = pcall(function()
+	return require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Voice"))
 end)
-local autoListened = false -- la lectura automatica solo pasa la primera vez
+if not okVoice then
+	warn("Letter: sin voces: " .. tostring(Voice))
+	Voice = nil
+end
+local heard = {} -- recados que ya sonaron solos en esta sesion
 
 local Common = require(script.Parent:WaitForChild("Common"))
 local make, label, button = Common.make, Common.label, Common.button
@@ -20,27 +28,39 @@ local make, label, button = Common.make, Common.label, Common.button
 local Letter = {}
 Letter.__index = Letter
 
-local function maxSizeOf(obj, size)
-	local k = obj:FindFirstChildOfClass("UITextSizeConstraint")
-	if k then
-		k.MaxTextSize = size
-	end
+-- Colores propios de la grabadora y la hoja (el resto sale de Common)
+local SHELL = Color3.fromRGB(52, 47, 43)
+local SHELL_LOW = Color3.fromRGB(24, 21, 19)
+local REEL = Color3.fromRGB(206, 198, 184)
+local TAPE_LABEL = Color3.fromRGB(231, 226, 214)
+local SHEET = Color3.fromRGB(232, 230, 224)
+local DIM = 0.34 -- texto de las tarjetas que todavia no se dicen
+
+local SETTLE = TweenInfo.new(0.28, Enum.EasingStyle.Quint, Enum.EasingDirection.Out)
+local FAST = TweenInfo.new(0.16, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
+
+local function clock(seconds)
+	local s = math.max(0, math.floor(seconds + 0.5))
+	return string.format("%d:%02d", s // 60, s % 60)
 end
 
-local FOOTER = "Don't open the gate unless you have to. Check every customer in the book first.\nYour shift runs from 10 PM to 5 AM."
-
--- deps: {Config, CharacterBuilder, MrBagModel, Sounds, Remotes, myId}
+---------------------------------------------------------------------
+-- Armado
+---------------------------------------------------------------------
+-- deps: {Config, Sounds, Remotes, myId}
 function Letter.new(gui, deps)
 	local self = setmetatable({}, Letter)
 	self.Deps = deps
 	self.Briefing = false
-	self.Built = false
+	self.Cards = {}
+	self.Queue = {}   -- ids de las frases del recado abierto
+	self.Step = 0     -- frase que suena
 
 	local backdrop = make("Frame", {
 		Name = "LetterBackdrop",
-		Size = UDim2.new(1, 0, 1, 0),
-		BackgroundColor3 = Color3.fromRGB(0, 0, 0),
-		BackgroundTransparency = 0.4,
+		Size = UDim2.fromScale(1, 1),
+		BackgroundColor3 = Color3.new(0, 0, 0),
+		BackgroundTransparency = 0.38,
 		BorderSizePixel = 0,
 		Active = true,
 		Visible = false,
@@ -49,129 +69,98 @@ function Letter.new(gui, deps)
 	self.Backdrop = backdrop
 	Common.Bleed(backdrop)
 
-	local paper = make("Frame", {
-		Name = "Paper",
+	local card = make("Frame", {
+		Name = "Message",
 		AnchorPoint = Vector2.new(0.5, 0.5),
-		Position = UDim2.new(0.5, 0, 0.52, 0),
-		Size = UDim2.new(0.72, 0, 0.84, 0),
-		Rotation = -1,
-		BackgroundColor3 = Common.PAPER,
-		BorderSizePixel = 0,
+		Position = UDim2.fromScale(0.5, 0.5),
 		ZIndex = 31,
 	}, backdrop)
-	self.PaperSize = make("UISizeConstraint", {MaxSize = Vector2.new(1000, 760), MinSize = Vector2.new(480, 300)}, paper)
-	Common.agePaper(paper, 11)
-	Common.tape(paper, UDim2.new(0.08, 0, 0, 2), -14, 40)
-	Common.tape(paper, UDim2.new(0.93, 0, 0, 4), 11, 40)
-	self.Paper = paper
+	Common.plate(card)
+	card.BackgroundTransparency = 0.03
+	self.Card = card
 
-	self.Title = label(paper, {
-		Size = UDim2.new(0.5, 0, 0, 46),
-		Position = UDim2.new(0.34, 0, 0, 14),
-		Font = Common.TYPE,
-		TextSize = Common.TEXT.Huge,
-		TextColor3 = Common.INK,
+	self:BuildDeck(card)
+
+	local right = make("Frame", {Name = "Right", BackgroundTransparency = 1, ZIndex = 32}, card)
+	self.Right = right
+	self.Title = label(right, {
+		Name = "Title",
+		FontFace = Common.SERIF,
+		TextColor3 = Common.CREAM,
 		TextXAlignment = Enum.TextXAlignment.Left,
+		TextWrapped = false,
+		TextTruncate = Enum.TextTruncate.AtEnd,
 		ZIndex = 33,
 	})
-	Common.fit(self.Title, 16, 32)
-	self.Line = make("Frame", {
-		Size = UDim2.new(0.6, 0, 0, 2),
-		Position = UDim2.new(0.34, 0, 0, 62),
-		BackgroundColor3 = Common.INK_SOFT,
-		BackgroundTransparency = 0.3,
-		BorderSizePixel = 0,
-		ZIndex = 33,
-	}, paper)
 
+	-- Reglas: ocho tarjetas en dos columnas
+	local grid = make("Frame", {Name = "Rules", BackgroundTransparency = 1, ZIndex = 32}, right)
+	self.Grid = grid
+	self.GridLayout = make("UIGridLayout", {
+		SortOrder = Enum.SortOrder.LayoutOrder,
+		FillDirection = Enum.FillDirection.Vertical,
+		FillDirectionMaxCells = 4,
+	}, grid)
+	for i, rule in ipairs(deps.Config.RuleCards or {}) do
+		self.Cards[i] = self:BuildRule(grid, i, rule)
+	end
+
+	-- Notas: una hoja lisa
+	local sheet = make("Frame", {Name = "Sheet", BackgroundColor3 = SHEET, BorderSizePixel = 0, ZIndex = 32}, right)
+	Common.corner(sheet, 3)
+	make("UIGradient", {Rotation = 78, Color = ColorSequence.new(Color3.new(1, 1, 1), Color3.fromRGB(214, 211, 204))}, sheet)
+	self.Sheet = sheet
 	local scroll = make("ScrollingFrame", {
-		Size = UDim2.new(0.62, 0, 1, -214),
-		Position = UDim2.new(0.34, 0, 0, 70),
+		Position = UDim2.fromOffset(4, 4),
+		Size = UDim2.new(1, -8, 1, -8),
 		BackgroundTransparency = 1,
 		BorderSizePixel = 0,
-		ScrollBarThickness = 5,
+		ScrollBarThickness = 4,
 		ScrollBarImageColor3 = Common.INK_SOFT,
-		CanvasSize = UDim2.new(0, 0, 0, 0),
+		CanvasSize = UDim2.new(),
 		AutomaticCanvasSize = Enum.AutomaticSize.Y,
+		ScrollingDirection = Enum.ScrollingDirection.Y,
 		ZIndex = 33,
-	}, paper)
+	}, sheet)
 	self.Scroll = scroll
+	self.SheetPad = make("UIPadding", {}, scroll)
 	self.Body = label(scroll, {
-		Size = UDim2.new(1, -10, 0, 0),
+		Name = "Body",
+		Size = UDim2.fromScale(1, 0),
 		AutomaticSize = Enum.AutomaticSize.Y,
 		Font = Common.TYPE,
-		TextSize = Common.TEXT.Body,
-		LineHeight = 1.15,
+		LineHeight = 1.24,
 		TextColor3 = Common.INK,
 		TextXAlignment = Enum.TextXAlignment.Left,
 		TextYAlignment = Enum.TextYAlignment.Top,
 		ZIndex = 34,
 	})
 
-	self.Footer = label(paper, {
-		Size = UDim2.new(0.62, 0, 0, 44),
-		Position = UDim2.new(0.34, 0, 1, -130),
-		Font = Common.TYPE,
-		TextSize = 15,
+	-- Pie: estado a la izquierda y un solo boton a la derecha
+	self.Status = label(right, {
+		Name = "Status",
+		TextColor3 = Common.CREAM,
+		TextTransparency = 0.25,
 		TextXAlignment = Enum.TextXAlignment.Left,
-		TextColor3 = Common.RED,
-		Text = FOOTER,
 		ZIndex = 33,
 	})
+	self.ReadyButton = button(right, "I'M READY", Common.ENAMEL_GREEN_DEEP, {Name = "Ready", TextColor3 = Common.CREAM, ZIndex = 35})
+	self.CloseButton = button(right, "CLOSE", Common.PLATE_LOW, {Name = "Close", TextColor3 = Common.CREAM, ZIndex = 35})
+	for _, b in ipairs({self.ReadyButton, self.CloseButton}) do
+		b.AnchorPoint = Vector2.new(1, 1)
+		Common.stroke(b, Common.BRASS, 1.5, Common.BRASS_ALPHA)
+	end
 
-	self.ReadyButton = button(paper, "I'M READY", Color3.fromRGB(58, 84, 52), {
-		Size = UDim2.new(0, 190, 0, 44),
-		Position = UDim2.new(0.34, 0, 1, -60),
-		Font = Common.TYPE,
-		TextSize = 20,
-		ZIndex = 35,
-	})
-	self.ReadyStatus = label(paper, {
-		Size = UDim2.new(0.62, 0, 0, 22),
-		Position = UDim2.new(0.34, 0, 1, -84),
-		Font = Common.TYPE,
-		TextSize = 16,
-		TextColor3 = Common.INK_SOFT,
-		TextXAlignment = Enum.TextXAlignment.Left,
-		ZIndex = 35,
-	})
-	self.CloseButton = button(paper, "CLOSE", Common.BROWN, {
-		Size = UDim2.new(0, 120, 0, 44),
-		Position = UDim2.new(1, -144, 1, -60),
-		Font = Common.TYPE,
-		TextSize = 18,
-		ZIndex = 35,
-	})
-
-	self.ReadyButton.MouseButton1Click:Connect(function()
+	self.ReadyButton.Activated:Connect(function()
+		self:Stop() -- quien ya esta listo no tiene que seguir oyendo
 		local ready = deps.Remotes:FindFirstChild("Ready")
 		if ready then
 			ready:FireServer()
 		end
-		self.ReadyButton.Text = "WAITING..."
-		self.ReadyButton.AutoButtonColor = false
-		self.ReadyButton.BackgroundColor3 = Color3.fromRGB(90, 90, 80)
+		self:ShowReady(true)
 	end)
-	self.CloseButton.MouseButton1Click:Connect(function()
+	self.CloseButton.Activated:Connect(function()
 		self:Close()
-	end)
-
-	-- Boton para escuchar la carta con la voz de Ms. Alice
-	self.ListenButton = button(paper, "Listen", Color3.fromRGB(70, 62, 48), {
-		AnchorPoint = Vector2.new(1, 0),
-		Size = UDim2.new(0, 104, 0, 34),
-		Position = UDim2.new(1, -18, 0, 16),
-		Font = Common.TYPE,
-		TextSize = 16,
-		ZIndex = 36,
-		Visible = false,
-	})
-	self.ListenButton.MouseButton1Click:Connect(function()
-		if self.Speaking and not self.Speaking.Done then
-			self:StopListening()
-		else
-			self:Listen()
-		end
 	end)
 
 	Common.OnLayout(function(Z)
@@ -180,199 +169,399 @@ function Letter.new(gui, deps)
 	return self
 end
 
--- Acomodo segun la pantalla. Celular: la hoja ocupa casi toda la pantalla, letra mas chica y el texto con mas alto
--- (arriba el titulo, en medio el texto con scroll, abajo el estado y los botones: nada se pisa).
+-- Grabadora: casete con dos carretes, avance y los botones
+function Letter:BuildDeck(card)
+	local deck = make("Frame", {Name = "Deck", BackgroundTransparency = 1, ZIndex = 32}, card)
+	self.Deck = deck
+
+	local tape = make("Frame", {Name = "Cassette", BackgroundColor3 = SHELL, BorderSizePixel = 0, ZIndex = 32}, deck)
+	Common.corner(tape, 9)
+	Common.stroke(tape, Color3.fromRGB(12, 10, 9), 2, 0.2)
+	make("UIGradient", {Rotation = 90, Color = ColorSequence.new(Color3.new(1, 1, 1), Color3.fromRGB(176, 170, 164))}, tape)
+	self.Tape = tape
+
+	local sticker = make("Frame", {
+		Name = "Sticker", BackgroundColor3 = TAPE_LABEL, BorderSizePixel = 0, ZIndex = 33,
+		Position = UDim2.fromScale(0.07, 0.08), Size = UDim2.fromScale(0.86, 0.68),
+	}, tape)
+	Common.corner(sticker, 5)
+	make("Frame", { -- franja roja de la marca
+		BackgroundColor3 = Common.ENAMEL_RED, BorderSizePixel = 0, ZIndex = 34,
+		Position = UDim2.fromScale(0, 0.4), Size = UDim2.fromScale(1, 0.6),
+	}, sticker)
+	self.Label = label(sticker, {
+		Name = "Label",
+		Position = UDim2.new(0, 8, 0, 1),
+		Size = UDim2.new(1, -16, 0.4, -2),
+		Font = Common.HAND,
+		TextColor3 = Common.INK,
+		ZIndex = 35,
+	})
+	Common.fit(self.Label, 11, 24)
+
+	local window = make("Frame", {
+		Name = "Window", BackgroundColor3 = SHELL_LOW, BorderSizePixel = 0, ZIndex = 35,
+		AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.7), Size = UDim2.fromScale(0.78, 0.42),
+	}, sticker)
+	make("UICorner", {CornerRadius = UDim.new(0.5, 0)}, window)
+	-- La cinta pasa de un carrete al otro: el rollo izquierdo se achica y el derecho crece
+	self.Rolls, self.Reels = {}, {}
+	for i, x in ipairs({0.2, 0.8}) do
+		local roll = make("Frame", {
+			BackgroundColor3 = Color3.fromRGB(78, 52, 38), BorderSizePixel = 0, ZIndex = 36,
+			AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(x, 0.5), Size = UDim2.fromScale(1, 1),
+		}, window)
+		make("UIAspectRatioConstraint", {AspectRatio = 1, DominantAxis = Enum.DominantAxis.Height}, roll)
+		make("UICorner", {CornerRadius = UDim.new(0.5, 0)}, roll)
+		self.Rolls[i] = roll
+		local reel = make("Frame", {
+			BackgroundColor3 = REEL, BorderSizePixel = 0, ZIndex = 37,
+			AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(x, 0.5), Size = UDim2.fromScale(0.62, 0.62),
+		}, window)
+		make("UIAspectRatioConstraint", {AspectRatio = 1, DominantAxis = Enum.DominantAxis.Height}, reel)
+		make("UICorner", {CornerRadius = UDim.new(0.5, 0)}, reel)
+		for k = 0, 2 do
+			make("Frame", {
+				BackgroundColor3 = SHELL_LOW, BorderSizePixel = 0, ZIndex = 38, Rotation = k * 60,
+				AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromScale(0.94, 0.13),
+			}, reel)
+		end
+		local hub = make("Frame", {
+			BackgroundColor3 = REEL, BorderSizePixel = 0, ZIndex = 39,
+			AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromScale(0.42, 0.42),
+		}, reel)
+		make("UICorner", {CornerRadius = UDim.new(0.5, 0)}, hub)
+		self.Reels[i] = reel
+	end
+	for _, x in ipairs({0.05, 0.95}) do -- tornillos de abajo
+		local screw = make("Frame", {
+			BackgroundColor3 = SHELL_LOW, BorderSizePixel = 0, ZIndex = 33,
+			AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(x, 0.92), Size = UDim2.fromOffset(6, 6),
+		}, tape)
+		Common.corner(screw, 3)
+	end
+
+	-- Avance y controles
+	local controls = make("Frame", {Name = "Controls", BackgroundTransparency = 1, ZIndex = 32}, deck)
+	self.Controls = controls
+	self.PlayButton = make("TextButton", {
+		Name = "Play", Text = "", AutoButtonColor = true, BackgroundColor3 = Common.CREAM, BorderSizePixel = 0, ZIndex = 33,
+	}, controls)
+	make("UICorner", {CornerRadius = UDim.new(0.5, 0)}, self.PlayButton)
+	self.PlayIcon = Common.icon(self.PlayButton, "pause", 20, Common.INK)
+	self.PlayIcon.AnchorPoint = Vector2.new(0.5, 0.5)
+	self.PlayIcon.Position = UDim2.fromScale(0.5, 0.5)
+	self.Bar = make("Frame", {Name = "Bar", BackgroundColor3 = Common.PLATE_LOW, BorderSizePixel = 0, ZIndex = 33}, controls)
+	Common.corner(self.Bar, 3)
+	self.Fill = make("Frame", {Size = UDim2.fromScale(0, 1), BackgroundColor3 = Common.BRASS_LIVE, BorderSizePixel = 0, ZIndex = 34}, self.Bar)
+	Common.corner(self.Fill, 3)
+	self.Time = label(controls, {
+		Name = "Time", TextColor3 = Common.CREAM, TextTransparency = 0.2, TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 33,
+	})
+	self.PlayButton.Activated:Connect(function()
+		self:Toggle()
+	end)
+end
+
+function Letter:BuildRule(grid, i, rule)
+	local cell = make("TextButton", {
+		Name = "Rule" .. i, Text = "", AutoButtonColor = false, LayoutOrder = i,
+		BackgroundColor3 = Common.CREAM, BackgroundTransparency = 1, BorderSizePixel = 0, ZIndex = 32,
+	}, grid)
+	Common.corner(cell, 7)
+	local icon = Common.icon(cell, rule.Icon, 30, Common.CREAM)
+	icon.AnchorPoint = Vector2.new(0, 0.5)
+	local head = label(cell, {
+		Name = "Head", Font = Common.UI_BOLD, TextColor3 = Common.CREAM, TextXAlignment = Enum.TextXAlignment.Left,
+		TextYAlignment = Enum.TextYAlignment.Bottom, ZIndex = 33, Text = rule.Title,
+	})
+	local text = label(cell, {
+		Name = "Text", TextColor3 = Common.CREAM, TextXAlignment = Enum.TextXAlignment.Left,
+		TextYAlignment = Enum.TextYAlignment.Top, ZIndex = 33,
+		Text = if rule.TouchText then Common.Pick(rule.Text, rule.TouchText) else rule.Text,
+	})
+	cell.Activated:Connect(function()
+		local at = table.find(self.Queue, rule.Voice)
+		if at then
+			self:PlayFrom(at)
+		end
+	end)
+	return {Frame = cell, Icon = icon, Head = head, Text = text, Rule = rule}
+end
+
+---------------------------------------------------------------------
+-- Acomodo
+---------------------------------------------------------------------
 function Letter:Layout(Z)
 	local c = Z.Compact
-	if c then
-		self.Paper.Size = UDim2.new(0.96, 0, 0.94, 0)
-		self.Paper.Position = UDim2.new(0.5, 0, 0.5, 0)
-		self.PaperSize.MinSize = Vector2.new(320, 200)
-		self.Title.Size = UDim2.new(0.5, 0, 0, 30)
-		self.Title.Position = UDim2.new(0.34, 0, 0, 6)
-		maxSizeOf(self.Title, 22)
-		self.Line.Position = UDim2.new(0.34, 0, 0, 38)
-		self.Scroll.Position = UDim2.new(0.34, 0, 0, 44)
-		self.Scroll.Size = UDim2.new(0.62, 0, 1, -(44 + 118))
-		self.Body.TextSize = 14
-		self.Body.LineHeight = 1.08
-		self.Footer.Size = UDim2.new(0.62, 0, 0, 34)
-		self.Footer.Position = UDim2.new(0.34, 0, 1, -112)
-		self.Footer.TextSize = 12
-		self.ReadyStatus.Size = UDim2.new(0.62, 0, 0, 18)
-		self.ReadyStatus.Position = UDim2.new(0.34, 0, 1, -72)
-		self.ReadyStatus.TextSize = 13
-		self.ReadyButton.Size = UDim2.new(0, 160, 0, 44)
-		self.ReadyButton.Position = UDim2.new(0.34, 0, 1, -50)
-		self.ReadyButton.TextSize = 16
-		self.CloseButton.Size = UDim2.new(0, 100, 0, 44)
-		self.CloseButton.Position = UDim2.new(1, -112, 1, -50)
-		self.CloseButton.TextSize = 15
-		self.ListenButton.Size = UDim2.new(0, 84, 0, 40)
-		self.ListenButton.Position = UDim2.new(1, -10, 0, 2)
-		self.ListenButton.TextSize = 13
-	else
-		self.Paper.Size = UDim2.new(0.72, 0, 0.84, 0)
-		self.Paper.Position = UDim2.new(0.5, 0, 0.52, 0)
-		self.PaperSize.MinSize = Vector2.new(480, 300)
-		self.Title.Size = UDim2.new(0.5, 0, 0, 46)
-		self.Title.Position = UDim2.new(0.34, 0, 0, 14)
-		maxSizeOf(self.Title, 32)
-		self.Line.Position = UDim2.new(0.34, 0, 0, 62)
-		self.Scroll.Position = UDim2.new(0.34, 0, 0, 70)
-		self.Scroll.Size = UDim2.new(0.62, 0, 1, -214)
-		self.Body.TextSize = Common.TEXT.Body
-		self.Body.LineHeight = 1.15
-		self.Footer.Size = UDim2.new(0.62, 0, 0, 44)
-		self.Footer.Position = UDim2.new(0.34, 0, 1, -130)
-		self.Footer.TextSize = 15
-		self.ReadyStatus.Size = UDim2.new(0.62, 0, 0, 22)
-		self.ReadyStatus.Position = UDim2.new(0.34, 0, 1, -84)
-		self.ReadyStatus.TextSize = 16
-		self.ReadyButton.Size = UDim2.new(0, 190, 0, 44)
-		self.ReadyButton.Position = UDim2.new(0.34, 0, 1, -60)
-		self.ReadyButton.TextSize = 20
-		self.CloseButton.Size = UDim2.new(0, 120, 0, 44)
-		self.CloseButton.Position = UDim2.new(1, -144, 1, -60)
-		self.CloseButton.TextSize = 18
-		self.ListenButton.Size = UDim2.new(0, 104, 0, 34)
-		self.ListenButton.Position = UDim2.new(1, -18, 0, 16)
-		self.ListenButton.TextSize = 16
+	local w = if c then math.min(Z.W - 20, 860) else math.min(Z.W * 0.84, 1000)
+	local h = if c then math.min(Z.H - 14, 372) else math.min(Z.H * 0.8, 540)
+	local pad = if c then 12 else 28
+	local deckW = if c then math.floor(math.clamp(w * 0.235, 150, 196)) else 268
+	local gap = if c then 14 else 32
+	self.Card.Size = UDim2.fromOffset(w, h)
+
+	local tapeH = math.floor(deckW * 0.63)
+	local ctrlH = if c then 78 else 62
+	local block = tapeH + (if c then 12 else 24) + ctrlH
+	self.Deck.Position = UDim2.new(0, pad, 0.5, -block // 2)
+	self.Deck.Size = UDim2.fromOffset(deckW, block)
+	self.Tape.Size = UDim2.fromOffset(deckW, tapeH)
+	self.Controls.Position = UDim2.new(0, 0, 1, -ctrlH)
+	self.Controls.Size = UDim2.new(1, 0, 0, ctrlH)
+	local play = if c then 48 else 54
+	self.PlayButton.AnchorPoint = Vector2.new(0, 0.5)
+	self.PlayButton.Position = UDim2.fromScale(0, 0.5)
+	self.PlayButton.Size = UDim2.fromOffset(play, play)
+	self.Bar.Position = UDim2.new(0, play + 14, 0.5, -10)
+	self.Bar.Size = UDim2.new(1, -(play + 14), 0, 6)
+	self.Time.Position = UDim2.new(0, play + 14, 0.5, 2)
+	self.Time.Size = UDim2.new(1, -(play + 14), 0, 20)
+	self.Time.TextSize = if c then 13 else 15
+
+	local x = pad + deckW + gap
+	self.Right.Position = UDim2.fromOffset(x, pad)
+	self.Right.Size = UDim2.new(1, -(x + pad), 1, -pad * 2)
+	local titleH = if c then 28 else 40
+	self.Title.Size = UDim2.new(1, 0, 0, titleH)
+	self.Title.TextSize = if c then 21 else 30
+	local footH = if c then 44 else 50
+	local top = titleH + (if c then 6 else 16)
+	local bodyH = h - pad * 2 - top - footH - (if c then 8 else 18)
+	for _, area in ipairs({self.Grid, self.Sheet}) do
+		area.Position = UDim2.fromOffset(0, top)
+		area.Size = UDim2.new(1, 0, 0, bodyH)
+	end
+	local cellGap = if c then 4 else 8
+	self.GridLayout.CellPadding = UDim2.fromOffset(cellGap, cellGap)
+	self.GridLayout.CellSize = UDim2.new(0.5, -cellGap / 2, 0, math.floor((bodyH - cellGap * 3) / 4))
+	local icon = if c then 28 else 38
+	for _, card in ipairs(self.Cards) do
+		card.Icon.Size = UDim2.fromOffset(icon, icon)
+		card.Icon.Position = UDim2.new(0, if c then 6 else 12, 0.5, 0)
+		local left = icon + (if c then 14 else 26)
+		card.Head.Position = UDim2.fromOffset(left, 0)
+		card.Head.Size = UDim2.new(1, -left - 4, 0.5, 0)
+		card.Head.TextSize = if c then 14 else 17
+		card.Text.Position = UDim2.new(0, left, 0.5, 1)
+		card.Text.Size = UDim2.new(1, -left - 4, 0.5, -1)
+		card.Text.TextSize = if c then 12 else 15
+	end
+	local inset = UDim.new(0, if c then 14 else 28)
+	self.SheetPad.PaddingLeft, self.SheetPad.PaddingRight = inset, inset
+	self.SheetPad.PaddingTop, self.SheetPad.PaddingBottom = UDim.new(0, if c then 10 else 22), UDim.new(0, if c then 10 else 22)
+	self.Body.TextSize = if c then 15 else 20
+
+	for _, b in ipairs({self.ReadyButton, self.CloseButton}) do
+		b.Position = UDim2.fromScale(1, 1)
+		b.Size = UDim2.fromOffset(if c then 152 else 196, footH)
+		b.TextSize = if c then 15 else 18
+	end
+	self.Status.AnchorPoint = Vector2.new(0, 1)
+	self.Status.Position = UDim2.fromScale(0, 1)
+	self.Status.Size = UDim2.new(1, -(if c then 164 else 212), 0, footH)
+	self.Status.TextSize = if c then 13 else 16
+end
+
+---------------------------------------------------------------------
+-- Grabacion
+---------------------------------------------------------------------
+-- Enciende la tarjeta que se esta diciendo. Con todo callado se leen parejas.
+function Letter:Highlight(id)
+	for _, card in ipairs(self.Cards) do
+		local on = id ~= nil and card.Rule.Voice == id
+		local dim = if id == nil then 0 elseif on then 0 else DIM
+		TweenService:Create(card.Frame, FAST, {BackgroundTransparency = if on then 0.88 else 1}):Play()
+		TweenService:Create(card.Head, FAST, {TextTransparency = dim}):Play()
+		TweenService:Create(card.Text, FAST, {TextTransparency = math.max(dim, 0.12)}):Play()
 	end
 end
 
--- Las "fotos" se arman la primera vez que se abre la carta
-function Letter:BuildIllustrations()
-	if self.Built then
+function Letter:SetIcon(kind)
+	if self.IconKind ~= kind then
+		self.IconKind = kind
+		Common.paintIcon(self.PlayIcon, kind, Common.INK)
+	end
+end
+
+function Letter:Total()
+	local total = 0
+	for _, id in ipairs(self.Queue) do
+		total += Voice.Duration(id)
+	end
+	return total
+end
+
+function Letter:PlayFrom(step)
+	self:Stop()
+	if not Voice or not Voice.Enabled() or not self.Queue[step] then
 		return
 	end
-	self.Built = true
-	local deps = self.Deps
-
-	local card1, photo1, cam1 = Common.polaroid(self.Paper, {
-		Name = "BagPhoto",
-		Size = UDim2.new(0.27, 0, 0.38, 0),
-		Position = UDim2.new(0.035, 0, 0.06, 0),
-		Rotation = -4,
-		Caption = "don't look at it for long",
-		CaptionSize = 15,
-		Ambient = Color3.fromRGB(70, 70, 70),
-		LightColor = Color3.fromRGB(255, 248, 235),
-		LightDirection = Vector3.new(0.2, -0.6, 1),
-		Tint = Color3.fromRGB(215, 212, 205),
-		ZIndex = 36,
-	})
-	Common.tape(card1, UDim2.new(0.5, 0, 0, 0), 4, 39)
-	local ok = pcall(function()
-		local model, rig = deps.MrBagModel.Build(21)
-		model.Parent = photo1
-		deps.MrBagModel.Pose(rig, CFrame.new(), {Time = 1.2, Agitation = 0.2, Tilt = 0.3})
-		local eye = rig.Eye or deps.MrBagModel.EyeLocal or Vector3.new(0, 8, -0.5)
-		cam1.FieldOfView = 34
-		cam1.CFrame = CFrame.lookAt(eye + Vector3.new(0.5, 0.1, -3.4), eye + Vector3.new(0, -0.25, 0))
-	end)
-	if not ok then
-		card1.Photo.BackgroundColor3 = Color3.fromRGB(15, 15, 15)
-	end
-
-	local card2, photo2, cam2 = Common.polaroid(self.Paper, {
-		Name = "NeighborPhoto",
-		Size = UDim2.new(0.25, 0, 0.36, 0),
-		Position = UDim2.new(0.05, 0, 0.5, 0),
-		Rotation = 3,
-		Caption = "this is NOT your neighbor",
-		CaptionSize = 15,
-		PhotoColor = Color3.fromRGB(18, 18, 20),
-		Ambient = Color3.fromRGB(40, 40, 40),
-		LightColor = Color3.fromRGB(255, 240, 220),
-		LightDirection = Vector3.new(0, 1, 0.5),
-		ZIndex = 36,
-	})
-	Common.tape(card2, UDim2.new(0.5, 0, 0, 0), -6, 39)
-	pcall(function()
-		local neighbors = deps.Config.Neighbors
-		local model = deps.CharacterBuilder.Build(neighbors[math.random(1, #neighbors)], true)
-		model.Parent = photo2
-		cam2.FieldOfView = 30
-		cam2.CFrame = CFrame.lookAt(Vector3.new(0.35, 4.55, -3.4), Vector3.new(0, 4.45, 0))
+	self.Run = (self.Run or 0) + 1
+	local run = self.Run
+	self:SetIcon("pause")
+	task.spawn(function()
+		for i = step, #self.Queue do
+			local id = self.Queue[i]
+			self.Step = i
+			self:Highlight(if self.IsRules and i > 1 then id else nil)
+			local handle = Voice.PlayLine(id, {Channel = "Letter", Speaker = "Alice"})
+			self.Handle = handle
+			handle:Wait()
+			if self.Run ~= run then
+				return
+			end
+			if handle.Cancelled then
+				break -- la corto otra voz o no se pudo cargar
+			end
+			task.wait(0.12)
+			if self.Run ~= run then
+				return
+			end
+		end
+		self:Stop()
 	end)
 end
 
--- opts: {Briefing = true} muestra el boton "I'm ready"; {Extra = "texto"} se agrega al final de la carta
+function Letter:Toggle()
+	local h = self.Handle
+	if h and not h.Done then
+		if h.Paused then
+			h:Resume()
+			self:SetIcon("pause")
+		else
+			h:Pause()
+			self:SetIcon("play")
+		end
+	else
+		self:PlayFrom(1)
+	end
+end
+
+function Letter:Stop()
+	self.Run = (self.Run or 0) + 1
+	local h = self.Handle
+	self.Handle = nil
+	self.Step = 0
+	if h and not h.Done then
+		h:Cancel()
+	end
+	self:SetIcon("play")
+	self:Highlight(nil)
+end
+
+-- Carretes, cinta y avance. Solo corre con el recado abierto.
+function Letter:Animate(on)
+	if self.Spin then
+		self.Spin:Disconnect()
+		self.Spin = nil
+	end
+	if not on then
+		return
+	end
+	local total = if Voice then math.max(self:Total(), 0.1) else 1
+	local shown = -1
+	self.Spin = RunService.PreRender:Connect(function(dt)
+		local h = self.Handle
+		local at = 0
+		if h then
+			for i = 1, self.Step - 1 do
+				at += Voice.Duration(self.Queue[i])
+			end
+			at += math.min(h.Elapsed or 0, h.Length)
+			if not h.Paused and not h.Done and not GuiService.ReducedMotionEnabled then
+				for _, reel in ipairs(self.Reels) do
+					reel.Rotation = (reel.Rotation - dt * 95) % 360
+				end
+			end
+		end
+		local k = math.clamp(at / total, 0, 1)
+		self.Fill.Size = UDim2.fromScale(k, 1)
+		self.Rolls[1].Size = UDim2.fromScale(1.12 - k * 0.34, 1.12 - k * 0.34)
+		self.Rolls[2].Size = UDim2.fromScale(0.78 + k * 0.34, 0.78 + k * 0.34)
+		local second = math.floor(at)
+		if second ~= shown then
+			shown = second
+			self.Time.Text = clock(at) .. " / " .. clock(total)
+		end
+	end)
+end
+
+---------------------------------------------------------------------
+-- Abrir y cerrar
+---------------------------------------------------------------------
+-- opts: {Briefing = true} cambia Cerrar por "I'M READY"
 function Letter:Open(title, text, opts)
 	opts = opts or {}
-	self:BuildIllustrations()
+	self:Stop()
+	local notes = self.Deps.Config.Notes
+	self.IsRules = notes ~= nil and notes[1] ~= nil and title == notes[1].Title
 	self.Title.Text = title or ""
-	local body = text or ""
-	if opts.Extra and opts.Extra ~= "" then
-		body = body .. "\n\n" .. opts.Extra
+	self.Label.Text = title or ""
+	self.Grid.Visible = self.IsRules
+	self.Sheet.Visible = not self.IsRules
+	self.Body.Text = text or ""
+	self.Scroll.CanvasPosition = Vector2.zero
+
+	table.clear(self.Queue)
+	if Voice and Voice.Enabled() then
+		if self.IsRules then
+			if Voice.Has("A_R0") then
+				table.insert(self.Queue, "A_R0")
+			end
+			for _, card in ipairs(self.Cards) do
+				if Voice.Has(card.Rule.Voice) then
+					table.insert(self.Queue, card.Rule.Voice)
+				end
+			end
+		else
+			local id = Voice.IdForText(text)
+			if id and Voice.Has(id) then
+				table.insert(self.Queue, id)
+			end
+		end
 	end
-	self.Body.Text = body
-	-- Lo que se escucha es el texto de la carta (sin la ayuda extra de la linterna)
-	if self.SpeakText ~= text then
-		self:StopListening()
-	end
-	self.SpeakText = text
-	self.ListenButton.Visible = Voice ~= nil and Voice.Enabled() and (text or "") ~= ""
+	self.Controls.Visible = #self.Queue > 0
+
 	self.Briefing = opts.Briefing == true
 	self.ReadyButton.Visible = self.Briefing
-	self.ReadyStatus.Visible = self.Briefing
-	if self.Briefing and not self.SentReady then
-		self.ReadyButton.Text = "I'M READY"
-		self.ReadyButton.AutoButtonColor = true
-		self.ReadyButton.BackgroundColor3 = Color3.fromRGB(58, 84, 52)
+	self.CloseButton.Visible = not self.Briefing
+	self.Status.Visible = self.Briefing
+	if self.Briefing then
+		self:ShowReady(self.SentReady == true)
 	end
+
 	local wasOpen = self.Backdrop.Visible
 	self.Backdrop.Visible = true
+	self:Animate(true)
 	if not wasOpen then
-		local restY = if Common.Z.Compact then 0.5 else 0.52
-		self.Paper.Position = UDim2.new(0.5, 0, restY + 0.06, 0)
-		TweenService:Create(self.Paper, TweenInfo.new(0.35, Enum.EasingStyle.Quad), {Position = UDim2.new(0.5, 0, restY, 0)}):Play()
-		self.Deps.Sounds.Play("PaperRustle")
-		-- Primera vez que se abre la carta de reglas: se lee sola si quedan pedidos de voz de sobra
-		if self.Briefing and not autoListened and Voice and Voice.Enabled() and Voice.CanAfford(2) and Voice.CanAfford(0) then
-			autoListened = true
-			self:Listen()
-		end
+		self.Card.Position = UDim2.new(0.5, 0, 0.5, if GuiService.ReducedMotionEnabled then 0 else 18)
+		TweenService:Create(self.Card, SETTLE, {Position = UDim2.fromScale(0.5, 0.5)}):Play()
+		self.Deps.Sounds.Play("TapeIn")
 	end
-end
-
--- Lee la carta en voz alta (voz de senora mayor). Un segundo clic la corta.
-function Letter:Listen()
-	if not Voice or not self.SpeakText or self.SpeakText == "" then
-		return
-	end
-	self:StopListening()
-	local handle = Voice.Say(self.SpeakText, "Alice", {Channel = "Letter", Interrupt = true, Priority = 2})
-	if handle.Skipped and handle.Done then
-		return
-	end
-	self.Speaking = handle
-	self.ListenButton.Text = "Stop"
-	task.spawn(function()
-		handle:Wait()
-		if self.Speaking == handle then
-			self.Speaking = nil
-			self.ListenButton.Text = "Listen"
-		end
-	end)
-end
-
-function Letter:StopListening()
-	if self.Speaking then
-		local h = self.Speaking
-		self.Speaking = nil
-		pcall(function()
-			h:Cancel()
+	-- Suena sola la primera vez que se abre ese recado (y no si ya dijo que esta listo)
+	local key = title .. #(text or "")
+	if #self.Queue > 0 and not heard[key] and not self.SentReady then
+		heard[key] = true
+		local run = self.Run
+		task.delay(0.35, function()
+			if self.Backdrop.Visible and self.Run == run then
+				self:PlayFrom(1)
+			end
 		end)
 	end
-	if self.ListenButton then
-		self.ListenButton.Text = "Listen"
-	end
+end
+
+function Letter:ShowReady(sent)
+	self.SentReady = sent
+	self.ReadyButton.Text = if sent then "WAITING..." else "I'M READY"
+	self.ReadyButton.AutoButtonColor = not sent
+	self.ReadyButton.BackgroundColor3 = if sent then Common.PLATE_LOW else Common.ENAMEL_GREEN_DEEP
 end
 
 function Letter:Close()
-	self:StopListening()
+	self:Stop()
+	self:Animate(false)
 	self.Backdrop.Visible = false
 end
 
@@ -390,29 +579,31 @@ function Letter:Update(state)
 	for _ in pairs(ready) do
 		count += 1
 	end
-	-- El servidor espera a todos los jugadores de la partida; aqui se cuentan los del servidor
-	local total = math.max(#Players:GetPlayers(), count, 1)
-	if ready[self.Deps.myId] then
-		self.SentReady = true
-		self.ReadyButton.Text = "WAITING..."
-		self.ReadyButton.AutoButtonColor = false
-		self.ReadyButton.BackgroundColor3 = Color3.fromRGB(90, 90, 80)
+	-- Los de esta partida (el servidor manda la lista); si no viene, los del servidor
+	local total = math.max(tonumber(state.PlayerCount) or #Players:GetPlayers(), count, 1)
+	if ready[self.Deps.myId] and not self.SentReady then
+		self:Stop()
+		self:ShowReady(true)
 	end
 	local left = math.max(0, math.floor(tonumber(state.BriefingLeft) or 0))
-	if count >= total and total > 0 then
-		self.ReadyStatus.Text = string.format("Everyone is ready (%d/%d)", count, total)
+	if total == 1 then
+		self.Status.Text = string.format("The shift starts in %d:%02d", left // 60, left % 60)
+	elseif count >= total then
+		self.Status.Text = string.format("Everyone is ready (%d/%d)", count, total)
 	elseif left > 0 then
-		self.ReadyStatus.Text = string.format("Waiting for others: %d/%d ready  ·  shift starts in %d:%02d", count, total, left // 60, left % 60)
+		self.Status.Text = string.format("%d/%d ready  ·  starts in %d:%02d", count, total, left // 60, left % 60)
 	else
-		self.ReadyStatus.Text = string.format("Waiting for others: %d/%d ready", count, total)
+		self.Status.Text = string.format("%d/%d ready", count, total)
 	end
 end
 
 function Letter:EndBriefing()
+	self:Stop()
 	self.Briefing = false
 	self.SentReady = false
 	self.ReadyButton.Visible = false
-	self.ReadyStatus.Visible = false
+	self.Status.Visible = false
+	self.CloseButton.Visible = true
 end
 
 return Letter

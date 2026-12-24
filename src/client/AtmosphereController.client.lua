@@ -26,6 +26,7 @@ local player = Players.LocalPlayer
 local rainSound = Sounds.Loop("Rain")
 local windSound = Sounds.Loop("Wind")
 local droneSound = Sounds.Loop("AmbientDrone")
+local roomSound = Sounds.Loop("RoomTone") -- motores y aire de una tienda cerrada
 -- Capa grave que solo aparece cuando sube la tension
 local deepSound = Sounds.Loop("AmbientDrone", nil, {PlaybackSpeed = 0.55, Volume = 0})
 
@@ -130,7 +131,7 @@ local function updateMood(dt, closeness)
 	local kind = monsterKind or (if inNight and os.clock() < lurkUntil then "Lurk" else nil)
 	if monsterKind and lastKind ~= monsterKind then
 		-- Golpe de entrada: se sabe que algo empezo aunque no se mire la pantalla
-		Sounds.Play("Stinger", nil, {Volume = 0.7, Duration = 3.5})
+		Sounds.Play("StingerLong", nil, {Volume = 0.75})
 		lurkUntil = 0
 	end
 	if lastKind and not monsterKind then
@@ -320,6 +321,9 @@ RunService.RenderStepped:Connect(function(dt)
 	end
 	if windSound then
 		windSound.Volume = (0.2 + tension * 0.14) * hush * duck
+	end
+	if roomSound then
+		roomSound.Volume = 0.32 * hush * duck
 	end
 	if droneSound then
 		droneSound.Volume = (0.25 + tension * 0.1) * hum * duck

@@ -519,6 +519,12 @@ DecisionEvent.OnServerEvent:Connect(function(player, action)
 		notify(player, "There is no one at the window.")
 		return
 	end
+	-- Desde el patio no se atiende la ventanilla
+	local decider = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
+	if decider and StoreService.RegionOf(decider.Position) == "Yard" then
+		notify(player, "You can't reach the window from out here.")
+		return
+	end
 
 	-- Todo se detiene con un monstruo adentro: ni se vende ni se cierra la cortina (los botones estan ocultos)
 	if shiftPaused() and (action == "Sell" or action == "Shutter") then
@@ -675,7 +681,12 @@ ReportEvent.OnServerEvent:Connect(function(player, target, position)
 	end
 end)
 
-ReadyEvent.OnServerEvent:Connect(function(player)
+local introWatching = {} -- [userId] = true: todavia ve la cinematica inicial (modo rapido)
+ReadyEvent.OnServerEvent:Connect(function(player, what)
+	if what == "Intro" then
+		introWatching[tostring(player.UserId)] = nil
+		return
+	end
 	if not PlayerService.Allow(player, "Ready", 0.5) then
 		return
 	end
@@ -1547,15 +1558,37 @@ local function runMatch(mode, gameMode)
 	state.Ready = {}
 	StoreService.ShowNote(1)
 	local left = Config.BriefingTime
+	-- Modo rapido: todos ven la historia y la cuenta espera a que termine el ultimo (o a que pase el tope)
+	table.clear(introWatching)
+	if not endless then
+		for _, player in ipairs(PlayerService.MatchPlayers()) do
+			introWatching[tostring(player.UserId)] = true
+		end
+	end
+	local introUntil = os.clock() + Config.IntroMaxTime
+	local function watching()
+		if os.clock() >= introUntil then
+			return false
+		end
+		for _, player in ipairs(PlayerService.MatchPlayers()) do
+			if introWatching[tostring(player.UserId)] then
+				return true
+			end
+		end
+		return false
+	end
 	while left > 0 and not allReady() do
 		if #PlayerService.MatchPlayers() == 0 then
 			return
 		end
 		state.BriefingLeft = math.ceil(left)
+		state.PlayerCount = #PlayerService.MatchPlayers()
 		state.Message = "Read the rules and the tab book, then press Ready."
 		broadcast()
 		task.wait(0.5)
-		left = left - 0.5
+		if not watching() then
+			left = left - 0.5
+		end
 	end
 	state.BriefingLeft = 0
 	state.Ready = {}
@@ -1622,8 +1655,8 @@ local function runMatch(mode, gameMode)
 				end
 			end)
 		end
-		-- Cinematica final (unos 25 s) y despues el resumen
-		task.wait(40)
+		-- Cinematica final (unos 40 s con la voz) y despues el resumen
+		task.wait(62)
 	else
 		if endless then
 			state.NewRecord = newRecord
