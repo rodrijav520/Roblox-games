@@ -187,12 +187,14 @@ Config.MrBag = {
 }
 
 -- Luz de la tienda (1 = a plena luz). Baja de Start a End durante la noche, y PerNight mas en cada noche.
-Config.Light = {Start = 0.44, End = 0.32, PerNight = 0.02, Min = 0.24, Chase = 0.4}
+Config.Light = {Start = 0.3, End = 0.2, PerNight = 0.015, Min = 0.13, Chase = 0.45}
 
 -- Oscuridad. La niebla es casi negra: lo que esta a pocos metros se ve y lo del fondo se pierde. Night y Hunt (con un monstruo
 -- adentro) son que tan espesa es. Halo = luz tenue que acompana a cada jugador en su propia pantalla.
 Config.Dark = {
 	Night = 0.36, Hunt = 0.56,
+	-- Las lamparas se apagan con la distancia a cada jugador: enteras hasta Near, y desde Far quedan en Floor
+	Lamps = {Night = {Near = 14, Far = 36, Floor = 0.3}, Hunt = {Near = 5, Far = 20, Floor = 0}},
 	Fog = Color3.fromRGB(15, 18, 26), FogDecay = Color3.fromRGB(7, 9, 14),
 	Halo = {Color = Color3.fromRGB(196, 208, 236), Range = 15, Night = 0.25, Hunt = 0.7},
 	Creature = {

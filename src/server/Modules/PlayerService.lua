@@ -867,15 +867,19 @@ local function buildFlashlight(char, hand, look)
 	beam.Attachment0 = a0
 	beam.Attachment1 = a1
 	beam.Width0 = 0.35
-	beam.Width1 = 7 * look.Wide
+	beam.Width1 = 6 * look.Wide
 	beam.FaceCamera = true
-	beam.Segments = 1
+	beam.Segments = 12
+	-- Bordes que se desvanecen: sin esto se veia un triangulo plano de luz
+	beam.Texture = "rbxassetid://121382359681784"
+	beam.TextureMode = Enum.TextureMode.Stretch
+	beam.TextureLength = 1
 	beam.LightEmission = 1
 	beam.LightInfluence = 0
-	beam.Brightness = 2
+	beam.Brightness = 1.2
 	beam.Color = ColorSequence.new(look.Color)
 	beam.Transparency = NumberSequence.new({
-		NumberSequenceKeypoint.new(0, 0.55),
+		NumberSequenceKeypoint.new(0, 0.6),
 		NumberSequenceKeypoint.new(0.6, 0.86),
 		NumberSequenceKeypoint.new(1, 1),
 	})

@@ -323,6 +323,59 @@ local LOBBY_AMBIENT = Color3.fromRGB(78, 84, 108)
 local FLASH_AMBIENT = Color3.fromRGB(95, 105, 140)
 local ambientNow = nil
 
+-- La oscuridad te sigue: en cada pantalla las lamparas lejanas se van apagando, y con un monstruo adentro solo quedan las de
+-- encima. El servidor sigue mandando el brillo de siempre (Base); aqui solo se le aplica la distancia.
+local lampFades = {}
+task.spawn(function()
+	local store = workspace:WaitForChild("Store", 30)
+	local folder = store and store:WaitForChild("Lights", 10)
+	if not folder then
+		warn("AtmosphereController: Store.Lights no llego")
+		return
+	end
+	local function add(d)
+		-- (el tubo que titila ya tiene quien le mueva el brillo)
+		if d:IsA("Light") and d.Parent and d.Parent:IsA("BasePart") and d.Parent.Name ~= "FlickerTube" then
+			table.insert(lampFades, {Light = d, Part = d.Parent, Base = d.Brightness, Written = d.Brightness})
+		end
+	end
+	for _, d in ipairs(folder:GetDescendants()) do
+		add(d)
+	end
+	folder.DescendantAdded:Connect(add)
+	local lamp = store:FindFirstChild("Lamp")
+	for _, d in ipairs(if lamp then lamp:GetChildren() else {}) do
+		add(d)
+	end
+	while true do
+		local char = player.Character
+		local root = char and char:FindFirstChild("HumanoidRootPart")
+		local quiet, hunt = Dark.Lamps.Night, Dark.Lamps.Hunt
+		local w = if monsterKind or mood < 0.02 then mood else mood * 0.5 -- cuando solo se asoma, a medias
+		local near, far = quiet.Near + (hunt.Near - quiet.Near) * w, quiet.Far + (hunt.Far - quiet.Far) * w
+		local floor = quiet.Floor + (hunt.Floor - quiet.Floor) * w
+		for i = #lampFades, 1, -1 do
+			local e = lampFades[i]
+			if not e.Light.Parent then
+				table.remove(lampFades, i)
+				continue
+			end
+			if math.abs(e.Light.Brightness - e.Written) > 1e-4 then
+				e.Base = e.Light.Brightness
+			end
+			local k = 1
+			if inNight and root and not inLobbyLook then
+				local d = e.Part.Position - root.Position
+				k = math.clamp((far - Vector3.new(d.X, 0, d.Z).Magnitude) / (far - near), 0, 1)
+				k = floor + (1 - floor) * k * k * (3 - 2 * k)
+			end
+			e.Light.Brightness = e.Base * k
+			e.Written = e.Light.Brightness
+		end
+		task.wait(0.08)
+	end
+end)
+
 local halo = nil
 local function updateHalo(root)
 	if not halo or not halo.Parent or halo.Parent ~= root then

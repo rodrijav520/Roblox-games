@@ -414,7 +414,7 @@ end
 
 -- Nivel general de luz de la tienda (1 = como se diseno). Lo mueve GameManager con la hora.
 function StoreService.SetNightLevel(level)
-	level = math.clamp(tonumber(level) or 1, 0.2, 1)
+	level = math.clamp(tonumber(level) or 1, 0.05, 1)
 	if math.abs(level - nightLevel) > 0.004 then
 		nightLevel = level
 		applyBrightness()
