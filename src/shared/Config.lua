@@ -193,6 +193,8 @@ Config.Light = {Start = 0.3, End = 0.2, PerNight = 0.015, Min = 0.13, Chase = 0.
 -- adentro) son que tan espesa es. Halo = luz tenue que acompana a cada jugador en su propia pantalla.
 Config.Dark = {
 	Night = 0.36, Hunt = 0.56,
+	-- Luz que hay donde no llega ninguna lampara, con un monstruo adentro. En celular un poco mas: la pantalla es chica
+	Ambient = Color3.fromRGB(7, 8, 13), AmbientTouch = Color3.fromRGB(15, 16, 24),
 	-- Las lamparas se apagan con la distancia a cada jugador: enteras hasta Near, y desde Far quedan en Floor
 	Lamps = {Night = {Near = 14, Far = 36, Floor = 0.3}, Hunt = {Near = 5, Far = 20, Floor = 0}},
 	Fog = Color3.fromRGB(15, 18, 26), FogDecay = Color3.fromRGB(7, 9, 14),

@@ -247,6 +247,7 @@ end
 local nightAtmo = Lighting:FindFirstChild("NightAtmosphere")
 local storeLook = {
 	Ambient = Lighting.Ambient,
+	Diffuse = Lighting.EnvironmentDiffuseScale,
 	Density = nightAtmo and nightAtmo.Density,
 	Haze = nightAtmo and nightAtmo.Haze,
 }
@@ -336,7 +337,7 @@ task.spawn(function()
 	local function add(d)
 		-- (el tubo que titila ya tiene quien le mueva el brillo)
 		if d:IsA("Light") and d.Parent and d.Parent:IsA("BasePart") and d.Parent.Name ~= "FlickerTube" then
-			table.insert(lampFades, {Light = d, Part = d.Parent, Base = d.Brightness, Written = d.Brightness})
+			table.insert(lampFades, {Light = d, Part = d.Parent, Base = d.Brightness, Written = d.Brightness, Tube = if d.Parent.Material == Enum.Material.Neon then d.Parent.Color else nil})
 		end
 	end
 	for _, d in ipairs(folder:GetDescendants()) do
@@ -382,6 +383,10 @@ task.spawn(function()
 			end
 			e.Light.Brightness = e.Base * k
 			e.Written = e.Light.Brightness
+			-- El tubo se apaga con su luz: si no, quedaban rayas blancas en un techo a oscuras
+			if e.Tube then
+				e.Part.Color = Color3.fromRGB(24, 25, 29):Lerp(e.Tube, k)
+			end
 		end
 		task.wait(0.08)
 	end
@@ -414,8 +419,9 @@ local function updateAmbient()
 	local goal = LOBBY_AMBIENT
 	if not inLobbyLook then
 		local touch = UserInputService.PreferredInput == Enum.PreferredInput.Touch
-		local lifted = if touch then Color3.fromRGB(30, 32, 46) else Color3.fromRGB(20, 22, 32)
+		local lifted = if touch then Dark.AmbientTouch else Dark.Ambient
 		goal = storeLook.Ambient:Lerp(lifted, dark):Lerp(FLASH_AMBIENT, flash * 0.7)
+		Lighting.EnvironmentDiffuseScale = storeLook.Diffuse * (1 - 0.8 * dark)
 	end
 	if goal ~= ambientNow then
 		ambientNow = goal
