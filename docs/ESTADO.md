@@ -12,7 +12,7 @@ El público sigue en la versión 117.
 
 **Tienda negra en las grabaciones: no era un error del juego.** El motor tarda unos 10 s en calcular las luces cuando la prueba teletransporta al jugador. En una partida normal ese tiempo se va leyendo las reglas.
 
-**Ventanilla.** Barrotes delgados con hueco al centro, para ver la cara. Por ese hueco cabía una persona de lado y podía ganar escondida en la calle: se tapó con una pared invisible (`Store.WindowBlock`). El monstruo sí pasa.
+**Ventanilla.** Barrotes delgados con hueco al centro, para ver la cara. Por ese hueco cabía una persona de lado y podía ganar escondida en la calle: se tapó con un poste fino invisible (`Store.HeadBlocks.WindowPost`). El monstruo sí pasa.
 
 **Insignias creadas, gratis** (`Config.Badges`): First Shift, Full Week, Sharp Eye, Seen Through, Rooftop Run. Se entregan cuando se publique esta versión.
 
@@ -22,7 +22,7 @@ El público sigue en la versión 117.
 
 **También:** mando, vibración, movimiento reducido, sonido por grupos, métricas (`Metrics.lua`), precio leído por cada jugador, botón INVITE, cuello de los vecinos con las articulaciones nuevas.
 
-**Probado en Studio con 1 jugador:** los tres monstruos a oscuras, entrada por la ventanilla y barrotes que vuelven a su sitio, lámpara roja, cinemáticas de inicio y final, botones de mando (cuaderno, reporte, linterna), celular simulado a 59 fps y 223 MB de texturas, consola sin errores nuestros.
+**Probado en Studio con 1 jugador:** los tres monstruos a oscuras, entrada por la ventanilla y barrotes que vuelven a su sitio, lámpara roja, cinemáticas de inicio y final, botones de mando (cuaderno, reporte, linterna), celular simulado a 59 fps y 223 MB de texturas, consola sin errores nuestros. Salen dos avisos sin efecto: imagen `81504106` (modelo del catálogo) y `97943015593462` (bolsas del patio, que sí se ven bien).
 
 **Sin probar:** 2 a 4 jugadores (incluida la luz del espectador), celular y mando reales, moverse por los menús con la cruceta, vibración, compras y entrega de insignias en el juego público. Nadie ha oído el sonido del video.
 

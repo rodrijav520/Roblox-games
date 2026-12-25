@@ -437,9 +437,6 @@ for _, r in ipairs({{"BarTop", 7.72}, {"BarBottom", 1.6}}) do
 		rivet.Shape = Enum.PartType.Cylinder
 	end
 end
--- Los barrotes delgados dejan ver la cara, pero de lado cabia una persona: afuera ningun monstruo la alcanza.
--- Pared invisible que solo frena cuerpos; no estorba a la camara, a los avisos ni al monstruo (que entra moviendo su CFrame).
-part(store, "WindowBlock", Vector3.new(10.3, 6.4, 0.3), Vector3.new(0, 4.65, -8.45), IRON, {Transparency = 1, CastShadow = false, CanQuery = false, CanTouch = false})
 -- Jambas de hierro a los lados, con sus placas atornilladas a la pared
 for _, sx in ipairs({-1, 1}) do
 	deco(bars, "Jamb", Vector3.new(0.22, 6.4, 0.34), Vector3.new(sx * 5.12, 4.66, -8.45), IRON, {Material = Enum.Material.CorrodedMetal})
@@ -3920,6 +3917,11 @@ local function headBlock(x0, x1, y0, y1, z0, z1)
 	slab(headBlocks, "HeadBlock", x0, x1, y0, y1, z0, z1, Color3.new(1, 1, 1),
 		{Transparency = 1, CanCollide = true, CanQuery = false, CanTouch = false, CastShadow = false})
 end
+
+-- Ventanilla: por el hueco del centro cabia una persona de lado, y en la calle ningun monstruo la alcanza. Un poste fino e
+-- invisible lo parte en dos. No una pared: taparia los rayos de reportes y de vista. El monstruo entra moviendo su CFrame.
+slab(headBlocks, "WindowPost", -0.03, 0.03, 1.5, 7.8, -8.48, -8.42, Color3.new(1, 1, 1),
+	{Transparency = 1, CanCollide = true, CanQuery = false, CanTouch = false, CastShadow = false})
 
 -- Caja alineada a los ejes que ocupa una pieza de tamano size en cf
 local function worldBox(cf, size)

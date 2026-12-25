@@ -30,6 +30,8 @@ Un juego se hace por fases, y cada fase en varias vueltas. No se lanzan veinte a
 
 **Orquestar.** La sesión principal decide, escribe el guion, toca Studio y mira las fotos. Los agentes leen, investigan, escriben módulos separados y revisan. Pocos, con archivos que no se cruzan, y uno a la vez en Studio o Blender. Detalle en [trabajo.md](references/trabajo.md).
 
+**Con qué se hace el arte.** Roblox solo corre Luau en su propio motor. Blender sí sirve: se modela, se exporta en GLB y se importa como malla. three.js no corre dentro del juego: sirve solo para material de afuera, como una web de promoción. Las imágenes con IA (fal) van en miniaturas, ícono y texturas, nunca en el video de la página.
+
 ## Juego que ya existe
 
 `git pull`, leer `docs/ESTADO.md`, decir en qué quedó y en qué fase está. Si falta algo de una fase anterior (no hay guion, nadie leyó la documentación), decirlo y proponer hacerlo.
