@@ -4,7 +4,7 @@
 -- persigue al jugador mas cercano y no entra a un cuarto con la puerta cerrada. Durante la noche tambien acecha.
 -- Linterna: al primer golpe de luz se cubre la cara y sigue avanzando despacio. Al segundo y pico grita y sale disparado a
 -- cuatro patas a un lugar sin luz (detras de una gondola, de un estante o a un costado del rayo): hay que seguirlo con la
--- linterna. La luz se acumula entre escape y escape (LIGHT_NEED segundos; con 2 o mas luces sube mas rapido; cada noche
+-- linterna. La luz se acumula por tramos, uno por escape, hasta el ultimo (LIGHT_NEED segundos en total; con 2 o mas luces sube mas rapido; cada noche
 -- aguanta un poco mas). Al llenarse, ruge, se da vuelta y huye. El modelo lleva LightExposure (0 a 1) para la interfaz.
 -- A oscuras caza a rachas: ruge y embiste cada tantos segundos.
 -- Entradas y salidas: ver MonsterNav (nunca aparece ni se desvanece a la vista).
@@ -39,7 +39,7 @@ local LIGHT_CHECK = 1 / 12
 local LIGHT_NEED = 3.2    -- segundos de luz para que huya en la noche 1
 local LIGHT_PER_NIGHT = 0.2
 local LIGHT_DECAY = 0.14  -- lo que se recupera por segundo a oscuras (poco: escaparse no le borra lo que ya aguanto)
-local DODGE_AFTER = {0.9, 1.7} -- segundos de luz seguida antes de escaparse a lo oscuro
+local DODGES = {2, 2, 3, 3, 3} -- por noche: cuantas veces se escapa antes de rendirse. La barra se llena por tramos
 local DODGE_SPEED = 25
 local RUSH_EVERY = {4, 7.5} -- segundos entre embestidas a oscuras
 local RUSH_TIME = 1.3
@@ -189,7 +189,8 @@ local function chase(opts, rig, model, actor, startPos, startFace, stopped)
 	local exposure, shown = 0, 0
 	local lastLit, nextLightCheck = -10, 0
 	local litSince = nil                 -- desde cuando le pega la luz sin parar
-	local dodgeAt = 1.3                  -- cuanta luz seguida aguanta esta vez
+	local dodgesLeft = DODGES[math.clamp(opts.Night or 1, 1, #DODGES)]
+	local stints = dodgesLeft + 1        -- en cuantos tramos se parte la luz que necesita
 	local dodge = nil                    -- {Goal, Until} mientras corre a lo oscuro
 	local lurkUntil = 0                  -- escondido un momento antes de volver
 	local rushUntil, nextRush = 0, os.clock() + 3.5
@@ -231,10 +232,10 @@ local function chase(opts, rig, model, actor, startPos, startFace, stopped)
 			end
 			if now - lastLit > 0.35 then
 				litSince = now
-				dodgeAt = DODGE_AFTER[1] + math.random() * (DODGE_AFTER[2] - DODGE_AFTER[1])
 			end
 			lastLit, lastFrom = now, litFrom
-			exposure += dt * LIGHT_RATE[math.min(litCount, #LIGHT_RATE)]
+			-- Hasta que no se escape no pasa del tramo en el que va
+			exposure = math.min(exposure + dt * LIGHT_RATE[math.min(litCount, #LIGHT_RATE)], need * (stints - dodgesLeft) / stints)
 		elseif now - lastLit > 0.35 then
 			exposure = math.max(0, exposure - dt * LIGHT_DECAY)
 		end
@@ -243,15 +244,16 @@ local function chase(opts, rig, model, actor, startPos, startFace, stopped)
 			shown = level
 			model:SetAttribute("LightExposure", level)
 		end
-		if exposure >= need then
+		if exposure >= need - 0.001 and dodgesLeft <= 0 then
 			result = "fled"
 			break
 		end
 		local cowering = now - lastLit < 0.35 and not dodge
 		-- Ya aguanto bastante: grita y se escapa a lo oscuro
-		if cowering and litSince and now - litSince > dodgeAt and lastFrom then
+		if cowering and litSince and now - litSince > 0.45 and lastFrom and dodgesLeft > 0 and exposure >= need * (stints - dodgesLeft) / stints - 0.001 then
+			dodgesLeft -= 1
 			local goal = darkSpot(nav, pos, lastFrom, model)
-			litSince = now -- si no hay a donde, lo vuelve a intentar despues
+			litSince = now -- si no hay a donde, se queda aguantando y cuenta igual
 			if goal then
 				dodge = {Goal = goal, Until = now + 1.5}
 				cowering = false

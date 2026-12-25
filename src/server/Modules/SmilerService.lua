@@ -759,13 +759,14 @@ function SmilerService.Run(opts)
 			end
 
 			-- Se harto de que lo miren: apagon corto y aparece corrido de lugar
-			if stareFrom and best and now >= nextBlink and now - stareFrom > stareMax and bestDist > BLINK_NEAR + 1 and not StoreService.IsLightsOut()
+			if stareFrom and best and now >= nextBlink and now - stareFrom > stareMax and not StoreService.IsLightsOut()
 				and #PlayerService.LitFlashlights() == 0 then -- con una linterna encendida no se atreve
 				nextBlink = now + BLINK_GAP + math.random() * 4
 				stareMax = STARE_MAX[1] + math.random() * (STARE_MAX[2] - STARE_MAX[1])
 				stareFrom = nil
 				local playerAt = flat(best.Root.Position)
-				local toHim = (pos - playerAt).Unit
+				local toHim = pos - playerAt
+				toHim = if toHim.Magnitude > 0.1 then toHim.Unit else -heading
 				-- Aviso: la luz tiembla y se oye antes de apagarse
 				Sounds.Play("LightZap", soundAnchor(rig), {Volume = 0.8})
 				StoreService.Flicker(2)
