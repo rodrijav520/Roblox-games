@@ -871,7 +871,7 @@ local function buildFlashlight(char, hand, look)
 	beam.FaceCamera = true
 	beam.Segments = 12
 	-- Bordes que se desvanecen: sin esto se veia un triangulo plano de luz
-	beam.Texture = "rbxassetid://121382359681784"
+	beam.Texture = "rbxassetid://127842324129984"
 	beam.TextureMode = Enum.TextureMode.Stretch
 	beam.TextureLength = 1
 	beam.LightEmission = 1
