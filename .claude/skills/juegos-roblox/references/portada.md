@@ -9,7 +9,13 @@
 - De 2 a 5 activas, para que Roblox pruebe cuál funciona.
 - Consultar saldo y precio antes de generar. Generar una, mirarla, y después las demás.
 
+### Subirlas sin navegador
+
+Con `open_cloud_invoke` y la carpeta compartida: subir cada imagen (`POST /assets/v1/assets`, tipo `Image`, `assetPrivacy` `OpenUse`), esperar a que diga `Approved`, y `PATCH /assets/v1/assets/<PLACE>` con `updateMask=previews` (la lista completa, en orden y con texto alternativo) y otro con `updateMask=icon`. La portada de inicio va aparte, con `thumbnail-personalization-api`. Anotar los ids viejos antes de cambiar. Guía: `cloud/guides/experience-icons-and-thumbnails`.
+
 ## Video de la página
+
+Se sube solo en Creator Hub, con la sesión del dueño (Configurations > Places > Videos). Gratis. **Subirlo como recurso de video por la API cuesta 2,000 Robux y no es lo mismo.** Studio no lo acepta: su ventana es solo para imágenes.
 
 Reglas de Roblox: juego real, 16:9, sin texto encima, sin interfaz, sin animación ajena al juego. Retoque leve de color, sí. Tres subidas al mes, y un rechazo gasta una.
 

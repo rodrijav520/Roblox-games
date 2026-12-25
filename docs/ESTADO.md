@@ -16,7 +16,9 @@ Respaldo: versión 117 (ronda 14). Los servidores que ya estaban abiertos siguen
 
 **Insignias creadas, gratis** (`Config.Badges`): First Shift, Full Week, Sharp Eye, Seen Through, Rooftop Run. Ya se pueden ganar.
 
-**Video de la página:** `docs/clips/pagina.mp4`, 20 s, 1920x1080, juego real, sin texto. Se rehace con `tools/video/`. Miniaturas e ícono en `docs/miniaturas/r15`. Ninguno está subido.
+**Video de la página:** `docs/clips/pagina.mp4`, 20 s, 1920x1080, juego real, sin texto. Se rehace con `tools/video/`. Falta subirlo.
+
+**Portada pública ya cambiada (25 dic).** Ícono nuevo (132906795000250) y cuatro miniaturas: las tres de `docs/miniaturas/r15` (116051443927909, 76417120944958, 113101715632347) y una anterior que lleva el título del juego (81504918298752), que pidió conservar Rodrigo. Las tres nuevas también están activas en la portada de inicio de Roblox. Las otras dos viejas (132163310847088, 135138284110279) y el ícono viejo (101712770218847) siguen existiendo por si se quieren volver a poner.
 
 **Memoria.** Los modelos que solo usa el servidor pasaron a `ServerStorage.Assets`: de 3185 a 215 objetos descargados. Chalecos con textura de 1024 (hecho en Studio; id viejo en `Antes_TextureID`).
 
@@ -28,7 +30,7 @@ Respaldo: versión 117 (ronda 14). Los servidores que ya estaban abiertos siguen
 
 **Qué gustó y qué no.** Gustaron las miniaturas y que se gastara poco en IA (unos US$0.35). No gustó el video vertical `docs/clips/cerca-vertical.mp4`: no rehacerlo por ahora. Se pidió menos luz cuando sale un monstruo.
 
-**Siguiente paso, de una persona:** en Creator Hub, subir miniaturas, ícono y video. Lo demás de esa lista sigue en `docs/PROMOCION.md`.
+**Siguiente paso, de una persona con la sesión del dueño abierta:** subir el video en create.roblox.com, el juego, Configurations > Places > Videos (`docs/clips/pagina.mp4`; `pagina-web.mp4` es la versión de menos de 10 MB). No subirlo como recurso de video: eso cuesta 2,000 Robux. Lo demás de esa lista sigue en `docs/PROMOCION.md`.
 
 ## En qué quedamos
 
