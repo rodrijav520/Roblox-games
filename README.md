@@ -14,6 +14,7 @@ Reglas de trabajo en `CLAUDE.md`. Qué está hecho y qué falta, en `docs/ESTADO
 - `tools/studio-bridge/` → sincronizar y probar en Studio sin Rojo
 - `tools/monsters/`, `tools/props/`, `tools/yard/` → modelos de Blender por código (monstruos, muebles y patio)
 - `tools/voice/` → guion y generación de las voces
+- `tools/video/`, `tools/insignias/` → video de la página e insignias
 - `tools/locale_check.py` → busca textos sin traducir
 - `legacy/` → instaladores viejos de Command Bar (ya no hacen falta)
 - `docs/` → estado, modelos (`ASSETS.md`), tienda con Robux (`MONETIZATION.md`) y guías

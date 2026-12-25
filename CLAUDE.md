@@ -43,6 +43,7 @@ Terror cooperativo para 1 a 4 jugadores. Turno de noche (10 PM a 5 AM) en una ti
 - **Monstruos.** Tall Tomas, Peekaboo Pete y Creaky Carla, antiguos vecinos de la calle. Entran por vender a un Copycat, por juntar anomalías o sin motivo. La bodega y el cuarto frío con la puerta cerrada protegen. Quien es atrapado queda de espectador y revive al final de la noche. Siempre entran y salen con animación.
 - **Ms. Alice**, la dueña, nunca aparece de noche: deja notas con la historia. Si alguien dice ser ella, no lo es.
 - **Robux:** comodidad y apariencia. Las ventajas se notan, pero no ganan la partida solas. Catálogo en `docs/MONETIZATION.md`.
+- **Oscuridad:** con un monstruo adentro solo se ve claro a pocos metros. Los niveles están en `Config.Dark`; no subirlos para "que se vea mejor".
 - Se parece a *That's Not My Neighbor*: la portada y las mecánicas tienen que marcar la diferencia (tienda, cuaderno compartido, anomalías, monstruos).
 
 ## Interfaz

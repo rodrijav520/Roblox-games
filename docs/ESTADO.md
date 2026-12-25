@@ -2,28 +2,33 @@
 
 Última actualización: 25 de diciembre de 2026. Se actualiza al cerrar cada turno (reglas en `CLAUDE.md`).
 
-## Ronda 15 (25 dic 2026), en curso, SIN publicar
+## Ronda 15 (25 dic 2026): terminada y guardada en Studio (versión 130), SIN publicar
 
-**Hecho y en el repo**
-- Modelos que el jugador no usa pasaron de `ReplicatedStorage.Assets` a `ServerStorage.Assets` (quedan `Shop11` y `Creatures`): de 3185 a 215 objetos descargados.
-- Chalecos `VestGreen` y `VestNavy` con textura de 1024 en vez de 4096 (cambio hecho en Studio; id viejo en el atributo `Antes_TextureID`).
-- Mando, vibración, accesibilidad, mezcla de sonido por grupos, métricas (`Metrics.lua`), insignias (`Badges.lua`), precio leído por el cliente, botón INVITE.
-- Cuello de los vecinos: ya mueven la cabeza con las articulaciones nuevas.
-- Ventanilla: barrotes delgados y hueco central, para que se vea la cara.
-- Miniaturas e ícono nuevos en `docs/miniaturas/r15` (hechos con IA a partir de fotos del juego). No están subidos.
-- Insignias dibujadas en `docs/insignias`. No existen aún en Roblox: `Config.Badges` está en 0.
+El público sigue en la versión 117.
 
-**Pendiente**
-- REVISAR PRIMERO: en dos grabaciones la tienda se vio casi negra desde las 10:10 PM hasta cerca de las 10:20, con las lámparas dibujadas encendidas. No se sabe si es un apagón normal o un error de iluminación.
-- Con niebla, la ventanilla se ve lavada y rosada. La luz de la linterna se ve como un cono plano de borde duro.
-- Video de la página (16:9, juego real, sin voz ni texto promocional): hay tomas de prueba, ninguna sirve.
-- Crear las 5 insignias y poner sus ids en `Config.Badges`.
-- Sin probar: mando real, vibración, precio en el cliente, insignias, movimiento reducido, compras, 2 a 4 jugadores, celular real y si el monstruo dobla bien los barrotes nuevos.
-- Falta el revisor `checker` sobre esta ronda.
-- Subir miniaturas e ícono, y publicar: solo si lo piden.
+**Oscuridad** (`Config.Dark`). Con un monstruo adentro las lámparas se apagan según lo lejos que estén de cada jugador, la niebla es casi negra y cada quien lleva una luz tenue. De lejos se ven los ojos y la boca; de cerca, el cuerpo con un contorno frío (`CreatureLight.lua`). La bodega queda encendida al fondo, como refugio. Al espectador se le ilumina alrededor del compañero que mira.
 
-**Qué gustó y qué no**
-- El video vertical `docs/clips/cerca-vertical.mp4` no gustó. No rehacerlo por ahora.
+**Luz corregida.** El velo rosado era la luz del letrero de afuera atravesando la pared. La ventanilla lechosa era el polvo del vidrio. El haz de la linterna ya no tiene borde duro.
+
+**Tienda negra en las grabaciones: no era un error del juego.** El motor tarda unos 10 s en calcular las luces cuando la prueba teletransporta al jugador. En una partida normal ese tiempo se va leyendo las reglas.
+
+**Ventanilla.** Barrotes delgados con hueco al centro, para ver la cara. Por ese hueco cabía una persona de lado y podía ganar escondida en la calle: se tapó con una pared invisible (`Store.WindowBlock`). El monstruo sí pasa.
+
+**Insignias creadas, gratis** (`Config.Badges`): First Shift, Full Week, Sharp Eye, Seen Through, Rooftop Run. Se entregan cuando se publique esta versión.
+
+**Video de la página:** `docs/clips/pagina.mp4`, 20 s, 1920x1080, juego real, sin texto. Se rehace con `tools/video/`. Miniaturas e ícono en `docs/miniaturas/r15`. Ninguno está subido.
+
+**Memoria.** Los modelos que solo usa el servidor pasaron a `ServerStorage.Assets`: de 3185 a 215 objetos descargados. Chalecos con textura de 1024 (hecho en Studio; id viejo en `Antes_TextureID`).
+
+**También:** mando, vibración, movimiento reducido, sonido por grupos, métricas (`Metrics.lua`), precio leído por cada jugador, botón INVITE, cuello de los vecinos con las articulaciones nuevas.
+
+**Probado en Studio con 1 jugador:** los tres monstruos a oscuras, entrada por la ventanilla y barrotes que vuelven a su sitio, lámpara roja, cinemáticas de inicio y final, botones de mando (cuaderno, reporte, linterna), celular simulado a 59 fps y 223 MB de texturas, consola sin errores nuestros.
+
+**Sin probar:** 2 a 4 jugadores (incluida la luz del espectador), celular y mando reales, moverse por los menús con la cruceta, vibración, compras y entrega de insignias en el juego público. Nadie ha oído el sonido del video.
+
+**Qué gustó y qué no.** Gustaron las miniaturas y que se gastara poco en IA (unos US$0.35). No gustó el video vertical `docs/clips/cerca-vertical.mp4`: no rehacerlo por ahora. Se pidió menos luz cuando sale un monstruo.
+
+**Siguiente paso:** publicar cuando lo pidan, y en Creator Hub subir miniaturas, ícono y video. Lo demás de esa lista sigue en `docs/PROMOCION.md`.
 
 ## En qué quedamos
 
@@ -273,7 +278,7 @@ Place `96932212060485`, experiencia `10791468333`, dueño `baitman0218`, Team Cr
 - `StarterPlayer.StarterPlayerScripts`: scripts del cliente y carpeta `UI`.
 - Sin scripts fuera del repo.
 
-**Solo existe en Studio** (no está en el repo): `ReplicatedStorage.Assets`, con productos, muebles, piezas del lobby (`TreeR9` y `GiftR9` son las nuevas), mascotas y los avatares `MrBag` y `Smiler`. En `ServerStorage.Ronda9` están las galletas generadas, guardadas para usarlas de cerca.
+**Solo existe en Studio** (no está en el repo): `ServerStorage.Assets` y `ReplicatedStorage.Assets`, con productos, muebles, piezas del lobby (`TreeR9` y `GiftR9` son las nuevas), mascotas y los avatares `MrBag` y `Smiler`. En `ServerStorage.Ronda9` están las galletas generadas, guardadas para usarlas de cerca.
 
 ## Decisiones
 
