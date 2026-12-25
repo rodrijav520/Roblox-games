@@ -632,9 +632,9 @@ function Book.new(gui, deps)
 		if processed or not self:IsOpen() or self.Tab ~= "Neighbors" then
 			return
 		end
-		if input.KeyCode == Enum.KeyCode.Left then
+		if input.KeyCode == Enum.KeyCode.Left or input.KeyCode == Enum.KeyCode.ButtonL1 then
 			self:Step(-1)
-		elseif input.KeyCode == Enum.KeyCode.Right then
+		elseif input.KeyCode == Enum.KeyCode.Right or input.KeyCode == Enum.KeyCode.ButtonR1 then
 			self:Step(1)
 		end
 	end)
@@ -643,6 +643,7 @@ function Book.new(gui, deps)
 		self:LayoutDetail()
 	end)
 
+	Common.PadPanel(self.Root, deps.OnClose)
 	self:SetTab("Neighbors")
 	Common.OnLayout(function(Z)
 		self:Layout(Z)

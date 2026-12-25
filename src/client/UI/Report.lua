@@ -69,7 +69,7 @@ function Report.new(gui, deps)
 		if self.TouchPoint then
 			result = self:Cast(self.TouchPoint, false)
 		elseif not Common.IsTouchUI() then
-			result = self:Cast(UserInputService:GetMouseLocation(), true)
+			result = self:Cast(if Common.IsGamepad() then cam.ViewportSize / 2 else UserInputService:GetMouseLocation(), true)
 		end
 		local target = result and self:TargetOf(result.Instance)
 		highlight.Adornee = target
@@ -80,11 +80,16 @@ function Report.new(gui, deps)
 		if not self.Active then
 			return
 		end
-		if input.KeyCode == Enum.KeyCode.Escape then
+		if input.KeyCode == Enum.KeyCode.Escape or input.KeyCode == Enum.KeyCode.ButtonB then
 			self:Stop()
 			return
 		end
 		if processed then
+			return
+		end
+		-- Con mando se apunta con la camara: la mira va al centro y se reporta con el gatillo
+		if input.KeyCode == Enum.KeyCode.ButtonR2 then
+			self:Submit(workspace.CurrentCamera.ViewportSize / 2, true)
 			return
 		end
 		local isMouse = input.UserInputType == Enum.UserInputType.MouseButton1
@@ -128,7 +133,7 @@ function Report:ShowNotice(chip)
 		Priority = "goal",
 		Rank = 40,
 		Icon = "report",
-		Text = Common.Pick("Click the thing that changed. R to cancel.", "Tap the thing that changed."),
+		Text = Common.Pick("Click the thing that changed. R to cancel.", "Tap the thing that changed.", "Aim at the thing that changed and pull RT. B to cancel."),
 		Chip = chip,
 	})
 end
@@ -141,7 +146,7 @@ function Report:UpdateCross(dt)
 	local touch = Common.IsTouchUI()
 
 	local place = UDim2.fromScale(0.5, 0.5)
-	if not touch and UserInputService.MouseBehavior ~= Enum.MouseBehavior.LockCenter then
+	if not touch and not Common.IsGamepad() and UserInputService.MouseBehavior ~= Enum.MouseBehavior.LockCenter then
 		local scale = self.Gui:FindFirstChildOfClass("UIScale")
 		local mouse = UserInputService:GetMouseLocation() - GuiService:GetGuiInset() - self.Gui.AbsolutePosition
 		mouse /= if scale then math.max(scale.Scale, 0.01) else 1

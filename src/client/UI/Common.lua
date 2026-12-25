@@ -92,8 +92,70 @@ function Common.OnInputKindChanged(fn)
 end
 
 -- Texto distinto para PC y celular
-function Common.Pick(pcText, touchText)
+function Common.Pick(pcText, touchText, padText)
+	if padText and Common.IsGamepad() then
+		return padText
+	end
 	return if Common.IsTouchUI() then touchText else pcText
+end
+
+function Common.IsGamepad()
+	return UserInputService.PreferredInput == Enum.PreferredInput.Gamepad
+end
+
+-- Con mando, marca el boton por donde se empieza; sin mando no hace nada
+function Common.Focus(button)
+	GuiService.SelectedObject = if Common.IsGamepad() then button else nil
+end
+
+-- Panel que se maneja con mando: al abrirse marca su primer boton y con B se cierra
+function Common.PadPanel(frame, close)
+	frame:GetPropertyChangedSignal("Visible"):Connect(function()
+		local selected = GuiService.SelectedObject
+		if frame.Visible then
+			if Common.IsGamepad() then
+				task.defer(GuiService.Select, GuiService, frame)
+			end
+		elseif selected and selected:IsDescendantOf(frame) then
+			GuiService.SelectedObject = nil
+		end
+	end)
+	UserInputService.InputBegan:Connect(function(input)
+		if input.KeyCode == Enum.KeyCode.ButtonB and frame.Visible and close then
+			close()
+		end
+	end)
+end
+
+-- Boton de invitar amigos: solo se muestra si Roblox lo permite en esta cuenta
+function Common.BindInvite(button)
+	local social, player = game:GetService("SocialService"), game:GetService("Players").LocalPlayer
+	task.spawn(function()
+		local ok, yes = pcall(social.CanSendGameInviteAsync, social, player)
+		if not ok then
+			warn("[Common] invitaciones: " .. tostring(yes))
+		end
+		button.Visible = ok and yes == true
+	end)
+	button.Activated:Connect(function()
+		local ok, err = pcall(social.PromptGameInvite, social, player)
+		if not ok then
+			warn("[Common] invitar: " .. tostring(err))
+		end
+	end)
+end
+
+-- Vibracion del celular o del mando (HapticEffect: solo suena donde hay motor)
+local haptics = {}
+function Common.Rumble(kind)
+	local effect = haptics[kind]
+	if not effect then
+		effect = Instance.new("HapticEffect")
+		effect.Type = Enum.HapticEffectType[kind]
+		effect.Parent = workspace
+		haptics[kind] = effect
+	end
+	effect:Play()
 end
 
 ---------------------------------------------------------------------

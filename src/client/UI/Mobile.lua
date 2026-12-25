@@ -24,6 +24,7 @@ local TAG_USES = 2    -- las primeras veces que se usa
 local TAG_TIME = 2.5  -- segundos tras usarlo (o al quedarse sin bateria)
 local TAG_FADE = TweenInfo.new(0.2, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
 
+local PAD = {Q = "Y", R = "LB", F = "RB"} -- los mismos botones con mando
 local function iconButton(parent, kind, word, key, order)
 	local b = make("TextButton", {
 		Name = word,
@@ -68,7 +69,7 @@ local function iconButton(parent, kind, word, key, order)
 			ZIndex = 23,
 		}, face)
 		Common.corner(cap, 4)
-		label(cap, {
+		local capText = label(cap, {
 			Size = UDim2.fromScale(1, 1),
 			Font = Common.UI_BOLD,
 			TextSize = Common.MIN_TEXT,
@@ -77,6 +78,13 @@ local function iconButton(parent, kind, word, key, order)
 			TextWrapped = false,
 			ZIndex = 24,
 		})
+		local function name()
+			local pad = Common.IsGamepad()
+			capText.Text = if pad then PAD[key] or key else key
+			cap.Size = UDim2.fromOffset(if pad then 24 else 18, 18)
+		end
+		Common.OnInputKindChanged(name)
+		name()
 	end
 	return {Button = b, Face = face, Stroke = plate.Stroke, Icon = icon, Text = t, Key = cap,
 		Rounds = rounds, TagCorner = tagCorner, TagPad = tagPad, Uses = 0, FlashUntil = 0, TagShown = false}

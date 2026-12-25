@@ -5,6 +5,7 @@
 
 local SoundService = game:GetService("SoundService")
 local RunService = game:GetService("RunService")
+local CollectionService = game:GetService("CollectionService")
 
 local Sounds = {}
 
@@ -195,6 +196,59 @@ function Sounds.VolumeOf(name)
 	return if info then volume or 0.5 else 0
 end
 
+-- Mezcla: Principal > Musica, Ambiente, Efectos, Interfaz, Voces. El servidor arma los grupos y se replican.
+-- El compresor general evita que se junten varios golpes y saturen; la musica y el ambiente bajan solos cuando alguien habla.
+local buses = nil
+local function buildMix()
+	local main = Instance.new("SoundGroup")
+	main.Name = "Principal"
+	for _, name in {"Musica", "Ambiente", "Efectos", "Interfaz", "Voces"} do
+		local g = Instance.new("SoundGroup")
+		g.Name, g.Volume, g.Parent = name, 1, main
+	end
+	main.Volume = 1
+	local function squeeze(group, threshold, ratio, release, side)
+		local c = Instance.new("CompressorSoundEffect")
+		c.Threshold, c.Ratio, c.Attack, c.Release, c.GainMakeup = threshold, ratio, 0.01, release, 0
+		c.SideChain = side
+		c.Parent = group
+	end
+	squeeze(main, -10, 4, 0.2)
+	squeeze(main.Musica, -30, 3, 0.4, main.Voces)
+	squeeze(main.Ambiente, -30, 3, 0.4, main.Voces)
+	-- Eco corto de cuarto: AtmosphereController lo prende solo bajo techo
+	local room = Instance.new("ReverbSoundEffect")
+	room.Name = "Cuarto"
+	room.DecayTime, room.Density, room.Diffusion, room.WetLevel, room.DryLevel = 1.1, 0.7, 0.6, -14, 0
+	room.Enabled = false
+	room.Parent = main.Efectos
+	main.Parent = SoundService
+	return main
+end
+function Sounds.Bus(name)
+	if not buses then
+		buses = SoundService:FindFirstChild("Principal")
+			or (if RunService:IsServer() then buildMix() else SoundService:WaitForChild("Principal", 10))
+	end
+	return buses and buses:FindFirstChild(name)
+end
+if RunService:IsServer() and RunService:IsRunning() then
+	Sounds.Bus("Efectos")
+end
+
+local function busFor(info, parent)
+	if info.Own and AT[info.Own] and AT[info.Own][1] == "Musica" then
+		return "Musica"
+	elseif info.Looped and not info.Range then
+		return "Ambiente"
+	end
+	return if parent then "Efectos" else "Interfaz"
+end
+
+-- Lo que hace una criatura se oye apagado detras de una pared (AtmosphereController)
+local MUFFLED = {TomasBreath = true, CarlaChatter = true, SmilerStatic = true, SmilerLaugh = true, SpiderSteps = true, HeavyStep1 = true,
+	HeavyStep2 = true, HeavyStep3 = true, TomasRoar = true, TomasDodge = true, PeteScream = true, CarlaShriek = true}
+
 local function make(name, parent, opts)
 	local info, id, cut, speed, volume = source(name)
 	if not info then
@@ -215,6 +269,11 @@ local function make(name, parent, opts)
 	if info.Range then
 		s.RollOffMaxDistance = info.Range
 		s.RollOffMinDistance = math.min(8, info.Range / 4)
+		s.RollOffMode = Enum.RollOffMode.InverseTapered -- llega a cero en el borde en vez de cortarse
+	end
+	s.SoundGroup = Sounds.Bus(busFor(info, parent))
+	if parent and MUFFLED[name] then
+		CollectionService:AddTag(s, "Muffle")
 	end
 	s.Parent = parent or (if RunService:IsClient() then SoundService else workspace)
 	return s, if cut then cut.At else info.OldStart or 0, if cut then cut.Length / s.PlaybackSpeed + 0.6 else info.Duration or 30

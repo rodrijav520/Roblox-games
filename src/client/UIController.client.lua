@@ -996,12 +996,17 @@ UserInputService.InputBegan:Connect(function(input, processed)
 	if processed then
 		return
 	end
-	if input.KeyCode == Enum.KeyCode.Q then
+	local key = input.KeyCode
+	if key == Enum.KeyCode.Q or key == Enum.KeyCode.ButtonY then
 		toggleBook()
-	elseif input.KeyCode == Enum.KeyCode.R then
-		toggleReport()
-	elseif input.KeyCode == Enum.KeyCode.F then
-		toggleLight()
+	elseif key == Enum.KeyCode.R or key == Enum.KeyCode.ButtonL1 then
+		if not (book and book:IsOpen()) then
+			toggleReport()
+		end
+	elseif key == Enum.KeyCode.F or key == Enum.KeyCode.ButtonR1 then
+		if not (book and book:IsOpen()) then
+			toggleLight()
+		end
 	end
 end)
 
@@ -1106,6 +1111,7 @@ Remotes.Scare.OnClientEvent:Connect(function(kind, who)
 		scare.BackgroundColor3 = Color3.fromRGB(4, 4, 6)
 		scare.BackgroundTransparency = 0
 		Sounds.Play("ScareHit")
+		Common.Rumble("GameplayExplosion")
 		task.wait(0.1) -- parpadeo oscuro
 		if scareToken ~= myToken then
 			return
@@ -1135,10 +1141,12 @@ Remotes.Scare.OnClientEvent:Connect(function(kind, who)
 				local focus = if head and head.Parent then head.Position else (entry.Rig.Eye or Vector3.new(0, 8, -1))
 				local a = math.clamp(e / 0.34, 0, 1)
 				local dist = 9 - 6.2 * (1 - (1 - a) ^ 3) - math.max(0, e - 0.34) * 0.9
-				local jolt = math.max(0, 1 - e) * 0.11
+				-- Con "Reducir movimiento" no hay tirones ni parpadeo; sin ese ajuste, menos de 3 destellos por segundo
+				local calm = game:GetService("GuiService").ReducedMotionEnabled
+				local jolt = if calm then 0 else math.max(0, 1 - e) * 0.11
 				local from = focus + Vector3.new(math.sin(e * 61) * jolt, 0.1 + math.cos(e * 53) * jolt, -dist)
-				scareCam.CFrame = CFrame.lookAt(from, focus) * CFrame.Angles(0, 0, math.sin(e * 37) * 0.05)
-				scareView.LightColor = if math.floor(e * 24) % 3 == 0 then Color3.fromRGB(70, 66, 74) else Color3.fromRGB(240, 225, 210)
+				scareCam.CFrame = CFrame.lookAt(from, focus) * CFrame.Angles(0, 0, if calm then 0 else math.sin(e * 37) * 0.05)
+				scareView.LightColor = if not calm and math.floor(e * 5) % 2 == 1 then Color3.fromRGB(70, 66, 74) else Color3.fromRGB(240, 225, 210)
 			end)
 			task.wait(0.8)
 			conn:Disconnect()

@@ -162,6 +162,11 @@ function Letter.new(gui, deps)
 	self.CloseButton.Activated:Connect(function()
 		self:Close()
 	end)
+	Common.PadPanel(self.Backdrop, function()
+		if not self.Briefing then
+			self:Close()
+		end
+	end)
 
 	Common.OnLayout(function(Z)
 		self:Layout(Z)

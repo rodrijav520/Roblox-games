@@ -246,6 +246,7 @@ function Voice.PlayLine(id: string, opts: any?)
 	sound.PlaybackRegion = NumberRange.new(clip.t, clip.t + clip.d)
 	sound.Looped = false
 	sound.PlaybackSpeed = speed
+	sound.SoundGroup = require(script.Parent:WaitForChild("Sounds")).Bus("Voces")
 	sound.Volume = (VOLUME[speaker] or DEFAULT_VOLUME) * (opts.Volume or 1)
 
 	-- 3D si hay de donde sale la voz (y sigue en el mundo); si no, suena pareja (2D)

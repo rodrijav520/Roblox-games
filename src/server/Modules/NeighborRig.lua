@@ -726,6 +726,11 @@ function R15Rig.new(model, isCopycat)
 	local neck = self.Head:FindFirstChild("Neck")
 	self.Neck = if neck and neck:IsA("Motor6D") then neck else nil
 	self.NeckC0 = if self.Neck then self.Neck.C0 else nil
+	-- Avatar con articulaciones nuevas: el giro se publica y lo aplica cada cliente (MonsterClient)
+	self.Posed = neck ~= nil and neck:IsA("AnimationConstraint")
+	if self.Posed then
+		game:GetService("CollectionService"):AddTag(model, "Posed")
+	end
 	self.FaceControls = self.Head:FindFirstChildOfClass("FaceControls")
 	if not self.FaceControls then
 		-- Cabeza clasica: se parpadea ocultando la carita un instante
@@ -910,7 +915,11 @@ function R15Rig:_step(dt)
 	end
 
 	local neck = self.Neck
-	if neck and self.NeckC0 then
+	if self.Posed and (math.abs(self.Yaw - self.AppliedYaw) > 0.01 or math.abs(self.Pitch - self.AppliedPitch) > 0.01
+		or math.abs(self.Tilt - self.AppliedTilt) > 0.01) then
+		self.AppliedYaw, self.AppliedPitch, self.AppliedTilt = self.Yaw, self.Pitch, self.Tilt
+		self.Model:SetAttribute("Joint_Neck", CFrame.Angles(self.Pitch, self.Yaw, self.Tilt))
+	elseif neck and self.NeckC0 then
 		if math.abs(self.Yaw - self.AppliedYaw) > 0.003 or math.abs(self.Pitch - self.AppliedPitch) > 0.003
 			or math.abs(self.Tilt - self.AppliedTilt) > 0.003 then
 			self.AppliedYaw, self.AppliedPitch, self.AppliedTilt = self.Yaw, self.Pitch, self.Tilt

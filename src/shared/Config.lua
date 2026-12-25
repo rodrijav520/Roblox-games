@@ -244,6 +244,8 @@ Config.Fines = {
 	EndlessExtraMax = 2,
 }
 
+-- Insignias de Roblox (server/Modules/Badges); 0 = todavia no existe
+Config.Badges = {FirstShift = 0, FullWeek = 0, SharpEye = 0, SeenThrough = 0, Rooftop = 0}
 Config.DataStoreName = "DTN_Players_v1"
 
 ---------------------------------------------------------------------

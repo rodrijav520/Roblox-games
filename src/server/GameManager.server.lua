@@ -17,6 +17,8 @@ local StoreService = require(Modules:WaitForChild("StoreService"))
 local CustomerService = require(Modules:WaitForChild("CustomerService"))
 local AnomalyService = require(Modules:WaitForChild("AnomalyService"))
 local PlayerService = require(Modules:WaitForChild("PlayerService"))
+local Metrics = require(Modules:WaitForChild("Metrics"))
+local Badges = require(Modules:WaitForChild("Badges"))
 local MonsterDirector = require(Modules:WaitForChild("MonsterDirector"))
 local MonetizationService = require(Modules:WaitForChild("MonetizationService"))
 local LobbyService = require(Modules:WaitForChild("LobbyService"))
@@ -374,6 +376,7 @@ local function monsterCatch(kind)
 			return
 		end
 		lastCatcher = kind
+		Metrics.Event(player, "Caught", kind, state.Night, #PlayerService.MatchPlayers())
 		-- Solo una multa por noche: revivir pagando y caer otra vez no cobra de nuevo
 		local key = tostring(player.UserId)
 		if nightRunning and not nightStats.CaughtFined[key] then
@@ -604,6 +607,7 @@ DecisionEvent.OnServerEvent:Connect(function(player, action)
 			addCoins(Config.Rewards.GoodSale + (if #visit.Items > 1 then Config.Rewards.DoubleSaleBonus else 0), "Sales")
 			CustomerService.Say(visit, CustomerService.ThanksLine(visit))
 			setMessage("Sold to " .. visit.Neighbor.Name .. ".")
+			Metrics.FirstSession(player, 5)
 		end
 	elseif action == "Shutter" then
 		visit.Decided = true
@@ -611,6 +615,8 @@ DecisionEvent.OnServerEvent:Connect(function(player, action)
 		if visit.IsCopycat then
 			nightStats.CopycatsCaught += 1
 			addCoins(Config.Rewards.CaughtCopycat, "Copycats")
+			Badges.Award(player, "SeenThrough")
+			Metrics.FirstSession(player, 5)
 			CustomerService.Say(visit, CustomerService.RefuseLine(visit))
 			setMessage("Good call. That was a Copycat.")
 		else
@@ -675,6 +681,7 @@ ReportEvent.OnServerEvent:Connect(function(player, target, position)
 
 	if reportedId then
 		nightStats.AnomaliesFound += 1
+		Badges.Award(player, "SharpEye")
 		addCoins(Config.Rewards.ReportOk, "Reports")
 		discoverForMatch("Anomalies", reportedId)
 		setMessage(player.DisplayName .. " reported: " .. anomalyName(reportedId) .. ".")
@@ -689,6 +696,7 @@ ReadyEvent.OnServerEvent:Connect(function(player, what)
 	if what == "Intro" then
 		if state.Phase == "Briefing" and PlayerService.Allow(player, "ReadyIntro", 0.5) then
 			introWatching[tostring(player.UserId)] = nil
+			Metrics.FirstSession(player, 3)
 		end
 		return
 	end
@@ -1198,6 +1206,11 @@ local function funnel(player, step)
 		warn("[GameManager] embudo: " .. tostring(err))
 	end
 end
+local function firstAll(step)
+	for _, player in ipairs(PlayerService.MatchPlayers()) do
+		Metrics.FirstSession(player, step)
+	end
+end
 local function funnelAll(step)
 	for _, player in ipairs(PlayerService.MatchPlayers()) do
 		funnel(player, step)
@@ -1207,6 +1220,7 @@ end
 local function runNight(n)
 	if n == 1 then
 		funnelAll(3)
+		firstAll(4)
 	end
 	local plan = RunPlan.Night(matchPlan, n)
 	-- La dificultad es la de quienes estan, no la de quienes eligieron el aro (alguien pudo irse o no llegar)
@@ -1398,6 +1412,7 @@ local function runNight(n)
 		if due > 0 then
 			paid[key] = (paid[key] or 0) + due
 			total = PlayerService.AddCoins(player, due) -- con su multiplicador
+			Metrics.Coins(player, total, PlayerService.GetCoins(player), "Gameplay", "NightPay")
 		end
 		pay[key] = {
 			Fines = math.min(gross, nightStats.TeamFines + personal), -- lo que de verdad se le desconto
@@ -1580,6 +1595,10 @@ local function runMatch(mode, gameMode)
 
 	-- Antes de la primera noche: tiempo para leer la carta y el cuaderno
 	funnelAll(2)
+	firstAll(2)
+	for _, player in ipairs(PlayerService.MatchPlayers()) do
+		Metrics.Event(player, "MatchStarted", state.GameMode, #PlayerService.MatchPlayers())
+	end
 	state.Phase = "Briefing"
 	state.Ready = {}
 	StoreService.ShowNote(1)
@@ -1644,9 +1663,15 @@ local function runMatch(mode, gameMode)
 		end
 		if workedTonight() then
 			state.NightsDone += 1
+			for _, player in ipairs(PlayerService.MatchPlayers()) do
+				Badges.Award(player, "FirstShift")
+			end
 		end
 		if n <= 2 then
 			funnelAll(3 + n)
+		end
+		if n == 1 then
+			firstAll(6)
 		end
 		if endless then
 			-- Se guarda noche a noche, por si alguien se desconecta antes de perder
@@ -1676,6 +1701,12 @@ local function runMatch(mode, gameMode)
 	state.Weather = nil
 	state.Rules = {}
 	local ending = matchPlan and matchPlan.Ending
+	for _, player in ipairs(PlayerService.MatchPlayers()) do
+		Metrics.Event(player, if finalResult == "Won" then "MatchWon" else "MatchLost", lastCatcher or "none", n, #PlayerService.MatchPlayers())
+		if finalResult == "Won" then
+			Badges.Award(player, "FullWeek")
+		end
+	end
 	if finalResult == "Won" then
 		state.Ending = if ending then {Id = ending.Id, Title = ENDING_TITLES[ending.Id] or "Dawn", Won = true} else nil
 		setMessage("You made it through all 5 nights! Coins: " .. state.Coins)
@@ -1756,11 +1787,13 @@ print("GameManager listo")
 
 local role = LobbyService.GetRole()
 if role == "Lobby" then
-	Players.PlayerAdded:Connect(function(player)
+	local function arrived(player)
 		funnel(player, 1)
-	end)
+		Metrics.FirstSession(player, 1)
+	end
+	Players.PlayerAdded:Connect(arrived)
 	for _, player in ipairs(Players:GetPlayers()) do
-		funnel(player, 1)
+		arrived(player)
 	end
 end
 if role == "Orphan" and LobbyService.RedirectOrphans() then

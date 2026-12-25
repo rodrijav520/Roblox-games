@@ -22,6 +22,7 @@ local Config = require(Shared:WaitForChild("Config"))
 local CreatureRig = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("CreatureRig"))
 local Sounds = require(Shared:WaitForChild("Sounds"))
 local PlayerService = require(script.Parent:WaitForChild("PlayerService"))
+local Metrics = require(script.Parent:WaitForChild("Metrics"))
 local AnomalyService = require(script.Parent:WaitForChild("AnomalyService"))
 
 local Mon = Config.Monetization
@@ -637,6 +638,7 @@ local function grantProduct(player, key)
 		notify(player, "2x coins for 30 minutes!")
 	elseif Mon.CoinPacks[key] then
 		PlayerService.AddCoins(player, Mon.CoinPacks[key], true)
+		Metrics.Coins(player, Mon.CoinPacks[key], PlayerService.GetCoins(player), "IAP", key)
 	else
 		return false
 	end
@@ -806,6 +808,7 @@ local function promptRobux(player, key)
 		return
 	end
 	purchaseUntil[player] = os.clock() + Mon.PurchaseWaitMax
+	Metrics.Event(player, "RobuxPrompt", key)
 	local ok, err = pcall(function()
 		if kind == "Pass" then
 			MarketplaceService:PromptGamePassPurchase(player, id)
@@ -878,6 +881,7 @@ local function buySupply(player, profile, item)
 		notify(player, "Not enough coins.")
 		return
 	end
+	Metrics.Coins(player, -item.Price, PlayerService.GetCoins(player), "Shop", item.Id)
 	profile.Boosts[item.Key] += 1
 	profile.Dirty.Boosts = true
 	saveSoon(player)
@@ -925,6 +929,7 @@ local function buyWithCoins(player, itemId)
 		notify(player, "Not enough coins.")
 		return
 	end
+	Metrics.Coins(player, -item.Price, PlayerService.GetCoins(player), "Shop", item.Id)
 	profile.Owned[item.Id] = true
 	profile.Dirty.Owned = true
 	if item.Slot then
@@ -975,6 +980,7 @@ local function claimDaily(player)
 	local function give(kind, amount)
 		if kind == "Coins" then
 			PlayerService.AddCoins(player, amount, true)
+			Metrics.Coins(player, amount, PlayerService.GetCoins(player), "TimedReward", "Daily")
 		elseif kind == "Tips" then
 			b.TipsNights += amount
 		elseif kind == "Battery" then

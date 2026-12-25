@@ -93,6 +93,11 @@ RunService:BindToRenderStep("FlashlightBeam", Enum.RenderPriority.Last.Value, fu
 			local pitch = pitchNow[emitter] or goal
 			pitch += (goal - pitch) * math.min(1, dt * (if other == player then 18 else 8))
 			pitchNow[emitter] = pitch
+			-- La sombra de la luz de los companeros cuesta mucho y casi no se ve
+			local beam = emitter:FindFirstChildOfClass("SpotLight")
+			if beam and other ~= player and beam.Shadows then
+				beam.Shadows = false
+			end
 			local lens = model:FindFirstChild("Lens")
 			local at = if lens then root.CFrame:PointToObjectSpace(lens.Position) else Vector3.new(0.9, 0.5, -2.2)
 			-- Nunca detras del cuerpo: el brazo se balancea al caminar

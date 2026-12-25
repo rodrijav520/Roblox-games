@@ -11,6 +11,8 @@
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local GuiService = game:GetService("GuiService")
+local CollectionService = game:GetService("CollectionService")
 local RunService = game:GetService("RunService")
 local Lighting = game:GetService("Lighting")
 local UserInputService = game:GetService("UserInputService")
@@ -38,7 +40,7 @@ if game:GetService("UserInputService").PreferredInput == Enum.PreferredInput.Tou
 		for _, root in ipairs({street, workspace:WaitForChild("Store", 30)}) do
 			for _, d in ipairs(root:GetDescendants()) do
 				if d:IsA("ParticleEmitter") and (d.Name == "Drizzle" or d.Name == "Splashes") then
-					d.Rate *= 0.5
+					d.Rate = if d.Name == "Drizzle" then 100 else 40 -- 100 es lo mas que da un celular
 				end
 			end
 		end
@@ -475,6 +477,60 @@ task.spawn(function()
 	end
 end)
 
+-- Oido: eco solo bajo techo, y las criaturas apagadas si hay una pared en medio
+task.spawn(function()
+	local params = RaycastParams.new()
+	params.RespectCanCollide = true
+	local eq = {} -- [Sound] = ecualizador
+	local tick = 0
+	while true do
+		task.wait(0.15)
+		local cam = workspace.CurrentCamera
+		if not cam then
+			continue
+		end
+		local from = cam.CFrame.Position
+		tick += 1
+		if tick % 4 == 0 then
+			local fx = Sounds.Bus("Efectos")
+			local room = fx and fx:FindFirstChild("Cuarto")
+			if room then
+				params.FilterDescendantsInstances = {player.Character}
+				room.Enabled = workspace:Raycast(from, Vector3.new(0, 40, 0), params) ~= nil
+			end
+		end
+		for s, e in pairs(eq) do
+			if not s.Parent then
+				eq[s] = nil
+			end
+		end
+		for _, s in CollectionService:GetTagged("Muffle") do
+			local part = s.Parent
+			if not part or not part:IsA("BasePart") then
+				continue
+			end
+			local way = part.Position - from
+			local blocked = false
+			if way.Magnitude < s.RollOffMaxDistance then
+				params.FilterDescendantsInstances = {player.Character, part:FindFirstAncestorOfClass("Model") or part}
+				local hit = workspace:Raycast(from, way, params)
+				blocked = hit ~= nil and hit.Instance.Size.Magnitude > 9 -- una pared, no una silla
+			end
+			local e = eq[s]
+			if not e then
+				e = Instance.new("EqualizerSoundEffect")
+				e.LowGain, e.MidGain, e.HighGain = 0, if blocked then -7 else 0, if blocked then -20 else 0
+				e.Parent = s
+				eq[s] = e
+			else
+				local k = 0.5
+				e.MidGain += ((if blocked then -7 else 0) - e.MidGain) * k
+				e.HighGain += ((if blocked then -20 else 0) - e.HighGain) * k
+			end
+		end
+	end
+end)
+
 -- Camara: respiracion suave cuando el jugador esta quieto y temblor cuando The Hollow Man anda cerca.
 -- La camara de Roblox lee su propia rotacion cada cuadro, asi que solo se aplica la diferencia con el
 -- cuadro anterior (si no, los giros se irian sumando y la vista se torceria).
@@ -491,6 +547,11 @@ RunService:BindToRenderStep("CameraMood", Enum.RenderPriority.Camera.Value + 1, 
 		-- Otra camara (escena, susto): no se toca y se olvida lo aplicado
 		applied = CFrame.identity
 		breathWeight = 0
+		return
+	end
+	if GuiService.ReducedMotionEnabled then
+		cam.CFrame = cam.CFrame * applied:Inverse()
+		applied = CFrame.identity
 		return
 	end
 	local hum = player.Character and player.Character:FindFirstChildOfClass("Humanoid")

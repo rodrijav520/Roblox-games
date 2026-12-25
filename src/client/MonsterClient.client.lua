@@ -231,7 +231,7 @@ do
 		d = d.Unit
 		-- Rectangulo seguro: lejos del mensaje de arriba y de los botones de la derecha; en celular tambien arriba del
 		-- joystick y del boton de saltar
-		local touch = UserInputService.TouchEnabled
+		local touch = UserInputService.PreferredInput == Enum.PreferredInput.Touch
 		local left, right = 40, size.X - math.max(100, size.X * 0.14)
 		local top = math.min(170, size.Y * 0.3)
 		local bottom = if touch then size.Y * 0.55 else size.Y - math.min(150, size.Y * 0.22)
@@ -366,7 +366,9 @@ local function gaitOffsets(phase, crawl, prone)
 end
 
 RunService.PreSimulation:Connect(function(dt)
-	for _, model in ipairs(CollectionService:GetTagged("Monster")) do
+	local posed = CollectionService:GetTagged("Monster")
+	table.move(CollectionService:GetTagged("Posed"), 1, 1e3, #posed + 1, posed) -- vecinos que giran la cabeza
+	for _, model in ipairs(posed) do
 		local humanoid = model:FindFirstChildOfClass("Humanoid")
 		local animator = humanoid and humanoid:FindFirstChildOfClass("Animator")
 		local root = model.PrimaryPart

@@ -13,6 +13,8 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared:WaitForChild("Config"))
 local Sounds = require(Shared:WaitForChild("Sounds"))
+local Metrics = require(script.Parent:WaitForChild("Metrics"))
+local Badges = require(script.Parent:WaitForChild("Badges"))
 
 local ParkourCourse = {}
 
@@ -859,6 +861,8 @@ local function finish(player)
 	local ps = getPlayerService()
 	if ps then
 		coins = ps.ClaimParkour(player, REWARD)
+		Metrics.Coins(player, coins, ps.GetCoins(player), "TimedReward", "Parkour")
+		Badges.Award(player, "Rooftop")
 	end
 	if finishPart and finishPart.Parent then
 		Sounds.Play("CustomerBell", finishPart, {Volume = 0.8})

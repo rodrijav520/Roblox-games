@@ -289,7 +289,7 @@ local function retry(attempts, fn)
 			return true, result
 		end
 		if i < attempts then
-			task.wait(1.5 * i)
+			task.wait(1.5 * i + math.random())
 		end
 	end
 	return false, result
@@ -436,7 +436,8 @@ local function flush(player)
 	profile.Dirty = {}
 	local ok, result = retry(3, function()
 		return dataStore:UpdateAsync(key(player), function(old)
-			return mergeInto(old, profile, delta, dirty, boosts, base, receipts)
+			-- El segundo dato marca de quien es la llave (borrado de datos a pedido)
+			return mergeInto(old, profile, delta, dirty, boosts, base, receipts), {player.UserId}
 		end)
 	end)
 	profile.Saving = false

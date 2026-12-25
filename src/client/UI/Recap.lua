@@ -89,6 +89,12 @@ function Recap.new(gui, deps)
 		end
 	end)
 
+	Common.PadPanel(back, function()
+		self:Hide()
+		if deps.OnClose then
+			deps.OnClose()
+		end
+	end)
 	Common.OnLayout(function()
 		if back.Visible then
 			self:Render()

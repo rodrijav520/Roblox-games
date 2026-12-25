@@ -12,6 +12,7 @@
 -- y se anclan a una pieza que se busca por nombre: si el mapa se corre, las tomas y los actores se corren con la pieza.
 
 local Players = game:GetService("Players")
+local GuiService = game:GetService("GuiService")
 local RunService = game:GetService("RunService")
 local TweenService = game:GetService("TweenService")
 local UserInputService = game:GetService("UserInputService")
@@ -370,7 +371,7 @@ function Intro.new(deps)
 
 	local skip = Common.button(sg, "SKIP", Color3.fromRGB(30, 30, 34), {
 		AnchorPoint = Vector2.new(1, 0),
-		Size = UDim2.new(0, 130, 0, 40),
+		Size = UDim2.new(0, 130, 0, 44),
 		Position = UDim2.new(1, -14, 0, 10),
 		Font = Common.UI_BOLD,
 		TextSize = Common.TEXT.Body,
@@ -400,7 +401,8 @@ function Intro.new(deps)
 		if not self.Playing then
 			return
 		end
-		if input.KeyCode == Enum.KeyCode.Space or input.KeyCode == Enum.KeyCode.Return or input.KeyCode == Enum.KeyCode.KeypadEnter then
+		if input.KeyCode == Enum.KeyCode.Space or input.KeyCode == Enum.KeyCode.Return or input.KeyCode == Enum.KeyCode.KeypadEnter
+			or input.KeyCode == Enum.KeyCode.ButtonA then
 			self:Skip()
 		end
 	end)
@@ -672,7 +674,7 @@ function Intro:Play(onDone)
 	self.OnDone = onDone
 	self.Skipped = false
 
-	self.SkipHint.Text = Common.Pick("Press Space or Enter to skip", "Tap anywhere to skip")
+	self.SkipHint.Text = Common.Pick("Press Space or Enter to skip", "Tap anywhere to skip", "Press A to skip")
 	self.Fade.BackgroundTransparency = 0
 	self.Caption.TextTransparency = 1
 	self.Title.TextTransparency = 1
@@ -710,7 +712,7 @@ function Intro:Play(onDone)
 			-- Pulso de camara de mano: muy suave; el trueno la sacude un instante
 			local sway = Vector3.new(math.sin(t * 0.9) * 0.05, math.cos(t * 0.7) * 0.04, math.sin(t * 0.6) * 0.03)
 			local bump = 0
-			if self.Shake then
+			if self.Shake and not GuiService.ReducedMotionEnabled then
 				bump = math.max(0, 1 - (t - self.Shake) / 0.5)
 			end
 			sway += Vector3.new(math.sin(t * 61) * 0.06 * bump, math.cos(t * 53) * 0.05 * bump, 0)

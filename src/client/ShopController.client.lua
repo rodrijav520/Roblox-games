@@ -12,6 +12,7 @@ local ProximityPromptService = game:GetService("ProximityPromptService")
 local RunService = game:GetService("RunService")
 local TweenService = game:GetService("TweenService")
 local GuiService = game:GetService("GuiService")
+local MarketplaceService = game:GetService("MarketplaceService")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared:WaitForChild("Config"))
@@ -124,6 +125,9 @@ end
 
 local shopButton = menuButton("SHOP", 1)
 local dailyButton = menuButton("DAILY", 2)
+local inviteButton = menuButton("INVITE", 4)
+inviteButton.Visible = false
+Common.BindInvite(inviteButton)
 local boostButton = Common.button(menu, "Get 2x Coins", Color3.fromRGB(150, 112, 30), {Size = UDim2.new(0, 124, 0, 46), TextSize = 16, LayoutOrder = 3})
 Common.fit(boostButton, 12, 16)
 stroke(boostButton, GOLD, 2, 0.1)
@@ -184,7 +188,34 @@ end
 ---------------------------------------------------------------------
 local updatePerks -- se arma mas abajo
 
+-- El precio que ve cada quien sale de su propia cuenta: Roblox puede cobrar distinto segun el pais
+local myPrices = {}
+task.spawn(function()
+	for _, e in ipairs(Config.Shop.Robux) do
+		local id = (if e.Kind == "Pass" then Config.Monetization.Passes else Config.Monetization.Products)[e.Key] or 0
+		if id > 0 then
+			local ok, info = pcall(MarketplaceService.GetProductInfoAsync, MarketplaceService, id,
+				if e.Kind == "Pass" then Enum.InfoType.GamePass else Enum.InfoType.Product)
+			if ok and tonumber(info.PriceInRobux) then
+				myPrices[e.Key] = tonumber(info.PriceInRobux)
+			elseif not ok then
+				warn("[ShopController] precio de " .. e.Key .. ": " .. tostring(info))
+			end
+		end
+	end
+	if data then
+		for key, price in pairs(myPrices) do
+			data.Prices[key] = price
+		end
+		shop:Update(data)
+	end
+end)
+
 Remotes:WaitForChild("ShopData").OnClientEvent:Connect(function(d)
+	d.Prices = d.Prices or {}
+	for key, price in pairs(myPrices) do
+		d.Prices[key] = price
+	end
 	data = d
 	dataAt = os.clock()
 	shop:Update(d)
@@ -194,7 +225,8 @@ Remotes:WaitForChild("ShopData").OnClientEvent:Connect(function(d)
 		updatePerks()
 	end
 	-- La recompensa diaria se abre sola al entrar al lobby si hay una disponible
-	if not autoOpened and d.DailyAvailable and d.CanTransact and shopAllowed() and phase() ~= "Night" then
+	-- (en la primera visita no: primero que conozca el juego)
+	if not autoOpened and player:GetAttribute("TutorialDone") and d.DailyAvailable and d.CanTransact and shopAllowed() and phase() ~= "Night" then
 		autoOpened = true
 		task.delay(2.5, function()
 			if shopAllowed() and not shop:IsOpen() and data and data.DailyAvailable then
@@ -591,9 +623,9 @@ UserInputService.InputBegan:Connect(function(input, processed)
 	if processed or not inNight() or inCinematic() then
 		return
 	end
-	if input.KeyCode == Enum.KeyCode.C and tray.Camera then
+	if (input.KeyCode == Enum.KeyCode.C or input.KeyCode == Enum.KeyCode.DPadUp) and tray.Camera then
 		usePerk("Camera")
-	elseif input.KeyCode == Enum.KeyCode.V and tray.Lens then
+	elseif (input.KeyCode == Enum.KeyCode.V or input.KeyCode == Enum.KeyCode.DPadDown) and tray.Lens then
 		usePerk("Magnifier")
 	end
 end)

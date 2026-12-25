@@ -1503,7 +1503,7 @@ else
 	-- Repisas de alambre con bebidas de colores (los nombres Bottle/Can los usa la anomalia de las bebidas)
 	local stockModel = model(store, "FridgeStock")
 	local function bottle(pos, h, d, body, label, capColor)
-		standing(stockModel, "Bottle", h * 0.86, d, CFrame.new(pos + Vector3.new(0, h * 0.43, 0)), body, {Material = Enum.Material.Glass, Transparency = 0.2})
+		standing(stockModel, "Bottle", h * 0.86, d, CFrame.new(pos + Vector3.new(0, h * 0.43, 0)), body, {Material = Enum.Material.SmoothPlastic, Reflectance = 0.08})
 		standing(stockModel, "Label", h * 0.3, d + 0.02, CFrame.new(pos + Vector3.new(0, h * 0.34, 0)), label)
 		standing(stockModel, "Cap", h * 0.07, d * 0.46, CFrame.new(pos + Vector3.new(0, h * 0.96, 0)), capColor)
 	end
@@ -3834,10 +3834,10 @@ for i, pos in ipairs({Vector3.new(-30, 0, -46), Vector3.new(15, 0, -45), Vector3
 end
 
 -- Llovizna: solo sobre la calle (nunca sobre la tienda, porque las particulas atraviesan el techo)
-local rainArea = deco(street, "RainArea", Vector3.new(160, 1, 58), Vector3.new(0, 38, -38), Color3.new(1, 1, 1), {Transparency = 1, CastShadow = false})
+local rainArea = deco(street, "RainArea", Vector3.new(100, 1, 52), Vector3.new(0, 38, -38), Color3.new(1, 1, 1), {Transparency = 1, CastShadow = false})
 local rain = Instance.new("ParticleEmitter")
 rain.Name = "Drizzle"
-rain.Rate = 650
+rain.Rate = 400 -- lo mas que da el motor por emisor
 rain.Lifetime = NumberRange.new(0.7, 0.9)
 rain.Speed = NumberRange.new(55, 65)
 rain.EmissionDirection = Enum.NormalId.Bottom

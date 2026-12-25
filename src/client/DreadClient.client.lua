@@ -18,6 +18,7 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared:WaitForChild("Config"))
 local Sounds = require(Shared:WaitForChild("Sounds"))
 local Voice = require(Shared:WaitForChild("Voice"))
+local GuiService = game:GetService("GuiService")
 local Common = require(script.Parent:WaitForChild("UI"):WaitForChild("Common"))
 local Remotes = ReplicatedStorage:WaitForChild("Remotes")
 local holdEvent = Remotes:WaitForChild("DoorHold", 30)
@@ -334,6 +335,7 @@ RunService:BindToRenderStep("DreadCamera", Enum.RenderPriority.Camera.Value + 3,
 		if hits ~= s.Hits then
 			s.Hits = hits
 			shake = 1
+			Common.Rumble("GameplayCollision")
 		end
 		goalFov = 52 + s.Hold * 6
 		if s.Mode == "Push" then
@@ -380,8 +382,11 @@ RunService:BindToRenderStep("DreadCamera", Enum.RenderPriority.Camera.Value + 3,
 		local w = math.clamp(e / 0.18, 0, 1) * math.clamp((look.Until - os.clock()) / 0.25, 0, 1) * look.Strength
 		local to = look.Pos - cam.CFrame.Position
 		if to.Magnitude > 1 then
-			cam.CFrame = cam.CFrame:Lerp(CFrame.lookAt(cam.CFrame.Position, look.Pos), 1 - math.exp(-dt * 11 * w))
-			goalFov = math.min(goalFov, BASE_FOV - 24 * w)
+			-- Con "Reducir movimiento" la vista no se gira sola ni se acerca de golpe
+			if not GuiService.ReducedMotionEnabled then
+				cam.CFrame = cam.CFrame:Lerp(CFrame.lookAt(cam.CFrame.Position, look.Pos), 1 - math.exp(-dt * 11 * w))
+				goalFov = math.min(goalFov, BASE_FOV - 24 * w)
+			end
 		end
 	elseif look and os.clock() >= look.Until then
 		look = nil
@@ -418,7 +423,7 @@ RunService:BindToRenderStep("DreadCamera", Enum.RenderPriority.Camera.Value + 3,
 	if cam.CameraType == Enum.CameraType.Custom or cutState then
 		cam.FieldOfView = math.clamp(fov, 40, 86)
 	end
-	if shake > 0.01 and cam.CameraType == Enum.CameraType.Custom then
+	if shake > 0.01 and not GuiService.ReducedMotionEnabled and cam.CameraType == Enum.CameraType.Custom then
 		-- Solo desplaza (no gira): los giros se le sumarian a la camara de Roblox
 		local t = os.clock() * 28
 		cam.CFrame *= CFrame.new(math.noise(t, 0.1) * 0.34 * shake, math.noise(0.7, t) * 0.34 * shake, 0)
