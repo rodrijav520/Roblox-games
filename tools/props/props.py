@@ -1,5 +1,5 @@
 # Muebles de la tienda modelados por codigo. Uno por corrida:
-#   blender -b -P tools/props/props.py -- Phone|ATM|IceFreezer|FuseBox|DrinksFridge [preview]
+#   blender -b -P tools/props/props.py -- Phone|ATM|IceFreezer|FuseBox|DrinksFridge|Broom|TrashCan [preview]
 # preview: solo renders de la forma (sin hornear ni exportar).
 # Sin preview: hornea el color en una lamina, exporta docs/modelos/props/<Nombre>.glb/.png/.json
 # y saca renders del GLB ya exportado en tools/props/out/.
@@ -905,6 +905,178 @@ def DrinksFridge(a):
     cyl("Juice", orange, (0, -0.105, 0.75), 0.062, 0.06, "Z", 10, bev=0.01)
 
 
+# ---------------------------------------------------------------- Broom (recargada: la punta del palo toca la pared en y = 0)
+def Broom(a):
+    rng = random.Random(7)
+    wood = mat("wood", (150, 104, 58), var=0.24, wear=0.8, wearc=(206, 170, 118), scratch=0.6, dirt=0.35)
+    grip = mat("grip", (122, 24, 22), var=0.18, wear=0.9, wearc=(168, 128, 84), scratch=0.4)
+    wire = mat("wire", (120, 122, 126), var=0.2, rust=0.7, metal=1, rough=0.35)
+    twine = mat("twine", (134, 26, 22), var=0.2, dirt=0.4)
+    straw = [mat("straw%d" % i, c, var=0.3, dirt=0.6, floor=0.75) for i, c in enumerate(((186, 148, 74), (160, 120, 56), (206, 172, 96)))]
+    lean = R(9)
+    H = 6.7
+
+    def at(x, y, z):  # de la escoba parada a la recargada
+        yy = y * math.cos(lean) + z * math.sin(lean)
+        return Vector((x, yy - (H * math.sin(lean) + 0.1), z * math.cos(lean) - y * math.sin(lean) + 0.03))
+
+    # palo con leves ondas, mango pintado y argolla
+    path = [at(0.012 * math.sin(z * 2.1), 0.012 * math.cos(z * 1.7), z) for z in [1.75 + i * (H - 1.75) / 9 for i in range(10)]]
+    tube("Body", wood, path, [0.1] * 9 + [0.09], 10)
+    tube("Body", grip, [at(0, 0, 5.5), at(0, 0, H - 0.05), at(0, 0, H)], [0.115, 0.115, 0.07], 10)
+    ring = [at(0.13 * math.sin(2 * math.pi * k / 10), 0, H + 0.1 + 0.13 * math.cos(2 * math.pi * k / 10)) for k in range(11)]
+    tube("Body", twine, ring, 0.022, 5)
+    # cuello amarrado con alambre
+    neck = [(0.13, 2.3), (0.21, 2.12), (0.27, 1.95), (0.36, 1.75)]
+    tube("Body", straw[1], [at(0, 0, z) for _, z in neck], [r for r, _ in neck], 14, flat=0.7)
+    for k in range(7):
+        z = 2.24 - k * 0.058
+        r = 0.165 + k * 0.022
+        tube("Body", wire, [at(r * math.cos(t), r * 0.74 * math.sin(t), z) for t in [2 * math.pi * j / 14 for j in range(15)]], 0.026, 4, caps=False)
+
+    # paja: abanico aplastado, mas ancho abajo y con la punta gastada en diagonal
+    def half(z):
+        t = max(0.0, (1.85 - z) / 1.85)
+        return 0.3 + 0.72 * t ** 0.8
+    core = []
+    for z in (1.85, 1.4, 0.9, 0.35):
+        core.append((half(z) * 0.94, 0.2 + 0.05 * (1.85 - z), z))
+    n = 20
+    verts, faces = [], []
+    for w, d, z in core:
+        for k in range(n):
+            t = 2 * math.pi * k / n
+            verts.append(at(w * math.cos(t), d * math.sin(t), z))
+    for i in range(len(core) - 1):
+        for k in range(n):
+            j = (k + 1) % n
+            faces.append((i * n + k, (i + 1) * n + k, (i + 1) * n + j, i * n + j))
+    faces.append(tuple(range((len(core) - 1) * n, len(core) * n)))
+    obj("Body", verts, faces, straw[1])
+    for i in range(150):
+        t = 2 * math.pi * (i + rng.random() * 0.8) / 150
+        c, q = math.cos(t), math.sin(t)
+        layer = 1.0 if i % 3 else 0.55
+        z0, z1 = 1.82 + rng.random() * 0.1, 0.02 + rng.random() * 0.16 + 0.12 * (c + 1) / 2
+        pts = []
+        for f in (0, 0.33, 0.68, 1):
+            z = z0 + (z1 - z0) * f
+            j = f * 0.05
+            pts.append(at(half(z) * c * layer * 1.0 + rng.uniform(-j, j), (0.21 + 0.07 * (1.85 - z)) * q * (1 if layer == 1 else 0.6) + rng.uniform(-j, j), z))
+        tube("Body", straw[i % 3], pts, [0.04, 0.046, 0.042, 0.02], 3, caps=False)
+    # costuras rojas
+    for z in (1.42, 1.18, 0.94):
+        w, d = half(z) * 1.03, 0.235 + 0.07 * (1.85 - z)
+        tube("Body", twine, [at(w * math.cos(t), d * math.sin(t), z + 0.012 * math.sin(t * 12)) for t in [2 * math.pi * j / 28 for j in range(29)]], 0.03, 4, caps=False)
+
+
+# ---------------------------------------------------------------- TrashCan
+def crumple(m, loc, r, seed, sub=2, squash=(1, 1, 1)):
+    bm = bmesh.new()
+    bmesh.ops.create_icosphere(bm, subdivisions=sub, radius=r)
+    for v in bm.verts:
+        k = 1 + 0.42 * noise.noise(v.co * (2.6 / r) * 0.5 + Vector((seed, seed * 2, 0)))
+        v.co = Vector((v.co.x * k * squash[0], v.co.y * k * squash[1], v.co.z * k * squash[2])) + Vector(loc)
+    o = from_bm("Body", bm, m)
+    for p in o.data.polygons:
+        p.use_smooth = False
+    return o
+
+
+def art_trash():
+    return {"cup": art("trash_cup", 256, 128, (236, 232, 222), [("rect", 128, 64, 256, 52, (150, 40, 30)), ("text", 64, 64, 30, "COFFEE", (245, 238, 220), "bold", 110),
+                       ("text", 192, 64, 30, "COFFEE", (245, 238, 220), "bold", 110)]),
+            "bag": art("trash_bag", 256, 256, (196, 118, 24), [("rect", 128, 200, 256, 40, (120, 30, 22)), ("text", 128, 128, 84, "CHIPS", (250, 236, 196), "tall", 220),
+                       ("rect", 128, 52, 256, 22, (120, 30, 22))])}
+
+
+def TrashCan(a):
+    metal = mat("metal", (62, 78, 70), var=0.09, wear=0.9, wearc=(150, 150, 142), scratch=0.55, rust=0.7, floor=0.7, rough=0.45)
+    rim = mat("rim", (120, 124, 124), var=0.2, wear=0.4, wearc=(200, 200, 196), rust=0.6, metal=1, rough=0.35)
+    plastic = mat("plastic", (24, 25, 29), var=0.03, wear=0.3, wearc=(74, 78, 86), dirt=0.3, rough=0.25)
+    paper = mat("paper", (214, 208, 192), var=0.22, dirt=0.75)
+    kraft = mat("kraft", (150, 112, 70), var=0.22, dirt=0.7)
+    red = mat("red", (168, 34, 30), var=0.12, wear=0.8, wearc=(196, 196, 196), scratch=0.5, metal=1, rough=0.3)
+    white = mat("white", (226, 226, 220), var=0.1, dirt=0.4)
+    cup = mat("cup", image=a["cup"], var=0.1, dirt=0.35)
+    chips = mat("chips", image=a["bag"], var=0.08, dirt=0.45)
+    # cuerpo acanalado, mas angosto abajo
+    n, H = 56, 2.55
+    rings = [(0.80, 0.0), (0.84, 0.07), (0.80, 0.14), (0.90, 1.0), (0.985, 1.95), (1.0, 2.2), (1.03, 2.28), (1.03, H)]
+    verts, faces = [], []
+    for i, (r, z) in enumerate(rings):
+        ribbed = 2 <= i <= 4
+        for k in range(n):
+            t = 2 * math.pi * k / n
+            q = r - (0.05 if ribbed and k % 4 in (0, 1) else 0)
+            verts.append(Vector((q * math.cos(t), q * math.sin(t), z)))
+    for i in range(len(rings) - 1):
+        for k in range(n):
+            j = (k + 1) % n
+            faces.append((i * n + k, i * n + j, (i + 1) * n + j, (i + 1) * n + k))
+    faces.append(tuple(reversed(range(n))))
+    obj("Body", verts, faces, metal)
+    for z, r in ((2.24, 1.03), (0.07, 0.85)):
+        tube("Body", rim, [Vector((r * math.cos(t), r * math.sin(t), z)) for t in [2 * math.pi * j / 28 for j in range(29)]], 0.035, 5, caps=False)
+    # asas
+    for sx in (-1, 1):
+        tube("Body", rim, spline([(sx * 0.97, -0.26, 1.78), (sx * 1.13, -0.22, 1.74), (sx * 1.16, 0, 1.72), (sx * 1.13, 0.22, 1.74), (sx * 0.97, 0.26, 1.78)], 3), 0.04, 6)
+    # bolsa negra doblada sobre el borde, con pliegues
+    m = 60
+    prof = [(1.075, 1.92, 0.05), (1.10, 2.2, 0.035), (1.085, 2.52, 0.02), (1.03, 2.62, 0.012), (0.96, 2.56, 0.02), (0.90, 2.3, 0.05), (0.80, 2.12, 0.06)]
+    verts, faces = [], []
+    for i, (r, z, w) in enumerate(prof):
+        for k in range(m):
+            t = 2 * math.pi * k / m
+            d = Vector((math.cos(t), math.sin(t), 0))
+            fold = noise.noise(Vector((d.x * 7, d.y * 7, i * 0.25))) * 1.5 + math.sin(t * 17 + i * 0.3) * 0.35
+            zz = z + (0.16 * noise.noise(Vector((d.x * 2.4, d.y * 2.4, 5))) if i == 0 else 0)
+            verts.append(d * (r + w * fold) + Vector((0, 0, zz)))
+    for i in range(len(prof) - 1):
+        for k in range(m):
+            j = (k + 1) % m
+            faces.append((i * m + k, i * m + j, (i + 1) * m + j, (i + 1) * m + k))
+    faces.append(tuple(range((len(prof) - 1) * m, len(prof) * m)))
+    o = obj("Body", verts, faces, plastic)
+    # basura que rebalsa
+    crumple(paper, (-0.38, -0.34, 2.56), 0.33, 1.3)
+    crumple(kraft, (0.12, 0.42, 2.5), 0.42, 4.1, squash=(1.1, 0.8, 0.9))
+    crumple(paper, (0.5, 0.1, 2.52), 0.27, 7.7)
+    crumple(plastic, (-0.45, 0.35, 2.42), 0.4, 9.2, squash=(1, 1, 0.8))
+    crumple(kraft, (0.15, -0.5, 2.42), 0.3, 12.0, squash=(1.2, 0.8, 0.8))
+
+    def place(start, M):
+        for _, o in PARTS[start:]:
+            o.data.transform(M)
+    k = len(PARTS)  # vaso de cafe
+    lathe("Body", [(0.15, 0, cup, 0, 1), (0.21, 0.62, white, 0, 1), (0.235, 0.63, white, 0, 1), (0.235, 0.7, white, 0, 1), (0.17, 0.74, white, 0, 1), (0.0, 0.74, white, 0, 1)], 16)
+    place(k, Matrix.Translation((0.2, -0.24, 2.46)) @ Matrix.Rotation(R(26), 4, "X") @ Matrix.Rotation(R(20), 4, "Y"))
+    k = len(PARTS)  # lata aplastada
+    lathe("Body", [(0.0, 0, white, 0, 1), (0.13, 0, white, 0, 1), (0.155, 0.05, red, 0, 1), (0.10, 0.2, red, 0, 1), (0.15, 0.34, red, 0, 1), (0.155, 0.42, white, 0, 1), (0.12, 0.46, white, 0, 1), (0.0, 0.45, white, 0, 1)], 14)
+    place(k, Matrix.Translation((-0.1, 0.05, 2.72)) @ Matrix.Rotation(R(74), 4, "Y") @ Matrix.Rotation(R(30), 4, "X"))
+    # bolsa de frituras: dos caras infladas
+    k = len(PARTS)
+    g = 7
+    for side in (-1, 1):
+        vs, fs, us = [], [], []
+        for i in range(g):
+            for j in range(g):
+                u, v = i / (g - 1), j / (g - 1)
+                puff = (math.sin(math.pi * u) * math.sin(math.pi * v)) ** 0.6 * 0.13
+                w = 0.04 * noise.noise(Vector((u * 5, v * 5, side)))
+                vs.append(Vector(((u - 0.5) * 0.62, side * (puff + 0.004) + w, (v - 0.5) * 0.8)))
+        for i in range(g - 1):
+            for j in range(g - 1):
+                q = (i * g + j, (i + 1) * g + j, (i + 1) * g + j + 1, i * g + j + 1)
+                uv = [(x // g / (g - 1), x % g / (g - 1)) for x in q]
+                if side == 1:
+                    q, uv = tuple(reversed(q)), [(1 - x, y) for x, y in reversed(uv)]
+                fs.append(q)
+                us.append(uv)
+        obj("Body", vs, fs, chips, us)
+    place(k, Matrix.Translation((-0.62, -0.02, 2.78)) @ Matrix.Rotation(R(-38), 4, "Y") @ Matrix.Rotation(R(-18), 4, "X"))
+
+
 def fix_label_uv():
     """Las etiquetas de dos anillos (un bisel y el cuerpo) usan v de 0 a 1 segun la altura real."""
     groups = {}
@@ -922,7 +1094,8 @@ def fix_label_uv():
                 uv.y = (o.data.vertices[loop.vertex_index].co.z - lo) / (hi - lo)
 
 
-PROPS = {"Phone": (art_phone, Phone, 1024, 6000), "ATM": (art_atm, ATM, 1024, 6000),
+PROPS = {"Broom": (dict, Broom, 1024, 7000), "TrashCan": (art_trash, TrashCan, 1024, 6000),
+         "Phone": (art_phone, Phone, 1024, 6000), "ATM": (art_atm, ATM, 1024, 6000),
          "IceFreezer": (art_ice, IceFreezer, 1024, 6000), "FuseBox": (art_fuse, FuseBox, 1024, 6000),
          "DrinksFridge": (art_drinks, DrinksFridge, 512, 900)}
 ORDER = ["Body", "Door", "Lever", "Lamp", "Receiver", "Cord", "Bottle", "Can", "Water", "Juice"]

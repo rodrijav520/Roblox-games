@@ -2,7 +2,7 @@
 
 ## Ronda 12 (muebles modelados por código, pendientes de importar)
 
-Salen de `tools/props/props.py` (Blender sin ventana: `blender -b -P tools/props/props.py -- Phone|ATM|IceFreezer|FuseBox|DrinksFridge [preview]`). Cada uno deja en `docs/modelos/props/` el GLB, su lámina y un JSON con las medidas en ejes de Roblox.
+Salen de `tools/props/props.py` (Blender sin ventana: `blender -b -P tools/props/props.py -- Phone|ATM|IceFreezer|FuseBox|DrinksFridge|Broom|TrashCan [preview]`). Cada uno deja en `docs/modelos/props/` el GLB, su lámina y un JSON con las medidas en ejes de Roblox.
 
 Para usarlos: importar cada GLB con el 3D Importer de Studio, meter el `Model` en `ReplicatedStorage.Assets.Shop12.<Nombre>` sin cambiar los nombres de las piezas y volver a correr `BuildMap.lua`. El frente debe mirar a -Z; si llega girado, poner el atributo `Turn` (grados) en el modelo. El mapa los escala solo. Si falta un modelo queda el mueble anterior.
 
@@ -12,6 +12,8 @@ Para usarlos: importar cada GLB con el 3D Importer de Studio, meter el `Model` e
 | `ATM` | `Body` | 1,610 | 1024 | `Decor.ATM` |
 | `IceFreezer` | `Body`, `Door` | 2,430 | 1024 | `Decor.Freezer` (pasa a ser nevera vertical de hielo) |
 | `FuseBox` | `Body`, `Door`, `Lever`, `Lamp` | 3,216 | 1024 | `Store.FuseBox` |
+| `Broom` | `Body` | 4,760 | 1024 | La escoba (ronda 14, asset 74310477822758) |
+| `TrashCan` | `Body` | 3,380 | 1024 | El bote de basura (ronda 14, asset 72265852073325) |
 | `DrinksFridge` | `Bottle`, `Can`, `Water`, `Juice` | 182 a 716 cada una | 512 | Las bebidas de cilindros del refri |
 
 ## Ronda 11
@@ -87,7 +89,7 @@ Los de cube3D no sirven: cargan el modelo con un script y quedan vacíos al limp
 | Register | 3559550517 | 1 |
 | Phone | 8947489471 | 22 |
 | Radio | 9079050628 | 35 |
-| Broom | 1588077468 | 1 |
+| Broom (ya no se usa) | 1588077468 | 1 |
 | LuckyCat | 14577176487 | 7 |
 | GumballMachine | 10583241801 | 222 |
 | Candle | 2301545900 | 4 |

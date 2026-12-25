@@ -1100,6 +1100,9 @@ local shop12 = {
 		ATM = {Center = Vector3.new(0, 3, -0.035), Size = Vector3.new(2.7, 6, 2.231)},
 		IceFreezer = {Center = Vector3.new(0, 3.5, 0.019), Size = Vector3.new(3.4, 7, 2.841)},
 		FuseBox = {Center = Vector3.new(0.046, 0.15, -1.167), Size = Vector3.new(2.492, 3.4, 2.334)},
+		-- Escoba recargada: su origen es la pared, a ras del piso
+		Broom = {Center = Vector3.new(0.023, 3.461, -0.751), Size = Vector3.new(2.052, 6.867, 1.502)},
+		TrashCan = {Center = Vector3.new(0, 1.636, 0.008), Size = Vector3.new(2.396, 3.272, 2.24)},
 	},
 	-- Alto de cada bebida de DrinksFridge
 	Height = {Bottle = 1.2, Can = 0.62, Water = 1.12, Juice = 0.86},
@@ -1719,7 +1722,7 @@ end
 do
 	local snap = snapshot({store})
 	-- Escoba recargada en la pared del frente, detras del mostrador (no tapa letreros ni la pizarra)
-	if not assetProp(store, "Broom", "Broom", Vector3.new(1.2, 5.6, 1.2), facing(Vector3.new(-6.2, 0, -6.9), INSIDE)) then
+	if not shop12.place(store, "Broom", "Broom", facing(Vector3.new(-5.4, 0, -7.46), INSIDE)) then
 		local broom = model(store, "Broom")
 		local stick = rod(broom, "Stick", Vector3.new(-6.0, 0.95, -6.85), Vector3.new(-6.35, 5.6, -7.38), 0.14, Color3.fromRGB(150, 115, 70), {Material = Enum.Material.Wood})
 		stick.CanQuery = true
@@ -1830,7 +1833,7 @@ local clutter = folder(store, "Clutter")
 do
 	local snap = snapshot({clutter})
 	-- Bote de basura con bolsa y papeles, junto al mostrador
-	if not assetProp(clutter, "TrashCan", "TrashCan", Vector3.new(1.1, 1.6, 1.1), facing(Vector3.new(5.55, 0, -6.95), INSIDE), true) then
+	if not shop12.place(clutter, "TrashCan", "TrashCan", facing(Vector3.new(4.95, 0, -6.28), INSIDE), true) then
 		local bin = model(clutter, "TrashCan")
 		local b = propCyl(bin, "Bin", 1.45, 1.0, CFrame.new(5.55, 0.725, -6.95), Color3.fromRGB(50, 58, 52), {CanCollide = true})
 		bin.PrimaryPart = b
