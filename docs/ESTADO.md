@@ -2,6 +2,29 @@
 
 Última actualización: 25 de diciembre de 2026. Se actualiza al cerrar cada turno (reglas en `CLAUDE.md`).
 
+## Ronda 15 (25 dic 2026), en curso, SIN publicar
+
+**Hecho y en el repo**
+- Modelos que el jugador no usa pasaron de `ReplicatedStorage.Assets` a `ServerStorage.Assets` (quedan `Shop11` y `Creatures`): de 3185 a 215 objetos descargados.
+- Chalecos `VestGreen` y `VestNavy` con textura de 1024 en vez de 4096 (cambio hecho en Studio; id viejo en el atributo `Antes_TextureID`).
+- Mando, vibración, accesibilidad, mezcla de sonido por grupos, métricas (`Metrics.lua`), insignias (`Badges.lua`), precio leído por el cliente, botón INVITE.
+- Cuello de los vecinos: ya mueven la cabeza con las articulaciones nuevas.
+- Ventanilla: barrotes delgados y hueco central, para que se vea la cara.
+- Miniaturas e ícono nuevos en `docs/miniaturas/r15` (hechos con IA a partir de fotos del juego). No están subidos.
+- Insignias dibujadas en `docs/insignias`. No existen aún en Roblox: `Config.Badges` está en 0.
+
+**Pendiente**
+- REVISAR PRIMERO: en dos grabaciones la tienda se vio casi negra desde las 10:10 PM hasta cerca de las 10:20, con las lámparas dibujadas encendidas. No se sabe si es un apagón normal o un error de iluminación.
+- Con niebla, la ventanilla se ve lavada y rosada. La luz de la linterna se ve como un cono plano de borde duro.
+- Video de la página (16:9, juego real, sin voz ni texto promocional): hay tomas de prueba, ninguna sirve.
+- Crear las 5 insignias y poner sus ids en `Config.Badges`.
+- Sin probar: mando real, vibración, precio en el cliente, insignias, movimiento reducido, compras, 2 a 4 jugadores, celular real y si el monstruo dobla bien los barrotes nuevos.
+- Falta el revisor `checker` sobre esta ronda.
+- Subir miniaturas e ícono, y publicar: solo si lo piden.
+
+**Qué gustó y qué no**
+- El video vertical `docs/clips/cerca-vertical.mp4` no gustó. No rehacerlo por ahora.
+
 ## En qué quedamos
 
 **Ronda 14 publicada** (25 de diciembre, versión 117). Respaldo: versión 108 (rondas 12 y 13). Sigue siendo para jugadores de 16 años o más.

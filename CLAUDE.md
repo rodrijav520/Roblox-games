@@ -63,7 +63,7 @@ Terror cooperativo para 1 a 4 jugadores. Turno de noche (10 PM a 5 AM) en una ti
 
 ## Studio
 
-- El repo manda en scripts y en el generador del mapa (`map/BuildMap.lua`). El place manda en los modelos (`ReplicatedStorage.Assets`), documentados en `docs/ASSETS.md`.
+- El repo manda en scripts y en el generador del mapa (`map/BuildMap.lua`). El place manda en los modelos (`ServerStorage.Assets`; en `ReplicatedStorage.Assets` solo lo que usa el cliente: `Shop11` y `Creatures`), documentados en `docs/ASSETS.md`.
 - Volver a correr `BuildMap.lua` borra y rehace `Workspace.Store` y `Workspace.Street`. Lo que se mueva a mano ahí se pierde: hay que llevarlo al script.
 - El lobby lo arma `LobbyService` al arrancar el servidor; en modo edición no se ve.
 - Cómo sincronizar: README, sección de Studio. Guardar en Studio no publica.
