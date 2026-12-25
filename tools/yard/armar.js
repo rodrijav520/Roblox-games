@@ -1,4 +1,4 @@
-// Pasa los modelos importados del patio (workspace.Import_Yard*) a ReplicatedStorage.Assets.Yard, cada pieza en su lugar
+// Pasa los modelos importados del patio (workspace.Import_Yard*) a ServerStorage.Assets.Yard, cada pieza en su lugar
 // del mapa segun docs/modelos/yard/<Grupo>.json. Despues hay que volver a correr map/BuildMap.lua.
 //   node tools/yard/armar.js [YardBin YardWall ...]      (sin nombres: todos los grupos)
 const fs = require("fs");
@@ -8,7 +8,7 @@ const DEST = path.join(__dirname, "..", "..", "docs", "modelos", "yard");
 const groups = process.argv.length > 2 ? process.argv.slice(2) : ["YardGround", "YardWalls", "YardBin", "YardWall", "YardJunk", "YardNeon", "YardKit"];
 
 const LUAU = `
-local Assets = game:GetService("ReplicatedStorage").Assets
+local Assets = game:GetService("ServerStorage").Assets
 local yard = Assets:FindFirstChild("Yard") or Instance.new("Folder")
 yard.Name, yard.Parent = "Yard", Assets
 local info = game:GetService("HttpService"):JSONDecode(JSON).Pieces

@@ -973,7 +973,7 @@ end
 ---------------------------------------------------------------------
 local assetProps = nil
 do
-	local assets = game:GetService("ReplicatedStorage"):FindFirstChild("Assets")
+	local assets = game:GetService("ServerStorage"):FindFirstChild("Assets")
 	assetProps = assets and assets:FindFirstChild("Props")
 end
 
@@ -1108,7 +1108,7 @@ local shop12 = {
 	Height = {Bottle = 1.2, Can = 0.62, Water = 1.12, Juice = 0.86},
 }
 do
-	local assets = game:GetService("ReplicatedStorage"):FindFirstChild("Assets")
+	local assets = game:GetService("ServerStorage"):FindFirstChild("Assets")
 	shop12.Folder = assets and assets:FindFirstChild("Shop12")
 end
 
@@ -2956,7 +2956,7 @@ local products = folder(store, "Products")
 local priceTags = folder(store, "PriceTags")
 local assetProducts = nil
 do
-	local assets = game:GetService("ReplicatedStorage"):FindFirstChild("Assets")
+	local assets = game:GetService("ServerStorage"):FindFirstChild("Assets")
 	assetProducts = assets and assets:FindFirstChild("Products")
 end
 
@@ -3362,7 +3362,7 @@ end
 -- fundidas, banqueta con juntas, poste, buzon, hidrante, bote de basura, auto viejo y los edificios de los lados.
 -- Todo es adorno (no choca). El letrero "Sign" vive en Store y "OpenSign" en Street: otros scripts los parpadean.
 ---------------------------------------------------------------------
-local assetRoot = game:GetService("ReplicatedStorage"):FindFirstChild("Assets")
+local assetRoot = game:GetService("ServerStorage"):FindFirstChild("Assets")
 -- Modelo real de la Creator Store (Assets.Lobby o Assets.Props) puesto en el suelo y escalado a una altura; nil si no hay
 local function streetAsset(name, parent, cf, height)
 	if BROKEN[name] then
@@ -4087,7 +4087,7 @@ zone(yard, "Zone", Vector3.new(X1 - X0, H, Z1 - Z0), Vector3.new((X0 + X1) / 2, 
 -- Modelos propios (ReplicatedStorage.Assets.Yard): se hacen con tools/yard/ (surfaces.py y yard.py) y se arman con
 -- tools/yard/armar.js. Cada pieza ya trae su lugar exacto en el mapa. Aqui solo se clonan y se ponen los choques.
 ---------------------------------------------------------------------
-local yardAssets = game:GetService("ReplicatedStorage"):FindFirstChild("Assets")
+local yardAssets = game:GetService("ServerStorage"):FindFirstChild("Assets")
 yardAssets = yardAssets and yardAssets:FindFirstChild("Yard")
 if not yardAssets then
 	warn("[BuildMap] falta ReplicatedStorage.Assets.Yard: el patio queda sin piso ni muebles a la vista (ver docs/ASSETS.md)")

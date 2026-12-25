@@ -97,7 +97,7 @@ end
 
 -- Modelo de Assets.Yard (tools/yard) para lo que se lleva en las manos. nil si falta: se arma con piezas
 local function carried(parent, name, cf)
-	local assets = ReplicatedStorage:FindFirstChild("Assets")
+	local assets = game:GetService("ServerStorage"):FindFirstChild("Assets")
 	local template = assets and assets:FindFirstChild("Yard") and assets.Yard:FindFirstChild(name)
 	if not template then
 		return nil

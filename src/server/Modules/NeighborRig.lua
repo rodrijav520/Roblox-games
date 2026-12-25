@@ -588,7 +588,7 @@ local function wearTexture(part, kind, color)
 	if old then
 		old:Destroy()
 	end
-	local assets = ReplicatedStorage:FindFirstChild("Assets")
+	local assets = game:GetService("ServerStorage"):FindFirstChild("Assets")
 	local folder = assets and assets:FindFirstChild("Cloth")
 	local source = folder and folder:FindFirstChild(kind)
 	if not source then
@@ -650,7 +650,7 @@ local function attachPet(model, kind)
 	local height = model:GetAttribute("RootHeight") or 3
 	local parts, placement, seg = CharacterBuilder.CreatePet(kind)
 	-- Animales con forma y pelo de verdad (Assets.PetsReal: miran a -Z, patas en y = 0). Sin ellos quedan los de piezas.
-	local assets = ReplicatedStorage:FindFirstChild("Assets")
+	local assets = game:GetService("ServerStorage"):FindFirstChild("Assets")
 	local folder = assets and assets:FindFirstChild("PetsReal")
 	local real = folder and folder:FindFirstChild(kind)
 	if real then

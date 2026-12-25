@@ -321,7 +321,7 @@ local function moveLid(lid, degrees, seconds)
 end
 
 local function throwBag(from, to)
-	local source = ReplicatedStorage:FindFirstChild("Assets")
+	local source = game:GetService("ServerStorage"):FindFirstChild("Assets")
 	source = source and source:FindFirstChild("TrashBag", true)
 	local bag = if source and source:IsA("BasePart") then source:Clone() else Instance.new("Part")
 	if not source then

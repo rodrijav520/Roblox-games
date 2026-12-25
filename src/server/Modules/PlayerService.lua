@@ -1331,7 +1331,7 @@ end
 -- avatar y soldadas. Las gorras comparten el modelo "Cap" y se tinen con el color del articulo.
 ---------------------------------------------------------------------
 local function wearModel(name)
-	local assets = ReplicatedStorage:FindFirstChild("Assets")
+	local assets = game:GetService("ServerStorage"):FindFirstChild("Assets")
 	local folder = assets and assets:FindFirstChild("Wear")
 	local source = folder and folder:FindFirstChild(name)
 	if not source then

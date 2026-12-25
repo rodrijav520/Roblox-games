@@ -401,7 +401,7 @@ local function hideVisual(inst)
 end
 
 local function propAsset(name)
-	local assets = ReplicatedStorage:FindFirstChild("Assets")
+	local assets = game:GetService("ServerStorage"):FindFirstChild("Assets")
 	local props = assets and assets:FindFirstChild("Props")
 	return props and props:FindFirstChild(name)
 end

@@ -247,7 +247,7 @@ end
 ---------------------------------------------------------------------
 local function buildPet()
 	-- El cachorro de Assets.PetsReal (pivote a 1 stud del piso, mira a -Z). Si falta, el de piezas.
-	local assets = ReplicatedStorage:FindFirstChild("Assets")
+	local assets = game:GetService("ServerStorage"):FindFirstChild("Assets")
 	local real = assets and assets:FindFirstChild("PetsReal") and assets.PetsReal:FindFirstChild("Puppy")
 	if real then
 		local puppy = real:Clone()
@@ -365,7 +365,7 @@ end
 ---------------------------------------------------------------------
 local warnedPet = {}
 local function buildCompanion(item)
-	local assets = ReplicatedStorage:FindFirstChild("Assets")
+	local assets = game:GetService("ServerStorage"):FindFirstChild("Assets")
 	local folder = assets and assets:FindFirstChild("PetsReal")
 	local source = folder and folder:FindFirstChild(item.Pet)
 	if not source then

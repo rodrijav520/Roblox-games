@@ -195,7 +195,7 @@ end
 -- Assets opcionales: ReplicatedStorage.Assets.Lobby.<Nombre>
 ---------------------------------------------------------------------
 local function assetSource(name)
-	local assets = ReplicatedStorage:FindFirstChild("Assets")
+	local assets = game:GetService("ServerStorage"):FindFirstChild("Assets")
 	local folder = assets and assets:FindFirstChild("Lobby")
 	local src = folder and folder:FindFirstChild(name)
 	if src and (src:IsA("Model") or src:IsA("BasePart")) then
