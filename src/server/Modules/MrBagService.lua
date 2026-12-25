@@ -294,7 +294,7 @@ local function chase(opts, rig, model, actor, startPos, startFace, stopped)
 			local to = dodge.Goal - pos
 			if to.Magnitude < 1.2 or now > dodge.Until then
 				dodge = nil
-				litSince = nil
+				litSince = now
 				lurkUntil = now + 0.35 + math.random() * 0.9
 				nextRush = math.min(nextRush, lurkUntil + 0.3) -- y vuelve embistiendo
 				nav:Reset()
