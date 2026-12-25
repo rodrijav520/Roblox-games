@@ -416,18 +416,15 @@ grille(wear, "CeilingGrille3", Vector3.new(12, H - 0.05, 14.5), 2.6, 2.6)
 do
 -- (El rotulo "Sign", el toldo y la fachada de afuera se arman al final, en el bloque de la calle)
 
--- Reja: barrotes cada 1 stud (nadie cabe entre ellos)
+-- Reja: barrotes con huecos por los que nadie cabe
 -- Cada barrote es UNA pieza alta (MonsterNav dobla los dos del centro moviendo su CFrame) y se apoya en dos soleras fijas.
 local bars = model(store, "Bars")
 local IRON = Color3.fromRGB(42, 41, 42)
-for i = 0, 9 do
-	local at = Vector3.new(-4.5 + i, 4.65, -8.45)
-	local bar = mesh11(bars, "IronBar", "Bar", Vector3.new(0.4, 6.3, 0.4), CFrame.new(at) * CFrame.Angles(0, math.rad(90 * (i % 4)), 0))
-	if bar then
-		bar.CanCollide = true
-		bar.CanQuery = true
-	else
-		part(bars, "Bar", Vector3.new(0.15, 6.3, 0.15), at, METAL, {Material = Enum.Material.CorrodedMetal})
+-- Varilla cuadrada delgada puesta en diamante. El hueco del centro (1.5) deja ver entera la cara de quien compra.
+for _, x in ipairs({0.75, 1.85, 2.95, 4.05}) do
+	for _, side in ipairs({-1, 1}) do
+		local at = Vector3.new(x * side, 4.65, -8.45)
+		part(bars, "Bar", Vector3.new(0.17, 6.3, 0.17), at, Color3.fromRGB(30, 30, 32), {Material = Enum.Material.Metal, CFrame = CFrame.new(at) * CFrame.Angles(0, math.rad(45), 0)})
 	end
 end
 for _, r in ipairs({{"BarTop", 7.72}, {"BarBottom", 1.6}}) do
