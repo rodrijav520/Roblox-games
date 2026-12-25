@@ -347,6 +347,14 @@ task.spawn(function()
 	for _, d in ipairs(if lamp then lamp:GetChildren() else {}) do
 		add(d)
 	end
+	-- La luz del letrero de la fachada no tiene sombra y atravesaba la pared: pintaba de rosa toda la tienda. Adentro casi no llega
+	local sign = store:WaitForChild("Sign", 10)
+	local signGlow = sign and sign:FindFirstChildWhichIsA("Light")
+	if signGlow then
+		table.insert(lampFades, {Light = signGlow, Part = sign, Base = signGlow.Brightness, Written = signGlow.Brightness, Outside = true})
+	else
+		warn("AtmosphereController: Store.Sign sin luz")
+	end
 	while true do
 		local char = player.Character
 		local root = char and char:FindFirstChild("HumanoidRootPart")
@@ -368,6 +376,9 @@ task.spawn(function()
 				local d = e.Part.Position - root.Position
 				k = math.clamp((far - Vector3.new(d.X, 0, d.Z).Magnitude) / (far - near), 0, 1)
 				k = floor + (1 - floor) * k * k * (3 - 2 * k)
+				if e.Outside then
+					k = if root.Position.Z > -8.5 then 0.22 * (1 - mood) else 1
+				end
 			end
 			e.Light.Brightness = e.Base * k
 			e.Written = e.Light.Brightness

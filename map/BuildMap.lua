@@ -2430,7 +2430,7 @@ if fuse then
 		led.Material = Enum.Material.Neon
 		led.CastShadow = false
 		led.CanQuery = false
-		pointLight(led, 9, 0.7, Color3.fromRGB(255, 60, 45))
+		pointLight(led, 5, 0.35, Color3.fromRGB(255, 60, 45))
 	else
 		warn("[BuildMap] a Assets.Shop12.FuseBox le falta la pieza Lamp")
 	end
@@ -2452,7 +2452,7 @@ else
 	-- Lucecita roja (siempre prendida) con su resplandor
 	local led = propPiece(fuse, "Lamp", Vector3.new(0.26, 0.26, 0.12), fuseCF * CFrame.new(-0.55, 1.0, -0.38), Color3.fromRGB(255, 50, 40), {Material = Enum.Material.Neon, CastShadow = false})
 	led.CanQuery = false
-	pointLight(led, 9, 0.7, Color3.fromRGB(255, 60, 45))
+	pointLight(led, 5, 0.35, Color3.fromRGB(255, 60, 45))
 end
 
 -- Sofa viejo contra la pared de la derecha (mira hacia -X)

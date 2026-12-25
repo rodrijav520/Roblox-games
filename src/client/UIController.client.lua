@@ -1297,9 +1297,9 @@ local function setDoorHighlights(on)
 			h.Name = "HideHint"
 			h.Adornee = door
 			h.FillColor = Color3.fromRGB(255, 220, 120)
-			h.FillTransparency = 0.75
+			h.FillTransparency = 0.95 -- solo el borde: rellena parecia un vidrio amarillo flotando
 			h.OutlineColor = Color3.fromRGB(255, 230, 150)
-			h.OutlineTransparency = 0
+			h.OutlineTransparency = 0.35
 			h.DepthMode = Enum.HighlightDepthMode.AlwaysOnTop
 			h.Parent = door
 			table.insert(doorHighlights, h)
