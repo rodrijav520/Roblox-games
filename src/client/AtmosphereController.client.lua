@@ -136,8 +136,66 @@ local mood = 0        -- 0 a 1: cuanto pesa el clima del monstruo
 local moodTint = Color3.new(1, 1, 1)
 local moodSaturation, moodHaze, moodDuck = 0, 1, 1
 
+-- Encima de la persecucion: latido, chillido y temblor que solo se oyen cuando ya lo tienes encima
+local panic, panicLevel = nil, 0
+local function updatePanic(dt, closeness)
+	local goal = if monsterKind then math.clamp((closeness - 0.62) / 0.33, 0, 1) else 0
+	panicLevel += (goal - panicLevel) * math.min(1, dt * (if goal > panicLevel then 4 else 1.2))
+	if goal > 0 and not panic then
+		panic = Sounds.Loop("Panic", nil, {Volume = 0})
+	end
+	if panic then
+		panic.Volume = Sounds.VolumeOf("Panic") * panicLevel
+		if goal == 0 and panicLevel < 0.01 then
+			panic:Destroy()
+			panic = nil
+		end
+	end
+end
+
+-- El patio de noche: un retumbo que no se va y, de vez en cuando, algo que grita lejos. Recien al salir, primero se calla todo.
+local yardSound, yardLevel = nil, 0
+local yardSince, nextFar = nil, 0
+local function updateYard(dt)
+	local char = player.Character
+	local root = char and char:FindFirstChild("HumanoidRootPart")
+	local p = root and root.Position
+	local out = inNight and p ~= nil and p.Z > 21.6 and p.Z < 38 and p.X > -5 and p.X < 34 and p.Y > -2 and p.Y < 14
+	local now = os.clock()
+	if out and not yardSince then
+		yardSince = now
+		nextFar = math.max(nextFar, now + 1.2 + math.random() * 1.6)
+	elseif not out then
+		yardSince = nil
+	end
+	local goal = if out and not monsterKind then 1 else 0
+	yardLevel += (goal - yardLevel) * math.min(1, dt * (if goal > yardLevel then 0.8 else 1.6))
+	if goal > 0 and not yardSound then
+		yardSound = Sounds.Loop("YardDread", nil, {Volume = 0})
+	end
+	if yardSound then
+		yardSound.Volume = Sounds.VolumeOf("YardDread") * yardLevel
+		if goal == 0 and yardLevel < 0.01 then
+			yardSound:Destroy()
+			yardSound = nil
+		end
+	end
+	if out and not monsterKind and now >= nextFar then
+		nextFar = now + 22 + math.random() * 26
+		local far = Instance.new("Part")
+		far.Name, far.Anchored, far.CanCollide, far.CanQuery, far.CanTouch, far.Transparency = "FarScream", true, false, false, false, 1
+		far.Size = Vector3.one * 0.2
+		far.Position = Vector3.new(p.X + (math.random() - 0.5) * 70, 6, 58 + math.random() * 25)
+		far.Parent = workspace
+		Sounds.Play("FarScream", far, {Volume = 0.9, PlaybackSpeed = 0.8 + math.random() * 0.25})
+		task.delay(9, far.Destroy, far)
+	end
+end
+
 local lastKind = nil
 local function updateMood(dt, closeness)
+	updatePanic(dt, closeness)
+	updateYard(dt)
 	-- Aparicion de lejos: MonsterClient sube "Tension" cuando hay uno cerca o a la vista
 	local felt = player:GetAttribute("Tension")
 	if inNight and monsterKind == nil and os.clock() > lurkFrom and type(felt) == "number" and felt > 0.12 then
@@ -146,7 +204,7 @@ local function updateMood(dt, closeness)
 	local kind = monsterKind or (if inNight and os.clock() < lurkUntil then "Lurk" else nil)
 	if monsterKind and lastKind ~= monsterKind then
 		-- Golpe de entrada: se sabe que algo empezo aunque no se mire la pantalla
-		Sounds.Play("StingerLong", nil, {Volume = 0.75})
+		Sounds.Play("MetalStinger", nil, {Volume = 0.9})
 		lurkUntil = 0
 	end
 	if lastKind and not monsterKind then

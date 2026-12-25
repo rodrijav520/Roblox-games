@@ -12,6 +12,7 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared:WaitForChild("Config"))
 local Sounds = require(Shared:WaitForChild("Sounds"))
 
+local player = game:GetService("Players").LocalPlayer
 local Y = Config.Yard
 local store = workspace:WaitForChild("Store", 60)
 local yard = store and store:WaitForChild("Yard", 30)
@@ -217,27 +218,47 @@ task.spawn(function()
 	end
 	local mists = {mist(9, 0.55, 16), mist(24, 0.78, 14)}
 
-	local creatures = ReplicatedStorage:FindFirstChild("Assets") and ReplicatedStorage.Assets:FindFirstChild("Creatures")
+	-- Alguien detras de la cerca, a contraluz. Es el Pete de siempre, animado en esta pantalla (CreatureRig): sube con las manos
+	-- por delante, los mira y se agacha antes de que se vaya la luz. Antes era un muñeco quieto que aparecia y se borraba
+	local CreatureRig = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("CreatureRig"))
+	local GUEST_UP, GUEST_DOWN = 3.6, -5
 	local function standIn(x, z)
-		local source = creatures and creatures:FindFirstChild("Pete")
-		if not source then
+		local model, rig = CreatureRig.Build("Pete", {Name = "YardGuest"})
+		if not model then
 			return nil
 		end
-		local figure = source:Clone()
-		for _, d in ipairs(figure:GetDescendants()) do
+		for _, d in ipairs(model:GetDescendants()) do
 			if d:IsA("BasePart") then
-				d.Anchored, d.CanCollide, d.CanQuery, d.CanTouch = true, false, false, false
-				d.Color = Color3.new(0, 0, 0)
-				d.Material = Enum.Material.SmoothPlastic
-				d.Transparency = if d.Transparency > 0.9 then 1 else 0
-			elseif d:IsA("SurfaceAppearance") then
-				d:Destroy() -- solo importa la silueta
+				d.Color = Color3.new(d.Color.R * 0.3, d.Color.G * 0.3, d.Color.B * 0.34)
+			elseif d:IsA("Light") then
+				d.Enabled = false
 			end
 		end
-		local box, size = figure:GetBoundingBox()
-		figure:PivotTo(CFrame.new(x, size.Y / 2 + 2.6, z or 40) * (box:Inverse() * figure:GetPivot()))
-		figure.Parent = workspace
-		return figure
+		local guest = {Model = model, X = x, Z = math.max(z or 40, 39.6), Laughed = false}
+		-- k = avance del carro (0 a 1)
+		function guest.Step(k)
+			local rise = math.clamp((k - 0.2) / 0.2, 0, 1)
+			local duck = math.clamp((k - 0.7) / 0.08, 0, 1)
+			local up = (1 - (1 - rise) ^ 3) * (1 - duck * duck)
+			local char = player.Character
+			local root = char and char:FindFirstChild("HumanoidRootPart")
+			local eye = if root then root.Position + Vector3.new(0, 1.5, 0) else Vector3.new(x, 5, 24)
+			local at = Vector3.new(guest.X, GUEST_DOWN + (GUEST_UP - GUEST_DOWN) * up, guest.Z)
+			CreatureRig.Pose(rig, CFrame.lookAt(at, Vector3.new(eye.X, at.Y, eye.Z)), {
+				Reach = math.clamp(1 - (k - 0.3) / 0.12, 0, 1), Push = 0.4 * up, LookAt = eye, Tilt = math.clamp((k - 0.42) / 0.1, 0, 1) * 0.9, Time = os.clock(),
+			})
+			if rise > 0 and not guest.Creaked then
+				guest.Creaked = true
+				Sounds.Play("DoorOpen", model.PrimaryPart, {Volume = 0.8, PlaybackSpeed = 0.65})
+			end
+			if k > 0.45 and not guest.Laughed then
+				guest.Laughed = true
+				Sounds.Play("SmilerLaugh", model.PrimaryPart, {Volume = 0.9, PlaybackSpeed = 0.75})
+			end
+		end
+		guest.Step(0)
+		model.Parent = workspace
+		return guest
 	end
 
 	local passing = false
@@ -271,6 +292,9 @@ task.spawn(function()
 			for _, b in ipairs(bulbs) do
 				b.Part.Position = at + Vector3.new(b.Side, 0, 0)
 			end
+			if guest then
+				guest.Step(k)
+			end
 			RunService.PreRender:Wait()
 		end
 		beam.Enabled = false
@@ -285,16 +309,7 @@ task.spawn(function()
 			hum:Destroy()
 		end
 		if guest then
-			-- Ya sin luz: se desvanece en la oscuridad, no de un cuadro a otro
-			for i = 1, 10 do
-				for _, d in ipairs(guest:GetDescendants()) do
-					if d:IsA("BasePart") and d.Transparency < 1 then
-						d.Transparency = i / 10
-					end
-				end
-				task.wait(0.04)
-			end
-			guest:Destroy()
+			guest.Model:Destroy() -- ya esta agachado detras de la cerca
 		end
 		passing = false
 	end
@@ -313,7 +328,7 @@ task.spawn(function()
 		local lamp = lights:FindFirstChild("YardLampBulb")
 		local lampLight = lamp and lamp:FindFirstChildOfClass("SpotLight")
 		if near(34) and lampLight and lampLight.Enabled then
-			pass(math.random() < Y.CarGuestChance)
+			pass(false) -- solo el carro. Quien se asoma lo decide YardScares
 		end
 	end
 end)

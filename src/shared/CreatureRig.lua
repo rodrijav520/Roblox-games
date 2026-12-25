@@ -464,6 +464,7 @@ function CreatureRig.Pose(rig, root, state)
 	publish(rig, "PoseC", V(r2(st.StepL), r2(st.StepR), r2(st.Peek)))
 	publish(rig, "PoseD", V(r2(st.Push), r2(st.Agitation), if st.Frozen then 1 else 0))
 	publish(rig, "PoseE", V(r2(st.Nod), r2(st.Tilt), if st.Lit then 1 else 0))
+	publish(rig, "Cling", if (st.Cling or 0) > 0.5 then 1 else nil)
 	local look = st.LookAt
 	publish(rig, "LookAt", if look then V(math.floor(look.X * 4) / 4, math.floor(look.Y * 4) / 4, math.floor(look.Z * 4) / 4) else nil)
 end
@@ -478,6 +479,7 @@ function CreatureRig.ReadState(model, out)
 	out.Push, out.Agitation, out.Frozen = d.X, d.Y, d.Z > 0.5
 	out.Nod, out.Tilt, out.Lit = e.X, e.Y, e.Z > 0.5
 	out.LookAt = model:GetAttribute("LookAt")
+	out.Cling = model:GetAttribute("Cling") or 0
 	return out
 end
 
@@ -636,6 +638,12 @@ end
 
 local function footholds(rig, dt, root, c, still)
 	local spec, k = rig.Spec, rig.Scale
+	-- Colgada del techo o de una pared (Cling) pisa en el plano de sus pies, no en el piso
+	local cling = c.Cling
+	local upv = if cling then root.UpVector else V(0, 1, 0)
+	local function level(v)
+		return if cling then v - upv * v:Dot(upv) else flat(v)
+	end
 	local vel = rig.Vel
 	local busy = {[0] = false, [1] = false}
 	for _, limb in ipairs(rig.Limbs) do
@@ -680,7 +688,7 @@ local function footholds(rig, dt, root, c, still)
 			rig.Plants[limb] = p
 		else
 			local ideal = root:PointToWorldSpace(home * k)
-			local lead = flat(vel) * (def.StepTime * 0.9)
+			local lead = level(vel) * (def.StepTime * 0.9)
 			lead = if lead.Magnitude > def.Stride * k then lead.Unit * def.Stride * k else lead
 			if not p or p.Free or still or (p.At - ideal).Magnitude > 7 * k then
 				p = {At = ideal}
@@ -692,14 +700,14 @@ local function footholds(rig, dt, root, c, still)
 				local goal = ideal + lead
 				local a = math.min(1, p.Step)
 				local e = a * a * (3 - 2 * a)
-				p.At = p.From:Lerp(goal, e) + V(0, sin(a * math.pi) * def.Lift * (1 - drag * 0.7) * (p.Vary or 1) * k, 0)
+				p.At = p.From:Lerp(goal, e) + upv * (sin(a * math.pi) * def.Lift * (1 - drag * 0.7) * (p.Vary or 1) * k)
 				if a >= 1 then
 					p.At = goal
 					p.Step = nil
 					rig.Landed = (rig.Landed or 0) + 1
 				end
 			else
-				local off = (flat(p.At) - flat(ideal)).Magnitude
+				local off = level(p.At - ideal).Magnitude
 				local other = busy[1 - def.Group]
 				local limit = def.Stride * k * (if c.Moving > 0.2 then 0.62 else 0.3)
 				if off > limit and (not other or off > limit * 2.4) then
@@ -781,7 +789,8 @@ function CreatureRig.Animate(rig, dt, root, state, direct)
 	if moved.Magnitude < 4 * k then
 		rig.Vel = rig.Vel:Lerp(moved / math.max(dt, 1 / 240), 1 - exp(-dt * 10))
 	end
-	local speed = if direct and state.Speed then state.Speed else flat(rig.Vel).Magnitude
+	local cling = (state.Cling or 0) > 0.5
+	local speed = if direct and state.Speed then state.Speed elseif cling then rig.Vel.Magnitude else flat(rig.Vel).Magnitude
 	local moving = clamp(speed / (2.2 * k), 0, 1)
 	rig.Phase = (rig.Phase + speed * dt / (spec.Limbs[#spec.Limbs].Stride * 2 * k) * math.pi * 2) % (math.pi * 2)
 
@@ -821,7 +830,7 @@ function CreatureRig.Animate(rig, dt, root, state, direct)
 		T = T, W = W, Time = if frozen then 0 else rig.Clock, Speed = speed / k, Moving = moving, Phase = rig.Phase, Quad = 0,
 		Agit = rig.AgitNow, Peek = rig.PeekNow, Tilt = rig.TiltNow, Nod = rig.NodNow, Sit = rig.SitNow, LookY = rig.Look[1], LookP = rig.Look[2],
 		Tic = if frozen or spec.Pet then ZERO else twitch(rig, dt, 0.35 + rig.AgitNow * 0.65), Held = rig.Held,
-		Alert = 1, Happy = state.Happy or 0.5,
+		Alert = 1, Happy = state.Happy or 0.5, Cling = cling,
 	}
 	if not spec.Pet then
 		-- Congelado no se mueve ni un resorte
@@ -849,7 +858,7 @@ function CreatureRig.Animate(rig, dt, root, state, direct)
 	-- Patas y brazos
 	local upright = root.UpVector.Y > 0.6
 	local lifted = root.Position.Y - (rig.FloorY or 0)
-	local grounded = upright and (spec.Pet or math.abs(lifted) < 0.7) and W.Air < 0.5
+	local grounded = cling or (upright and (spec.Pet or math.abs(lifted) < 0.7) and W.Air < 0.5)
 	footholds(rig, dt, root, c, not grounded or direct)
 	local head = World.Head
 	for _, limb in ipairs(rig.Limbs) do

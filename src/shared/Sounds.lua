@@ -8,21 +8,23 @@ local RunService = game:GetService("RunService")
 
 local Sounds = {}
 
--- Audios propios de la ronda 13 (tools/sound: fuentes, licencias y recortes). Van en tres archivos: ID = sus ids y
+-- Audios propios (tools/sound: fuentes, licencias y recortes). Van en tres archivos: ID = sus ids y
 -- AT = {archivo, segundo donde empieza, lo que dura}. Los escribe tools/sound/ids.py.
 -- BEGIN IDS
-local ID = {Sfx = "rbxassetid://84141931543514", Bucles = "rbxassetid://107749531178397", Musica = "rbxassetid://112607135520356"}
+local ID = {Sfx = "rbxassetid://97673570201440", Bucles = "rbxassetid://140613486605124", Musica = "rbxassetid://122571439729299"}
 local AT = {
-	ChaseTomas = {"Musica", 0, 69.8182},
-	ChasePete = {"Musica", 70.4182, 96.1926},
-	ChaseCarla = {"Musica", 167.211, 54.8571},
-	IntroMusic = {"Musica", 222.668, 76},
-	EndingMusic = {"Musica", 299.268, 70.2},
-	Lurk = {"Bucles", 0, 58.4},
-	Drone = {"Bucles", 59, 115},
-	RoomTone = {"Bucles", 174.6, 28.5},
-	NeonHum = {"Bucles", 203.7, 11.5},
-	YardWind = {"Bucles", 215.8, 23},
+	ChaseTomas = {"Musica", 0, 51.2},
+	ChasePete = {"Musica", 51.8, 45.7143},
+	ChaseCarla = {"Musica", 98.1143, 46.9565},
+	Panic = {"Musica", 145.671, 24},
+	Lurk = {"Musica", 170.271, 46},
+	YardDread = {"Musica", 216.871, 60},
+	IntroMusic = {"Musica", 277.471, 76},
+	EndingMusic = {"Musica", 354.071, 70.2},
+	Drone = {"Bucles", 0, 115},
+	RoomTone = {"Bucles", 115.6, 28.5},
+	NeonHum = {"Bucles", 144.7, 11.5},
+	YardWind = {"Bucles", 156.8, 23},
 	Stinger1 = {"Sfx", 0, 2.15},
 	Stinger2 = {"Sfx", 2.4, 1.9},
 	Stinger3 = {"Sfx", 4.55, 2},
@@ -59,6 +61,14 @@ local AT = {
 	HeavyStep2 = {"Sfx", 80.0989, 1},
 	HeavyStep3 = {"Sfx", 81.3489, 1},
 	Zap = {"Sfx", 82.5989, 1.2},
+	TomasRoar = {"Sfx", 84.0489, 2.4695},
+	TomasDodge = {"Sfx", 86.7683, 1.5557},
+	PeteScream = {"Sfx", 88.574, 1.9},
+	CarlaShriek = {"Sfx", 90.724, 2.1827},
+	GhostScream = {"Sfx", 93.1568, 2.07},
+	FarScream = {"Sfx", 95.4768, 5.63},
+	Riser = {"Sfx", 101.357, 3.5},
+	MetalStinger = {"Sfx", 105.107, 5},
 }
 -- END IDS
 
@@ -77,12 +87,14 @@ Sounds.List = {
 	NeonHum = {Own = "NeonHum", Id = "rbxassetid://9112823813", Volume = 0.35, Looped = true, Range = 26},
 	Heartbeat = {Id = "rbxassetid://9043365842", Volume = 0.6, Looped = true},
 	LobbyMusic = {Id = "rbxassetid://117654061589364", Volume = 0.22, Looped = true},  -- caja musical navideña (APM)
-	-- Musica de cada monstruo mientras esta adentro (Kevin MacLeod, CC BY 4.0: los creditos salen en la tienda). La mezcla
-	-- AtmosphereController. Todas estan al mismo nivel.
-	ChaseTomas = {Own = "ChaseTomas", Id = "rbxassetid://1846059805", OldVolume = 2.2, OldStart = 3, Volume = 0.75, Looped = true},                   -- "Chase Pulse (faster)": pesado, parejo
-	ChasePete = {Own = "ChasePete", Id = "rbxassetid://1846266539", OldVolume = 2.6, OldStart = 22, Volume = 0.8, Looped = true},                      -- "Scheming Weasel" dos semitonos abajo, sobre un zumbido
-	ChaseCarla = {Own = "ChaseCarla", Id = "rbxassetid://9044407196", OldVolume = 1.8, OldStart = 2, Volume = 0.7, Looped = true},                    -- "Malicious": cuerdas y percusion
-	Lurk = {Own = "Lurk", Id = "rbxassetid://1846048839", OldVolume = 1.4, Volume = 0.7, Looped = true},                                -- suspenso cuando solo se asoma
+	-- Persecucion de cada monstruo: capas de metal, zumbidos, latidos y gritos, sin melodia (tools/sound/terror.py, todo CC0).
+	-- Panic se suma encima cuando esta cerca. Las mezcla AtmosphereController; todas estan al mismo nivel.
+	ChaseTomas = {Own = "ChaseTomas", Id = "rbxassetid://1846059805", OldVolume = 2.2, OldStart = 3, Volume = 0.85, Looped = true},   -- pesado, parejo, rugidos
+	ChasePete = {Own = "ChasePete", Id = "rbxassetid://9044407196", OldVolume = 1.8, OldStart = 2, Volume = 0.85, Looped = true},     -- reloj descompuesto que se calla de golpe
+	ChaseCarla = {Own = "ChaseCarla", Id = "rbxassetid://9044407196", OldVolume = 1.8, OldStart = 2, Volume = 0.8, Looped = true},   -- patas por todos lados
+	Panic = {Own = "Panic", Id = "rbxassetid://9043365842", Volume = 0.7, Looped = true},
+	Lurk = {Own = "Lurk", Id = "rbxassetid://1846048839", OldVolume = 1.4, Volume = 0.8, Looped = true},                             -- suspenso cuando solo se asoma
+	YardDread = {Own = "YardDread", Volume = 0.6, Looped = true},                                                                   -- el patio: un retumbo que no se va
 	-- Cinematicas (CC0)
 	IntroMusic = {Own = "IntroMusic", Id = "rbxassetid://1846048839", OldVolume = 1.2, Volume = 0.5, Looped = true},
 	EndingMusic = {Own = "EndingMusic", Id = "rbxassetid://117654061589364", Volume = 0.45, Looped = true},
@@ -119,6 +131,15 @@ Sounds.List = {
 	Stinger3 = {Own = "Stinger3", Id = "rbxassetid://92700004957359", Volume = 0.8, Duration = 4},
 	StingerLong = {Own = "StingerLong", Id = "rbxassetid://92700004957359", Volume = 0.8, Duration = 5},
 	ScareHit = {Own = "Scare", Id = "rbxassetid://92700004957359", Volume = 0.8, Duration = 4},
+	MetalStinger = {Own = "MetalStinger", Id = "rbxassetid://92700004957359", Volume = 0.8, Duration = 5},
+	Riser = {Own = "Riser", Volume = 0.7, Duration = 4},
+	-- Gritos de criatura: uno por monstruo
+	TomasRoar = {Own = "TomasRoar", Id = "rbxassetid://9125685549", OldSpeed = 0.7, Volume = 1, Range = 100, Duration = 3},
+	TomasDodge = {Own = "TomasDodge", Id = "rbxassetid://9113984056", OldSpeed = 0.8, Volume = 0.9, Range = 70, Duration = 2},
+	PeteScream = {Own = "PeteScream", Id = "rbxassetid://9125685549", OldSpeed = 1.3, Volume = 0.8, Range = 90, Duration = 2},
+	CarlaShriek = {Own = "CarlaShriek", Id = "rbxassetid://9125685549", OldSpeed = 1.6, Volume = 0.8, Range = 100, Duration = 2.5},
+	GhostScream = {Own = "GhostScream", Volume = 0.6, Range = 90, Duration = 3},
+	FarScream = {Own = "FarScream", Volume = 0.5, Range = 160, Duration = 6},
 	-- Pasos: gente, Tomas y Carla suenan distinto
 	Footstep = {Variants = {"Step1", "Step2", "Step3"}},
 	Step1 = {Own = "Step1", Id = "rbxassetid://87061775498714", Volume = 0.45, Range = 30, Duration = 1},

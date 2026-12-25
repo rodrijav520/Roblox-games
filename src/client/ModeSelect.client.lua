@@ -43,10 +43,6 @@ local header = label(panel, {Name = "Header", Font = Common.UI_BOLD, TextColor3 
 local timer = label(panel, {Name = "Timer", Font = Common.UI_BOLD, TextXAlignment = Enum.TextXAlignment.Right})
 local bar = make("Frame", {BackgroundColor3 = GOLD, BorderSizePixel = 0}, panel)
 
--- La licencia de la musica (CC BY 4.0) pide decir de quien es
-local credits = label(gui, {Name = "Credits", Text = "Music: Kevin MacLeod (incompetech.com), CC BY 4.0", TextSize = 12, TextTransparency = 0.35,
-	TextStrokeTransparency = 0.7, AnchorPoint = Vector2.new(0.5, 0), Size = UDim2.fromOffset(420, 16), TextXAlignment = Enum.TextXAlignment.Center})
-
 local cards = {}
 for _, id in ipairs(ORDER) do
 	local mode = Config.GameModes[id]
@@ -89,7 +85,6 @@ local function layout(Z)
 	local pad = 8
 	panel.Size = UDim2.fromOffset(width, headH + 6 + cardH + pad * 2)
 	panel.Position = UDim2.new(0.5, 0, 0, if compact then 4 else 10)
-	credits.Position = UDim2.new(0.5, 0, 0, (if compact then 4 else 10) + headH + 6 + cardH + pad * 2 + 4)
 	header.TextSize = if compact then 15 else 21
 	header.Size = UDim2.new(1, -80, 0, headH)
 	header.Position = UDim2.fromOffset(40, 4)

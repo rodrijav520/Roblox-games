@@ -44,24 +44,20 @@ def loop(x, xf=.05):
     y = x[:-n].copy(); y[:n] = y[:n] * np.sqrt(w) + x[-n:] * np.sqrt(1 - w); return y
 
 # ---------------- musica y bucles
-bar = lambda bpm: 240 / bpm
-dr = stereo('drone', 20, 20 + 60 * bar(168) * 2 ** (2 / 12) + .5)
-wz = stereo('scheming_weasel', 0, 60 * bar(168), 'asetrate=%d,aresample=%d' % (SR * 2 ** (-2 / 12), SR))      # dos semitonos mas grave: menos caricatura
-n = min(len(wz), len(dr)); wz, dr = wz[:n], dr[:n]
-join('Musica', [
-    ('ChaseTomas', level(loop(stereo('chase_pulse_faster', 0, 48 * bar(165) + .05)), -15)),
-    ('ChasePete', level(loop(wz / np.abs(wz).max() * .75 + dr / np.abs(dr).max() * .30, .02), -15)),
-    ('ChaseCarla', level(loop(stereo('malicious', 64 * bar(140), 96 * bar(140) + .05)), -15)),
-    ('IntroMusic', level(fade(cut('dark_intro', 0, 76), .01, 3), -16)),
-    ('EndingMusic', level(fade(cut('end_of_hope', 1.8, 72), .01, 4), -17)),
-], 2)
+import sys, terror
+if __name__ == '__main__':
+    join('Musica', terror.build(sys.modules[__name__]) + [
+        ('IntroMusic', level(fade(cut('dark_intro', 0, 76), .01, 3), -16)),
+        ('EndingMusic', level(fade(cut('end_of_hope', 1.8, 72), .01, 4), -17)),
+    ], 2)
 join('Bucles', [
-    ('Lurk', level(loop(cut('creepyloop', 0, 58.8), .4), -17)),
     ('Drone', level(loop(cut('drone', 0, 118), 3), -20)),
     ('RoomTone', level(loop(cut('closed_store', 2, 32), 1.5), -24)),
     ('NeonHum', level(loop(cut('neon', 10, 22), .5), -22)),
     ('YardWind', level(loop(cut('wind_loop', 0, 23.8), .8), -20)),
 ], 1, q='4')
+
+if '--musica' in sys.argv: sys.exit()
 
 # ---------------- efectos cortos, todos en un archivo
 S = {}
@@ -96,6 +92,15 @@ for i in range(3): S['Step%d' % (i + 1)] = fade(cut(os.path.join(RAW, 'kenney', 
 hs = lambda a: fade(cut('heavy_steps', a, a + 1.0, 'highpass=f=30,lowpass=f=900'), .003, .55)
 for i, a in enumerate((1.27, 3.92, 7.85)): S['HeavyStep%d' % (i + 1)] = hs(a)
 S['Zap'] = fade(cut(glob.glob(os.path.join(KIT, 'glitch/fs-347698*.wav'))[0], 0, 1.2), .001, .1)
+# Gritos y golpes de la ronda 14: cada monstruo tiene el suyo, y ninguno se repite en otro papel
+S['TomasRoar'] = fade(cut('roar_deep', .05, 2.25, pitch(-2)), .01, .35)
+S['TomasDodge'] = fade(cut('chase_grunts', 2.3, 3.4, pitch(-6)), .01, .15)
+S['PeteScream'] = fade(cut('scream_mega', 0, 1.9), .005, .25)
+S['CarlaShriek'] = fade(cut('scream_giddster', .2, 2.65, pitch(2)), .01, .4)
+S['GhostScream'] = fade(cut('ghost_scream', .03, 2.1), .02, .5)
+S['FarScream'] = fade(cut('far_screams', 16.8, 22, 'lowpass=f=1500,aecho=0.8:0.7:90|210|430:0.5|0.35|0.25'), .1, 1.2)
+S['Riser'] = fade(cut('metal_riser', .3, 3.8), .05, .02)
+S['MetalStinger'] = fade(cut('metal_stinger', 1.0, 6.0), .01, 1.5)
 if __name__ == '__main__':
     x = cut('cassette'); e = np.abs(x[:len(x) // 441 * 441]).reshape(-1, 441).max(1); on = [i / 100 for i in range(1, len(e)) if e[i] > .25 * e.max() and e[max(0, i - 12):i].max() < .2 * e.max()]
     print('golpes del casete:', on)

@@ -2,9 +2,11 @@
 -- Lugar en Studio: ServerScriptService > Modules > MrBagService
 -- Tall Tomas (kind "MrBag"): entra por la ventana lateral, la puerta trasera, el ducto del techo o la ventanilla,
 -- persigue al jugador mas cercano y no entra a un cuarto con la puerta cerrada. Durante la noche tambien acecha.
--- Linterna: al primer golpe de luz se encoge, se cubre la cara y frena. Si lo alumbran unos 3.5 s acumulados (baja
--- si dejan de alumbrarlo; con 2 o mas luces sube mas rapido; cada noche aguanta un poco mas), grita, se da vuelta y
--- huye por la salida mas cercana. El modelo lleva el atributo LightExposure (0 a 1) para la interfaz.
+-- Linterna: al primer golpe de luz se cubre la cara y sigue avanzando despacio. Al segundo y pico grita y sale disparado a
+-- cuatro patas a un lugar sin luz (detras de una gondola, de un estante o a un costado del rayo): hay que seguirlo con la
+-- linterna. La luz se acumula entre escape y escape (LIGHT_NEED segundos; con 2 o mas luces sube mas rapido; cada noche
+-- aguanta un poco mas). Al llenarse, ruge, se da vuelta y huye. El modelo lleva LightExposure (0 a 1) para la interfaz.
+-- A oscuras caza a rachas: ruge y embiste cada tantos segundos.
 -- Entradas y salidas: ver MonsterNav (nunca aparece ni se desvanece a la vista).
 
 local RunService = game:GetService("RunService")
@@ -34,9 +36,13 @@ local TURN_RATE_FAST = 7  -- al abalanzarse o girarse hacia la luz
 local ACCEL = 6           -- que tan rapido alcanza la velocidad que quiere (mayor = mas brusco)
 local STRIDE = 3.8        -- studs entre pisadas
 local LIGHT_CHECK = 1 / 12
-local LIGHT_NEED = 3.5    -- segundos de luz para que huya en la noche 1
+local LIGHT_NEED = 3.2    -- segundos de luz para que huya en la noche 1
 local LIGHT_PER_NIGHT = 0.2
-local LIGHT_DECAY = 0.45  -- lo que se recupera por segundo a oscuras
+local LIGHT_DECAY = 0.14  -- lo que se recupera por segundo a oscuras (poco: escaparse no le borra lo que ya aguanto)
+local DODGE_AFTER = {0.9, 1.7} -- segundos de luz seguida antes de escaparse a lo oscuro
+local DODGE_SPEED = 25
+local RUSH_EVERY = {4, 7.5} -- segundos entre embestidas a oscuras
+local RUSH_TIME = 1.3
 local LIGHT_RATE = {1, 1.6, 2} -- con 1, 2 o mas linternas encima
 
 local function flat(v)
@@ -122,6 +128,45 @@ local function lightsOn(pos, model)
 	return count, if count > 0 then from / count else nil
 end
 
+-- A donde se escapa de la luz: un lugar libre, sin linternas encima, lejos de la gente y a un costado del rayo.
+-- Vale mas si algo macizo lo tapa. Devuelve nil si no hay.
+local function darkSpot(nav, pos, from, model)
+	local beam = flat(pos - from)
+	beam = if beam.Magnitude > 0.1 then beam.Unit else Vector3.new(0, 0, 1)
+	local home = StoreService.RegionOf(pos)
+	local best, bestScore = nil, -math.huge
+	local turn = math.random() * math.pi * 2
+	for i = 0, 13 do
+		local a = turn + i / 14 * math.pi * 2
+		local dir = Vector3.new(math.cos(a), 0, math.sin(a))
+		for _, r in ipairs({7, 11}) do
+			local q = pos + dir * r
+			if StoreService.RegionOf(q) == home and MonsterNav.CanStand(q, pos) and MonsterNav.IsFree(q, 1.4, {model}) then
+				local near = math.huge
+				for _, entry in ipairs(PlayerService.Alive()) do
+					near = math.min(near, (flat(entry.Root.Position) - q).Magnitude)
+				end
+				if near > 6 then
+					local score = math.random() * 1.5 - math.abs(dir:Dot(beam)) * 1.6
+					if lightsOn(q, model) == 0 then
+						score += 2
+					end
+					if not MonsterNav.LineOfSight(from + Vector3.new(0, 1.5, 0), q + Vector3.new(0, 4, 0), {model}) then
+						score += 3
+					end
+					if nav:Clear(pos, q) then
+						score += 1.5
+					end
+					if score > bestScore then
+						best, bestScore = q, score
+					end
+				end
+			end
+		end
+	end
+	return best
+end
+
 -- Devuelve (resultado, pos, direccion, desde donde lo alumbraron): "fled", "gaveup" (no pudo con la puerta), "timeout" o "stopped"
 local function chase(opts, rig, model, actor, startPos, startFace, stopped)
 	local pos = flat(startPos)
@@ -143,6 +188,11 @@ local function chase(opts, rig, model, actor, startPos, startFace, stopped)
 	local need = LIGHT_NEED + LIGHT_PER_NIGHT * math.clamp((opts.Night or 1) - 1, 0, 6)
 	local exposure, shown = 0, 0
 	local lastLit, nextLightCheck = -10, 0
+	local litSince = nil                 -- desde cuando le pega la luz sin parar
+	local dodgeAt = 1.3                  -- cuanta luz seguida aguanta esta vez
+	local dodge = nil                    -- {Goal, Until} mientras corre a lo oscuro
+	local lurkUntil = 0                  -- escondido un momento antes de volver
+	local rushUntil, nextRush = 0, os.clock() + 3.5
 	local litCount, litFrom, lastFrom = 0, nil, nil
 
 	local started = os.clock()
@@ -179,6 +229,10 @@ local function chase(opts, rig, model, actor, startPos, startFace, stopped)
 			if now - lastLit > 1 then
 				Sounds.Play("TomasBreath", soundAnchor(rig), {Volume = 0.8, PlaybackSpeed = 1.5, Duration = 1})
 			end
+			if now - lastLit > 0.35 then
+				litSince = now
+				dodgeAt = DODGE_AFTER[1] + math.random() * (DODGE_AFTER[2] - DODGE_AFTER[1])
+			end
 			lastLit, lastFrom = now, litFrom
 			exposure += dt * LIGHT_RATE[math.min(litCount, #LIGHT_RATE)]
 		elseif now - lastLit > 0.35 then
@@ -193,7 +247,19 @@ local function chase(opts, rig, model, actor, startPos, startFace, stopped)
 			result = "fled"
 			break
 		end
-		local cowering = now - lastLit < 0.35
+		local cowering = now - lastLit < 0.35 and not dodge
+		-- Ya aguanto bastante: grita y se escapa a lo oscuro
+		if cowering and litSince and now - litSince > dodgeAt and lastFrom then
+			local goal = darkSpot(nav, pos, lastFrom, model)
+			litSince = now -- si no hay a donde, lo vuelve a intentar despues
+			if goal then
+				dodge = {Goal = goal, Until = now + 1.5}
+				cowering = false
+				rushUntil = 0
+				nav:Reset()
+				Sounds.Play("TomasDodge", soundAnchor(rig), {PlaybackSpeed = 0.9 + math.random() * 0.25})
+			end
+		end
 
 		local step = Vector3.zero
 		local lookAt = nil
@@ -219,7 +285,30 @@ local function chase(opts, rig, model, actor, startPos, startFace, stopped)
 				end
 			end
 		end
-		if best then
+		if dodge then
+			-- A toda velocidad hacia lo oscuro. No atrapa a nadie mientras huye
+			lookAt = if lastFrom then lastFrom + Vector3.new(0, 2, 0) else nil
+			agitation = 1
+			local to = dodge.Goal - pos
+			if to.Magnitude < 1.2 or now > dodge.Until then
+				dodge = nil
+				litSince = nil
+				lurkUntil = now + 0.35 + math.random() * 0.9
+				nextRush = math.min(nextRush, lurkUntil + 0.3) -- y vuelve embistiendo
+				nav:Reset()
+			else
+				local dir = nav:Steer(pos, dodge.Goal, dt, {Moving = true, Repath = 0.6})
+				if dir.Magnitude > 0.05 then
+					facing = dir
+				end
+				step = facing * math.min(DODGE_SPEED * dt, to.Magnitude)
+			end
+		elseif now < lurkUntil and litCount == 0 then
+			-- Agazapado en lo oscuro, mirando
+			lookAt = nearestHead(pos)
+			agitation = 0.3
+			nav:Idle(pos)
+		elseif best then
 			lookAt = best.Root.Position + Vector3.new(0, 1.5, 0)
 			-- La primera vez que ve a alguien se congela y lo mira fijo
 			if not seenTarget then
@@ -227,7 +316,7 @@ local function chase(opts, rig, model, actor, startPos, startFace, stopped)
 				stareUntil = now + 0.9
 				tilt = (if math.random() < 0.5 then -1 else 1) * 0.6
 				tiltGoal = tilt
-				Sounds.Play("TomasBreath", soundAnchor(rig), {Volume = 0.8, PlaybackSpeed = 0.7})
+				Sounds.Play("TomasRoar", soundAnchor(rig))
 			end
 			local targetPos = flat(best.Root.Position)
 			local myRegion = StoreService.RegionOf(pos) or "Door"
@@ -242,7 +331,13 @@ local function chase(opts, rig, model, actor, startPos, startFace, stopped)
 				end
 			end
 			via = MonsterNav.YardWay(pos, targetPos) or via
-			local lunge = bestDist < 6 and not cowering
+			-- Racha: ruge y embiste. Entre una y otra camina como siempre
+			if now >= nextRush and now >= stareUntil and not cowering and bestDist > 7 then
+				rushUntil = now + RUSH_TIME
+				nextRush = now + RUSH_TIME + RUSH_EVERY[1] + math.random() * (RUSH_EVERY[2] - RUSH_EVERY[1])
+				Sounds.Play(if math.random() < 0.5 then "TomasRoar" else "TomasDodge", soundAnchor(rig), {Volume = 0.8, PlaybackSpeed = 0.95 + math.random() * 0.2})
+			end
+			local lunge = (bestDist < 6 or now < rushUntil) and not cowering
 			local walking = now >= stareUntil and (moving or lunge or cowering)
 			local dir = nav:Steer(pos, targetPos, dt, {Moving = walking and not cowering, Via = via, Repath = if lunge then 0.5 else 1})
 			if dir.Magnitude > 0.05 then
@@ -254,8 +349,8 @@ local function chase(opts, rig, model, actor, startPos, startFace, stopped)
 				-- Va mas despacio cuando tiene que girar mucho (curvas abiertas, no giros en seco sobre los pies)
 				local align = heading:Dot(facing)
 				local turnFactor = math.clamp((if lunge then 0.6 else 0.3) + align * (if lunge then 0.4 else 0.7), 0.25, 1)
-				-- Encogido por la luz casi no avanza
-				local speed = opts.Speed * (if cowering then 0.2 elseif lunge then 1.6 else 1.15) * turnFactor
+				-- Tapandose de la luz sigue acercandose, despacio
+				local speed = opts.Speed * (if cowering then 0.34 elseif lunge then 1.6 else 1.15) * turnFactor
 				step = facing * math.min(speed * dt, (targetPos - pos).Magnitude)
 				if lunge then
 					agitation = 1
@@ -300,7 +395,7 @@ local function chase(opts, rig, model, actor, startPos, startFace, stopped)
 
 		-- La velocidad sube y baja de a poco (arranca y frena sin saltos)
 		local wantVel = step / math.max(dt, 1 / 240)
-		vel = vel:Lerp(wantVel, 1 - math.exp(-dt * ACCEL))
+		vel = vel:Lerp(wantVel, 1 - math.exp(-dt * (if dodge then 14 else ACCEL)))
 		local before = pos
 		pos = nav:Step(pos, vel * dt)
 		vel = (pos - before) / math.max(dt, 1 / 240)
@@ -330,7 +425,7 @@ local function chase(opts, rig, model, actor, startPos, startFace, stopped)
 			local toLight = flat(lastFrom - pos)
 			look = if toLight.Magnitude > 0.1 then toLight.Unit else facing
 		end
-		heading = turnToward(heading, look, (if agitation >= 1 or cowering then TURN_RATE_FAST else TURN_RATE) * dt)
+		heading = turnToward(heading, look, (if dodge then 14 elseif agitation >= 1 or cowering then TURN_RATE_FAST else TURN_RATE) * dt)
 		MrBagModel.Pose(rig, CFrame.lookAt(pos, pos + heading), {
 			Time = now,
 			Agitation = if cowering then 1 else agitation,
@@ -339,6 +434,7 @@ local function chase(opts, rig, model, actor, startPos, startFace, stopped)
 			Tilt = if cowering then tilt + math.sin(now * 40) * 0.08 else tilt,
 			LookAt = lookAt,
 			Lit = cowering,
+			Crawl = if dodge then 1 elseif now < lurkUntil then 0.8 else 0,
 			Cower = if cowering then 0.75 + 0.25 * level else 0,
 		})
 	end
@@ -375,7 +471,8 @@ function MrBagService.Run(opts)
 			model:SetAttribute("LightExposure", 1)
 			local away = if from then flat(pos - from) else -heading
 			away = if away.Magnitude > 0.1 then away.Unit else -heading
-			Sounds.Play("MetalScreech", soundAnchor(rig), {PlaybackSpeed = 1.9, Volume = 0.7, Duration = 0.9})
+			Sounds.Play("TomasRoar", soundAnchor(rig), {PlaybackSpeed = 1.25})
+			Sounds.Play("MetalScreech", soundAnchor(rig), {PlaybackSpeed = 1.9, Volume = 0.45, Duration = 0.9})
 			MonsterNav.Hold(actor, MonsterNav.Face(pos, -away), 0.4, {Cower = 1})
 			StoreService.Flicker(6)
 			MonsterNav.Move(actor, MonsterNav.Face(pos, -away), MonsterNav.Face(pos, away), 0.3, {From = {Cower = 0.8}, To = {Crouch = 0.3}, Still = true})

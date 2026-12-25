@@ -3909,6 +3909,9 @@ do
 local headBlocks = folder(store, "HeadBlocks")
 local CLIMB_FROM = 3   -- desde mas abajo la cabeza no alcanza el techo
 local INSET = 0.25     -- un poco mas angosto que el mueble: el clic de reporte llega antes a lo que hay al frente
+-- En lo muy alto (refris, estantes, tele) es al reves: el bloque sobresale. Con el margen quedaba una repisa de un cuarto de
+-- stud donde uno se paraba con la cabeza afuera del techo
+local HIGH, OVER = 5.8, -0.45
 local function headBlock(x0, x1, y0, y1, z0, z1)
 	slab(headBlocks, "HeadBlock", x0, x1, y0, y1, z0, z1, Color3.new(1, 1, 1),
 		{Transparency = 1, CanCollide = true, CanQuery = false, CanTouch = false, CastShadow = false})
@@ -3929,7 +3932,8 @@ local function coverAbove(cf, size)
 	if top <= CLIMB_FROM or top >= H - 0.3 or p.Z < -7.5 then
 		return
 	end
-	local ix, iz = if e.X > 0.5 then INSET else 0, if e.Z > 0.5 then INSET else 0
+	local inset = if top > HIGH then OVER else INSET
+	local ix, iz = if e.X > 0.5 then inset else 0, if e.Z > 0.5 then inset else 0
 	headBlock(p.X - e.X + ix, p.X + e.X - ix, top, H, p.Z - e.Z + iz, p.Z + e.Z - iz)
 end
 

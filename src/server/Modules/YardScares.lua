@@ -427,47 +427,115 @@ SCARES.Ice = {Tier = 1, Run = function(entry, ctx)
 end}
 
 ---------------------------------------------------------------------
--- 4. Una cabeza se asoma por encima de la cerca, se ladea y baja
+-- 4. Detras de la cerca hay alguien. Se le oye venir (rasguna los tablones), sube despacio, los sigue de lado con la cabeza por
+-- encima y se tira para abajo con un grito. A veces no se tira: brinca la cerca, corre hacia ellos y se regresa
 ---------------------------------------------------------------------
+-- Tramo de cerca que se ve desde el patio, sin el arbol, el poste ni el porton delante
+local FENCE_X = {10, 25}
+-- Altura de los pies para que los ojos queden sobre los tablones (llegan a 9.1), y que tan separado va para no atravesarlos
+local PEEK = {Smiler = {Up = 3.5, Z = 39.7}, MrBag = {Up = 4.6, Z = 41.4}}
+local HIDDEN = -7.5
+
 SCARES.Fence = {Tier = 1, Run = function(entry, ctx)
-	local cf = StoreService.Marker("YardScare2")
-	if not cf then
-		return false
+	local kind = if ctx.Night >= 2 and math.random() < 0.7 then "Smiler" else "MrBag"
+	local peek = PEEK[kind]
+	local rootX = entry.Root.Position.X
+	local side = if math.random() < 0.5 then -1 else 1
+	local x0 = math.clamp(rootX + side * (3 + math.random() * 4), FENCE_X[1], FENCE_X[2])
+	local x1 = math.clamp(x0 - side * (4 + math.random() * 4), FENCE_X[1], FENCE_X[2])
+	-- 1) Se le oye antes de verlo: unas de lado a lado de los tablones, cada vez mas cerca
+	for i = 0, 3 do
+		soundAt("GlassTap", V(x0 + side * (6 - i * 2), 5, 37.4), {Volume = 0.5 + i * 0.12, PlaybackSpeed = 0.55 + math.random() * 0.1})
+		if i == 1 then
+			glance(entry, V(x0, 8, 37.5), 1.2, 0.4)
+		end
+		if not pause(ctx, 0.32) or not isOut(entry) then
+			return true
+		end
 	end
-	local kind = if ctx.Night >= 2 then "Smiler" else "MrBag"
-	-- Separado de los tablones: el cuerpo no puede atravesarlos. Tomas mas lejos, porque lleva los brazos por delante
-	local spot = V(cf.Position.X, cf.Position.Y, math.max(cf.Position.Z, if kind == "Smiler" then 39.6 else 41.4))
+	soundAt("DoorOpen", V(x0, 7, 37.5), {Volume = 0.8, PlaybackSpeed = 0.6})
 	local actor = actorOf(kind)
-	-- Los ojos quedan por encima de los tablones (llegan a 9.1). Tomas va mas alto que lo justo porque esta mas atras
-	local feet = face(flat(spot) + V(0, if kind == "Smiler" then 3.4 else 4.5, 0), entry.Root.Position - spot)
-	local ok, err = pcall(function()
-		local function pose()
-			return {LookAt = eyes(entry), Tilt = 0.7}
-		end
-		actor.Pose(feet * CFrame.new(0, -6.5, 0), pose())
-		actor.Show()
-		soundAt("DoorOpen", spot, {Volume = 0.6, PlaybackSpeed = 1.5})
-		glance(entry, spot, 1.6, 0.8)
+	local shown = false -- ya no se puede borrar sin bajarlo
+	local at = nil
+	local function feet(x, up)
+		local spot = V(x, 0, peek.Z)
+		return face(spot, flat(entry.Root.Position) - spot) + V(0, peek.Up + up, 0)
+	end
+	local function glide(from, to, x0b, x1b, seconds, ease, pose)
 		local t0 = os.clock()
-		while os.clock() - t0 < 0.9 do
-			local k = (os.clock() - t0) / 0.9
-			actor.Pose(feet * CFrame.new(0, -6.5 + 6.5 * k * (2 - k), 0), pose())
+		repeat
+			local k = math.min(1, (os.clock() - t0) / seconds)
+			local e = ease(k)
+			at = feet(x0b + (x1b - x0b) * e, from + (to - from) * e)
+			actor.Pose(at, pose(k))
 			RunService.Heartbeat:Wait()
-		end
+		until k >= 1
+	end
+	local out = function(k) return 1 - (1 - k) ^ 3 end
+	local inOut = function(k) return k * k * (3 - 2 * k) end
+	local quick = function(k) return k * k end
+	local ok, err = pcall(function()
+		actor.Pose(feet(x0, HIDDEN), {Reach = 1})
+		actor.Show()
+		shown = true
+		-- 2) Primero las manos, luego los ojos: se para ahi un instante y termina de subir de golpe
+		glide(HIDDEN, -2.6, x0, x0, 0.8, out, function() return {Reach = 1, LookAt = eyes(entry)} end)
 		if kind == "Smiler" then
-			soundAt("SmilerLaugh", spot, {Volume = 0.45})
+			soundAt("SmilerLaugh", V(x0, 8, 38), {Volume = 0.7, PlaybackSpeed = 0.8})
+		else
+			soundAt("TomasBreath", V(x0, 8, 38), {Volume = 1, PlaybackSpeed = 0.7})
 		end
-		hold(ctx, actor, feet, pose, 1.4)
-		t0 = os.clock()
-		while os.clock() - t0 < 0.32 do
-			local k = (os.clock() - t0) / 0.32
-			actor.Pose(feet * CFrame.new(0, -6.5 * k * k, 0), pose())
-			RunService.Heartbeat:Wait()
+		glance(entry, V(x0, 10, 38), 1.5, 0.8)
+		hold(ctx, actor, at, function() return {Reach = 0.8, LookAt = eyes(entry), Tilt = 0.4} end, 0.55)
+		glide(-2.6, 0, x0, x0, 0.22, out, function(k) return {Push = 0.6 * k, LookAt = eyes(entry), Tilt = 0.4 + 0.5 * k} end)
+		-- 3) Los sigue por detras de la cerca, sin quitarles la vista
+		if ctx.Keep() and ctx.Calm() then
+			local steps = Sounds.Loop("SpiderSteps", actor.Anchor(), {Volume = 0.5, PlaybackSpeed = 0.7})
+			glide(0, 0, x0, x1, 1.1 + math.random() * 0.5, inOut, function(k)
+				return {Push = 0.5, LookAt = eyes(entry), Tilt = 0.9 - 1.8 * k, Agitation = 0.6}
+			end)
+			if steps then
+				steps:Destroy()
+			end
+			hold(ctx, actor, at, function() return {Push = 0.5, LookAt = eyes(entry), Tilt = -0.9 + math.random() * 0.1} end, 0.5)
+		end
+		-- 4) Grito. Desde la noche 2 a veces brinca de verdad
+		Sounds.Play(if kind == "Smiler" then "PeteScream" else "TomasRoar", actor.Anchor(), {Volume = 1})
+		local jump = ctx.Night >= 2 and math.random() < 0.45 and ctx.Keep() and ctx.Calm() and isOut(entry)
+		if jump then
+			local land = V(math.clamp(at.Position.X, 11, 20), 0, 34.2)
+			local inward = V(0, 0, -1)
+			MonsterNav.Path(actor, at, {Push = 0.6}, {
+				{At = face(V(land.X, 9.9, 37.3), inward), T = 0.32, Pose = {Crouch = 0.8, Air = 0.7}, Still = true},
+				{At = face(land, inward), T = 0.36, Pose = {Crouch = 0.9, Air = 0.4}, Still = true, Fall = true},
+			})
+			Sounds.Play("HeavyStep", actor.Anchor(), {Volume = 1})
+			at = face(land, inward)
+			local who, d = nearest(land)
+			if who and d > 8 then
+				-- Corre directo y se frena en seco a unos pasos. No toca a nadie
+				local dir = (flat(who.Root.Position) - land).Unit
+				local goal = land + dir * math.min(d - 6, 9)
+				if MonsterNav.IsFree(goal, 1.2, {actor.Model}) then
+					glance(who, goal + V(0, 6, 0), 0.8, 1)
+					MonsterNav.Move(actor, at, face(goal, dir), 0.55, {From = {Crouch = 0.6}, To = {Reach = 0.5, Push = 0.8, LookAt = eyes(who)}, Ease = "linear"})
+					at = face(goal, dir)
+				end
+			end
+			soundAt("ScareHit", at.Position + V(0, 5, 0), {Volume = 0.8})
+			hold(ctx, actor, at, function() return {Push = 1, Reach = 0.4, Tilt = 0.8, LookAt = entry.Root.Parent and eyes(entry) or nil} end, 0.55)
+			MonsterNav.ClimbOut(actor, at.Position, at.LookVector, 1.7)
+		else
+			soundAt("Stinger", at.Position + V(0, 4, 0), {Volume = 0.7})
+			glide(0, HIDDEN, at.Position.X, at.Position.X, 0.3, quick, function() return {Reach = 1, LookAt = eyes(entry)} end)
+			soundAt("HeavyStep", V(at.Position.X, 1, 40), {Volume = 0.8})
+			pause(ctx, 0.5)
+			soundAt("SpiderSteps", V(at.Position.X + side * 6, 1, 41), {Volume = 0.6, PlaybackSpeed = 0.8})
 		end
 	end)
 	actor.Destroy()
 	if not ok then
-		warn("YardScares fence: " .. tostring(err))
+		warn("YardScares fence: " .. tostring(err) .. (if shown then " (visible)" else ""))
 	end
 	return true
 end}
@@ -546,6 +614,7 @@ end}
 ---------------------------------------------------------------------
 -- 7. Tres carros: el de los faros, cada vez mas cerca. En el tercero ya no esta detras de la cerca
 ---------------------------------------------------------------------
+-- El invitado de los faros lo anima YardClient: sube desde detras de la cerca y se agacha antes de que se vaya la luz
 local function carPass(guestX, guestZ)
 	local yard = yardPart()
 	yard:SetAttribute("CarGuest", guestX)

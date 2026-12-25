@@ -1330,7 +1330,7 @@ local function monsterItem(kind, chasing, batteryLeft, serverHint)
 		end
 		short = if batteryLeft <= 0
 			then string.format("%s: no light left. Hide!", name)
-			else string.format("%s: light on him until he runs, or hide.", name)
+			else string.format("%s: follow him with your light, or hide.", name)
 	end
 	return {Priority = "danger", Topic = kind, Text = title, Sub = serverHint or (data and data.Hint), Short = short, Chip = monsterProgress(kind)}
 end

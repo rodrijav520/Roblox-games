@@ -1435,6 +1435,88 @@ function MonsterNav.Walk(actor, from, facing, goal, speed, o)
 end
 
 ---------------------------------------------------------------------
+-- El techo de la tienda: Carla salta del piso, lo cruza boca abajo y se deja caer
+---------------------------------------------------------------------
+local CEILING = 11.75
+
+-- Pies en el techo, mirando hacia dir
+local function hang(p, dir)
+	local look = flat(dir).Unit
+	local up = Vector3.new(0, -1, 0)
+	return CFrame.fromMatrix(Vector3.new(p.X, CEILING, p.Z), look:Cross(up), up, -look)
+end
+
+-- Hay algo colgando del techo (ventiladores, tele, paredes de los cuartos) entre a y b?
+function MonsterNav.CeilingClear(a, b)
+	a, b = flat(a), flat(b)
+	local way = b - a
+	if way.Magnitude < 3 then
+		return false
+	end
+	local params = OverlapParams.new()
+	params.FilterType = Enum.RaycastFilterType.Exclude
+	params.FilterDescendantsInstances = characters()
+	local mid = (a + b) / 2 + Vector3.new(0, 9.9, 0)
+	for _, part in ipairs(workspace:GetPartBoundsInBox(CFrame.lookAt(mid, mid + way), Vector3.new(5, 2.6, way.Magnitude + 4), params)) do
+		if part.Transparency < 0.9 and part.Size.Magnitude > 1.2 and part.Name ~= "Lamp" and not hasHumanoid(part) then
+			return false
+		end
+	end
+	return true
+end
+
+-- Cruza de from a to por el techo. No se corta a la mitad (con la tienda cerrando va al doble). Devuelve donde quedo y hacia donde mira.
+-- o: {Speed, Pause (segundos quieta a medio camino), OnTop() al llegar arriba}
+function MonsterNav.CrossCeiling(actor, from, heading, to, o)
+	o = o or {}
+	from, to = flat(from), flat(to)
+	local dir = (to - from).Unit
+	local speed = o.Speed or 15
+	local side = dir:Cross(Vector3.new(0, 1, 0))
+	local up1, down1 = from + dir * 1.6, to - dir * 1.6
+	-- Media vuelta de costado: de pie, de lado y boca abajo (dos giros de 90 grados; uno solo de 180 no sabe para donde ir)
+	local rollUp = CFrame.fromMatrix(from + dir * 0.8 + Vector3.new(0, 6.5, 0), Vector3.new(0, -1, 0), side, -dir)
+	local rollDown = CFrame.fromMatrix(to - dir * 0.8 + Vector3.new(0, 7, 0), Vector3.new(0, 1, 0), -side, -dir)
+	MonsterNav.Path(actor, face(from, heading), {}, {
+		{At = face(from, dir), T = 0.28, Pose = {Crouch = 1, Cower = 0.25}},
+		{At = rollUp, T = 0.2, Pose = {Air = 1}, Still = true},
+		{At = hang(up1, dir), T = 0.2, Pose = {Air = 0.4, Cling = 1}, Still = true},
+	})
+	Sounds.Play("SpiderSteps", actor.Anchor(), {Volume = 0.9, PlaybackSpeed = 1.2, Duration = 0.6})
+	if o.OnTop then
+		o.OnTop()
+	end
+	local mid = (up1 + down1) / 2
+	local half = (mid - up1).Magnitude / speed
+	local steps = Sounds.Loop("SpiderSteps", actor.Anchor(), {Volume = 0.85, PlaybackSpeed = 1.15})
+	local clinging = {Cling = 1}
+	if (o.Pause or 0) > 0 then
+		MonsterNav.Move(actor, hang(up1, dir), hang(mid, dir), math.max(0.3, half * 1.2), {From = clinging, To = clinging})
+		if steps then
+			steps:Pause()
+		end
+		-- Se queda colgada, con la cabeza dando la vuelta
+		MonsterNav.Hold(actor, hang(mid, dir), o.Pause, {Cling = 1, Tilt = 1, Nod = -0.3})
+		if steps then
+			steps:Resume()
+		end
+		MonsterNav.Move(actor, hang(mid, dir), hang(down1, dir), math.max(0.3, half * 1.2), {From = clinging, To = clinging})
+	else
+		MonsterNav.Move(actor, hang(up1, dir), hang(down1, dir), math.max(0.4, half * 2), {From = clinging, To = clinging})
+	end
+	if steps then
+		steps:Destroy()
+	end
+	MonsterNav.Path(actor, hang(down1, dir), clinging, {
+		{At = rollDown, T = 0.16, Pose = {Air = 1}, Still = true},
+		{At = face(to, dir), T = 0.24, Pose = {Crouch = 0.9, Air = 0.3}, Still = true},
+		{At = face(to, dir), T = 0.16, Pose = {Crouch = 0.3}},
+	})
+	Sounds.Play("HeavyStep", actor.Anchor(), {Volume = 0.9})
+	return to, dir
+end
+
+---------------------------------------------------------------------
 -- La cerca del patio: por ahi llegan y se van sin abrir ninguna puerta
 ---------------------------------------------------------------------
 local FENCE_Z, FENCE_TOP = 37.3, 9.7

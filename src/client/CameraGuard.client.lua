@@ -22,6 +22,22 @@ local RADIUS = 0.35
 local SKIN = 0.15
 local HIDE_FROM, HIDE_TO = 2, 0.8 -- distancia a la que el personaje empieza a hacerse transparente y a la que ya no se ve
 
+-- Techo de la tienda y sus cuartos (map/BuildMap.lua: H = 12). Trepado en un mueble la camara quedaba adentro de la losa y se
+-- veia todo sin techo: aqui nunca pasa de CEILING mientras el personaje este bajo techo.
+local CEILING = 11.45
+local INDOORS = {{-34.4, 34.4, 7, 21.4}, {-21, 21, -8.4, 21.4}} -- x0, x1, z0, z1
+local function underRoof(p)
+	if p.Y > 14 or p.Y < -2 then
+		return false
+	end
+	for _, r in ipairs(INDOORS) do
+		if p.X > r[1] and p.X < r[2] and p.Z > r[3] and p.Z < r[4] then
+			return true
+		end
+	end
+	return false
+end
+
 local store = workspace:WaitForChild("Store")
 local cast = RaycastParams.new()
 cast.FilterType = Enum.RaycastFilterType.Include
@@ -81,6 +97,22 @@ local function follow(model)
 	end
 end
 
+local function belowCeiling()
+	local cam = workspace.CurrentCamera
+	if not cam or cam.CameraType ~= Enum.CameraType.Custom or cam.CFrame.Position.Y <= CEILING or not underRoof(cam.Focus.Position) then
+		return
+	end
+	local at, from = cam.CFrame.Position, cam.Focus.Position
+	-- Se acerca por la misma linea hasta quedar bajo el techo; si el personaje mismo esta pegado al techo, baja derecho
+	if from.Y < CEILING - 0.3 then
+		at = from:Lerp(at, (CEILING - from.Y) / (at.Y - from.Y))
+	else
+		at = Vector3.new(at.X, CEILING, at.Z)
+	end
+	cam.CFrame = cam.CFrame.Rotation + at
+end
+
+RunService:BindToRenderStep("CameraCeiling", Enum.RenderPriority.Camera.Value + 5, belowCeiling)
 RunService:BindToRenderStep("CameraGuard", Enum.RenderPriority.Camera.Value + 4, function()
 	local cam = workspace.CurrentCamera
 	if not cam or cam.CameraType ~= Enum.CameraType.Custom or #solids == 0 then

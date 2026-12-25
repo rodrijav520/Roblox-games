@@ -685,8 +685,8 @@ d.MovedProduct = function()
 	local fallen = Vector3.new(origin.X, 0.5, origin.Z) + front * 2.2
 	spot(fallen, 4)
 	mark(if visual and visual:IsA("Model") then visual else p, fallen)
-	cue(p, "BagRustle", 1)
-	hint("BagRustle", 0.2, 1.25)
+	cue(p, "CanRoll", 1)
+	hint("CanRoll", 0.2, 1.1)
 	return function()
 		for part, cf in pairs(saved) do
 			if part.Parent then
@@ -799,8 +799,8 @@ d.Plant = function()
 		end
 		spot(c, math.max(s.X, s.Z) * 0.6 + 2.5)
 	end
-	cue(plant, "BagRustle", 1)
-	hint("BagRustle", 0.2, 0.7)
+	cue(plant, "PaperRustle", 1, 0.7)
+	hint("PaperRustle", 0.2, 0.6)
 	return function()
 		destroyAll(made)
 		for i = #undos, 1, -1 do
@@ -866,51 +866,92 @@ d.Register = function()
 	end
 end
 
--- "A plastic bag is breathing": una bolsa grande y palida se infla y desinfla, con una luz tenue y su respiracion
-d.HookBag = function()
-	local hook = container("Hook")
-	local made = {}
-	local top
-	local place = math.random(1, 3)
-	if place == 1 and hook then
-		top = CFrame.new(partOf(hook).Position + Vector3.new(0, -0.15, 0.45))
-		zone("Window")
-	elseif place == 2 then
-		top = CFrame.new(({-4.75, 4.75})[math.random(1, 2)], 10.8, math.random(3, 10))
-		table.insert(made, spawnPart("String", Vector3.new(0.04, 1.4, 0.04), top * CFrame.new(0, 0.7, 0), Color3.fromRGB(30, 30, 30)))
+-- "Someone's arm is sticking out": un brazo largo y gris (el de Tomas) cuelga de la rejilla del techo o entra por los barrotes de la
+-- ventanilla y tamborilea en el mostrador. Si alguien se acerca, se estira hacia el
+d.LongArm = function()
+	local creatures = game:GetService("ReplicatedStorage"):FindFirstChild("Assets")
+	creatures = creatures and creatures:FindFirstChild("Creatures")
+	local source = creatures and creatures:FindFirstChild("Tomas")
+	local arm, hand = source and source:FindFirstChild("RightLowerArm"), source and source:FindFirstChild("RightHand")
+	local wrist = hand and hand:FindFirstChildWhichIsA("Motor6D", true)
+	if not wrist then
+		for _, m in ipairs(if source then source:GetDescendants() else {}) do
+			if m:IsA("Motor6D") and m.Part1 == hand then
+				wrist = m
+			end
+		end
+	end
+	if not arm or not hand or not wrist then
+		error("no arm model")
+	end
+	local group = Instance.new("Model")
+	group.Name = "LongArm"
+	local function copy(part)
+		local c = part:Clone()
+		c:ClearAllChildren()
+		c.Anchored, c.CanCollide, c.CanTouch, c.CanQuery = true, false, false, true
+		c.Parent = group
+		return c
+	end
+	local forearm, palm = copy(arm), copy(hand)
+	group.PrimaryPart = forearm
+	local c0, c1 = wrist.C0, wrist.C1
+	-- base: de donde sale. En la malla el brazo apunta hacia -Y y el hombro queda arriba
+	local base, tap
+	local ceiling = math.random() < 0.45
+	if ceiling then
+		base = CFrame.new(-5, 13.1, 4.5) * CFrame.Angles(0, math.random() * math.pi * 2, 0)
 		zone("Ceiling")
 	else
-		local y = counterTop()
-		top = CFrame.new(-3.6, y + 3.1, -6.4)
+		base = CFrame.new(({-3.4, 3.4})[math.random(1, 2)], counterTop() + 0.75, -8.7) * CFrame.Angles(math.rad(-90), 0, 0)
 		zone("Counter")
 	end
-	local bag = spawnPart("BreathingBag", Vector3.new(2.2, 3, 1.4), top * CFrame.new(0, -1.5, 0), Color3.fromRGB(245, 245, 238), {Material = Enum.Material.SmoothPlastic, Transparency = 0.1})
-	table.insert(made, bag)
-	mark(bag)
-	table.insert(made, spawnPart("BagKnot", Vector3.new(0.5, 0.5, 0.5), top, Color3.fromRGB(235, 235, 228), {Shape = Enum.PartType.Ball}))
-	local breath = Sounds.Loop("TomasBreath", bag, {Volume = 0.6, PlaybackSpeed = 1.25})
-	if breath then
-		breath.RollOffMaxDistance = 60
+	local half = arm.Size.Y / 2
+	local reach = 0
+	local function pose(t)
+		local root = nearestRoot(palm.Position)
+		local close = root ~= nil and (root.Position - palm.Position).Magnitude < (if ceiling then 7.5 else 6)
+		reach += ((if close then 1 else 0) - reach) * 0.22
+		local swing = if ceiling
+			then CFrame.Angles(math.sin(t * 0.8) * 0.12 * (1 - reach) + math.sin(t * 9) * 0.03 * reach, 0, math.sin(t * 0.53) * 0.1)
+			else CFrame.Angles(0, 0, math.sin(t * 0.6) * 0.08)
+		local out = (if ceiling then 1.1 else 0.7) * reach - math.max(0, math.sin(t * 0.7)) * 0.25
+		local forearmAt = base * swing * CFrame.new(0, -half - out, 0)
+		-- Tamborilea: rafagas de golpecitos y descansos
+		local burst = math.sin(t * 1.1) > 0.1
+		tap = if burst and not close then math.abs(math.sin(t * 7)) else 0
+		local bend = if ceiling then 0.25 + math.sin(t * 1.4) * 0.25 - reach * 0.7 else 0.25 + tap * 0.3 - reach * 0.35
+		forearm.CFrame = forearmAt
+		palm.CFrame = forearmAt * c0 * CFrame.Angles(-bend, math.sin(t * 0.9) * 0.12, 0) * c1:Inverse()
+		return close
 	end
-	local nextSound = 0
+	palm.CFrame = base
+	pose(0)
+	group.Parent = store
+	table.insert(building.Spawned, group)
+	target(group)
+	mark(palm)
+	local nextSound, was = 0.5, false
 	local stop = animate(function(_, t)
-		local k = 1 + math.sin(t * 1.7) * 0.2
-		bag.Size = Vector3.new(2.2 * k, 3, 1.4 * k * k)
-		bag.CFrame = top * CFrame.new(0, -1.5, 0) * CFrame.Angles(0, 0, math.sin(t * 0.6) * 0.06)
-		if t > nextSound then
+		local close = pose(t)
+		if close and not was then
+			Sounds.Play("SpiderSteps", palm, {Volume = 0.9, PlaybackSpeed = 0.8, Duration = 0.5})
+			Sounds.Play("TomasBreath", palm, {Volume = 0.7, PlaybackSpeed = 1.1, Duration = 1.6})
+		elseif not close and not ceiling and tap > 0.9 and t > nextSound then
+			nextSound = t + 0.4
+			Sounds.Play("KnockOne", palm, {Volume = 0.35, PlaybackSpeed = 1.7})
+		elseif ceiling and t > nextSound then
 			nextSound = t + 3 + math.random() * 2
-			Sounds.Play("BagRustle", bag, {Volume = 0.6})
+			Sounds.Play("VentRattle", palm, {Volume = 0.3, PlaybackSpeed = 0.8, Duration = 0.8})
 		end
+		was = close
 	end)
-	spot(top.Position - Vector3.new(0, 1.5, 0), 3)
-	cue(bag, "BagRustle", 1)
-	hint("BagRustle", 0.2, 1)
+	spot(palm.Position, 3)
+	cue(palm, "VentRattle", 0.8, 0.8)
+	hint("SpiderSteps", 0.25, 0.7)
 	return function()
 		stop()
-		if breath then
-			breath:Destroy()
-		end
-		destroyAll(made)
+		group:Destroy()
 	end
 end
 
@@ -1776,11 +1817,11 @@ d.CoatStand = function()
 		if #options > 0 then
 			moveTo(pick(options))
 			nextMove = t + cosmetic:NextNumber(5, 9)
-			playAt(pole, "BagRustle", 0.12, 0.6, 1)
+			playAt(pole, "DoorOpen", 0.2, 1.4, 0.6)
 		end
 	end)
 	cue(pole, "DoorOpen", 0.6, 1.3)
-	hint("BagRustle", 0.16, 0.7)
+	hint("DoorOpen", 0.16, 1.3)
 	return function()
 		stop()
 		coatStand:Destroy()
@@ -1962,8 +2003,8 @@ d.GiantProduct = function()
 	giant:PivotTo(giant:GetPivot() + (Vector3.new(where.X, big.Y / 2, where.Z) - box.Position))
 	target(giant)
 	spot(Vector3.new(where.X, big.Y / 2, where.Z), 2.5)
-	cue(giant, "BagRustle", 1, 0.6)
-	hint("BagRustle", 0.2, 0.5)
+	cue(giant, "HeavyStep", 1, 0.8)
+	hint("HeavyStep", 0.25, 0.8)
 	return function()
 		giant:Destroy()
 	end

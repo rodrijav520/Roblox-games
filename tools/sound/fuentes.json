@@ -1,52 +1,4 @@
 {
- "chase_pulse": [
-  "https://incompetech.com/music/royalty-free/mp3-royaltyfree/Chase%20Pulse.mp3",
-  "Kevin MacLeod, Chase Pulse, CC BY 4.0"
- ],
- "chase_pulse_faster": [
-  "https://incompetech.com/music/royalty-free/mp3-royaltyfree/Chase%20Pulse%20Faster.mp3",
-  "Kevin MacLeod, Chase Pulse Faster, CC BY 4.0"
- ],
- "scheming_weasel": [
-  "https://incompetech.com/music/royalty-free/mp3-royaltyfree/Scheming%20Weasel%20faster.mp3",
-  "Kevin MacLeod, Scheming Weasel (faster version), CC BY 4.0"
- ],
- "come_play": [
-  "https://incompetech.com/music/royalty-free/mp3-royaltyfree/Come%20Play%20with%20Me.mp3",
-  "Kevin MacLeod, Come Play with Me, CC BY 4.0"
- ],
- "darkest_child": [
-  "https://incompetech.com/music/royalty-free/mp3-royaltyfree/Darkest%20Child%20var%20A.mp3",
-  "Kevin MacLeod, Darkest Child var A, CC BY 4.0"
- ],
- "malicious": [
-  "https://incompetech.com/music/royalty-free/mp3-royaltyfree/Malicious.mp3",
-  "Kevin MacLeod, Malicious, CC BY 4.0"
- ],
- "spider_eyes": [
-  "https://incompetech.com/music/royalty-free/mp3-royaltyfree/Spider%20Eyes.mp3",
-  "Kevin MacLeod, Spider Eyes, CC BY 4.0"
- ],
- "ghost_processional": [
-  "https://incompetech.com/music/royalty-free/mp3-royaltyfree/Ghost%20Processional.mp3",
-  "Kevin MacLeod, Ghost Processional, CC BY 4.0"
- ],
- "jingle_calm": [
-  "https://incompetech.com/music/royalty-free/mp3-royaltyfree/Jingle%20Bells%20Calm.mp3",
-  "Kevin MacLeod, Jingle Bells Calm, CC BY 4.0"
- ],
- "the_hunt": [
-  "https://opengameart.org/sites/default/files/The%20Hunt.ogg",
-  "Sudocolon, The Hunt, CC0"
- ],
- "chase_oga": [
-  "https://opengameart.org/sites/default/files/Chase.ogg",
-  "Wolfgang_, Chase, CC0"
- ],
- "creepyloop": [
-  "https://opengameart.org/sites/default/files/creepyloop-v2_0.ogg",
-  "epb9000, creepy ambient loop, CC0"
- ],
  "dark_intro": [
   "https://opengameart.org/sites/default/files/Dark%20Intro_0.ogg",
   "Nikke, Dark Intro, CC0"
@@ -178,5 +130,69 @@
  "can_roll": [
   "https://cdn.freesound.org/previews/707/707815_8476788-hq.mp3",
   "Freesound 707815 TIN-CAN_ROLL, CC0"
+ ],
+ "horror_chase": [
+  "https://cdn.freesound.org/previews/141/141135_2276936-hq.mp3",
+  "jhooper (Freesound 141135), CC0"
+ ],
+ "escape_killer": [
+  "https://cdn.freesound.org/previews/705/705950_6142149-hq.mp3",
+  "LilMati (Freesound 705950), CC0"
+ ],
+ "nurse_chase": [
+  "https://cdn.freesound.org/previews/657/657543_6142149-hq.mp3",
+  "LilMati (Freesound 657543), CC0"
+ ],
+ "dread_drone": [
+  "https://cdn.freesound.org/previews/500/500375_1766049-hq.mp3",
+  "waxsocks (Freesound 500375), CC0"
+ ],
+ "rumble_drone": [
+  "https://cdn.freesound.org/previews/512/512510_8644110-hq.mp3",
+  "shelbyshark (Freesound 512510), CC0"
+ ],
+ "machine_drone": [
+  "https://cdn.freesound.org/previews/351/351417_2247456-hq.mp3",
+  "Kinoton (Freesound 351417), CC0"
+ ],
+ "metal_riser": [
+  "https://cdn.freesound.org/previews/545/545798_11961848-hq.mp3",
+  "eldiariosonoro_ (Freesound 545798), CC0"
+ ],
+ "one_beat": [
+  "https://cdn.freesound.org/previews/540/540985_11537497-hq.mp3",
+  "magnuswaker (Freesound 540985), CC0"
+ ],
+ "metal_stinger": [
+  "https://cdn.freesound.org/previews/725/725223_985232-hq.mp3",
+  "zombieallen (Freesound 725223), CC0"
+ ],
+ "scream_giddster": [
+  "https://cdn.freesound.org/previews/416/416049_1738686-hq.mp3",
+  "giddster (Freesound 416049), CC0"
+ ],
+ "scream_mega": [
+  "https://cdn.freesound.org/previews/427/427412_4937681-hq.mp3",
+  "Mega-X-stream (Freesound 427412), CC0"
+ ],
+ "roar_deep": [
+  "https://cdn.freesound.org/previews/463/463720_1106446-hq.mp3",
+  "EricsSoundschmiede (Freesound 463720), CC0"
+ ],
+ "far_screams": [
+  "https://cdn.freesound.org/previews/274/274217_5225777-hq.mp3",
+  "Sirkoto51 (Freesound 274217), CC0"
+ ],
+ "ghost_scream": [
+  "https://cdn.freesound.org/previews/546/546507_2282212-hq.mp3",
+  "szegvari (Freesound 546507), CC0"
+ ],
+ "chase_grunts": [
+  "https://cdn.freesound.org/previews/432/432197_5049602-hq.mp3",
+  "surfaceknight68 (Freesound 432197), CC0"
+ ],
+ "horror_atmos": [
+  "https://opengameart.org/sites/default/files/Juhani%20Junkala%20-%20Post%20Apocalyptic%20Wastelands%20%5BLoop%20Ready%5D.ogg",
+  "Juhani Junkala, Horror Atmosphere, CC0"
  ]
 }

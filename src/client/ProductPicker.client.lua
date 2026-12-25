@@ -4,6 +4,7 @@
 --   * Elige uno: el del pedido que aun no llevas; si no, al que apunta la camara o el mas cercano. Sin los que ya llevas.
 --   * Muestra su aviso y el del que esta apilado con el (dos teclas en PC, los dos botones en celular).
 --   * Tocar o hacer clic en el producto del estante tambien lo agarra (remoto GrabProduct; el servidor valida).
+-- Solo cuenta lo que esta en el mismo cuarto que el jugador: desde el patio salia "Agarrar" a traves de la pared.
 -- Solo cambia MaxActivationDistance y Exclusivity en este cliente. Enabled es del servidor (AnomalyService).
 
 local Players = game:GetService("Players")
@@ -38,6 +39,24 @@ end)
 local function productsFolder()
 	local store = workspace:FindFirstChild("Store")
 	return store and store:FindFirstChild("Products")
+end
+
+-- Salon o cuarto donde cae un punto (zonas de Store); nil = el patio, la calle o el marco de una puerta
+local function inZone(zone, p)
+	local q = zone.CFrame:PointToObjectSpace(p)
+	return math.abs(q.X) <= zone.Size.X / 2 + 0.6 and math.abs(q.Z) <= zone.Size.Z / 2 + 0.6
+end
+local function roomOf(p)
+	local store = workspace:FindFirstChild("Store")
+	local shop = store and store:FindFirstChild("Zones") and store.Zones:FindFirstChild("Shop")
+	local rooms = store and store:FindFirstChild("Rooms")
+	for _, room in ipairs(if rooms then rooms:GetChildren() else {}) do
+		local zone = room:FindFirstChild("Zone")
+		if zone and inZone(zone, p) then
+			return room.Name
+		end
+	end
+	return if shop and inZone(shop, p) then "Shop" else nil
 end
 
 local function myRoot()
@@ -138,6 +157,11 @@ local function refresh()
 		return
 	end
 	local held, wanted = heldSet(), wantedSet()
+	local here = roomOf(root.Position)
+	-- Entre noches (o sin partida) no hay nada que agarrar
+	if lastState and lastState.Phase ~= "Night" then
+		here = nil
+	end
 	local prompts, reach, all, order = {}, {}, {}, {}
 	for _, product in ipairs(Config.Products) do
 		local part = folder:FindFirstChild(product.Id)
@@ -145,7 +169,7 @@ local function refresh()
 		if prompt then
 			prompts[product.Id] = prompt
 			local offset = part.Position - root.Position
-			if prompt.Enabled and not held[product.Id] and offset.Magnitude <= RULES.Distance then
+			if here and prompt.Enabled and not held[product.Id] and offset.Magnitude <= RULES.Distance and roomOf(part.Position) == here then
 				reach[product.Id] = offset
 				table.insert(all, product.Id)
 				if wanted[product.Id] then
@@ -268,7 +292,7 @@ local function tapAt(pos)
 	end
 	local id = castProducts(cam:ScreenPointToRay(pos.X, pos.Y), folder)
 	local part = id and folder:FindFirstChild(id)
-	if part and (part.Position - root.Position).Magnitude <= RULES.Distance then
+	if part and (part.Position - root.Position).Magnitude <= RULES.Distance and roomOf(part.Position) == roomOf(root.Position) then
 		GrabEvent:FireServer(id)
 	end
 end

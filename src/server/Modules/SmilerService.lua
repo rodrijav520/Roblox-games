@@ -2,6 +2,8 @@
 -- Lugar en Studio: ServerScriptService > Modules > SmilerService
 -- Peekaboo Pete (kind "Smiler"): un hombre palido y altisimo con una sonrisa enorme. Solo avanza cuando NADIE lo esta
 -- mirando. Se acerca al jugador mas cercano; si lo toca, ese jugador queda atrapado.
+-- Si lo miran mucho rato, la luz falla un instante y, cuando vuelve, esta en otro lado y mas cerca (nunca a menos de
+-- BLINK_NEAR). A veces da un rodeo para llegar por la espalda, y grita al lanzarse.
 -- Se va cuando alguien restaura la luz en la caja de fusibles ("Restore power", 3 segundos sosteniendo) mientras los
 -- demas lo vigilan, o cuando se le acaba el tiempo. Con un solo jugador se puede: camina de espaldas mirandolo.
 --
@@ -47,6 +49,9 @@ local WATCH_EVERY = 1 / 12       -- cada cuanto se comprueba quien lo mira
 local HOLD_TIME = 3
 local GRACE = 2.5                -- tras entrar se queda quieto un momento
 local DEFAULT_DURATION = 60
+local STARE_MAX = {5, 8}         -- segundos seguidos que aguanta que lo miren antes de hacer fallar la luz
+local BLINK_GAP = 6              -- descanso minimo entre un apagon y otro
+local BLINK_NEAR = 7.5           -- con la luz apagada nunca se acerca mas que esto: da tiempo de volver a mirarlo
 local EXITS = {"SideWindow", "BackDoor", "Vent", "FrontShutter"}
 
 local function flat(v)
@@ -414,7 +419,7 @@ local function findEntry(kind)
 end
 
 function SmilerService.SpeedFor(night, mode)
-	return math.min(10, 6.5 + 0.35 * math.max(0, (night or 3) - 3) + 0.3 * ((mode or 1) - 1))
+	return math.min(11, 7.3 + 0.4 * math.max(0, (night or 3) - 3) + 0.3 * ((mode or 1) - 1))
 end
 
 ---------------------------------------------------------------------
@@ -704,6 +709,11 @@ function SmilerService.Run(opts)
 		local noPlayersFor = 0
 		local graceUntil = started + GRACE
 		local nextSiege = started + GRACE + 1
+		local stareFrom = nil                 -- desde cuando no le quitan la vista
+		local stareMax = STARE_MAX[1] + math.random() * (STARE_MAX[2] - STARE_MAX[1])
+		local nextBlink = started + GRACE + 2
+		local screamed = false                -- ya grito en esta embestida
+		local flank, nextFlank = nil, started + GRACE -- rodeo: punto a espaldas de alguien
 		-- Guia: Pathfinding + esquivar paredes + detector de atasco
 		local nav = MonsterNav.new(MonsterNav.CanStand, {Ignore = {model}})
 
@@ -731,6 +741,11 @@ function SmilerService.Run(opts)
 				watched = watchers(model, rig) > 0
 			end
 			local canMove = not watched and now >= graceUntil
+			if watched then
+				stareFrom = stareFrom or now
+			else
+				stareFrom = nil
+			end
 
 			-- Jugador visible mas cercano (los que estan tras una puerta cerrada se salvan)
 			local best, bestDist = nil, math.huge
@@ -743,10 +758,65 @@ function SmilerService.Run(opts)
 				end
 			end
 
+			-- Se harto de que lo miren: apagon corto y aparece corrido de lugar
+			if stareFrom and best and now >= nextBlink and now - stareFrom > stareMax and bestDist > BLINK_NEAR + 1 and not StoreService.IsLightsOut()
+				and #PlayerService.LitFlashlights() == 0 then -- con una linterna encendida no se atreve
+				nextBlink = now + BLINK_GAP + math.random() * 4
+				stareMax = STARE_MAX[1] + math.random() * (STARE_MAX[2] - STARE_MAX[1])
+				stareFrom = nil
+				local playerAt = flat(best.Root.Position)
+				local toHim = (pos - playerAt).Unit
+				-- Aviso: la luz tiembla y se oye antes de apagarse
+				Sounds.Play("LightZap", soundAnchor(rig), {Volume = 0.8})
+				StoreService.Flicker(2)
+				local shake = os.clock() + 0.55
+				while os.clock() < shake and not run.Restored and not stopped() do
+					SmilerModel.Pose(rig, CFrame.lookAt(pos, pos + heading), {Time = animT, Frozen = true, LookAt = nearestHead(pos), Shake = 1})
+					RunService.Heartbeat:Wait()
+				end
+				StoreService.LightsOut(0.75)
+				task.wait(0.2)
+				-- Corre de verdad entre los pasillos mientras nadie ve
+				local side = (if math.random() < 0.5 then -1 else 1) * (0.5 + math.random() * 0.7)
+				local c, s = math.cos(side), math.sin(side)
+				local around = Vector3.new(toHim.X * c - toHim.Z * s, 0, toHim.X * s + toHim.Z * c)
+				local reach = math.max(BLINK_NEAR, bestDist * 0.55)
+				local goal = MonsterNav.OpenFloor(playerAt + around * reach, MonsterNav.CanStand, {Radius = 6, Body = 1.3, Ignore = {model}})
+				if (goal - playerAt).Magnitude >= BLINK_NEAR - 0.5 and StoreService.RegionOf(goal) == StoreService.RegionOf(pos) then
+					Sounds.Play("Footstep", soundAnchor(rig), {Volume = 0.8, PlaybackSpeed = 1.5})
+					pos = goal
+					heading = (playerAt - pos).Unit
+					nav:Reset()
+				end
+				SmilerModel.Pose(rig, CFrame.lookAt(pos, pos + heading), {Time = animT, Frozen = true, LookAt = nearestHead(pos), Reach = 0.4})
+				task.wait(0.35)
+				laugh(soundAnchor(rig), 0.6, 0.7)
+				-- Al volver la luz se queda quieto: hay que encontrarlo con la mirada
+				graceUntil = os.clock() + 0.9
+				vel = Vector3.zero
+				continue
+			end
+
 			local want = Vector3.zero
 			local dir = Vector3.zero
 			if canMove and best then
 				local targetPos = flat(best.Root.Position)
+				-- Rodeo: a veces no va de frente, llega por la espalda
+				if now >= nextFlank and bestDist > 13 then
+					nextFlank = now + 7 + math.random() * 5
+					if math.random() < 0.5 then
+						local back = flat(best.Root.CFrame.LookVector)
+						back = if back.Magnitude > 0.1 then back.Unit else heading
+						flank = {At = MonsterNav.OpenFloor(targetPos - back * 7, MonsterNav.CanStand, {Radius = 5, Body = 1.3, Ignore = {model}}), Until = now + 4}
+					end
+				end
+				if flank then
+					if now > flank.Until or bestDist < 8 or (flank.At - pos).Magnitude < 2 then
+						flank = nil
+					else
+						targetPos = flank.At
+					end
+				end
 				local myRegion = StoreService.RegionOf(pos) or "Door"
 				local targetRegion = StoreService.RegionOf(targetPos)
 				-- Respaldo si Pathfinding no encuentra camino: pasar por la puerta del cuarto (el del jugador o el suyo)
@@ -763,7 +833,7 @@ function SmilerService.Run(opts)
 				if dir.Magnitude > 0.05 then
 					-- Va mas despacio mientras gira (curvas abiertas, nunca un giro en seco)
 					local turnFactor = math.clamp(0.25 + heading:Dot(dir) * 0.75, 0.2, 1)
-					want = dir * math.min(speed * turnFactor, (targetPos - pos).Magnitude / math.max(dt, 1 / 240))
+					want = dir * math.min(speed * (if screamed then 1.3 else 1.1) * turnFactor, (targetPos - pos).Magnitude / math.max(dt, 1 / 240))
 				end
 			else
 				nav:Idle(pos)
@@ -854,6 +924,13 @@ function SmilerService.Run(opts)
 			end
 
 			-- Lo atrapa solo si llega a tocar a alguien (y solo llega si nadie lo miraba)
+			-- El ultimo tramo lo hace gritando y mas rapido
+			if moving and bestDist < 9 and not screamed then
+				screamed = true
+				Sounds.Play("PeteScream", soundAnchor(rig), {PlaybackSpeed = 0.95 + math.random() * 0.15})
+			elseif bestDist > 14 or watched then
+				screamed = screamed and bestDist < 14
+			end
 			if moving and best and bestDist < CATCH_DISTANCE and now >= graceUntil then
 				opts.OnCatch(best.Player)
 			end
@@ -885,7 +962,7 @@ function SmilerService.Run(opts)
 				Sounds.Play("Breaker", fuse.Part, {Volume = 0.7})
 			end
 			-- La luz le molesta: se tapa la cara y sale corriendo
-			laugh(soundAnchor(rig), 0.4, 1.5)
+			Sounds.Play("PeteScream", soundAnchor(rig), {PlaybackSpeed = 1.25})
 			MonsterNav.Hold(ctx.Actor, MonsterNav.Face(pos, heading), 0.6, {Cower = 1})
 			out = speed * 2.4
 		else

@@ -82,19 +82,19 @@ Config.MaxActiveAnomalies = 3
 Config.Nights = {
 	{Length = 260, Patience = 120, CustomerGap = {9, 15}, OpeningCalm = 28, AnomalyStart = {42, 60}, AnomalyGap = {34, 56},
 		AnomalyBurst = 0, Lull = 0.10, MaxAnomalies = 3, EasyOnly = true, Path = true, Chores = {3, 4}, Intrusion = 0, Blackout = 0,
-		CopycatChance = 0.30, Changes = {1, 1}, SubtleChance = 0.00, ChaseTime = 13, BagSpeed = 8, FirstScare = 48, DoubleOrder = 0},
+		CopycatChance = 0.30, Changes = {1, 1}, SubtleChance = 0.00, ChaseTime = 16, BagSpeed = 9, FirstScare = 48, DoubleOrder = 0},
 	{Length = 255, Patience = 100, CustomerGap = {8, 14}, OpeningCalm = 8, AnomalyStart = {28, 44}, AnomalyGap = {27, 46},
 		AnomalyBurst = 0.10, Lull = 0.12, MaxAnomalies = 3, EasyOnly = true, Path = true, Chores = {3, 5}, Intrusion = 0.25, Blackout = 0.5,
-		CopycatChance = 0.35, Changes = {1, 1}, SubtleChance = 0.10, ChaseTime = 15, BagSpeed = 9, FirstScare = 55, DoubleOrder = 0.10},
+		CopycatChance = 0.35, Changes = {1, 1}, SubtleChance = 0.10, ChaseTime = 19, BagSpeed = 10, FirstScare = 55, DoubleOrder = 0.10},
 	{Length = 250, Patience = 80, CustomerGap = {6, 12}, AnomalyStart = {20, 34}, AnomalyGap = {20, 38},
 		AnomalyBurst = 0.18, Lull = 0.14, MaxAnomalies = 3, Path = true, Chores = {4, 5}, Intrusion = 0.40, Blackout = 0.35,
-		CopycatChance = 0.38, Changes = {1, 2}, SubtleChance = 0.28, ChaseTime = 18, BagSpeed = 10, FirstScare = 35, DoubleOrder = 0.20},
+		CopycatChance = 0.38, Changes = {1, 2}, SubtleChance = 0.28, ChaseTime = 22, BagSpeed = 11, FirstScare = 35, DoubleOrder = 0.20},
 	{Length = 250, Patience = 70, CustomerGap = {5, 11}, AnomalyStart = {16, 30}, AnomalyGap = {17, 33},
 		AnomalyBurst = 0.24, Lull = 0.15, MaxAnomalies = 3, Path = true, Chores = {4, 6}, Intrusion = 0.50, Blackout = 0.5,
-		CopycatChance = 0.42, Changes = {1, 2}, SubtleChance = 0.45, ChaseTime = 20, BagSpeed = 11, FirstScare = 50, DoubleOrder = 0.30},
+		CopycatChance = 0.42, Changes = {1, 2}, SubtleChance = 0.45, ChaseTime = 25, BagSpeed = 12, FirstScare = 50, DoubleOrder = 0.30},
 	{Length = 250, Patience = 65, CustomerGap = {5, 10}, AnomalyStart = {14, 26}, AnomalyGap = {15, 30},
 		AnomalyBurst = 0.30, Lull = 0.15, MaxAnomalies = 3, Path = true, Chores = {4, 6}, Intrusion = 0.60, Blackout = 0.6,
-		CopycatChance = 0.46, Changes = {2, 2}, SubtleChance = 0.55, ChaseTime = 22, BagSpeed = 12, FirstScare = 45, DoubleOrder = 0.45, Licha = true},
+		CopycatChance = 0.46, Changes = {2, 2}, SubtleChance = 0.55, ChaseTime = 28, BagSpeed = 12.5, FirstScare = 45, DoubleOrder = 0.45, Licha = true},
 }
 
 -- Modos de juego (se elige despues de escoger cuantos juegan). Rapido = 5 noches con final. Infinito = noches sin fin.
@@ -159,15 +159,15 @@ Config.Textures = {
 -- Nombres que ve el jugador. Por dentro los ids no cambian (MrBag, Smiler, Listener).
 Config.Monsters = {
 	-- Does y Leave son la ficha de la pestana de monstruos del cuaderno; si cambia la regla en su servicio, cambiarla aqui
-	MrBag = {Name = "Tall Tomas", Hint = "Hold your light on him until he runs. No battery? Shut a door and hold it.",
-		Does = "He walks straight at whoever is closest. Light makes him cover his face and slow down.",
-		Leave = "Hold your flashlight on him for about 4 seconds, until he runs."},
+	MrBag = {Name = "Tall Tomas", Hint = "Keep your light on him. He dodges, so follow him. No battery? Shut a door and hold it.",
+		Does = "He goes after whoever is closest. Light slows him down, but then he bolts for the dark.",
+		Leave = "Follow him with your flashlight until he has had enough. What he already took still counts."},
 	Smiler = {Name = "Peekaboo Pete", Hint = "He only moves when nobody looks. Fix the fuse box and he leaves.",
 		Does = "He freezes while someone looks at him. Look away and he gets closer.",
 		Leave = "Fix the fuse box. Keep your eyes on him while you walk there."},
 	Listener = {Name = "Creaky Carla", Hint = "She can't see you, only hear you. Stand still and she leaves on her own.",
-		Does = "She is blind and hunts by sound: steps, the flashlight click, grabbing things.",
-		Leave = "Stand still. After 10 seconds without a sound, she leaves."},
+		Does = "She is blind and hunts by sound: steps, the flashlight click, grabbing things. She also uses the ceiling.",
+		Leave = "Stand still, even when she gets in your face. After 10 seconds without a sound, she leaves."},
 }
 Config.MonsterOrder = {"MrBag", "Smiler", "Listener"}
 Config.MonsterSafe = "Shut yourself in the storeroom or the cooler, then hold the door until they give up."
@@ -202,13 +202,13 @@ Config.Siege = {
 }
 
 -- Sustos sueltos de la noche (Dread): segundos entre uno y otro, y probabilidad de susto al salir al patio
-Config.Dread = {Gap = {34, 62}, FasterPerNight = 3, Outdoor = 0.62, Silhouette = 0.45}
+Config.Dread = {Gap = {26, 50}, FasterPerNight = 3, Outdoor = 0.8, Silhouette = 0.45}
 -- Patio (YardScares): segundos afuera para el primer suceso, para pasar al nivel 2 y al 3 (el porton), espera entre uno y
 -- otro, y cuanto tiene que quedarse adentro alguien para que su cuenta vuelva a cero
-Config.YardWatch = {First = 6, Tiers = {24, 65}, Gap = {13, 26}, Forget = 9}
+Config.YardWatch = {First = 4, Tiers = {18, 48}, Gap = {9, 18}, Forget = 9}
 -- Luz del patio (YardClient): vaiven de la lampara en grados, segundos entre fallas del neon y entre carros que pasan,
--- y que tan seguido el neon se queda en "LIE" o los faros encuentran a alguien parado detras de la cerca
-Config.Yard = {LampSwing = 7, NeonEvery = {9, 22}, NeonLieChance = 0.45, CarEvery = {22, 46}, CarGuestChance = 0.4}
+-- y que tan seguido el neon se queda en "LIE"
+Config.Yard = {LampSwing = 7, NeonEvery = {9, 22}, NeonLieChance = 0.45, CarEvery = {22, 46}}
 Config.ResumeTime = 3.5          -- respiro despues de una persecucion antes de que todo siga
 
 -- Linterna
@@ -521,7 +521,7 @@ Config.FirstScareKinds = {"Gate", "Phone", "Radio", "Roof", "Window", "Roll", "D
 Config.AnomalyAreas = {
 	Calendar = "Window", Photo = "WallLeft", ExtraSoda = "Fridge", RedLight = "Ceiling", MovedProduct = "Shelves",
 	MissingProduct = "Shelves", WallClock = "Window", Radio = "Shelves", Plant = "Corner", Chair = "Floor",
-	Register = "Counter", HookBag = "Window", LuckyCat = "Counter", Phone = "WallRight", PriceBoard = "WallLeft",
+	Register = "Counter", LongArm = "Counter", LuckyCat = "Counter", Phone = "WallRight", PriceBoard = "WallLeft",
 	GumMachine = "Corner", Footprints = "Floor", Puddle = "Ceiling", FrostedFridge = "Fridge", BookColor = "Counter",
 	Broom = "Floor", Candle = "Floor", ShelfTilt = "Shelves", Poster = "Window", Basket = "Counter",
 	TVShow = "WallRight", ClockBackwards = "Window", SignLetters = "WallLeft", PhotoEyes = "Window", CoatStand = "Floor",
@@ -588,7 +588,7 @@ Config.Anomalies = {
 	{Id = "Plant", Name = "The plant was knocked over", Easy = true},
 	{Id = "Chair", Name = "A chair is floating", Easy = true},
 	{Id = "Register", Name = "The cash drawer is open", Easy = true},
-	{Id = "HookBag", Name = "A plastic bag is breathing", Easy = true},
+	{Id = "LongArm", Name = "Someone's arm is sticking out", Easy = true},
 	{Id = "LuckyCat", Name = "The lucky cat is staring", Easy = true},
 	{Id = "Phone", Name = "The phone is off the hook"},
 	{Id = "PriceBoard", Name = "The price board changed"},
