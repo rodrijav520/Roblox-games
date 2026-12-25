@@ -292,6 +292,36 @@ function ListenerService.Run(opts)
 				break
 			end
 
+			-- A veces deja lo que esta haciendo y se va por el techo
+			if now >= nextCeiling and not sniffing and not checking and not rushing
+				and StoreService.RegionOf(pos) == "Shop" and SILENCE_LIMIT - (now - lastHeard) > 3.2 then
+				local crossed = false
+				for _, spot in ipairs(GameRandom.Shuffle(patrolSpots())) do
+					local d = (spot - pos).Magnitude
+					if d > 7 and d < 20 and MonsterNav.CeilingClear(pos, spot) and MonsterNav.IsFree(spot, 1.4, {model}) then
+						nextCeiling = now + CEILING_EVERY[1] + math.random() * (CEILING_EVERY[2] - CEILING_EVERY[1])
+						Sounds.Play("CarlaChatter", anchor(), {Volume = 0.9, PlaybackSpeed = 1.1, Duration = 1.2})
+						local gone = os.clock()
+						pos, heading = MonsterNav.CrossCeiling(actor, pos, heading, spot, {
+							Speed = math.min(17, speed * 1.7), Pause = if math.random() < 0.5 then 0.7 + math.random() * 0.8 else 0,
+						})
+						now = os.clock()
+						-- Lo que tarda arriba tambien cuenta como silencio, pero al caer da un respiro antes de atrapar
+						canCatchAt = math.max(canCatchAt, now + 0.6)
+						vel, idleUntil = Vector3.zero, now + 0.3
+						started = math.min(started + (now - gone) * 0.5, now)
+						nav:Reset()
+						target, route, crossed = nil, {}, true
+						progressAt, progressFrom = now, pos
+						break
+					end
+				end
+				nextCeiling = math.max(nextCeiling, now + 2)
+				if crossed then
+					continue
+				end
+			end
+
 			local step = Vector3.zero
 			local look = heading
 			crawlGoal = 1
@@ -381,31 +411,6 @@ function ListenerService.Run(opts)
 						end)
 					end
 					local goal = table.remove(route) or pos
-					-- A veces se va por el techo
-					if now >= nextCeiling and StoreService.RegionOf(pos) == "Shop" and SILENCE_LIMIT - quiet > 3.2 then
-						for _, spot in ipairs(GameRandom.Shuffle(patrolSpots())) do
-							local d = (spot - pos).Magnitude
-							if d > 7 and d < 20 and MonsterNav.CeilingClear(pos, spot) and MonsterNav.IsFree(spot, 1.4, {model}) then
-								nextCeiling = now + CEILING_EVERY[1] + math.random() * (CEILING_EVERY[2] - CEILING_EVERY[1])
-								Sounds.Play("CarlaChatter", anchor(), {Volume = 0.9, PlaybackSpeed = 1.1, Duration = 1.2})
-								local gone = os.clock()
-								pos, heading = MonsterNav.CrossCeiling(actor, pos, heading, spot, {
-									Speed = math.min(17, speed * 1.7), Pause = if math.random() < 0.5 then 0.7 + math.random() * 0.8 else 0,
-								})
-								now = os.clock()
-								-- Lo que tarda arriba tambien cuenta como silencio, pero al caer da un respiro antes de atrapar
-								canCatchAt = math.max(canCatchAt, now + 0.6)
-								vel, idleUntil = Vector3.zero, now + 0.3
-								started = math.min(started + (now - gone) * 0.5, now)
-								nav:Reset()
-								break
-							end
-						end
-						nextCeiling = math.max(nextCeiling, now + 2)
-						if idleUntil > now then
-							continue
-						end
-					end
 					target = MonsterNav.OpenFloor(goal, MonsterNav.CanStand, {Radius = 6, Body = 1.4, Ignore = {model}})
 					giveUpAt = now + 6
 				end
