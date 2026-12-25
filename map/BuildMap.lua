@@ -4381,5 +4381,25 @@ set(bloom, "Size", 24)
 set(bloom, "Threshold", 1.3)
 bloom.Parent = Lighting
 
+-- Sombras: dibujarlas costaba mas que la escena entera. Lo chico y lo que va pegado a una pared no la necesita
+do
+	local off = 0
+	for _, place in ipairs({store, street}) do
+		for _, p in ipairs(place:GetDescendants()) do
+			if p:IsA("BasePart") and p.CastShadow then
+				local a, b, c = p.Size.X, p.Size.Y, p.Size.Z
+				if math.max(a, b, c) < 1.3 or math.min(a, b, c) < 0.12 or p.Transparency > 0.6 then
+					p.CastShadow = false
+					off += 1
+				end
+			end
+			if p:IsA("Light") and p.Range <= 6 then
+				p.Shadows = false
+			end
+		end
+	end
+	print("BuildMap: " .. off .. " piezas sin sombra")
+end
+
 print("BuildMap: tienda y calle listas.")
 end
