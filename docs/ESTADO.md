@@ -2,9 +2,9 @@
 
 Última actualización: 25 de diciembre de 2026. Se actualiza al cerrar cada turno (reglas en `CLAUDE.md`).
 
-## Ronda 15 (25 dic 2026): terminada y guardada en Studio (versión 131), SIN publicar
+## Ronda 15 (25 dic 2026): publicada (versión 131)
 
-El público sigue en la versión 117.
+Respaldo: versión 117 (ronda 14). Los servidores que ya estaban abiertos siguen con la vieja hasta vaciarse.
 
 **Oscuridad** (`Config.Dark`). Con un monstruo adentro las lámparas se apagan según lo lejos que estén de cada jugador, la niebla es casi negra y cada quien lleva una luz tenue. De lejos se ven los ojos y la boca; de cerca, el cuerpo con un contorno frío (`CreatureLight.lua`). La bodega queda encendida al fondo, como refugio. Al espectador se le ilumina alrededor del compañero que mira.
 
@@ -14,7 +14,7 @@ El público sigue en la versión 117.
 
 **Ventanilla.** Barrotes delgados con hueco al centro, para ver la cara. Por ese hueco cabía una persona de lado y podía ganar escondida en la calle: se tapó con tres postes finos invisibles (`Store.HeadBlocks.WindowPost`), que también cubren cuando el monstruo dobla los barrotes. El monstruo sí pasa.
 
-**Insignias creadas, gratis** (`Config.Badges`): First Shift, Full Week, Sharp Eye, Seen Through, Rooftop Run. Se entregan cuando se publique esta versión.
+**Insignias creadas, gratis** (`Config.Badges`): First Shift, Full Week, Sharp Eye, Seen Through, Rooftop Run. Ya se pueden ganar.
 
 **Video de la página:** `docs/clips/pagina.mp4`, 20 s, 1920x1080, juego real, sin texto. Se rehace con `tools/video/`. Miniaturas e ícono en `docs/miniaturas/r15`. Ninguno está subido.
 
@@ -28,11 +28,11 @@ El público sigue en la versión 117.
 
 **Qué gustó y qué no.** Gustaron las miniaturas y que se gastara poco en IA (unos US$0.35). No gustó el video vertical `docs/clips/cerca-vertical.mp4`: no rehacerlo por ahora. Se pidió menos luz cuando sale un monstruo.
 
-**Siguiente paso:** publicar cuando lo pidan, y en Creator Hub subir miniaturas, ícono y video. Lo demás de esa lista sigue en `docs/PROMOCION.md`.
+**Siguiente paso, de una persona:** en Creator Hub, subir miniaturas, ícono y video. Lo demás de esa lista sigue en `docs/PROMOCION.md`.
 
 ## En qué quedamos
 
-**Ronda 14 publicada** (25 de diciembre, versión 117). Respaldo: versión 108 (rondas 12 y 13). Sigue siendo para jugadores de 16 años o más.
+**Ronda 15 publicada** (25 de diciembre, versión 131). Respaldo: versión 117 (ronda 14). Sigue siendo para jugadores de 16 años o más.
 
 **Siguiente paso:** oír la música nueva con audífonos y seguir `docs/PROMOCION.md`. Lo primero de esa lista es el cuestionario de clasificación: hoy el juego solo lo ven mayores de 16.
 
