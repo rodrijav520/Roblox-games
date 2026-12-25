@@ -4,7 +4,7 @@
 
 ## En qué quedamos
 
-**Ronda 14 terminada** (25 de diciembre). Respaldo: versión 108 (rondas 12 y 13). Sigue siendo para jugadores de 16 años o más.
+**Ronda 14 publicada** (25 de diciembre, versión 117). Respaldo: versión 108 (rondas 12 y 13). Sigue siendo para jugadores de 16 años o más.
 
 **Siguiente paso:** oír la música nueva con audífonos y seguir `docs/PROMOCION.md`. Lo primero de esa lista es el cuestionario de clasificación: hoy el juego solo lo ven mayores de 16.
 
@@ -40,7 +40,7 @@
 
 **Rendimiento.** 25% menos dibujo de sombras en todas las vistas: lo chico y lo pegado a la pared ya no hace sombra (final de `BuildMap.lua`). El cuarto frío dibuja 70% menos triángulos.
 
-**Promoción.** Servidor de 15, botón "Invitar amigos" al elegir turno y embudo de la primera partida en Analytics.
+**Promoción.** Primer clip vertical en `docs/clips`. Servidor de 15, botón "Invitar amigos" al elegir turno y embudo de la primera partida en Analytics.
 
 **No se tocó:** la carta de Ms. Alice y la frase "count the bags" siguen hablando de bolsas porque tienen voz grabada.
 
