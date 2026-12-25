@@ -764,6 +764,7 @@ local ES = {
 	["TAP TO VOTE"] = "TOCA PARA VOTAR",
 	["CLICK TO VOTE"] = "CLIC PARA VOTAR",
 	["YOUR PICK"] = "TU VOTO",
+	["Invite friends"] = "Invitar amigos",
 	["QUICK SHIFT"] = "TURNO RÁPIDO",
 	["ENDLESS"] = "INFINITO",
 	["5 nights and an ending."] = "5 noches y un final.",

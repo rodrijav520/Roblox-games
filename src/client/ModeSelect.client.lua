@@ -9,6 +9,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local UserInputService = game:GetService("UserInputService")
 local GuiService = game:GetService("GuiService")
 local TweenService = game:GetService("TweenService")
+local SocialService = game:GetService("SocialService")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared:WaitForChild("Config"))
@@ -70,6 +71,25 @@ for _, id in ipairs(ORDER) do
 	}
 end
 
+-- Invitar amigos: solo mientras se elige el turno y si Roblox lo permite en esta cuenta
+local invite = make("TextButton", {Name = "Invite", Text = "Invite friends", Font = Common.UI_BOLD, TextColor3 = Common.INK, BackgroundColor3 = GOLD,
+	AnchorPoint = Vector2.new(0.5, 0), Visible = false}, panel)
+corner(invite, 8)
+local canInvite = false
+task.spawn(function()
+	local ok, yes = pcall(SocialService.CanSendGameInviteAsync, SocialService, player)
+	if not ok then
+		warn("[ModeSelect] invitaciones: " .. tostring(yes))
+	end
+	canInvite = ok and yes == true
+end)
+invite.Activated:Connect(function()
+	local ok, err = pcall(SocialService.PromptGameInvite, SocialService, player)
+	if not ok then
+		warn("[ModeSelect] invitar: " .. tostring(err))
+	end
+end)
+
 local open = false
 local myChoice = nil
 local serial = 0        -- cambia con cada apertura o cierre: cancela los temporizadores viejos
@@ -92,6 +112,9 @@ local function layout(Z)
 	timer.Size = UDim2.fromOffset(34, headH)
 	timer.Position = UDim2.new(1, -44, 0, 4)
 	bar.Position = UDim2.fromOffset(pad, headH + 5)
+	invite.TextSize = if compact then 13 else 16
+	invite.Size = UDim2.fromOffset(if compact then 150 else 190, if compact then 32 else 36)
+	invite.Position = UDim2.new(0.5, 0, 1, 6)
 	local cardW = (width - pad * 3) / 2
 	for i, id in ipairs(ORDER) do
 		local c = cards[id]
@@ -146,6 +169,7 @@ local function show(seconds, count)
 	serial += 1
 	local mine = serial
 	groupSize = count
+	invite.Visible = canInvite and count < Config.MaxPlayers
 	mark(nil)
 	header.Text = if count > 1 then "VOTE A SHIFT" else "PICK YOUR SHIFT"
 	timer.Visible = true
@@ -184,6 +208,7 @@ local function showResult(choice)
 		setOpen(true)
 	end
 	header.Text = "STARTING!"
+	invite.Visible = false
 	timer.Visible = false
 	bar.Size = UDim2.new(0, 0, 0, 3)
 	mark(choice)

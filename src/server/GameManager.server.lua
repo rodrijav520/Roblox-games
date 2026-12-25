@@ -7,6 +7,7 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local ServerScriptService = game:GetService("ServerScriptService")
 local RunService = game:GetService("RunService")
+local AnalyticsService = game:GetService("AnalyticsService")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared:WaitForChild("Config"))
@@ -1186,7 +1187,27 @@ local function ruleList(rules)
 	return list
 end
 
+-- Embudo de la primera partida (Creator Hub > Analytics > Funnels): muestra en que paso se va la gente nueva
+local FUNNEL = {"Joined", "Entered the store", "Night 1 started", "Night 1 survived", "Night 2 survived"}
+local function funnel(player, step)
+	if RunService:IsStudio() then
+		return
+	end
+	local ok, err = pcall(AnalyticsService.LogOnboardingFunnelStepEvent, AnalyticsService, player, step, FUNNEL[step])
+	if not ok then
+		warn("[GameManager] embudo: " .. tostring(err))
+	end
+end
+local function funnelAll(step)
+	for _, player in ipairs(PlayerService.MatchPlayers()) do
+		funnel(player, step)
+	end
+end
+
 local function runNight(n)
+	if n == 1 then
+		funnelAll(3)
+	end
 	local plan = RunPlan.Night(matchPlan, n)
 	-- La dificultad es la de quienes estan, no la de quienes eligieron el aro (alguien pudo irse o no llegar)
 	currentMode = math.clamp(#PlayerService.MatchPlayers(), 1, Config.MaxPlayers)
@@ -1558,6 +1579,7 @@ local function runMatch(mode, gameMode)
 		matchPlan.Ending and matchPlan.Ending.Id or "?"))
 
 	-- Antes de la primera noche: tiempo para leer la carta y el cuaderno
+	funnelAll(2)
 	state.Phase = "Briefing"
 	state.Ready = {}
 	StoreService.ShowNote(1)
@@ -1622,6 +1644,9 @@ local function runMatch(mode, gameMode)
 		end
 		if workedTonight() then
 			state.NightsDone += 1
+		end
+		if n <= 2 then
+			funnelAll(3 + n)
 		end
 		if endless then
 			-- Se guarda noche a noche, por si alguien se desconecta antes de perder
@@ -1730,6 +1755,14 @@ end
 print("GameManager listo")
 
 local role = LobbyService.GetRole()
+if role == "Lobby" then
+	Players.PlayerAdded:Connect(function(player)
+		funnel(player, 1)
+	end)
+	for _, player in ipairs(Players:GetPlayers()) do
+		funnel(player, 1)
+	end
+end
 if role == "Orphan" and LobbyService.RedirectOrphans() then
 	-- Entraron directo al place de partida sin pasar por la sala: se mandan a la sala y aqui no se juega
 	print("Place de partida sin TeleportData: mandando a los jugadores a la sala")
