@@ -202,7 +202,7 @@ Config.Dark = {
 	Creature = {
 		Far = 26, Near = 9,           -- studs: mas lejos que Far solo se ve la cara; a Near ya se ve entero
 		FaceOut = 1.5, FaceRange = 4.5, FaceFar = 1.6, FaceNear = 2.4,
-		Rim = 5, RimRange = 13, RimBack = 3.4, RimColor = Color3.fromRGB(140, 172, 230),
+		Rim = 1.7, RimRange = 10, RimBack = 2.8, RimColor = Color3.fromRGB(140, 172, 230),
 		Colors = {Tomas = Color3.fromRGB(226, 234, 255), Pete = Color3.fromRGB(214, 246, 222), Carla = Color3.fromRGB(255, 232, 200)},
 	},
 }
