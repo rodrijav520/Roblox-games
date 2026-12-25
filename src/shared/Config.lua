@@ -187,7 +187,21 @@ Config.MrBag = {
 }
 
 -- Luz de la tienda (1 = a plena luz). Baja de Start a End durante la noche, y PerNight mas en cada noche.
-Config.Light = {Start = 0.64, End = 0.5, PerNight = 0.03, Min = 0.4, Chase = 0.68}
+Config.Light = {Start = 0.44, End = 0.32, PerNight = 0.02, Min = 0.24, Chase = 0.4}
+
+-- Oscuridad. La niebla es casi negra: lo que esta a pocos metros se ve y lo del fondo se pierde. Night y Hunt (con un monstruo
+-- adentro) son que tan espesa es. Halo = luz tenue que acompana a cada jugador en su propia pantalla.
+Config.Dark = {
+	Night = 0.36, Hunt = 0.56,
+	Fog = Color3.fromRGB(15, 18, 26), FogDecay = Color3.fromRGB(7, 9, 14),
+	Halo = {Color = Color3.fromRGB(196, 208, 236), Range = 15, Night = 0.25, Hunt = 0.7},
+	Creature = {
+		Far = 26, Near = 9,           -- studs: mas lejos que Far solo se ve la cara; a Near ya se ve entero
+		FaceOut = 1.5, FaceRange = 4.5, FaceFar = 1.6, FaceNear = 2.4,
+		Rim = 5, RimRange = 13, RimBack = 3.4, RimColor = Color3.fromRGB(140, 172, 230),
+		Colors = {Tomas = Color3.fromRGB(226, 234, 255), Pete = Color3.fromRGB(214, 246, 222), Carla = Color3.fromRGB(255, 232, 200)},
+	},
+}
 
 -- Aguantar la puerta de la bodega o del cuarto frio (DoorSiege). Barra de 0 a 1: a cero, entra.
 Config.Siege = {

@@ -125,7 +125,7 @@ local monsterKind = nil -- "MrBag" | "Smiler" | "Listener" mientras hay uno aden
 -- La de Carla va baja a proposito: hay que oirla crujir.
 ---------------------------------------------------------------------
 local MOODS = {
-	MrBag = {Music = "ChaseTomas", Tint = Color3.fromRGB(255, 206, 196), Saturation = -0.08, Haze = 1.35, Duck = 0.25, Far = 0.75},
+	MrBag = {Music = "ChaseTomas", Tint = Color3.fromRGB(238, 218, 214), Saturation = -0.24, Haze = 1.35, Duck = 0.25, Far = 0.75},
 	Smiler = {Music = "ChasePete", Tint = Color3.fromRGB(206, 236, 218), Saturation = -0.3, Haze = 1.5, Duck = 0.22, Far = 0.75},
 	Listener = {Music = "ChaseCarla", Tint = Color3.fromRGB(204, 214, 246), Saturation = -0.34, Haze = 1.6, Duck = 0.18, Far = 0.8},
 	-- Un monstruo se asoma y no entra: suspenso a medio volumen y casi sin color
@@ -251,11 +251,14 @@ local storeLook = {
 	Haze = nightAtmo and nightAtmo.Haze,
 }
 local inLobbyLook = false
+local Dark = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Config")).Dark
 local function setLobbyLook(on)
 	if on == inLobbyLook then return end
 	inLobbyLook = on
 	if nightAtmo then
 		nightAtmo.Density = on and 0.12 or storeLook.Density
+		nightAtmo.Color = if on then Color3.fromRGB(91, 102, 117) else Dark.Fog
+		nightAtmo.Decay = if on then Color3.fromRGB(30, 35, 50) else Dark.FogDecay
 		nightAtmo.Haze = on and 0.4 or storeLook.Haze
 	end
 end
@@ -265,7 +268,7 @@ end
 local WEATHER_LOOK = {
 	Drizzle = {Rain = 0.8, Density = 1, Haze = 1},
 	Heavy = {Rain = 1.7, Density = 1.15, Haze = 1.1},
-	Fog = {Rain = 0.35, Density = 1.9, Haze = 1.6},
+	Fog = {Rain = 0.35, Density = 1.35, Haze = 1.6},
 }
 local weather = nil
 local weatherNow = {Rain = 1, Density = 1, Haze = 1}
@@ -284,8 +287,9 @@ task.spawn(function()
 			weatherNow[key] = weatherNow[key] + (value - weatherNow[key]) * 0.15
 		end
 		if nightAtmo and not inLobbyLook and storeLook.Density and storeLook.Haze then
-			-- Haze se nota afuera; adentro la densidad sube muy poco para que se siga viendo en celular
-			nightAtmo.Density = math.clamp(storeLook.Density * weatherNow.Density * (1 + 0.12 * mood), 0, 1)
+			-- Con un monstruo adentro la oscuridad se cierra: se ven unos metros y el resto se adivina
+			local base = Dark.Night * weatherNow.Density
+			nightAtmo.Density = base + (math.max(Dark.Hunt, base) - base) * mood
 			nightAtmo.Haze = math.clamp(storeLook.Haze * weatherNow.Haze * (1 + (moodHaze - 1) * mood), 0, 10)
 		end
 		task.wait(if mood > 0.02 and mood < 0.98 then 0.1 else 0.5)
@@ -307,8 +311,8 @@ end)
 
 ---------------------------------------------------------------------
 -- Tension: el unico efecto de color del juego. Sube con la persecucion, con lo cerca que este Tall Tomas y con
--- lo que escriba MonsterClient en el atributo "Tension". En apagon o persecucion se oscurece MENOS y se quita
--- menos color (en un celular ya no se veia nada).
+-- lo que escriba MonsterClient en el atributo "Tension". La oscuridad de la persecucion la ponen las lamparas y la niebla;
+-- cada jugador lleva un halo tenue para ver siempre lo que tiene a unos pasos.
 ---------------------------------------------------------------------
 local tension = 0
 local dark = 0  -- 0 a 1: la tienda esta a oscuras (apagon) o en penumbra (persecucion)
@@ -319,6 +323,24 @@ local LOBBY_AMBIENT = Color3.fromRGB(78, 84, 108)
 local FLASH_AMBIENT = Color3.fromRGB(95, 105, 140)
 local ambientNow = nil
 
+local halo = nil
+local function updateHalo(root)
+	if not halo or not halo.Parent or halo.Parent ~= root then
+		if halo then
+			halo:Destroy()
+		end
+		halo = nil
+		if not root then
+			return
+		end
+		halo = Instance.new("PointLight")
+		halo.Name, halo.Color, halo.Range, halo.Shadows = "Halo", Dark.Halo.Color, Dark.Halo.Range, false
+		halo.Parent = root
+	end
+	halo.Enabled = inNight and not inLobbyLook
+	halo.Brightness = Dark.Halo.Night + (Dark.Halo.Hunt - Dark.Halo.Night) * math.max(mood, dark)
+end
+
 local function flatDistance(a, b)
 	local d = a - b
 	return Vector3.new(d.X, 0, d.Z).Magnitude
@@ -328,7 +350,7 @@ local function updateAmbient()
 	local goal = LOBBY_AMBIENT
 	if not inLobbyLook then
 		local touch = UserInputService.PreferredInput == Enum.PreferredInput.Touch
-		local lifted = if touch then Color3.fromRGB(46, 48, 66) else Color3.fromRGB(32, 34, 48)
+		local lifted = if touch then Color3.fromRGB(30, 32, 46) else Color3.fromRGB(20, 22, 32)
 		goal = storeLook.Ambient:Lerp(lifted, dark):Lerp(FLASH_AMBIENT, flash * 0.7)
 	end
 	if goal ~= ambientNow then
@@ -367,10 +389,10 @@ RunService.RenderStepped:Connect(function(dt)
 	updateMood(dt, tension)
 	tensionGrade.Saturation = -tension * 0.22 + dark * 0.12 + moodSaturation * mood
 	tensionGrade.Contrast = tension * 0.1 * (1 - dark)
-	tensionGrade.Brightness = dark * 0.04
 	-- Con un monstruo adentro manda su color; sin el, el rojizo de siempre
 	tensionGrade.TintColor = Color3.new(1, 1, 1):Lerp(TENSE_TINT, tension * (1 - 0.5 * dark)):Lerp(moodTint, mood)
 	updateAmbient()
+	updateHalo(root)
 
 	if tension > 0.15 and not heartbeat then
 		heartbeat = Sounds.Loop("Heartbeat")

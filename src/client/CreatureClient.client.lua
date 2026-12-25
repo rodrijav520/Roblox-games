@@ -13,6 +13,7 @@ local RunService = game:GetService("RunService")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local CreatureRig = require(Shared:WaitForChild("CreatureRig"))
 local Sounds = require(Shared:WaitForChild("Sounds"))
+local CreatureLight = require(Shared:WaitForChild("CreatureLight"))
 
 -- Las texturas de los monstruos se piden desde el arranque. Llevan un solo mapa a proposito (ver tools/monsters/unmapa.py)
 task.spawn(function()
@@ -95,11 +96,13 @@ RunService.PreSimulation:Connect(function(dt)
 				local feet = rig.Root.CFrame * CFrame.new(0, -CreatureRig.RootUp * rig.Scale, 0)
 				rig.State = CreatureRig.ReadState(model, rig.State)
 				CreatureRig.Animate(rig, math.min(dt, 0.1), feet, rig.State, false)
+				CreatureLight.Update(rig, model:GetAttribute("Creature"), eye)
 			end
 		end
 	end
-	for model in pairs(rigs) do
-		if not model.Parent then
+	for model, rig in pairs(rigs) do
+		if not model:IsDescendantOf(workspace) then
+			CreatureLight.Remove(rig)
 			rigs[model] = nil
 		end
 	end

@@ -4355,10 +4355,10 @@ set(Lighting, "FogEnd", 140)
 
 local atmosphere = Instance.new("Atmosphere")
 atmosphere.Name = "NightAtmosphere"
-set(atmosphere, "Density", 0.3)
+set(atmosphere, "Density", 0.36)
 set(atmosphere, "Offset", 0.05)
-set(atmosphere, "Color", Color3.fromRGB(91, 102, 117)) -- #5B6675
-set(atmosphere, "Decay", Color3.fromRGB(30, 35, 50))
+set(atmosphere, "Color", Color3.fromRGB(15, 18, 26)) -- casi negra: el fondo se pierde en vez de verse lavado (Config.Dark)
+set(atmosphere, "Decay", Color3.fromRGB(7, 9, 14))
 set(atmosphere, "Glare", 0)
 set(atmosphere, "Haze", 1.5)
 atmosphere.Parent = Lighting
