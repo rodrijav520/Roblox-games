@@ -294,7 +294,7 @@ function ListenerService.Run(opts)
 
 			-- A veces deja lo que esta haciendo y se va por el techo
 			if now >= nextCeiling and not sniffing and not checking and not rushing
-				and StoreService.RegionOf(pos) == "Shop" and SILENCE_LIMIT - (now - lastHeard) > 3.2 then
+				and StoreService.RegionOf(pos) == "Shop" and SILENCE_LIMIT - (now - lastHeard) > 4.8 then
 				local crossed = false
 				for _, spot in ipairs(GameRandom.Shuffle(patrolSpots())) do
 					local d = (spot - pos).Magnitude

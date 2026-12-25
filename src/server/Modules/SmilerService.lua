@@ -775,6 +775,9 @@ function SmilerService.Run(opts)
 					SmilerModel.Pose(rig, CFrame.lookAt(pos, pos + heading), {Time = animT, Frozen = true, LookAt = nearestHead(pos), Shake = 1})
 					RunService.Heartbeat:Wait()
 				end
+				if run.Restored or stopped() then
+					continue
+				end
 				StoreService.LightsOut(0.75)
 				task.wait(0.2)
 				-- Corre de verdad entre los pasillos mientras nadie ve
@@ -783,7 +786,14 @@ function SmilerService.Run(opts)
 				local around = Vector3.new(toHim.X * c - toHim.Z * s, 0, toHim.X * s + toHim.Z * c)
 				local reach = math.max(BLINK_NEAR, bestDist * 0.55)
 				local goal = MonsterNav.OpenFloor(playerAt + around * reach, MonsterNav.CanStand, {Radius = 6, Body = 1.3, Ignore = {model}})
-				if (goal - playerAt).Magnitude >= BLINK_NEAR - 0.5 and StoreService.RegionOf(goal) == StoreService.RegionOf(pos) then
+				-- Lejos de todos, no solo de quien lo miraba
+				local clear = true
+				for _, other in ipairs(PlayerService.Alive()) do
+					if (flat(other.Root.Position) - goal).Magnitude < BLINK_NEAR - 0.5 then
+						clear = false
+					end
+				end
+				if clear and StoreService.RegionOf(goal) == StoreService.RegionOf(pos) then
 					Sounds.Play("Footstep", soundAnchor(rig), {Volume = 0.8, PlaybackSpeed = 1.5})
 					pos = goal
 					heading = (playerAt - pos).Unit
