@@ -3919,9 +3919,12 @@ local function headBlock(x0, x1, y0, y1, z0, z1)
 end
 
 -- Ventanilla: por el hueco del centro cabia una persona de lado, y en la calle ningun monstruo la alcanza. Un poste fino e
--- invisible lo parte en dos. No una pared: taparia los rayos de reportes y de vista. El monstruo entra moviendo su CFrame.
-slab(headBlocks, "WindowPost", -0.03, 0.03, 1.5, 7.8, -8.48, -8.42, Color3.new(1, 1, 1),
-	{Transparency = 1, CanCollide = true, CanQuery = false, CanTouch = false, CastShadow = false})
+-- invisible lo parte en dos, y otros dos guardan el lugar de los barrotes que el monstruo dobla. No una pared: taparia los
+-- rayos de reportes y de vista. El monstruo entra moviendo su CFrame.
+for _, x in ipairs({-0.75, 0, 0.75}) do
+	slab(headBlocks, "WindowPost", x - 0.03, x + 0.03, 1.5, 7.8, -8.48, -8.42, Color3.new(1, 1, 1),
+		{Transparency = 1, CanCollide = true, CanQuery = false, CanTouch = false, CastShadow = false})
+end
 
 -- Caja alineada a los ejes que ocupa una pieza de tamano size en cf
 local function worldBox(cf, size)

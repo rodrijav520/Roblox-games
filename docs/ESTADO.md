@@ -12,7 +12,7 @@ El público sigue en la versión 117.
 
 **Tienda negra en las grabaciones: no era un error del juego.** El motor tarda unos 10 s en calcular las luces cuando la prueba teletransporta al jugador. En una partida normal ese tiempo se va leyendo las reglas.
 
-**Ventanilla.** Barrotes delgados con hueco al centro, para ver la cara. Por ese hueco cabía una persona de lado y podía ganar escondida en la calle: se tapó con un poste fino invisible (`Store.HeadBlocks.WindowPost`). El monstruo sí pasa.
+**Ventanilla.** Barrotes delgados con hueco al centro, para ver la cara. Por ese hueco cabía una persona de lado y podía ganar escondida en la calle: se tapó con tres postes finos invisibles (`Store.HeadBlocks.WindowPost`), que también cubren cuando el monstruo dobla los barrotes. El monstruo sí pasa.
 
 **Insignias creadas, gratis** (`Config.Badges`): First Shift, Full Week, Sharp Eye, Seen Through, Rooftop Run. Se entregan cuando se publique esta versión.
 
