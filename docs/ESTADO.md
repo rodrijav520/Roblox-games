@@ -2,7 +2,7 @@
 
 Última actualización: 25 de diciembre de 2026. Se actualiza al cerrar cada turno (reglas en `CLAUDE.md`).
 
-## Ronda 15 (25 dic 2026): terminada y guardada en Studio (versión 130), SIN publicar
+## Ronda 15 (25 dic 2026): terminada y guardada en Studio (versión 131), SIN publicar
 
 El público sigue en la versión 117.
 
@@ -24,7 +24,7 @@ El público sigue en la versión 117.
 
 **Probado en Studio con 1 jugador:** los tres monstruos a oscuras, entrada por la ventanilla y barrotes que vuelven a su sitio, lámpara roja, cinemáticas de inicio y final, botones de mando (cuaderno, reporte, linterna), celular simulado a 59 fps y 223 MB de texturas, consola sin errores nuestros. Salen dos avisos sin efecto: imagen `81504106` (modelo del catálogo) y `97943015593462` (bolsas del patio, que sí se ven bien).
 
-**Sin probar:** 2 a 4 jugadores (incluida la luz del espectador), celular y mando reales, moverse por los menús con la cruceta, vibración, compras y entrega de insignias en el juego público. Nadie ha oído el sonido del video.
+**Sin probar:** textos sin traducir (`tools/locale_check.py` no corre en esta PC: le falta un programa), 2 a 4 jugadores (incluida la luz del espectador), celular y mando reales, moverse por los menús con la cruceta, vibración, compras y entrega de insignias en el juego público. Nadie ha oído el sonido del video.
 
 **Qué gustó y qué no.** Gustaron las miniaturas y que se gastara poco en IA (unos US$0.35). No gustó el video vertical `docs/clips/cerca-vertical.mp4`: no rehacerlo por ahora. Se pidió menos luz cuando sale un monstruo.
 
