@@ -186,7 +186,7 @@ function ListenerService.Run(opts)
 		local giveUpAt = 0
 		local ignoreProp = {}         -- [lugar] = hasta cuando no le hace caso
 		local route = {}              -- lo que le falta por recorrer
-		local nextCeiling = started + 4 + math.random() * 5
+		local nextCeiling = started + 1.5 + math.random() * 3
 		local progressAt, progressFrom = started, pos -- para notar que no avanza
 		local tiltGoal, nextTilt = 0.2, 0
 		local nextCreak, stride = 0, 0
