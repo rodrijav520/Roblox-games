@@ -5,7 +5,7 @@ description: Use when starting, continuing, testing or publishing any Roblox gam
 
 # Juegos de Roblox
 
-Sale de *Don't Trust the Neighbors* (13 rondas). Regla central: **nada está hecho hasta verlo correr**. Casi todos los errores caros vinieron de suponer: que el código llegó a Studio, que la textura cargó, que la causa era la primera que parecía.
+Sale de *Don't Trust the Neighbors* (14 rondas). Regla central: **nada está hecho hasta verlo correr**. Casi todos los errores caros vinieron de suponer: que el código llegó a Studio, que la textura cargó, que la causa era la primera que parecía.
 
 ## Orden de trabajo
 
@@ -42,6 +42,12 @@ Sale de *Don't Trust the Neighbors* (13 rondas). Regla central: **nada está hec
 | Brazo o codo que da un salto | El plano de flexión se voltea de un cuadro a otro | Limitar el giro por paso (±0.35 rad) |
 | Celular se comporta como PC | `PreferredInput` dice teclado durante el arranque | Escuchar el cambio, no solo preguntar una vez |
 | Algo visual falla en silencio | `pcall` que se traga el error | `warn` en cada `pcall` |
+| La música da risa en vez de miedo | Tiene melodía o acordes: suena a película | Capas de grabaciones CC0 (metal, golpes, gritos) sin melodía: `tools/sound/terror.py` |
+| Un contador del monstruo nunca llega a cero | Un aparato del mapa también cuenta como ruido | Registrar qué lo reinicia, con la radio sonando, antes de tocar el código |
+| Una figura aparece y se borra | Un script del cliente la pone por temporizador, no el servidor | Buscar también en `src/client`. Todo lo que se asoma entra y sale moviéndose |
+| Fotos de prueba grises | La ventana de Studio está minimizada | `ui.ps1 focus` unos segundos después de lanzar `jugar.js` |
+| Se ve por encima del techo | Repisa en el borde de los topes invisibles y cámara dentro de la losa | Tope que sobresale del mueble y límite de altura en la cámara |
+| Mucho costo sin mucho en pantalla | Las sombras de piezas chicas dibujan más que la escena | Comparar `Stats.ShadowsDrawcallCount` con `SceneDrawcallCount`; `CastShadow = false` en lo chico y lo plano |
 | Al publicar: "1 recurso tiene problemas" | Modelo de catálogo con infracción, aunque no se use | Abrir "Ver problemas" en los primeros 3 s, buscar el id y quitarlo |
 
 ## Herramientas

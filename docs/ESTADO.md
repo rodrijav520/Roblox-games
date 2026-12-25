@@ -1,14 +1,14 @@
 # Estado del juego
 
-Última actualización: 24 de diciembre de 2026. Se actualiza al cerrar cada turno (reglas en `CLAUDE.md`).
+Última actualización: 25 de diciembre de 2026. Se actualiza al cerrar cada turno (reglas en `CLAUDE.md`).
 
 ## En qué quedamos
 
-**Rondas 12 y 13 publicadas** (24 de diciembre, versión 108). Respaldo: versión 64 (ronda 11). Sigue siendo para jugadores de 16 años o más.
+**Ronda 14 terminada** (25 de diciembre). Respaldo: versión 108 (rondas 12 y 13). Sigue siendo para jugadores de 16 años o más.
 
-**Siguiente paso:** que una persona juegue una partida completa con audífonos. Nadie ha oído todavía la música, los efectos ni las 97 voces nuevas: se revisaron con mediciones y transcripción.
+**Siguiente paso:** oír la música nueva con audífonos y seguir `docs/PROMOCION.md`. Lo primero de esa lista es el cuestionario de clasificación: hoy el juego solo lo ven mayores de 16.
 
-**Pendiente de una persona:** revisar el cuestionario de clasificación con los monstruos, sustos y sonidos nuevos (ver "Clasificación").
+**Pendiente de una persona:** cuestionario, identidad y pagos (ver "Clasificación").
 
 **Aviso al publicar resuelto.** El "1 recurso tiene problemas" que salía desde la ronda 11 era la bolsa de papas vieja del catálogo (imagen 9593827153, marcada con infracción). Ya no se usaba y se quitó del place.
 
@@ -16,7 +16,33 @@
 
 **Falta probar:** 2 a 4 jugadores (sobre todo el teléfono que avisa al que está en el patio y la espera de la cinemática en grupo) y un celular de verdad.
 
-**Qué gustó y qué no.** A Rodrigo le gustan los monstruos no humanos y los sustos creativos que no se sientan raros. No le gusta que algo tape la pantalla o provoque clics por error, los monstruos que se mueven tiesos de frente, los que aparecen de la nada, ni las voces que suenan a robot.
+**Qué gustó y qué no.** A Rodrigo le gustan los monstruos no humanos y los sustos creativos que no se sientan raros. No le gusta que algo tape la pantalla o provoque clics por error, los monstruos que se mueven tiesos de frente, los que aparecen de la nada, ni las voces que suenan a robot. Tampoco la música con melodía ("de detective", da risa): quiere terror y persecución.
+
+## Ronda 14: qué se hizo
+
+**Música.** Se quitó toda la de Kevin MacLeod. Cada monstruo tiene su persecución, hecha con capas de grabaciones CC0 (`tools/sound/terror.py`), y encima entra una capa de pánico cuando lo tienes cerca. Al salir al patio hay un retumbo y gritos lejanos.
+
+**Tomas.** Alumbrado sigue acercándose despacio; al rato grita y corre a cuatro patas a un lugar sin luz. La barra se llena por tramos: se escapa dos veces en las noches 1 y 2, y tres desde la 3. A oscuras embiste por rachas.
+
+**Pete.** Si lo miran de 5 a 8 segundos seguidos, falla la luz un instante y aparece corrido de lugar, nunca a menos de 7.5 studs. Con una linterna encendida no se atreve. A veces rodea para llegar por la espalda, y grita al lanzarse.
+
+**Carla.** Recorre toda la tienda, cruza el techo boca abajo y se acerca a oler una sola vez por cuenta. **El contador que nunca terminaba:** lo reiniciaban la radio, el teléfono y la tele. Ahora solo lo reinicia un jugador. Los aparatos la distraen una vez cada 16 segundos.
+
+**Patio.** El que aparecía de la nada en la cerca era una silueta quieta del cliente (`YardClient`), que salía con los faros por temporizador. Ahora solo sale cuando lo pide `YardScares`, animado: sube, voltea y se agacha. El susto de la cerca se rehizo: rasguños, manos, cabeza, los sigue de lado, y a veces brinca. Los sustos empiezan antes (4, 18 y 48 segundos).
+
+**Techo.** Los topes invisibles de los muebles altos dejaban una repisa donde uno se paraba con la cabeza fuera del techo. Ahora sobresalen y resbala. Además la cámara nunca pasa del techo (`CameraGuard`).
+
+**Avisos de "Agarrar".** Solo salen si el jugador está en el mismo cuarto que el producto.
+
+**Anomalía nueva.** La bolsa que respiraba se cambió por un brazo largo que cuelga de la rejilla o entra por la ventanilla y se estira hacia quien se acerca (`LongArm`).
+
+**Escoba y bote de basura** nuevos y grandes (`tools/props/props.py`).
+
+**Rendimiento.** 25% menos dibujo de sombras en todas las vistas: lo chico y lo pegado a la pared ya no hace sombra (final de `BuildMap.lua`). El cuarto frío dibuja 70% menos triángulos.
+
+**Promoción.** Servidor de 15, botón "Invitar amigos" al elegir turno y embudo de la primera partida en Analytics.
+
+**No se tocó:** la carta de Ms. Alice y la frase "count the bags" siguen hablando de bolsas porque tienen voz grabada.
 
 ## Ronda 13: qué se hizo
 

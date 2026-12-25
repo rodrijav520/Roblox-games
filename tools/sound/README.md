@@ -1,6 +1,8 @@
 # Sonidos y música
 
-- `fuentes.json`: de dónde salió cada audio, su autor y su licencia. Todo es CC0, salvo la música de persecución, de Kevin MacLeod (CC BY 4.0). Esa licencia pide decir su nombre: sale debajo del menú de modos.
+- `fuentes.json`: de dónde salió cada audio, su autor y su licencia. Todo es CC0: no hace falta dar créditos dentro del juego.
+- `terror.py`: compone la persecución de cada monstruo, el pánico, el acecho y el patio, por capas de grabaciones reales (metal, golpes, gritos, coros). Sin melodía a propósito: con melodía sonaba a película de detectives.
+- `ver.py`: dibuja el espectrograma y mide si algo suena a melodía.
 - `bajar.py`: baja los originales a `raw/` (no se suben al repo).
 - `armar.py`: recorta, empareja el volumen y une los bucles. Salen tres archivos para gastar tres subidas: `Sfx.ogg` (efectos cortos), `Bucles.ogg` (ambientes) y `Musica.ogg`.
 - `ids.py`: escribe los ids en `src/shared/Sounds.lua` y `src/shared/VoiceLines.lua`.
