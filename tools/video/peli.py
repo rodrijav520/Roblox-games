@@ -37,7 +37,7 @@ TOMAS = {
  # nombre: (caza, luz, preparar, segundos, codigo f(t))
  'letrero': (False, False, 'K.ver=false', 2.4, 'K.cam(V(-7+t*.5,5.2,-27+t*.9),V(-1,8.6,-9),46)'),
  'vecino': (False, False, 'K.ver=false K.m=K.mon("Tomas") for _,a in workspace:GetDescendants() do if a:IsA("Animator") then for _,tr in a:GetPlayingAnimationTracks() do tr:AdjustSpeed(K.ts) end end end', 4.2,
-   'local s=K.r(t,1.1,3) K.m.Cf=CFrame.lookAt(V(2.5-.6*s,0,-19+3.4*s),V(.4,0,-5)) K.m.St.Crouch=1-s K.m.St.Reach=.35*K.r(t,2.6,3.6) K.m.St.Tilt=.7*K.r(t,3,3.7) K.m.St.LookAt=V(.6,5,-4) K.cam(V(-1.5+.25*t,5.3,-4.7-.12*t),V(.55,5.2+.35*s,-11.5),46)'),
+   'local s=K.r(t,1,2.7) K.m.Cf=CFrame.lookAt(V(2.5-.6*s,-7*(1-s),-19+3.4*s),V(.4,-7*(1-s),-5)) K.m.St.Crouch=1-s K.m.St.Reach=.35*K.r(t,2.6,3.6) K.m.St.Tilt=.7*K.r(t,3,3.7) K.m.St.LookAt=V(.6,5,-4) K.cam(V(-1.5+.25*t,5.3,-4.7-.12*t),V(.55,5.2+.35*s,-11.5),46)'),
  'carla': (True, True, 'K.ver=true K.m=K.mon("Carla") K.anim(913402848,.55)', 4.4,
    'K.yo(7.2,-1.6+1.2*math.min(t,2.2),5.4,20) if t>2.2 and not K.q then K.q=true K.anim(507766388,.6) end local s=K.r(t,.2,2.8) local p=V(4.6-.2*s,11.2,14-8.6*s) K.m.Cf=CFrame.fromMatrix(p,V(-1,0,0),V(0,-1,0)) K.m.St.Cling=1 K.m.St.Agitation=.5 K.m.St.LookAt=V(5.6,3.4,-5) K.m.St.Tilt=.8*K.r(t,3,3.6) K.cam(V(4.3+.1*t,2.4+.12*t,-4.4+.45*t),V(5.4-.4*s,7+1.6*s,7-1*s),58-9*K.r(t,1.8,4))'),
  'pete': (True, False, 'K.ver=false K.m=K.mon("Pete")', 4.2,

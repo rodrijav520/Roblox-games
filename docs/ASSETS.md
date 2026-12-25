@@ -1,10 +1,23 @@
 # Modelos de la Creator Store y generados
 
+**Dónde vive cada cosa (desde la ronda 15).** `ReplicatedStorage.Assets` solo tiene `Shop11` y `Creatures`: lo que está ahí lo descarga cada jugador. Todo lo demás (`Products`, `Props`, `Lobby`, `Pets`, `PetsReal`, `Cloth`, `Wear`, `Shop12`, `Yard`) está en `ServerStorage.Assets`. Los avatares viejos de respaldo (`MrBag`, `Smiler`) están en `ServerStorage.Ronda11`.
+
+## Ronda 15
+
+| Qué | Id | Nota |
+|---|---|---|
+| Textura de `Wear.VestGreen` | 125185781387273 | Pasó de 4096 a 1024. La anterior queda en el atributo `Antes_TextureID` |
+| Textura de `Wear.VestNavy` | 95045918530602 | Igual |
+| Haz de la linterna | 127842324129984 | Degradado propio, de borde suave |
+| `Shop11.IronBar` | | Ya no se usa: los barrotes son varillas delgadas hechas en `BuildMap.lua` |
+
+Miniaturas e ícono: `docs/miniaturas/r15`. Video: `docs/clips/pagina.mp4`, hecho con `tools/video/`. Insignias: `docs/insignias`.
+
 ## Ronda 12 (muebles modelados por código, pendientes de importar)
 
 Salen de `tools/props/props.py` (Blender sin ventana: `blender -b -P tools/props/props.py -- Phone|ATM|IceFreezer|FuseBox|DrinksFridge|Broom|TrashCan [preview]`). Cada uno deja en `docs/modelos/props/` el GLB, su lámina y un JSON con las medidas en ejes de Roblox.
 
-Para usarlos: importar cada GLB con el 3D Importer de Studio, meter el `Model` en `ReplicatedStorage.Assets.Shop12.<Nombre>` sin cambiar los nombres de las piezas y volver a correr `BuildMap.lua`. El frente debe mirar a -Z; si llega girado, poner el atributo `Turn` (grados) en el modelo. El mapa los escala solo. Si falta un modelo queda el mueble anterior.
+Para usarlos: importar cada GLB con el 3D Importer de Studio, meter el `Model` en `ServerStorage.Assets.Shop12.<Nombre>` sin cambiar los nombres de las piezas y volver a correr `BuildMap.lua`. El frente debe mirar a -Z; si llega girado, poner el atributo `Turn` (grados) en el modelo. El mapa los escala solo. Si falta un modelo queda el mueble anterior.
 
 | Nombre | Piezas | Triángulos | Lámina | Reemplaza a |
 |---|---|---|---|---|
@@ -59,9 +72,9 @@ Creaky Carla usa el avatar de `MrBag` oscurecido y con los brazos más largos. S
 
 **Borrados del place:** `Building`, `Building2`, `Safe`, `Corkboard` y `MagazineRack` (mostraban una caja roja "OOF!"). Tampoco modelos con marcas reales.
 
-Viven dentro del place (`ReplicatedStorage.Assets`), no en el repo. El mapa y Mr. Bag los usan si existen; si faltan, se arman con piezas.
+Viven dentro del place (`ServerStorage.Assets`; `Shop11` y `Creatures` en `ReplicatedStorage.Assets`), no en el repo. El mapa y Mr. Bag los usan si existen; si faltan, se arman con piezas.
 
-## Productos (`ReplicatedStorage.Assets.Products.<Id>`)
+## Productos (`ServerStorage.Assets.Products.<Id>`)
 
 | Id | Asset id | Partes |
 |---|---|---|
@@ -79,7 +92,7 @@ Volver a insertarlos desde la PC: `node assets.js Staging BubbleSoda=12427623814
 
 Los de cube3D no sirven: cargan el modelo con un script y quedan vacíos al limpiarlos.
 
-## Muebles y objetos (`ReplicatedStorage.Assets.Props.<Nombre>`)
+## Muebles y objetos (`ServerStorage.Assets.Props.<Nombre>`)
 
 | Nombre | Asset id | Partes |
 |---|---|---|
@@ -104,7 +117,7 @@ Los de cube3D no sirven: cargan el modelo con un script y quedan vacíos al limp
 
 Se insertan con `node assets.js PropsStaging Nombre=id ...` y se mueven a `Assets.Props`. El mapa los escala al tamaño de cada mueble y, si falta alguno, arma una versión con piezas.
 
-## Mr. Bag (`ReplicatedStorage.Assets.MrBag`)
+## Mr. Bag (`ServerStorage.Ronda11.MrBag`)
 
 Avatar R15 generado con `generate_avatar` del MCP de Studio (pipeline npc), 15 MeshParts con texturas. Prompt: hombre altísimo y demacrado, piel gris pálida, brazos y dedos muy largos, encorvado, ojos negros hundidos, sonrisa enorme con dientes. El generador no puso la bolsa ni la sangre del prompt.
 

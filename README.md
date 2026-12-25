@@ -40,7 +40,7 @@ Guardar en Studio no publica.
 
 - Luz: `LightingStyle = Realistic` y `PrioritizeLightingQuality`. Cuatro luces con sombra dentro de la tienda, para que corra en celular.
 - `Store.HeadBlocks`: bloques invisibles sobre los muebles altos para que nadie saque la cabeza por el techo.
-- Modelos opcionales en `ReplicatedStorage.Assets.Props` y `Assets.Products`. Si no están, se arman con piezas. En productos, `<Id>R9` manda sobre `<Id>`.
+- Modelos opcionales en `ServerStorage.Assets.Props` y `Assets.Products`. Si no están, se arman con piezas. En productos, `<Id>R9` manda sobre `<Id>`.
 - Materiales opcionales: si en `MaterialService` hay un `MaterialVariant` llamado `R9Floor`, `R9Wall`, `R9Wood`, `R9Metal` o `R9Asphalt`, el mapa lo usa.
 
 ## Con Rojo (opcional)

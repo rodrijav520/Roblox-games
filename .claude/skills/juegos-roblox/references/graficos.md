@@ -37,6 +37,9 @@ Objetos sueltos realistas: `generate_mesh` de una pieza y luego `generate_textur
 
 ## Luz
 
-- Terror no es oscuridad: en celular una pantalla negra es solo una pantalla negra. Puntos de luz con color y siluetas a contraluz.
+- **Oscuridad con reglas, no pantalla negra.** Lo que funcionó en el primer juego (`Config.Dark`): las lámparas se apagan según lo lejos que estén de cada jugador; cada quien lleva un halo tenue; el refugio queda encendido al fondo. Se ve lo que está a unos pasos y el resto se adivina.
+- **Un monstruo oscuro en un cuarto oscuro no existe.** De lejos, ojos y boca que brillan; al acercarse, una luz de contorno puesta siempre detrás de él según la cámara (`CreatureLight.lua`). Poca: si inunda el pasillo se pierde el efecto.
+- La niebla casi negra oculta el fondo; la gris lo lava.
+- En celular, un poco más de luz ambiente: la pantalla es chica y se juega de día.
 - Las sombras de una luz no existen en calidad baja. Ningún susto puede depender de ellas.
 - La luz contada como historia rinde más que otro efecto: neón que falla y deja otra palabra, faros que pasan por las rendijas.
