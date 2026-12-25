@@ -187,7 +187,7 @@ Config.MrBag = {
 }
 
 -- Luz de la tienda (1 = a plena luz). Baja de Start a End durante la noche, y PerNight mas en cada noche.
-Config.Light = {Start = 0.3, End = 0.2, PerNight = 0.015, Min = 0.13, Chase = 0.45}
+Config.Light = {Start = 0.3, End = 0.2, PerNight = 0.015, Min = 0.13, Chase = 0.38}
 
 -- Oscuridad. La niebla es casi negra: lo que esta a pocos metros se ve y lo del fondo se pierde. Night y Hunt (con un monstruo
 -- adentro) son que tan espesa es. Halo = luz tenue que acompana a cada jugador en su propia pantalla.
