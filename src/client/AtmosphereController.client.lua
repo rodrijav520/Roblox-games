@@ -248,6 +248,7 @@ local nightAtmo = Lighting:FindFirstChild("NightAtmosphere")
 local storeLook = {
 	Ambient = Lighting.Ambient,
 	Diffuse = Lighting.EnvironmentDiffuseScale,
+	Outdoor = Lighting.OutdoorAmbient,
 	Density = nightAtmo and nightAtmo.Density,
 	Haze = nightAtmo and nightAtmo.Haze,
 }
@@ -415,6 +416,18 @@ local function flatDistance(a, b)
 	return Vector3.new(d.X, 0, d.Z).Magnitude
 end
 
+local outdoorMine = false
+-- La luz del cielo tambien se cuela adentro. Solo se toca con un monstruo o un rayo: el resto del tiempo es de las cinematicas
+local function updateOutdoor()
+	if dark > 0.01 or flash > 0 then
+		outdoorMine = true
+		Lighting.OutdoorAmbient = storeLook.Outdoor:Lerp(Color3.new(), 0.75 * dark):Lerp(Color3.fromRGB(170, 185, 230), flash * 0.8)
+	elseif outdoorMine then
+		outdoorMine = false
+		Lighting.OutdoorAmbient = storeLook.Outdoor
+	end
+end
+
 local function updateAmbient()
 	local goal = LOBBY_AMBIENT
 	if not inLobbyLook then
@@ -458,10 +471,11 @@ RunService.RenderStepped:Connect(function(dt)
 	end
 	updateMood(dt, tension)
 	tensionGrade.Saturation = -tension * 0.22 + dark * 0.12 + moodSaturation * mood
-	tensionGrade.Contrast = tension * 0.1 * (1 - dark)
+	tensionGrade.Contrast = tension * 0.1 * (1 - dark) + 0.2 * dark
 	-- Con un monstruo adentro manda su color; sin el, el rojizo de siempre
 	tensionGrade.TintColor = Color3.new(1, 1, 1):Lerp(TENSE_TINT, tension * (1 - 0.5 * dark)):Lerp(moodTint, mood)
 	updateAmbient()
+	updateOutdoor()
 	updateHalo(root)
 
 	if tension > 0.15 and not heartbeat then
@@ -758,7 +772,7 @@ local function lightning(forced)
 		return
 	end
 	striking = true
-	local outdoor, brightness = Lighting.OutdoorAmbient, Lighting.Brightness
+	local brightness = Lighting.Brightness
 	local strong = forced or math.random() < 0.6
 	local pulses = if strong then {1, 0, 0.7, 0.25, 0} else {0.55, 0}
 	for _, k in ipairs(pulses) do
@@ -766,7 +780,6 @@ local function lightning(forced)
 			l.Enabled = k > 0
 			l.Brightness = k * 9
 		end
-		Lighting.OutdoorAmbient = outdoor:Lerp(Color3.fromRGB(170, 185, 230), k * 0.8)
 		Lighting.Brightness = brightness + k * 1.6
 		flash = k
 		task.wait(if k > 0 then 0.05 + math.random() * 0.06 else 0.07 + math.random() * 0.1)
@@ -774,7 +787,6 @@ local function lightning(forced)
 	for _, l in ipairs(flashes) do
 		l.Enabled = false
 	end
-	Lighting.OutdoorAmbient = outdoor
 	Lighting.Brightness = brightness
 	flash = 0
 	striking = false
