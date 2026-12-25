@@ -12,7 +12,7 @@ task.wait(2.5) D:Invoke("night",%d) D:Invoke("mode",1) for i=1,60 do task.wait(.
 # La penumbra de una persecucion sin que haya un monstruo del servidor de por medio
 CAZA = '''task.spawn(function() local R=game.ReplicatedStorage.Remotes.State while true do R:FireAllClients({Phase="Night",Night=3,TotalNights=5,Mode=1,GameMode="Quick",Clock="2:40 AM",Coins=0,CoinsBy={},Bank={},Best={},Battery={},Rules={},Ready={},Caught={},Held={},HeldItems={},BookOpen={},Chores={},Discovered={},Weather="Drizzle",Light={[tostring(game.Players:GetPlayers()[1].UserId)]=%s},Monster="MrBag",Chase=true,PlayerCount=1,NightsDone=0,BriefingLeft=0}) task.wait(.05) end end)
 require(game.ServerScriptService.Modules.StoreService).SetDim(true) return "caza"'''
-LIB = '''local K={ts=.25,mons={}} _G.K=K local Run=game:GetService("RunService") local RS=game.ReplicatedStorage local P=game.Players.LocalPlayer local cam=workspace.CurrentCamera
+LIB = '''game.TextChatService.BubbleChatConfiguration.Enabled=false local K={ts=.25,mons={}} _G.K=K local Run=game:GetService("RunService") local RS=game.ReplicatedStorage local P=game.Players.LocalPlayer local cam=workspace.CurrentCamera
 local Rig=require(RS.Shared.CreatureRig) local CL=require(RS.Shared.CreatureLight)
 for _,g in P.PlayerGui:GetChildren() do if g:IsA("ScreenGui") and g.Name~="WarmTextures" then g.Enabled=false end end P.PlayerGui.ChildAdded:Connect(function(g) if g:IsA("ScreenGui") then g.Enabled=false end end)
 game:GetService("StarterGui"):SetCoreGuiEnabled(Enum.CoreGuiType.All,false) game:GetService("ProximityPromptService").Enabled=false
@@ -39,20 +39,20 @@ TOMAS = {
  'vecino': (False, False, 'K.ver=false K.m=K.mon("Tomas") for _,a in workspace:GetDescendants() do if a:IsA("Animator") then for _,tr in a:GetPlayingAnimationTracks() do tr:AdjustSpeed(K.ts) end end end', 4.2,
    'local s=K.r(t,1.1,3) K.m.Cf=CFrame.lookAt(V(2.5-.6*s,0,-19+3.4*s),V(.4,0,-5)) K.m.St.Crouch=1-s K.m.St.Reach=.35*K.r(t,2.6,3.6) K.m.St.Tilt=.7*K.r(t,3,3.7) K.m.St.LookAt=V(.6,5,-4) K.cam(V(-1.5+.25*t,5.3,-4.7-.12*t),V(.55,5.2+.35*s,-11.5),46)'),
  'carla': (True, True, 'K.ver=true K.m=K.mon("Carla") K.anim(913402848,.55)', 4.4,
-   'local z=1-.9*math.min(t,1.9) K.yo(6.2,-1.2+1.1*math.min(t,2.2),5.6,20) if t>2.2 and not K.q then K.q=true K.anim(507766388,.6) end local s=K.r(t,.3,2.7) local p=V(5.6,11.25,15-9.2*s) K.m.Cf=CFrame.fromMatrix(p,V(-1,0,0),V(0,-1,0)) K.m.St.Cling=1 K.m.St.Agitation=.4 K.m.St.LookAt=V(5.4,4,-4) K.m.St.Tilt=.9*K.r(t,3,3.6) K.cam(V(7.3,2.6+.1*t,-5.4+.3*t),V(5.7,6.6+.7*K.r(t,1,3),6),56)'),
+   'K.yo(7.2,-1.6+1.2*math.min(t,2.2),5.4,20) if t>2.2 and not K.q then K.q=true K.anim(507766388,.6) end local s=K.r(t,.2,2.8) local p=V(4.6-.2*s,11.2,14-8.6*s) K.m.Cf=CFrame.fromMatrix(p,V(-1,0,0),V(0,-1,0)) K.m.St.Cling=1 K.m.St.Agitation=.5 K.m.St.LookAt=V(5.6,3.4,-5) K.m.St.Tilt=.8*K.r(t,3,3.6) K.cam(V(4.3+.1*t,2.4+.12*t,-4.4+.45*t),V(5.4-.4*s,7+1.6*s,7-1*s),58-9*K.r(t,1.8,4))'),
  'pete': (True, False, 'K.ver=false K.m=K.mon("Pete")', 4.2,
-   'local X={-13,-6.5,0,4.6} local i=t<1.2 and 1 or t<2 and 2 or t<2.7 and 3 or 4 local c=9.3 local b=0 for _,k in {1.2,2,2.7} do if math.abs(t-k)<.07 then b=1 end end K.negro=b K.m.Cf=CFrame.lookAt(V(X[i],0,14.6),V(20,0,14.6)) K.m.St.LookAt=V(c,6.4,14.6) K.m.St.Tilt=({.2,-.6,.5,0})[i]+(i==4 and 1.1*K.r(t,3,3.7) or 0) K.m.St.Reach=i==4 and K.r(t,3.1,4) or 0 K.cam(V(c+.12*t,5.7,14.6),V(-6,i==4 and 6.9 or 6.1,14.6),i==4 and 58 or 44)'),
+   'local X={-13,-6.5,0,4.6} local i=t<1.2 and 1 or t<2 and 2 or t<2.7 and 3 or 4 local c=9.3 local b=0 for _,k in {1.2,2,2.7} do if math.abs(t-k)<.07 then b=1 end end K.negro=b K.m.Cf=CFrame.lookAt(V(X[i],0,14.6),V(20,0,14.6)) K.m.St.LookAt=V(24,4.5,14.6) K.m.St.Tilt=({.2,-.6,.5,0})[i]+(i==4 and .75*K.r(t,3,3.7) or 0) K.m.St.Reach=i==4 and K.r(t,3.1,4) or 0 K.cam(V(c+.12*t,5.9,14.6),V(-6,i==4 and 10.2 or 6.1,14.6),i==4 and 60 or 44)'),
  'persecucion': (True, False, 'K.ver=true K.m=K.mon("Tomas") K.anim(913376220,1.05) K.pulso=.035', 2.6,
    'local x=-7+9.5*t K.yo(x,15.5+.2*math.sin(t*2),x+5,15.3) local g=7.6-2.6*t K.m.Cf=CFrame.lookAt(V(x-g,0,13.7),V(x+6,0,14.4)) K.m.St.Crawl=.75 K.m.St.Agitation=1 K.m.St.LookAt=V(x+4,4.6,14.2) K.cam(V(x+6.2,2.7,13.6),V(x-4,4.7,14.2),62,3*math.sin(t*3))'),
  'embestida': (True, False, 'K.ver=false K.m=K.mon("Tomas")', 2.3,
    'local s=t>1.55 and math.clamp((t-1.55)/.26,0,1) or 0 s=s*s local z=8.5-5.6*s K.m.Cf=CFrame.lookAt(V(-5,0,z),V(-5,0,-20)) K.m.St.LookAt=V(-5,5.4,-1) K.m.St.Tilt=1.1*K.r(t,.5,1.4)*(1-s) K.m.St.Reach=s K.m.St.Agitation=s K.m.St.Crouch=.35 K.negro=t>1.86 and 1 or 0 K.cam(V(-5,5.2,-1.6),V(-5,5.7,8),48-6*K.r(t,0,1.5)+16*s,3*s)'),
 }
 caza, luz, prep, seg, f = TOMAS[q]
-p = [Sv(INI % (3 if caza else 2)), W(2 if caza else 8)]
+p = [C('game.Players.LocalPlayer:SetAttribute("Language","en") return 1'), Sv(INI % (3 if caza else 2)), W(2 if caza else 8)]
 p.append(Sv('game.Players:GetPlayers()[1].Character:PivotTo(CFrame.new(%s)) return 1' % {'pete': '9,3.2,14.6', 'persecucion': '0,3.2,14.4', 'carla': '6,3.2,0', 'embestida': '-5,3.2,-1'}.get(q, '6,3.2,-4')))
 if q == 'vecino': p += [Sv('return tostring(game.ServerScriptService.DebugGame:Invoke("customer"))'), W(9)]
 if caza: p += [Sv(CAZA % ('true' if luz else 'false'))]
-if luz: p += [C('game.ReplicatedStorage.Remotes.Flashlight:FireServer("toggle") return 1'), W(1)]
+if luz: p += [W(4), C('game.ReplicatedStorage.Remotes.Flashlight:FireServer("toggle") return 1'), W(1)]
 p += [C(LIB), C(V3 + prep + ' K.prep=function(t) K.negro=0 ' + f + ' end K.va(function() K.prep(0) end) return "prep"'), W(9 if caza else 4),
       V(True), C('local K=_G.K K.q=nil K.va(K.prep) return "accion"'), W(seg * 4 + .4), V(False), {"output": 1}]
 json.dump(p, open(OUT + '/peli.json', 'w'))

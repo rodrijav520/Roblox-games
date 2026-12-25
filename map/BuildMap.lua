@@ -446,14 +446,15 @@ for _, sx in ipairs({-1, 1}) do
 end
 
 -- Vidrio de la ventanilla (no estorba: no choca) y encima una lamina con polvo en las orillas y chorros de lluvia seca
-local glass = deco(store, "WindowGlass", Vector3.new(10, 6.3, 0.08), Vector3.new(0, 4.65, -7.9), Color3.fromRGB(150, 165, 150), {Material = Enum.Material.Glass, Transparency = 0.86, CastShadow = false})
+local glass = deco(store, "WindowGlass", Vector3.new(10, 6.3, 0.08), Vector3.new(0, 4.65, -7.9), Color3.fromRGB(44, 52, 56), {Material = Enum.Material.Glass, Transparency = 0.92, CastShadow = false})
 glass.Reflectance = 0.08
 local grime = deco(store, "WindowGrime", Vector3.new(10, 6.3, 0.02), Vector3.new(0, 4.65, -7.84), Color3.new(1, 1, 1), {Transparency = 1, CastShadow = false})
 for _, face in ipairs({Enum.NormalId.Back, Enum.NormalId.Front}) do
 	local d = Instance.new("Decal")
 	d.Face = face
 	d.Texture = ART.Grime
-	d.Transparency = 0.25
+	d.Transparency = 0.6 -- mas solida se veia como neblina: las lamparas de adentro la iluminan
+	d.Color3 = Color3.fromRGB(120, 128, 132)
 	d.Parent = grime
 end
 -- Empaque de hule y perfil de aluminio: el vidrio queda metido en algo, no flotando
