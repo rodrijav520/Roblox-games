@@ -379,7 +379,13 @@ local function loadProfile(player)
 			local reveals = if type(data) == "table" and type(data.Boosts) == "table" then math.floor(tonumber(data.Boosts.Reveal) or 0) else 0
 			if reveals > 0 then
 				local okRefund, updated = retry(3, function()
-					return dataStore:UpdateAsync(key(player), refundReveal)
+					return dataStore:UpdateAsync(key(player), function(old)
+						local changed = refundReveal(old)
+						if changed == nil then
+							return nil
+						end
+						return changed, {player.UserId}
+					end)
 				end)
 				if not okRefund then
 					warn("No se pudieron convertir los Reveal de " .. player.Name .. ": " .. tostring(updated))

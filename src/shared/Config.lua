@@ -262,8 +262,8 @@ Config.Fines = {
 	EndlessExtraMax = 2,
 }
 
--- Insignias de Roblox (server/Modules/Badges); 0 = todavia no existe
-Config.Badges = {FirstShift = 0, FullWeek = 0, SharpEye = 0, SeenThrough = 0, Rooftop = 0}
+-- Insignias de Roblox (server/Modules/Badges), creadas el 25 dic 2026
+Config.Badges = {FirstShift = 3937179727253878, FullWeek = 2771467441570714, SharpEye = 669922935348060, SeenThrough = 4424922862302540, Rooftop = 862122403481294}
 Config.DataStoreName = "DTN_Players_v1"
 
 ---------------------------------------------------------------------

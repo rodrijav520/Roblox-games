@@ -16,7 +16,7 @@ LIB = '''game.TextChatService.BubbleChatConfiguration.Enabled=false local K={ts=
 local Rig=require(RS.Shared.CreatureRig) local CL=require(RS.Shared.CreatureLight)
 for _,g in P.PlayerGui:GetChildren() do if g:IsA("ScreenGui") and g.Name~="WarmTextures" then g.Enabled=false end end P.PlayerGui.ChildAdded:Connect(function(g) if g:IsA("ScreenGui") then g.Enabled=false end end)
 game:GetService("StarterGui"):SetCoreGuiEnabled(Enum.CoreGuiType.All,false) game:GetService("ProximityPromptService").Enabled=false
-Run.Heartbeat:Connect(function() for _,h in workspace.Store:GetDescendants() do if h:IsA("Highlight") then h.Enabled=false end end end)
+Run.Heartbeat:Connect(function() for _,h in workspace:GetDescendants() do if h:IsA("Highlight") or h:IsA("BillboardGui") then h.Enabled=false end end end)
 for _,d in workspace:GetDescendants() do if d:IsA("ParticleEmitter") then d.TimeScale=K.ts end end
 local ch=P.Character local root=ch.HumanoidRootPart root.Anchored=true ch.Animate.Enabled=false for _,d in ch:GetDescendants() do if d:IsA("BillboardGui") then d.Enabled=false end end
 for _,t in ch.Humanoid.Animator:GetPlayingAnimationTracks() do t:Stop(0) end
@@ -44,8 +44,8 @@ TOMAS = {
    'local X={-13,-6.5,0,4.6} local i=t<1.2 and 1 or t<2 and 2 or t<2.7 and 3 or 4 local c=9.3 local b=0 for _,k in {1.2,2,2.7} do if math.abs(t-k)<.07 then b=1 end end K.negro=b K.m.Cf=CFrame.lookAt(V(X[i],0,14.6),V(20,0,14.6)) K.m.St.LookAt=V(24,4.5,14.6) K.m.St.Tilt=({.2,-.6,.5,0})[i]+(i==4 and .75*K.r(t,3,3.7) or 0) K.m.St.Reach=i==4 and K.r(t,3.1,4) or 0 K.cam(V(c+.12*t,5.9,14.6),V(-6,i==4 and 10.2 or 6.1,14.6),i==4 and 60 or 44)'),
  'persecucion': (True, False, 'K.ver=true K.m=K.mon("Tomas") K.anim(913376220,1.05) K.pulso=.035', 2.6,
    'local x=-7+9.5*t K.yo(x,15.5+.2*math.sin(t*2),x+5,15.3) local g=7.6-2.6*t K.m.Cf=CFrame.lookAt(V(x-g,0,13.7),V(x+6,0,14.4)) K.m.St.Crawl=.75 K.m.St.Agitation=1 K.m.St.LookAt=V(x+4,4.6,14.2) K.cam(V(x+6.2,2.7,13.6),V(x-4,4.7,14.2),62,3*math.sin(t*3))'),
- 'embestida': (True, False, 'K.ver=false K.m=K.mon("Tomas")', 2.3,
-   'local s=t>1.55 and math.clamp((t-1.55)/.26,0,1) or 0 s=s*s local z=8.5-5.6*s K.m.Cf=CFrame.lookAt(V(-5,0,z),V(-5,0,-20)) K.m.St.LookAt=V(-5,5.4,-1) K.m.St.Tilt=1.1*K.r(t,.5,1.4)*(1-s) K.m.St.Reach=s K.m.St.Agitation=s K.m.St.Crouch=.35 K.negro=t>1.86 and 1 or 0 K.cam(V(-5,5.2,-1.6),V(-5,5.7,8),48-6*K.r(t,0,1.5)+16*s,3*s)'),
+ 'embestida': (True, False, 'K.ver=false K.m=K.mon("Tomas") K.m2=K.mon("Tomas")', 2.3,
+   'local a=t<1.5 K.m.Cf=CFrame.lookAt(V(-5,a and 0 or -40,8.5),V(-5,a and 0 or -40,-20)) K.m2.Cf=CFrame.lookAt(V(-5,a and -40 or 0,2.3),V(-5,a and -40 or 0,-20)) K.m.St.LookAt=V(-5,5.4,-1) K.m2.St.LookAt=V(-5,a and -34 or 5.8,-12) K.m.St.Tilt=1.1*K.r(t,.5,1.35) K.m.St.Crouch=.35 local s=K.r(t,1.6,1.98) K.m2.St.Tilt=.25*s K.pulso=a and .008 or .06 K.negro=(t>1.5 and t<1.6 or t>1.98) and 1 or 0 local h=K.m2.M.Head.Position if a then K.cam(V(-5,5.2,-1.6),V(-5,5.7,8),48-6*K.r(t,0,1.4)) else K.cam(V(-5,h.Y-.3,-1.9),h+V(0,-.1,0),62-16*s,5*s) end'),
 }
 caza, luz, prep, seg, f = TOMAS[q]
 p = [C('game.Players.LocalPlayer:SetAttribute("Language","en") return 1'), Sv(INI % (3 if caza else 2)), W(2 if caza else 8)]

@@ -2,7 +2,7 @@
 
 ## Abrir y sincronizar
 
-- Abrir un place: `Start-Process "roblox-studio:1+launchmode:edit+task:EditPlace+placeId:<PLACE>+universeId:<UNIVERSO>"`. Tarda de 60 a 75 s. El id de Studio cambia en cada apertura: pedirlo con `list_roblox_studios`.
+- Abrir un place (PowerShell): `Start-Process "roblox-studio:1+launchmode:edit+task:EditPlace+placeId:<PLACE>+universeId:<UNIVERSO>"`. Tarda de 60 a 75 s. El id de Studio cambia en cada apertura: pedirlo con `list_roblox_studios`.
 - `sync.js` lee del commit, no de la carpeta. Orden fijo: commit, push y `node tools/studio-bridge/sync.js $(git rev-parse HEAD) src/shared/X.lua`. Con `all` van todos los scripts y se rehace el mapa.
 - El código nuevo entra al volver a dar Play. `KEEP=1` en `jugar.js` sigue con el viejo.
 - El repo manda en scripts y en el generador del mapa; el place manda en los modelos. Lo que se mueva a mano en el mapa generado se pierde.
@@ -25,6 +25,12 @@
 - `celular.luau`, jugar con `pasos-ejemplo.json` y `celular-fin.luau` al terminar. Meta: 60 fps y menos de 550 MB en `GraphicsTexture`.
 - Interfaz a 800x360 y en ventana mediana: cuando PC y celular están bien, la que se rompe es la de en medio.
 - No sustituye a un celular real ni a 2 jugadores. Decirlo así en el informe.
+
+## Mando, idiomas y accesibilidad
+
+- **Mando:** todo botón se alcanza con la cruceta y se ve cuál está elegido; al abrir una ventana, el foco entra en ella, y al cerrarla vuelve al juego (`UI/Common.lua` del primer juego). Los avisos muestran la tecla de lo que se está usando (`PreferredInput`). Probarlo con el emulador de mando de Studio; el temblor, solo con uno real.
+- **Idiomas:** un texto nuevo va al módulo de traducción en el mismo commit. Revisar que quepa: el español ocupa cerca de un 25 % más.
+- **Accesibilidad:** respetar `GuiService.ReducedMotionEnabled` y `PreferredTransparency`; nada importante dicho solo con color o solo con sonido; letra que crezca con `PreferredTextSize`; destellos cortos y pocos.
 
 ## Publicar
 

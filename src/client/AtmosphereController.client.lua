@@ -325,6 +325,17 @@ local LOBBY_AMBIENT = Color3.fromRGB(78, 84, 108)
 local FLASH_AMBIENT = Color3.fromRGB(95, 105, 140)
 local ambientNow = nil
 
+-- Desde donde se mira: el personaje propio, o el del companero mientras uno esta de espectador
+local function viewRoot()
+	local char = player.Character
+	local cam = workspace.CurrentCamera
+	local subject = cam and cam.CameraSubject
+	if subject and subject:IsA("Humanoid") and subject.Parent and subject.Parent ~= char then
+		char = subject.Parent
+	end
+	return char and char:FindFirstChild("HumanoidRootPart")
+end
+
 -- La oscuridad te sigue: en cada pantalla las lamparas lejanas se van apagando, y con un monstruo adentro solo quedan las de
 -- encima. El servidor sigue mandando el brillo de siempre (Base); aqui solo se le aplica la distancia.
 local lampFades = {}
@@ -338,7 +349,7 @@ task.spawn(function()
 	local function add(d)
 		-- (el tubo que titila ya tiene quien le mueva el brillo)
 		if d:IsA("Light") and d.Parent and d.Parent:IsA("BasePart") and d.Parent.Name ~= "FlickerTube" then
-			table.insert(lampFades, {Light = d, Part = d.Parent, Base = d.Brightness, Written = d.Brightness, Tube = if d.Parent.Material == Enum.Material.Neon then d.Parent.Color else nil})
+			table.insert(lampFades, {Light = d, Part = d.Parent, Base = d.Brightness, Written = d.Brightness})
 		end
 	end
 	for _, d in ipairs(folder:GetDescendants()) do
@@ -357,11 +368,13 @@ task.spawn(function()
 	else
 		warn("AtmosphereController: Store.Sign sin luz")
 	end
+	local share = 0.5
 	while true do
-		local char = player.Character
-		local root = char and char:FindFirstChild("HumanoidRootPart")
+		local root = viewRoot()
 		local quiet, hunt = Dark.Lamps.Night, Dark.Lamps.Hunt
-		local w = if monsterKind or mood < 0.02 then mood else mood * 0.5 -- cuando solo se asoma, a medias
+		-- Cuando solo se asoma, a medias. Se llega poco a poco para que las lamparas no salten
+		share += ((if monsterKind then 1 else 0.5) - share) * 0.12
+		local w = mood * share
 		local near, far = quiet.Near + (hunt.Near - quiet.Near) * w, quiet.Far + (hunt.Far - quiet.Far) * w
 		local floor = quiet.Floor + (hunt.Floor - quiet.Floor) * w
 		for i = #lampFades, 1, -1 do
@@ -370,7 +383,7 @@ task.spawn(function()
 				table.remove(lampFades, i)
 				continue
 			end
-			if math.abs(e.Light.Brightness - e.Written) > 1e-4 then
+			if not e.Outside and math.abs(e.Light.Brightness - e.Written) > 1e-4 then
 				e.Base = e.Light.Brightness
 			end
 			local k = 1
@@ -382,11 +395,21 @@ task.spawn(function()
 					k = if root.Position.Z > -8.5 then 0.22 * (1 - mood) else 1
 				end
 			end
+			if e.Outside then
+				k *= e.Part:GetAttribute("Blink") or 1 -- el parpadeo del letrero (FacadeNeon)
+			end
 			e.Light.Brightness = e.Base * k
 			e.Written = e.Light.Brightness
 			-- El tubo se apaga con su luz: si no, quedaban rayas blancas en un techo a oscuras
-			if e.Tube then
-				e.Part.Color = Color3.fromRGB(24, 25, 29):Lerp(e.Tube, k)
+			-- Si el color ya no es el que se escribio aqui, lo cambio el servidor (una lampara roja, por ejemplo): ese es el nuevo
+			if e.Tube or e.Part.Material == Enum.Material.Neon then
+				if not e.Outside then
+					if e.Part.Color ~= e.TubeWritten then
+						e.Tube = e.Part.Color
+					end
+					e.Part.Color = Color3.fromRGB(24, 25, 29):Lerp(e.Tube, k)
+					e.TubeWritten = e.Part.Color
+				end
 			end
 		end
 		task.wait(0.08)
@@ -476,7 +499,7 @@ RunService.RenderStepped:Connect(function(dt)
 	tensionGrade.TintColor = Color3.new(1, 1, 1):Lerp(TENSE_TINT, tension * (1 - 0.5 * dark)):Lerp(moodTint, mood)
 	updateAmbient()
 	updateOutdoor()
-	updateHalo(root)
+	updateHalo(viewRoot())
 
 	if tension > 0.15 and not heartbeat then
 		heartbeat = Sounds.Loop("Heartbeat")

@@ -13,13 +13,15 @@ Fuentes: [Alien Isolation](https://blog.playstation.com/archive/2014/10/07/creat
 
 ## Cómo está hecho (`src/shared/CreatureRig.lua`)
 
-Se calcula en cada cliente, sin animaciones grabadas: 0.05 ms por criatura y cuadro. El servidor solo manda posición y estado. Reutilizable: medidas en `Bodies`, gestos en `GESTURES`.
+Se calcula en cada cliente, sin animaciones grabadas: 0.05 ms por criatura y cuadro. El servidor solo manda posición y estado. Reutilizable: medidas en `SPECS`, gestos en `GESTURES`.
+
+Un personaje nuevo se toca en cinco sitios: `monsters.py` (forma), `unmapa.py` (textura), `armar.luau` (color base), y `SPECS` y `GESTURES` en `CreatureRig.lua`.
 
 - Los atributos llegan a unos 20 por segundo: suavizar en el cliente.
 - Las piezas unidas se mueven por sus motores, no una por una.
 - Limitar el paso de tiempo y el giro por paso. Sin eso, un tirón de red se vuelve un codo volteado.
 - Congelarse detiene también el reloj interno. Al destrabarse, olvidar las posiciones viejas.
-- Los avatares nuevos no traen `Motor6D`: usar animaciones, no `C0`.
+- Los avatares nuevos no traen `Motor6D` sino `AnimationConstraint`: el servidor publica el giro en atributos y cada cliente lo aplica en `Transform` (`AvatarRig.lua`, `MonsterClient`). Mover `C0` no hace nada.
 
 ## Sustos
 

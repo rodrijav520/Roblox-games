@@ -437,6 +437,9 @@ for _, r in ipairs({{"BarTop", 7.72}, {"BarBottom", 1.6}}) do
 		rivet.Shape = Enum.PartType.Cylinder
 	end
 end
+-- Los barrotes delgados dejan ver la cara, pero de lado cabia una persona: afuera ningun monstruo la alcanza.
+-- Pared invisible que solo frena cuerpos; no estorba a la camara, a los avisos ni al monstruo (que entra moviendo su CFrame).
+part(store, "WindowBlock", Vector3.new(10.3, 6.4, 0.3), Vector3.new(0, 4.65, -8.45), IRON, {Transparency = 1, CastShadow = false, CanQuery = false, CanTouch = false})
 -- Jambas de hierro a los lados, con sus placas atornilladas a la pared
 for _, sx in ipairs({-1, 1}) do
 	deco(bars, "Jamb", Vector3.new(0.22, 6.4, 0.34), Vector3.new(sx * 5.12, 4.66, -8.45), IRON, {Material = Enum.Material.CorrodedMetal})

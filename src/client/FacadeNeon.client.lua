@@ -12,27 +12,21 @@ end
 
 local gui = sign:FindFirstChildWhichIsA("SurfaceGui")
 local label = gui and gui:FindFirstChildWhichIsA("TextLabel")
-local light = sign:FindFirstChildWhichIsA("PointLight")
 if not label then
 	return
 end
 
 local baseStroke = label.TextStrokeTransparency
-local baseBrightness = if light then light.Brightness else 0
 
 local function dim(on)
 	if on then
 		label.TextTransparency = 0.5
 		label.TextStrokeTransparency = math.min(1, baseStroke + 0.55)
-		if light then
-			light.Brightness = baseBrightness * 0.4
-		end
+		sign:SetAttribute("Blink", 0.4) -- la luz la mueve AtmosphereController, que la contiene adentro de la tienda
 	else
 		label.TextTransparency = 0
 		label.TextStrokeTransparency = baseStroke
-		if light then
-			light.Brightness = baseBrightness
-		end
+		sign:SetAttribute("Blink", 1)
 	end
 end
 

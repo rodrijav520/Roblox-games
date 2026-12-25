@@ -9,7 +9,7 @@ REG = json.load(open(os.path.join(SON, 'regiones.json')))
 LENTO, FPS = 4, 30
 
 # toma, segundos que se usan, segundo de la accion en que empieza
-CORTES = [('letrero', 2.1, 0.1), ('vecino', 4.1, 0.0), ('carla', 4.2, 0.1), ('pete', 4.1, 0.1), ('persecucion', 2.4, 0.15), ('embestida', 1.84, 0.0)]
+CORTES = [('letrero', 2.1, 0.1), ('vecino', 4.1, 0.0), ('carla', 4.2, 0.1), ('pete', 4.1, 0.1), ('persecucion', 2.4, 0.15), ('embestida', 1.97, 0.0)]
 COLA = 1.1  # negro del final
 
 # (sonido, toma, segundo de la accion, volumen, velocidad)
@@ -20,7 +20,7 @@ GOLPES = [
     ('Zap', 'pete', 1.15, .8, 1), ('Zap', 'pete', 1.95, .8, .9), ('Zap', 'pete', 2.65, .9, .8), ('Stinger2', 'pete', 2.72, 1, 1), ('PeteLaugh', 'pete', 3.1, .7, .75),
     ('TomasRoar', 'persecucion', 0.15, 1, 1), ('PlayerBreath', 'persecucion', 0.15, .5, 1.2),
     ('HeavyStep1', 'persecucion', .3, .8, 1), ('HeavyStep2', 'persecucion', .7, .8, 1), ('HeavyStep3', 'persecucion', 1.05, .8, 1), ('HeavyStep1', 'persecucion', 1.4, .9, .9), ('HeavyStep2', 'persecucion', 1.75, .9, .9), ('HeavyStep3', 'persecucion', 2.1, 1, .9),
-    ('TomasBreath', 'embestida', 0.1, .9, .8), ('Scare', 'embestida', 1.55, 1.25, 1),
+    ('TomasBreath', 'embestida', 0.1, .9, .8), ('Zap', 'embestida', 1.48, .9, .8), ('Scare', 'embestida', 1.58, 1.25, 1),
 ]
 
 
@@ -39,7 +39,7 @@ def primer_negro(f):
 # La grabacion empieza un poco antes que la accion: se mide con los apagones, que caen en segundos conocidos
 desfase = {}
 neg = [x for x in primer_negro(f'{T}/v_embestida.mp4') if x > 5]
-desfase['embestida'] = neg[0] - 1.86 * LENTO if neg else .8
+desfase['embestida'] = neg[0] - 1.5 * LENTO if neg else .8
 base = min(max(desfase['embestida'], .2), 2.5)
 for c, _, _ in CORTES:
     desfase.setdefault(c, base)
@@ -52,7 +52,7 @@ for i, (c, seg, desde) in enumerate(CORTES):
     o = f'{T}/c{i}.mp4'
     ff('-ss', f'{a:.3f}', '-t', f'{seg * LENTO + .5:.3f}', '-i', f'{T}/v_{c}.mp4', '-an', '-vf',
        f'setpts=(PTS-STARTPTS)/{LENTO},fps={FPS},crop=ih*16/9:ih,scale=1920:1080:flags=lanczos,'
-       'eq=contrast=1.1:brightness=-0.035:gamma=0.92:saturation=0.92,unsharp=5:5:0.5,vignette=PI/4.6',
+       'eq=contrast=1.1:brightness=-0.02:gamma=1.02:saturation=0.92,unsharp=5:5:0.5,vignette=PI/4.6',
        '-t', f'{seg:.3f}', '-c:v', 'libx264', '-crf', '14', '-pix_fmt', 'yuv420p', o)
     ini[c] = t - desde
     t += seg

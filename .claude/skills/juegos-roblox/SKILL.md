@@ -15,10 +15,11 @@ Un juego se hace por fases, y cada fase en varias vueltas. No se lanzan veinte a
 
 | Fase | Qué se hace | Qué deja | Leer |
 |---|---|---|---|
+| Antes de todo | Carpeta, git y repo en GitHub, con `docs/` adentro | Dónde guardar lo que sigue | [juego-nuevo.md](references/juego-nuevo.md), punto 2 |
 | 0 Documentación | Leer la guía oficial completa por temas, con agentes | `docs/PLAN.md`: requisitos | [documentacion.md](references/documentacion.md) |
 | 1 Guion | Idea, ciclo, personajes, mecánicas, mapa, emoción por minuto | `docs/GUION.md` **aprobado por el dueño** | [guion.md](references/guion.md) |
-| 2 Plan | Partir el guion en entregas jugables, con riesgos y presupuesto de memoria | Lista de fases con su prueba | abajo |
-| 3 Cimientos | Repo, sincronización, atajos de prueba, fotos, celular simulado | Un cuarto gris donde se camina y se prueba | [juego-nuevo.md](references/juego-nuevo.md) |
+| 2 Plan | Partir el guion en entregas jugables, con riesgos y presupuesto de memoria | `docs/PLAN.md`, sección "Entregas", cada una con su prueba | abajo |
+| 3 Cimientos | Place, sincronización, atajos de prueba, fotos, celular simulado | Un cuarto gris donde se camina y se prueba | [juego-nuevo.md](references/juego-nuevo.md) |
 | 4 Ciclo jugable | La acción principal con piezas feas, de principio a fin | Alguien lo juega 5 minutos y quiere repetir | [studio.md](references/studio.md) |
 | 5 Arte y vida | Mapa, modelos, luz, personajes, animación, sonido | Hoja de fotos y persona que escuchó | [graficos.md](references/graficos.md), [movimiento.md](references/movimiento.md), [audio.md](references/audio.md) |
 | 6 Experiencia | Primera sesión, interfaz, celular, mando, idiomas, accesibilidad | Probado a 800x360 y con mando | [movimiento.md](references/movimiento.md), [studio.md](references/studio.md) |
